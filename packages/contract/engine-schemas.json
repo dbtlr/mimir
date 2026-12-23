@@ -2572,6 +2572,9 @@
                 "properties": {
                   "id": {
                     "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": ["id"],

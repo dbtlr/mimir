@@ -8,6 +8,7 @@
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 
+import { forgetReplyDrafts } from '../lib/reply-drafts';
 import { forgetOpenerFocusRequest } from '../lib/walkthrough-mark';
 import { PINNED_TIME_ZONE } from './global-setup';
 
@@ -265,6 +266,10 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   forgetOpenerFocusRequest();
+  forgetReplyDrafts();
+  // Ends a watch for a double press's second (double-press.ts), which outlives its test: every
+  // jsdom press lands at 0, 0, so the next test's first would count as one.
+  document.dispatchEvent(new MouseEvent('pointerdown', { clientX: 10_000 }));
   const calls = unmocked.calls.splice(0);
   if (calls.length > 0) {
     throw new Error(

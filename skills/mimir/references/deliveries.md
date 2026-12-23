@@ -51,7 +51,8 @@ and no hold. `submit` moves running to milestone; `return` moves milestone
 back to running with an optional reason; a blank one records none. Both refuse
 a held delivery.
 
-`block KEY-dN "reason"` sets stopped; `unblock` clears stopped. `park KEY-dN
+`block KEY-dN "reason"` sets stopped; `unblock` clears stopped and takes no
+reply, unlike a task's. `park KEY-dN
 "reason"` sets paused; `unpark` clears paused. Block and park require an unheld,
 non-terminal delivery and a reason. Delivery start takes no handle flags and
 never fills identity from the shell.

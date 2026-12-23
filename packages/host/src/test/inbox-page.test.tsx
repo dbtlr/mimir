@@ -7,6 +7,7 @@ import { dismissInboxEntry, inboxPage, readInboxEntry } from '../api/fns/attenti
 import { review } from '../api/fns/views';
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { toast } from '../components/patterns/notice';
+import { keepReplyDraft } from '../lib/reply-drafts';
 import { inboxRoute } from '../router';
 import { GUIDANCE_CHANGE_ROW, INBOX_ROWS, serveInbox } from './inbox-fns';
 import { blocked, decision, guidanceChange, question, report, stopped } from './needs-you-fixtures';
@@ -498,5 +499,60 @@ describe('before the first read', () => {
     await renderRoute([inboxRoute], '/inbox', client);
     await expect(screen.findByText(/^Unreachable, and nothing cached yet/u)).resolves.toBeVisible();
     expect(screen.queryByText(/^Nothing in your inbox/u)).toBeNull();
+  });
+});
+
+/** The reply's box in an open preview. */
+const box = (panel: HTMLElement) => within(panel).getByRole('textbox', { name: /^Your reply/u });
+
+describe('words typed for a blocked task', () => {
+  it('stay in an open preview once its block is cleared, before and after the row leaves', async () => {
+    const { refetch, views, world } = await openInbox({
+      reviewed: report([blocked('MMR-4', 'Waiting on a choice')]),
+      rows: [BLOCKED],
+    });
+    const panel = await previewOf('Pick a font');
+    await userEvent.type(box(panel), 'Fraunces');
+
+    views.review = report([]);
+    await refetch();
+    // The row's stand-in has taken the card's place: it gives the entry's age, not the task's.
+    await within(panel).findByText('3h');
+    expect(box(panel)).toHaveValue('Fraunces');
+
+    world.rows = [];
+    await refetch();
+    await within(panel).findByText('This block was cleared without your reply.');
+    expect(panel).toBeVisible();
+    expect(box(panel)).toHaveValue('Fraunces');
+  });
+
+  it('stay in an open preview when a question replaces the block, before the review read says so', async () => {
+    const { refetch, views, world } = await openInbox({
+      reviewed: report([blocked('MMR-4', 'Waiting on a choice')]),
+      rows: [BLOCKED],
+    });
+    const panel = await previewOf('Pick a font');
+    await userEvent.type(box(panel), 'Fraunces');
+
+    views.review = report([]);
+    world.rows = [{ ...QUESTION, subject: 'MMR-4', title: 'Pick a font' }];
+    await refetch();
+    await within(panel).findByText(/^This block was cleared without your reply\./u);
+    expect(box(panel)).toHaveValue('Fraunces');
+  });
+
+  it('can still be sent while the review read is older than the entry', async () => {
+    keepReplyDraft('MMR-4', {
+      reason: 'Waiting on a choice',
+      text: 'Fraunces',
+      title: 'Pick a font',
+    });
+    await openInbox({ reviewed: report([]), rows: [BLOCKED] });
+    const panel = await previewOf('Pick a font');
+    expect(box(panel)).toHaveValue('Fraunces');
+    expect(box(panel)).not.toHaveAttribute('readonly');
+    expect(within(panel).getByRole('button', { name: 'Reply and unblock' })).toBeVisible();
+    expect(within(panel).queryByRole('button', { name: 'Discard reply' })).toBeNull();
   });
 });

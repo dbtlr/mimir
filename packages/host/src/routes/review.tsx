@@ -22,6 +22,7 @@ import { OfflineBanner } from '../components/offline-banner';
 import { FEED_FOCUS_RING, FEED_LINK_TEXT } from '../components/patterns/feed/link';
 import { RecordPending } from '../components/patterns/record-pending';
 import { WayLink } from '../components/patterns/way-link';
+import { FrameOffline } from '../components/project-frame';
 import { PushSuggestion } from '../components/push-suggestion';
 import { ActionButton } from '../components/ui/action-button';
 import { cn } from '../lib/cn';
@@ -122,7 +123,9 @@ export function ReviewPage() {
     return (
       <>
         <OfflineBanner {...conn} />
-        <FocusQueue offline={conn.offline} />
+        <FrameOffline.Provider value={conn.offline}>
+          <FocusQueue offline={conn.offline} />
+        </FrameOffline.Provider>
       </>
     );
   }
@@ -167,14 +170,16 @@ function HomeFeed({
           {inbox.data === undefined ? (
             <InboxUnread failed={inbox.isError} />
           ) : (
-            <InboxDeck
-              rows={onBadge(rows)}
-              count={count}
-              cards={cards}
-              review={review}
-              offline={conn.offline}
-              onOpenKeyChange={onOpenKeyChange}
-            />
+            <FrameOffline.Provider value={conn.offline}>
+              <InboxDeck
+                rows={onBadge(rows)}
+                count={count}
+                cards={cards}
+                review={review}
+                offline={conn.offline}
+                onOpenKeyChange={onOpenKeyChange}
+              />
+            </FrameOffline.Provider>
           )}
           <NowSection
             rows={report.now}

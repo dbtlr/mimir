@@ -5,6 +5,7 @@ import { guidanceChangeRuling } from '../lib/inbox-words';
 import type { Instant } from '../lib/time';
 import { entryLabel, entryName, groupEntryLabel } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
+import type { ReplyTask } from './task-reply';
 
 /*
  * The Needs you deck's cards from the review report, as plain data: the deck's view adds
@@ -46,7 +47,8 @@ export type NeedsYouFact =
 export type NeedsYouAction =
   | { kind: 'review'; set: EntrySet; label: string; name: string }
   | { kind: 'clear-stop'; delivery: string; label: string; name: string }
-  | { kind: 'answer'; task: string; label: string; name: string };
+  | { kind: 'answer'; task: string; label: string; name: string }
+  | { kind: 'reply'; task: ReplyTask; label: string; name: string };
 
 /** One card of the deck and its preview. */
 export type NeedsYouCard = {
@@ -322,16 +324,14 @@ function taskCard(
   const said = asks ? row.question : (task.holdReason ?? null);
   const detail = said === null || said.trim() === '' ? undefined : said;
   return {
-    ...(asks
-      ? {
-          action: {
-            kind: 'answer' as const,
-            label: 'Answer…',
-            name: `Answer ${task.id}`,
-            task: task.id,
-          },
-        }
-      : {}),
+    action: asks
+      ? { kind: 'answer', label: 'Answer…', name: `Answer ${task.id}`, task: task.id }
+      : {
+          kind: 'reply',
+          label: 'Reply…',
+          name: `Reply to ${task.id}`,
+          task: { id: task.id, reason: detail?.trim() ?? '', title: task.title },
+        },
     at: task.updatedAt,
     detail,
     id: task.id,

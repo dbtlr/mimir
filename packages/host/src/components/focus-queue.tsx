@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
@@ -11,6 +12,7 @@ import { isPlainClick } from '../lib/plain-click';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { NEEDS_YOU_PATH, nodeLink } from '../lib/record-url';
+import { keptReply, useUnsentReplies } from '../lib/reply-drafts';
 import { useMarkOpened } from '../lib/use-mark-opened';
 import type { OpenedRead, OpenedRecord } from '../lib/use-mark-opened';
 import { linkBackAction, useBackToOpener, useOpenerMark } from '../lib/walkthrough-mark';
@@ -20,6 +22,8 @@ import { MarkdownBody } from './markdown-body';
 import { AttentionLead } from './needs-you-cards';
 import { FeedStatusLine } from './patterns/feed/status-line';
 import { RecordPending } from './patterns/record-pending';
+import { TaskReplyButton, TaskReplyField, replyTaskOf } from './task-reply';
+import type { ShownReply } from './task-reply';
 import { ActionButton, actionButtonVariants } from './ui/action-button';
 import { StatusBadge } from './ui/status-badge';
 import { NeedsYouRow, needsYouActions } from './work-rows';
@@ -30,7 +34,9 @@ import { NeedsYouRow, needsYouActions } from './work-rows';
  * one, so a member that arrives later waits for the next pass. The queue only
  * moves forward: a member settled anywhere — here, by its action, or
  * elsewhere — drops out of the live review read and the queue moves past it,
- * and Skip moves past one without acting, leaving it on the page. A member
+ * and Skip moves past one without acting, leaving it on the page. A blocked
+ * task cleared elsewhere under words typed for it stays until they are
+ * discarded or skipped (DESIGN.md, Reply). A member
  * behind the queue stays behind it, even when it returns. "Back to the list"
  * and the return when nothing is left go to the Needs you page (MMR-723): back
  * one history entry when its Work through all opened the queue, else by
@@ -128,6 +134,12 @@ function openedBy(row: NeedsYouMember, passed: readonly NeedsYouMember[]): Opene
   };
 }
 
+/** The reason a member is blocked on you with, when it is a blocked task. */
+const requestOf = (row: NeedsYouMember | undefined): string | undefined =>
+  row?.kind === 'task' && row.reason === 'blocked'
+    ? (row.task.holdReason?.trim() ?? '')
+    : undefined;
+
 export function FocusQueue({ offline }: { offline: boolean }) {
   // Its own observer, so opening the queue refetches a read gone stale.
   const review = useQuery(reviewQuery());
@@ -147,7 +159,14 @@ export function FocusQueue({ offline }: { offline: boolean }) {
     setFixed(report.queue);
   }
   const live = report === undefined ? new Map<string, NeedsYouMember>() : liveDecisions(report);
-  const index = fixed?.findIndex((id, i) => i >= cursor && live.has(id.id)) ?? -1;
+  useUnsentReplies();
+  // The current task holds words for a request it no longer waits with.
+  const here = fixed?.[cursor]?.id;
+  const unsent = here === undefined ? undefined : keptReply(here, requestOf(live.get(here)));
+  const index =
+    unsent === undefined
+      ? (fixed?.findIndex((id, i) => i >= cursor && live.has(id.id)) ?? -1)
+      : cursor;
   if (index > cursor) {
     setCursor(index);
   }
@@ -172,7 +191,7 @@ export function FocusQueue({ offline }: { offline: boolean }) {
     return exhausted ? null : <RecordPending unreachable={false} />;
   }
 
-  const current = live.get(fixed[index]!.id)!;
+  const current = live.get(fixed[index]!.id);
   const nextId = fixed.slice(index + 1).find((id) => live.has(id.id));
   const next = nextId === undefined ? undefined : live.get(nextId.id);
   const position = index + 1;
@@ -209,14 +228,22 @@ export function FocusQueue({ offline }: { offline: boolean }) {
             />
           </span>
         </div>
-        {current.kind === 'task' ? (
+        {unsent !== undefined && here !== undefined && (
+          <UnsentCard
+            key={`${here} ${unsent.reason}`}
+            reply={{ answers: false, hides: current !== undefined, task: { ...unsent, id: here } }}
+            onSkip={() => setCursor(index + 1)}
+          />
+        )}
+        {unsent === undefined && current?.kind === 'task' && (
           <FocusCard
             key={needsYouId(current)}
             row={current}
             offline={offline}
             onSkip={() => setCursor(index + 1)}
           />
-        ) : (
+        )}
+        {unsent === undefined && current !== undefined && current.kind !== 'task' && (
           <RecordCard
             key={needsYouId(current)}
             row={current}
@@ -287,11 +314,64 @@ function RecordCard({
 }
 
 /**
- * One needs-you member with what the operator needs to settle it: its path and
- * description from the task's own record, then the question or what the
- * block waits on, then the row's actions, Skip, and a link
- * to the task page. The card mounts per member, so when it takes the place
- * of one that left, focus lands on its first action.
+ * A task's card in the queue, which can take the focus itself: its status
+ * line, title and trail, then what the queue asks of it. `children` places the
+ * task's description, read with its record.
+ */
+function TaskCard({
+  id,
+  title,
+  lead,
+  waits,
+  ref,
+  children,
+}: {
+  id: string;
+  title: string;
+  lead: ReactNode;
+  /** It waits on you, which its edge marks. */
+  waits: boolean;
+  ref: RefObject<HTMLElement | null>;
+  children: (about: ReactNode) => ReactNode;
+}) {
+  const titleId = useId();
+  const projectKey = projectKeyOf(id);
+  const { data: node } = useQuery(nodeQuery(id));
+  const { data: tree } = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
+  const description = trimBlankLines(node?.description ?? '') ?? '';
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-labelledby={titleId}
+      className={cn(
+        'flex flex-col gap-3 rounded-lg border border-line-bright bg-well-850 px-5 py-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid max-md:px-3.5',
+        waits && 'border-l-3 border-l-attention',
+      )}
+    >
+      <FeedStatusLine lead={lead} recordId={id} />
+      <h2 id={titleId} className="text-dossier font-semibold text-ink-bright">
+        {title}
+      </h2>
+      <Crumbs projectKey={projectKey} tree={tree} nodeId={id} />
+      {children(
+        description === '' ? undefined : (
+          <MarkdownBody breaks className="max-w-none">
+            {description}
+          </MarkdownBody>
+        ),
+      )}
+    </section>
+  );
+}
+
+/**
+ * One needs-you member with what the operator needs to settle it: its path
+ * and description from the task's own record, the question or the reason it is
+ * blocked, the row's actions, Skip, and a link to the task page. A block's
+ * reply follows its reason, with the description last. The card mounts per
+ * member, so when it takes the place of one that left, focus lands on its
+ * first action; on a block it lands on the card, so a held key clears nothing.
  */
 function FocusCard({
   row,
@@ -302,9 +382,8 @@ function FocusCard({
   offline: boolean;
   onSkip: () => void;
 }) {
-  const titleId = useId();
+  const cardRef = useRef<HTMLElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const projectKey = projectKeyOf(row.task.id);
   const node = useQuery(nodeQuery(row.task.id));
   // The question and the block's reason come from the review row, not from the task's own record.
   useMarkOpened(
@@ -319,68 +398,147 @@ function FocusCard({
         },
     [node],
   );
-  const tree = useQuery({ ...treeQuery(projectKey), refetchInterval: false });
+  const blocked = row.reason === 'blocked';
 
   useLayoutEffect(() => {
     const active = document.activeElement;
     if (active === null || active === document.body) {
-      actionsRef.current
-        ?.querySelector<HTMLElement>('button:not(:disabled), a')
-        ?.focus({ preventScroll: true });
+      const first = actionsRef.current?.querySelector<HTMLElement>('button:not(:disabled), a');
+      (blocked ? cardRef.current : first)?.focus({ preventScroll: true });
+    }
+  }, [blocked]);
+
+  const reply = blocked
+    ? replyTaskOf({ ...row.task, blockOwner: 'you', hold: 'blocked' })
+    : undefined;
+  return (
+    <TaskCard
+      ref={cardRef}
+      id={row.task.id}
+      title={row.task.title}
+      lead={<MemberLead row={row} />}
+      waits
+    >
+      {(about) =>
+        reply === undefined ? (
+          <>
+            {row.question !== null && (
+              <Context label="Latest question">
+                <span className="whitespace-pre-line text-attention-foreground">
+                  {row.question}
+                </span>
+              </Context>
+            )}
+            {about}
+            <div
+              ref={actionsRef}
+              role="group"
+              aria-label={`Actions for ${row.task.id}`}
+              className="flex flex-wrap gap-2"
+            >
+              {needsYouActions(row, offline)}
+              <ActionButton {...QUEUE_BUTTON} onClick={onSkip}>
+                Skip
+              </ActionButton>
+              <Link {...nodeLink(row.task.id)} className={actionButtonVariants(QUEUE_BUTTON)}>
+                Open task page
+              </Link>
+            </div>
+          </>
+        ) : (
+          <ReplyParts reply={{ answers: true, task: reply }} about={about} onSkip={onSkip} />
+        )
+      }
+    </TaskCard>
+  );
+}
+
+/** What a blocked task waits with, or waited with once cleared elsewhere, when it says. */
+function BlockReason({ reason, waits }: { reason: string; waits: boolean }) {
+  return (
+    reason !== '' && (
+      <Context label={waits ? 'Blocked on you' : 'Was blocked on you'} waits={waits}>
+        <span className="whitespace-pre-line text-ink">
+          <LinkifiedText block>{reason}</LinkifiedText>
+        </span>
+      </Context>
+    )
+  );
+}
+
+/**
+ * A block's reason, the reply 16 under it, the card's buttons 12 apart, then
+ * the description under a hairline. On a phone the reply's button has a row of
+ * its own over the other two, so its label can change without moving them.
+ */
+function ReplyParts({
+  reply,
+  about,
+  onSkip,
+}: {
+  reply: ShownReply;
+  about: ReactNode;
+  onSkip: () => void;
+}) {
+  const { answers, task } = reply;
+  return (
+    <>
+      <BlockReason reason={task.reason} waits={answers} />
+      <div className="mt-1 flex flex-col gap-4">
+        <TaskReplyField {...reply} />
+        <div
+          role="group"
+          aria-label={`Actions for ${task.id}`}
+          className="grid grid-cols-2 gap-3 md:flex md:flex-wrap"
+        >
+          <TaskReplyButton {...reply} size="header" className="max-md:col-span-2" />
+          <ActionButton {...QUEUE_BUTTON} onClick={onSkip}>
+            Skip
+          </ActionButton>
+          <Link {...nodeLink(task.id)} className={actionButtonVariants(QUEUE_BUTTON)}>
+            Open task page
+          </Link>
+        </div>
+      </div>
+      {about !== undefined && <div className="mt-2 border-t border-line pt-5">{about}</div>}
+    </>
+  );
+}
+
+/** The current task while it holds words for a request that was cleared without them. */
+function UnsentCard({ reply, onSkip }: { reply: ShownReply; onSkip: () => void }) {
+  const cardRef = useRef<HTMLElement>(null);
+  // It takes the place of the card that held the focus.
+  useLayoutEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) {
+      cardRef.current?.focus({ preventScroll: true });
     }
   }, []);
-
-  const description = trimBlankLines(node.data?.description ?? '');
-  const holdReason = row.reason === 'blocked' ? row.task.holdReason?.trim() : undefined;
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-line-bright border-l-3 border-l-attention bg-well-850 px-5 py-4 max-md:px-3.5"
-    >
-      <FeedStatusLine lead={<MemberLead row={row} />} recordId={row.task.id} />
-      <h2 id={titleId} className="text-dossier font-semibold text-ink-bright">
-        {row.task.title}
-      </h2>
-      <Crumbs projectKey={projectKey} tree={tree.data} nodeId={row.task.id} />
-      {row.question !== null && (
-        <Context label="Latest question">
-          <span className="whitespace-pre-line text-attention-foreground">{row.question}</span>
-        </Context>
-      )}
-      {holdReason !== undefined && holdReason !== '' && (
-        <Context label="Waiting on">
-          <span className="whitespace-pre-line text-ink">
-            <LinkifiedText block>{holdReason}</LinkifiedText>
-          </span>
-        </Context>
-      )}
-      {description !== undefined && description !== '' && (
-        <MarkdownBody breaks className="max-w-none">
-          {description}
-        </MarkdownBody>
-      )}
-      <div
-        ref={actionsRef}
-        role="group"
-        aria-label={`Actions for ${row.task.id}`}
-        className="flex flex-wrap gap-2"
-      >
-        {needsYouActions(row, offline)}
-        <ActionButton {...QUEUE_BUTTON} onClick={onSkip}>
-          Skip
-        </ActionButton>
-        <Link {...nodeLink(row.task.id)} className={actionButtonVariants(QUEUE_BUTTON)}>
-          Open task page
-        </Link>
-      </div>
-    </section>
+    <TaskCard ref={cardRef} id={reply.task.id} title={reply.task.title} lead={null} waits={false}>
+      {(about) => <ReplyParts reply={reply} about={about} onSkip={onSkip} />}
+    </TaskCard>
   );
 }
 
 /** A labelled block of the context a decision turns on. */
-function Context({ label, children }: { label: string; children: React.ReactNode }) {
+function Context({
+  label,
+  waits = true,
+  children,
+}: {
+  label: string;
+  /** It still waits on you, which its edge marks. */
+  waits?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="rounded-sm border-l-2 border-attention bg-well-800 px-3 py-2 text-meta">
+    <div
+      className={cn(
+        'rounded-sm border-l-2 bg-well-800 px-3 py-2 text-meta',
+        waits ? 'border-attention' : 'border-line-bright',
+      )}
+    >
       <span className={cn(BLOCK_HEADING, 'block')}>{label}</span>
       {children}
     </div>

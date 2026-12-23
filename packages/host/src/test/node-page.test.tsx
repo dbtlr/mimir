@@ -329,7 +329,8 @@ describe('task page (MMR-449)', () => {
     [
       'blocked on you',
       { blockOwner: 'you' as const, hold: 'blocked' as const, status: 'blocked' as const },
-      ['Unblock', 'More actions for MMR-417'],
+      // Its reply's button is in the reason's banner.
+      ['More actions for MMR-417'],
     ],
     ['done', { lifecycle: 'done' as const, status: 'done' as const }, ['More actions for MMR-417']],
   ])('offers the main action its state calls for: %s', async (_name, state, buttons) => {
@@ -1088,7 +1089,7 @@ describe('desktop task actions', () => {
         lifecycle: 'under_review' as const,
         status: 'blocked' as const,
       },
-      ['Unblock'],
+      [],
     ],
     [
       'parked over a review',

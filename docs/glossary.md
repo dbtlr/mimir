@@ -97,9 +97,22 @@ bring the count under the cap.
 **Paused**: A delivery's hold, set by `park`, that says the operator paused the
 attempt on purpose.
 
-**Wake**: The host's message to a delivery's T3 thread when the operator acts on
-the delivery or one of its decisions in the console, so the agent reads what
-changed without waiting for its next heartbeat.
+**Reply**: The words that answer a block on a task: an answer, or what was done.
+It is optional, it clears the block in the same write, and it is the reason on
+the transition that clears it. A question on a task that has not started is
+answered in the **Question walkthrough** instead.
+_Avoid_: unblock note, resolution
+
+**Wake**: The host's message to a T3 thread when the operator acts in the
+console, so the agent reads what changed without waiting for its next
+heartbeat. An action on a delivery or one of its decisions wakes the thread the
+delivery's handles name. Clearing a block on a task wakes the thread the task's
+handles name. A block clears those handles. With none set, it wakes the thread
+named on the block that cleared them, as long as nothing has moved the task's
+handles or its progress since: not another block, a park, an update, or a
+lifecycle change. An agent that blocks again without restating its handles is
+still told, and one that lost the task is not. The message is fixed text that
+names the record and how to read it, never the operator's words.
 
 **Decision**: A question an agent answered provisionally without stopping
 its work. It records the question, the options, the recommendation, the

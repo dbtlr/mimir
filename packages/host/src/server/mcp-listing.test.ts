@@ -206,7 +206,8 @@ describe('a listed schema', () => {
     const status = listTools('write').find(({ name }) => name === 'task_status')?.inputSchema;
     expect(status?.required).toEqual(['action', 'id']);
     expect(status?.properties?.reason).toMatchObject({
-      description: 'Why, for the next reader. [abandon, block, park, reopen, return, unqueue*]',
+      description:
+        'Why, for the next reader. [abandon, block, park, reopen, return, unblock, unqueue*]',
     });
   });
 });

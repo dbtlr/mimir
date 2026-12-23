@@ -625,7 +625,12 @@ const TASK_STATUS: CatalogTool = {
       says: 'Restore an archived project (archived -> active)',
       text: projectWritten('restored'),
     }),
-    unblock: taskVerb('unblock', 'unblocked', {}),
+    unblock: taskVerb(
+      'unblock',
+      'unblocked',
+      { reason: 'Use CSV' },
+      '. The reason is the reply: the answer, or what was done',
+    ),
     unpark: operation('unpark', {
       example: { id: 'ENG-12' },
       says: `${taskMove('unpark')}. A seed returns to the untriaged list`,

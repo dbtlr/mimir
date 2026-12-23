@@ -1,8 +1,11 @@
 import { engineSchemas, parseEngineInput } from '@mimir/contract';
 import type { EngineInput } from '@mimir/contract';
 import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
 
-import { engine } from './engine';
+import { requireRequest } from '../../server/block-request';
+import { wakeAttemptSchema } from '../../server/t3-wake';
+import { engine, t3Integration } from './engine';
 
 /*
  * The node records' server functions (MMR-539): reading a project's or node's
@@ -137,9 +140,29 @@ export const block = createServerFn({ method: 'POST' })
   .validator((input: EngineInput<'block'>) => parseEngineInput(engineSchemas.block.input, input))
   .handler(async ({ data }) => (await engine()).block(data));
 
-/** Clear a task's block. */
+/**
+ * Clear a task's block with an optional reply, then wake the T3 thread that
+ * waited on it, as deliveries.ts's waking functions do. `request` is the
+ * reason the console showed, so a reply never clears a block it does not
+ * answer. A console left open across a host update sends no attempt or
+ * request, and reads nothing of the answer.
+ */
 export const unblock = createServerFn({ method: 'POST' })
-  .validator((input: EngineInput<'unblock'>) =>
-    parseEngineInput(engineSchemas.unblock.input, input),
+  .validator((input: EngineInput<'unblock'> & { attempt?: string; request?: string }) =>
+    parseEngineInput(
+      engineSchemas.unblock.input.extend({
+        attempt: wakeAttemptSchema.optional(),
+        request: z.string().optional(),
+      }),
+      input,
+    ),
   )
-  .handler(async ({ data }) => (await engine()).unblock(data));
+  .handler(async ({ data: { attempt, request, ...input } }) =>
+    (await t3Integration()).unblockAndWake(attempt ?? crypto.randomUUID(), async () => {
+      const host = await engine();
+      if (request !== undefined) {
+        await requireRequest(host, input.id, request);
+      }
+      return host.unblock(input);
+    }),
+  );

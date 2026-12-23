@@ -1,7 +1,8 @@
 import { useImperativeHandle, useMemo, useRef } from 'react';
 import type { Ref } from 'react';
 
-import { needsYouContent, needsYouPreview, useNeedsYouActions } from './needs-you-cards';
+import { useUnsentReplies } from '../lib/reply-drafts';
+import { needsYouContent, shownPreview, useNeedsYouActions } from './needs-you-cards';
 import type { NeedsYouWrites } from './needs-you-cards';
 import type { NeedsYouCard, NeedsYouSection } from './needs-you-deck-model';
 import { FeedCardList } from './patterns/feed/card-list';
@@ -40,6 +41,7 @@ export function NeedsYouListView({
 }) {
   const cards = useMemo(() => sections.flatMap((section) => section.cards), [sections]);
   const list = useRef<FeedCardListHandle>(null);
+  useUnsentReplies();
   const actionOf = useNeedsYouActions({ namedReturns: true, writes });
   useImperativeHandle(ref, () => ({
     focusQuiet: () => {
@@ -66,8 +68,8 @@ export function NeedsYouListView({
       ref={list}
       sections={listSections}
       preview={(key) => {
-        const card = previews.get(key);
-        return card === undefined ? undefined : { ...needsYouPreview(card), project: undefined };
+        const shown = shownPreview(key, previews.get(key));
+        return shown === undefined ? undefined : { ...shown, project: undefined };
       }}
       quiet="Nothing needs you."
       offline={offline}

@@ -130,7 +130,7 @@ const OP_RUN: Record<UniformVerb, OpSpec['run']> = {
     startTask(store, id, fields, context?.startExpectation),
   submit: (store, id) => submitTask(store, id),
   unarchive: (store, id) => unarchiveProject(store, id),
-  unblock: (store, id) => unblockTask(store, id),
+  unblock: (store, id, reason) => unblockTask(store, id, reason),
   unpark: (store, id) => unparkTask(store, id),
   unqueue: (store, id, reason) => unqueueTask(store, id, reason),
 };

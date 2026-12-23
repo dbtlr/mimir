@@ -403,8 +403,8 @@ describe('Home’s Inbox', () => {
   it('draws each entry as its needs-you card, a heavy one led by its weight', async () => {
     await openHome(EVERY, 'desktop', { rows: INBOX_ROWS });
     expect(cardsOf()).toStrictEqual([
-      ['Task MMR-1', 'Holding up 2 tasks. Needs a key', undefined],
-      ['Task MMR-4', 'Waiting on a choice', undefined],
+      ['Task MMR-1', 'Holding up 2 tasks. Needs a key', 'Reply…'],
+      ['Task MMR-4', 'Waiting on a choice', 'Reply…'],
       ['Delivery MMR-d1', 'CI down', 'Clear stop'],
       [
         'Decisions on MMR-d2',
@@ -418,7 +418,7 @@ describe('Home’s Inbox', () => {
   it('draws and dismisses a wait by its row’s words when the review read still has the earlier ones', async () => {
     const next = { ...kindRow('blocked'), reason: 'A new block' };
     await openHome(report([blocked('MMR-4', 'The earlier block')]), 'desktop', { rows: [next] });
-    expect(cardsOf()).toStrictEqual([['Task MMR-4', 'A new block', undefined]]);
+    expect(cardsOf()).toStrictEqual([['Task MMR-4', 'A new block', 'Reply…']]);
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss Task MMR-4' }));
     await waitFor(() => {
       expect(dismissInboxEntry).toHaveBeenCalledExactlyOnceWith({

@@ -141,8 +141,8 @@ const DESKTOP_MAIN_VERBS: typeof MAIN_VERBS = {
 
 /**
  * The verbs a task offers as its main actions: Start when it is ready, Approve and Send back… under review,
- * Unblock when it is blocked on you, and nothing otherwise, as while an agent
- * runs or the task waits on others. On `desktop` a review offers Stage, Mark
+ * and nothing otherwise, as while an agent runs or the task is blocked; a block on
+ * you is answered by its Reply (`task-reply.tsx`). On `desktop` a review offers Stage, Mark
  * done and Send back…. Only a task
  * transitions: a container's status is a rollup of its children.
  */
@@ -150,10 +150,7 @@ export function mainVerbs(node: EngineNode, desktop = false): VerbSpec[] {
   if (node.type !== 'task') {
     return [];
   }
-  const main: readonly TransitionVerb[] =
-    node.status === 'blocked' && node.blockOwner === 'you'
-      ? ['unblock']
-      : ((desktop ? DESKTOP_MAIN_VERBS : MAIN_VERBS)[node.status] ?? []);
+  const main = (desktop ? DESKTOP_MAIN_VERBS : MAIN_VERBS)[node.status] ?? [];
   return availableTransitions(node.status).filter((v) => main.includes(v.verb));
 }
 

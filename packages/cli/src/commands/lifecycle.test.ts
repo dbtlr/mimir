@@ -260,3 +260,23 @@ test('delivery block accepts an external owner and refuses unknown owners withou
   expect(run.exitCode, run.stderr).toBe(0);
   expect(JSON.parse(run.stdout)).toMatchObject({ block_owner: 'others', hold: 'stopped', id });
 });
+
+test('unblock takes the reply as words and history shows it beside the request', async () => {
+  await board.engine.block({ id: 'MMR-3', on: 'you', reason: 'Can we discard the old cache?' });
+  const run = await runArgv(board.app(), ['unblock', 'MMR-3', 'Yes,', 'discard', 'it']);
+  expect(run.exitCode, run.stderr).toBe(0);
+  const { history } = await board.engine.getNode({ facets: ['history'], id: 'MMR-3' });
+  expect(history?.slice(-2).map((entry) => entry.reason)).toEqual([
+    'Can we discard the old cache?',
+    'Yes, discard it',
+  ]);
+});
+
+test('unblock refuses words after a delivery, whose stop takes no reply, and leaves it stopped', async () => {
+  const { id } = await board.engine.deliveryCreate({ phase: 'MMR-2', tasks: [], title: 'Release' });
+  await board.engine.deliveryBlock({ id, reason: 'Which option?' });
+  const run = await runArgv(board.app(), ['unblock', id, 'the', 'second']);
+  expect(run.exitCode).toBe(2);
+  expect(run.stderr).toContain('the second');
+  expect((await board.engine.getDelivery({ id })).hold).toBe('stopped');
+});

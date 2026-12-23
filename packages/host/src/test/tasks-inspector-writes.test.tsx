@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
 
-import { done, getNode, returnTask, stage } from '../api/fns/nodes';
+import { done, getNode, returnTask, stage, unblock } from '../api/fns/nodes';
 import { serveBrowse, serveListSelecting } from './browse-fns';
 import { engineContainer, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
@@ -278,6 +278,168 @@ describe('tasksPage inspector actions', () => {
       expect(screen.getByRole('button', { name: 'New task' }).dataset.variant).toBe(newTask);
     },
   );
+
+  it('leads a task blocked on you with its reason and sends the reply typed under it', async () => {
+    const waiting = {
+      blockOwner: 'you' as const,
+      hold: 'blocked' as const,
+      holdReason: 'Which store?',
+      status: 'blocked' as const,
+    };
+    const user = await openDesktop('desktop', lone(waiting));
+    await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+    const panel = await inspector('Lone task');
+
+    expect(panel).toHaveTextContent('Blocked on you. Which store?');
+    await user.type(within(panel).getByRole('textbox', { name: /^Your reply/u }), 'SQLite');
+    await user.click(within(panel).getByRole('button', { name: 'Reply and unblock' }));
+    await waitFor(() => {
+      expect(unblock).toHaveBeenCalledExactlyOnceWith({
+        data: {
+          attempt: expect.any(String),
+          id: 'MMR-20',
+          reason: 'SQLite',
+          request: 'Which store?',
+        },
+      });
+    });
+  });
+
+  it('keeps a reply its block was cleared without, above the actions the task has now', async () => {
+    const waiting = {
+      blockOwner: 'you' as const,
+      hold: 'blocked' as const,
+      holdReason: 'Which store?',
+      lifecycle: 'under_review' as const,
+      status: 'blocked' as const,
+    };
+    const client = quietClient();
+    const user = await openDesktop('desktop', lone(waiting), client);
+    await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+    const panel = await inspector('Lone task');
+    await user.type(within(panel).getByRole('textbox', { name: /^Your reply/u }), 'SQLite');
+
+    // The block is cleared elsewhere, and the row leaves the list with it.
+    serveBrowse({ tasks: [] });
+    const after = lone({ lifecycle: 'under_review', status: 'under_review' });
+    serveNodes({
+      nodes: [
+        engineContainer({
+          id: 'MMR',
+          parent: null,
+          status: 'in_progress',
+          title: 'Mimir',
+          type: 'project',
+        }),
+        ...after,
+      ],
+    });
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await waitFor(() => {
+      expect(footerNames(panel)).toStrictEqual([
+        'Discard reply',
+        'Stage',
+        'Mark done',
+        'Send back…',
+        'More actions for MMR-20',
+      ]);
+    });
+    expect(within(panel).getByRole('textbox', { name: /^Your reply/u })).toHaveValue('SQLite');
+
+    await user.click(within(panel).getByRole('button', { name: 'Discard reply' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary', { name: 'Lone task' })).toBeNull();
+    });
+  });
+
+  describe('a reply typed in More', () => {
+    const waiting = engineTask({
+      blockOwner: 'others',
+      hold: 'blocked',
+      holdReason: 'Which store?',
+      home: home('Wire hardening'),
+      id: 'MMR-20',
+      status: 'blocked',
+      title: 'Lone task',
+    });
+    const next = engineTask({
+      home: home('Wire hardening'),
+      id: 'MMR-21',
+      status: 'blocked',
+      title: 'Next task',
+    });
+
+    /** Type a reply in the task's Unblock…, and answer the dialog and a way to refresh without the task. */
+    async function typeReply() {
+      const client = quietClient();
+      const user = await openDesktop('desktop', [waiting, next], client);
+      await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+      const panel = await inspector('Lone task');
+      await user.click(within(panel).getByRole('button', { name: 'More actions for MMR-20' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Unblock…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Unblock' });
+      await user.type(within(dialog).getByRole('textbox'), 'SQLite');
+      const leaves = () => serveBrowse({ tasks: [next] });
+      const refresh = async () => {
+        leaves();
+        await act(async () => {
+          await client.invalidateQueries();
+        });
+        await waitFor(() => {
+          expect(
+            document.querySelector('[data-slot="feed-table-row"][data-key="MMR-20"]'),
+          ).toBeNull();
+        });
+      };
+      return { dialog, leaves, refresh, user };
+    }
+
+    it('keeps its task, and the words, when the task leaves the list, also after a refusal', async () => {
+      const { dialog, refresh, user } = await typeReply();
+      vi.mocked(unblock).mockRejectedValueOnce(new Error('The host is busy.'));
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+      await waitFor(() => {
+        expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeEnabled();
+      });
+      await refresh();
+      expect(screen.getByRole('dialog', { name: 'Unblock' })).toBe(dialog);
+      expect(within(dialog).getByRole('textbox')).toHaveValue('SQLite');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('complementary', { name: 'Lone task' })).toBeNull();
+      });
+    });
+
+    it('keeps the words when the send is refused because the block had been cleared', async () => {
+      const { dialog, leaves, user } = await typeReply();
+      // The refusal rereads the board, and its task is gone from the list.
+      vi.mocked(unblock).mockImplementationOnce(async () => {
+        leaves();
+        throw new Error('task is not blocked');
+      });
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+      await waitFor(() => {
+        expect(
+          document.querySelector('[data-slot="feed-table-row"][data-key="MMR-20"]'),
+        ).toBeNull();
+      });
+      await waitFor(() => {
+        expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeEnabled();
+      });
+      expect(screen.getByRole('dialog', { name: 'Unblock' })).toBe(dialog);
+      expect(within(dialog).getByRole('textbox')).toHaveValue('SQLite');
+    });
+
+    it('moves the selection on once it is sent, as any write that takes its task off the list', async () => {
+      const { dialog, leaves, user } = await typeReply();
+      leaves();
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+      await expect(inspector('Next task')).resolves.toBeVisible();
+    });
+  });
 
   it('a staged task keeps Mark done and Send back… in More, which sits alone in the second column', async () => {
     const user = await openDesktop('desktop', lone({ lifecycle: 'staged', status: 'staged' }));

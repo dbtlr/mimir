@@ -114,12 +114,16 @@ function HeadPending({ unreachable, view }: { unreachable: boolean; view: string
   );
 }
 
-const FrameOffline = createContext(false);
+/**
+ * What the Offline banner above says, for a write that no prop reaches: the
+ * project frame gives it to its tabs, and a page with a banner of its own to
+ * what shows a task's reply.
+ */
+export const FrameOffline = createContext(false);
 
 /**
- * Whether the project frame around this component reads offline: the decision
- * its Offline banner shows, from the project's own read and the tab's `reads`.
- * A write inside the frame holds on it, so nothing under the banner sends.
+ * Whether the page around this component reads offline, as its Offline banner
+ * shows. A write inside holds on it, so nothing under the banner sends.
  */
 export function useFrameOffline(): boolean {
   return useContext(FrameOffline);

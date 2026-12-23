@@ -10,7 +10,8 @@ cache fix (`AUR-8`) and its tests (`AUR-9`). Substitute your own task IDs.
 | A reversible choice lets work continue | A provisional decision linked to the affected tasks |
 
 Grooming alone does not prevent a task from starting. A block puts work
-on hold until someone runs `mimir unblock AUR-8`. In the console, all three
+on hold until someone replies in the console or runs
+`mimir unblock AUR-8 "Yes, discard it"`. In the console, all three
 cases appear under [Needs you](using-the-console.md#review-what-needs-you).
 
 ## Record the choice

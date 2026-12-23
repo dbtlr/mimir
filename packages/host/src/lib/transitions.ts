@@ -18,7 +18,7 @@ export type TransitionVerb =
 export type VerbSpec = {
   verb: TransitionVerb;
   label: string;
-  /** park/block/abandon/return/reopen carry an optional reason → open the reason dialog first. */
+  /** park/block/unblock/abandon/return/reopen carry an optional reason → open the reason dialog first. */
   needsReason: boolean;
 };
 
@@ -48,6 +48,7 @@ const NEEDS_REASON = new Set<TransitionVerb>([
   'abandon',
   'return',
   'reopen',
+  'unblock',
   'unqueue',
 ]);
 

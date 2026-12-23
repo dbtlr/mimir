@@ -2,6 +2,7 @@ import { useInboxEntries } from '../components/inbox-entries';
 import { InboxList } from '../components/inbox-list';
 import { OfflineBanner } from '../components/offline-banner';
 import { RecordPending } from '../components/patterns/record-pending';
+import { FrameOffline } from '../components/project-frame';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
 import { inboxSentence } from '../lib/inbox-words';
@@ -45,14 +46,16 @@ export function InboxPage() {
               </p>
             )}
           </header>
-          <InboxList
-            rows={rows}
-            listed={listed}
-            cards={cards}
-            review={review}
-            offline={conn.offline}
-            onOpenKeyChange={onOpenKeyChange}
-          />
+          <FrameOffline.Provider value={conn.offline}>
+            <InboxList
+              rows={rows}
+              listed={listed}
+              cards={cards}
+              review={review}
+              offline={conn.offline}
+              onOpenKeyChange={onOpenKeyChange}
+            />
+          </FrameOffline.Provider>
         </div>
       </main>
     </>

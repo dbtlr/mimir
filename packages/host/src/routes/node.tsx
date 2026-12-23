@@ -12,6 +12,7 @@ import { OfflineBanner } from '../components/offline-banner';
 import { RecordHeader } from '../components/patterns/record-header';
 import { RecordPending } from '../components/patterns/record-pending';
 import { RecordTabs } from '../components/patterns/record-tabs';
+import { FrameOffline } from '../components/project-frame';
 import { TaskQuestions } from '../components/question-walkthrough';
 import { RECORD_TYPE_LABEL, recordTrail } from '../components/record-head';
 import { T3LaunchSettingsHost, canLaunchOnT3 } from '../components/t3-launch-control';
@@ -144,17 +145,19 @@ function NodeRecord({ nodeId }: { nodeId: string }) {
       {mode === 'questions' && <TaskQuestions key={nodeId} id={nodeId} />}
       {/* Launch in T3's settings form lives above More, so it outlives the menu that opened it. */}
       <T3LaunchSettingsHost eligible={canLaunchOnT3(data)}>
-        <TaskRecord
-          node={data}
-          tree={tree.data}
-          annotations={annotations.data?.items ?? []}
-          scratchpads={(scratchpadRows.data ?? []).filter((s) => s.linkedWork.includes(nodeId))}
-          offline={offline}
-          tabs={tabs}
-          // The question walkthrough covers the page and marks the task itself.
-          opened={annotations.data !== undefined && mode !== 'questions'}
-          reads={[node, annotations]}
-        />
+        <FrameOffline.Provider value={offline}>
+          <TaskRecord
+            node={data}
+            tree={tree.data}
+            annotations={annotations.data?.items ?? []}
+            scratchpads={(scratchpadRows.data ?? []).filter((s) => s.linkedWork.includes(nodeId))}
+            offline={offline}
+            tabs={tabs}
+            // The question walkthrough covers the page and marks the task itself.
+            opened={annotations.data !== undefined && mode !== 'questions'}
+            reads={[node, annotations]}
+          />
+        </FrameOffline.Provider>
       </T3LaunchSettingsHost>
     </>
   );

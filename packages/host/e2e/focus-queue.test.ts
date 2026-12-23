@@ -228,9 +228,13 @@ test('the keyboard skips a long task and opens the next, its actions in reach', 
     const shown = card(page, leadTitle);
     const skip = shown.getByRole('button', { name: 'Skip' });
     const open = shown.getByRole('link', { name: 'Open task page' });
+    // The card takes the focus, so a held key clears no block; its actions follow the reply's box.
+    await expect(shown).toBeFocused();
+    await shown.getByRole('textbox', { name: /^Your reply/u }).focus();
+    await page.keyboard.press('Tab');
+    await expect(shown.getByRole('button', { name: 'Unblock' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(skip).toBeFocused();
-
-    // Below thirty paragraphs, each action comes into view as focus reaches it.
     await page.keyboard.press('Tab');
     await expect(open).toBeFocused();
     expect(await inView(page, open)).toBe(true);
@@ -241,8 +245,8 @@ test('the keyboard skips a long task and opens the next, its actions in reach', 
 
     const next = card(page, otherTitle);
     await expect(next).toBeVisible();
-    const nextSkip = next.getByRole('button', { name: 'Skip' });
-    await expect(nextSkip).toBeFocused();
+    await expect(next).toBeFocused();
+    await next.getByRole('button', { name: 'Skip' }).focus();
     await page.keyboard.press('Tab');
     const nextOpen = next.getByRole('link', { name: 'Open task page' });
     await expect(nextOpen).toBeFocused();

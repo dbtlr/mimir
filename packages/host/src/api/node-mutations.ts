@@ -4,6 +4,8 @@ import { onlineManager, useMutation, useMutationState } from '@tanstack/react-qu
 import type { Mutation, MutationFilters } from '@tanstack/react-query';
 
 import { toast } from '../components/patterns/notice';
+import { replySent } from '../lib/reply-drafts';
+import { newAttempt } from '../lib/t3-attempt';
 import type { TransitionVerb } from '../lib/transitions';
 import {
   abandon,
@@ -29,6 +31,7 @@ import {
 } from './fns/nodes';
 import { create, updateProject } from './fns/shell';
 import { reasonBody, useInvalidateOnWrite } from './mutations';
+import { useWakeAnnouncer } from './wake-announcer';
 
 /*
  * A node's writes (MMR-539): verbs, grooming, authoring, links, direction,
@@ -47,14 +50,14 @@ const VERB_FNS = {
   stage,
   start,
   submit,
-  unblock,
   unpark,
-  unqueue,
-} satisfies Record<TransitionVerb, unknown>;
+} satisfies Record<Exclude<TransitionVerb, 'unblock' | 'unqueue'>, unknown>;
 
 export type TransitionInput = {
   verb: TransitionVerb;
   reason?: string;
+  /** An unblock's: the reason the task was shown blocked with, which the host refuses to clear another for. */
+  request?: string;
 };
 
 /** Why a verb was not sent: the browser is offline (no offline write queue). */
@@ -92,6 +95,18 @@ export const taskWrites = (id: string): MutationFilters => ({
   predicate: (mutation) => writtenTask(mutation) === id,
 });
 
+/** The request a write in flight is clearing from the task `id`, as its console showed it. */
+export function useClearing(id: string): string | undefined {
+  const [request] = useMutationState({
+    filters: { mutationKey: transitionKey(id), status: 'pending' },
+    select: ({ state: { variables } }) =>
+      typeof variables === 'object' && variables !== null && 'request' in variables
+        ? String(variables.request)
+        : undefined,
+  });
+  return request;
+}
+
 /** The tasks with a write in flight, from any control, for a list that holds each card's action. */
 export function useTasksWriting(): ReadonlySet<string> {
   const ids = useMutationState({ filters: { status: 'pending' }, select: writtenTask });
@@ -102,18 +117,27 @@ export function useTasksWriting(): ReadonlySet<string> {
  * Fire a lifecycle or hold verb on the task `id`. It stays pending until the
  * refetches land, so a control that holds while `taskWrites(id)` is
  * mutating stays off until its row has moved and cannot send the verb twice,
- * even once it has remounted. Offline it sends nothing and nothing waits for
+ * even once it has remounted. Clearing a block wakes the T3 thread that waited
+ * on it, and says so. Offline it sends nothing and nothing waits for
  * reconnect: with `networkMode: 'always'` the verb is refused rather than
  * paused for replay.
  */
 export function useTransition(id: string) {
   const invalidate = useInvalidateOnWrite();
+  const announce = useWakeAnnouncer();
   return useMutation({
-    mutationFn: async ({ verb, reason }: TransitionInput) => {
+    mutationFn: async ({ verb, reason, request }: TransitionInput) => {
       requireOnlineTransition();
-      return verb === 'unqueue'
+      if (verb === 'unblock') {
+        const { wake } = await unblock({
+          data: { id, ...reasonBody(reason), attempt: newAttempt(), request },
+        });
+        return wake;
+      }
+      await (verb === 'unqueue'
         ? unqueue({ data: { id, reason: reason ?? '' } })
-        : VERB_FNS[verb]({ data: { id, ...reasonBody(reason) } });
+        : VERB_FNS[verb]({ data: { id, ...reasonBody(reason) } }));
+      return undefined;
     },
     mutationKey: transitionKey(id),
     networkMode: 'always',
@@ -121,6 +145,15 @@ export function useTransition(id: string) {
       toast.error(err.message);
     },
     onSettled: invalidate,
+    onSuccess: (wake, { reason = '', request }) => {
+      if (wake !== undefined) {
+        // Before the refetches land, so the reply just sent never reads as one the block left behind.
+        if (request !== undefined) {
+          replySent(id, request, reason);
+        }
+        announce(wake, id);
+      }
+    },
   });
 }
 

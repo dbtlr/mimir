@@ -26,7 +26,7 @@ accepted options.
 | `create` | Takes a record type explicitly. `create project "Aurora" --key AUR --yes` confirms the immutable key. Other work uses `--parent`. |
 | `start`, `submit`, `stage`, `return` | Move a task through work and review. `stage` accepts reviewed work on the branch. `return` sends it back to work. On a [guidance change](guidance.md#rule-on-a-change-from-the-cli), `return` is a ruling. |
 | `done`, `abandon`, `reopen` | Completion and abandonment release holds. Reopening returns a terminal task to unheld work in progress. [Delivery members](deliveries.md#delivery-membership) finish with `land`. |
-| `block`, `unblock`, `park`, `unpark` | Change the hold without changing progress. Unqueue a reserved task first. To change a block owner, unblock and block again. |
+| `block`, `unblock`, `park`, `unpark` | Change the hold without changing progress. Unqueue a reserved task first. `unblock` takes an optional reply, the answer or what was done, and records it as the transition's reason. To change a block owner, unblock and block again. |
 | `depend`, `undepend` | Add or remove prerequisites with `--on`. These edges determine `awaiting` and `blocking`. |
 | `move` | Changes the parent with `--to` after checking the hierarchy and cycles. |
 | `reorder` | Moves a ranked task within the project using `--top`, `--bottom`, `--before`, or `--after`. The other task can have a different parent. |
@@ -35,6 +35,11 @@ accepted options.
 `block --on you` marks work waiting for the operator. `--on others` marks
 an external wait. With no owner specified, a task with an upstream Seed
 defaults to `others`. Other tasks and deliveries default to `you`.
+
+`mimir unblock AUR-8 "Yes, discard it"` answers a block and clears it in
+one write. Read the request and the reply with `mimir get AUR-8 --col history`:
+the block's `reason` is the request, and the `reason` on the entry that
+leaves `blocked` is the reply, or null when there was none.
 
 ## File a phase with its tasks in one call
 

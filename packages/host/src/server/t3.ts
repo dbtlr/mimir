@@ -5,6 +5,7 @@ import { codePointLength, hasHiddenCharacters, isBlankText } from '@mimir/helper
 import { z } from 'zod';
 
 import { isEngineRefusal } from '../api/errors';
+import { blockedThread } from '../lib/blocked-thread';
 import { logEvent } from './log-event';
 import { isLoopbackHostname } from './origin-settings';
 import { openMcpSession, T3RequestError } from './t3-http';
@@ -37,9 +38,11 @@ import type {
   T3Status,
   T3System,
   T3Unavailable,
+  T3TaskWakeInput,
   T3WakeAction,
   T3WakeInput,
   T3WakeState,
+  T3WakeThread,
   T3Woken,
 } from './t3-states';
 import { parseWakeInput, sinceBefore, wakeMessage } from './t3-wake';
@@ -834,13 +837,9 @@ export function createT3Adapter(options: T3AdapterOptions) {
     requireStopped?: boolean;
   };
 
-  /** Log a wake's outcome: the delivery id and never the message. */
-  const logWake = (delivery: string, outcome: string) =>
-    logEvent(http, 't3_wake', { delivery, outcome });
-
   /**
-   * Send the wake for a delivery read and ready: the thread the handles name,
-   * `t3_thread_send` with the fixed message, and the outcome as a state.
+   * Send a wake to the thread its record names: `t3_thread_send` with the
+   * fixed message, and the outcome as a state.
    */
   const sendWake = async (
     setup: Ready,
@@ -870,13 +869,25 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
   };
 
+  /** The last checks of any wake, that T3 is set up and connected, then its send. */
+  const wakeThread = async (retry: T3WakeInput, thread: T3WakeThread): Promise<T3WakeState> => {
+    const setup = ready();
+    if ('state' in setup) {
+      return wakeStateOf(setup, retry);
+    }
+    const connection = await readConnection(setup);
+    if ('state' in connection) {
+      return wakeStateOf(connection, retry);
+    }
+    return sendWake(setup, connection, retry, thread);
+  };
+
   /**
-   * The wake's five ordered checks and its send. The
+   * A delivery's wake: its ordered checks, then its send. The
    * first check that fails ends it; a skip never reads the host secret.
    */
   const runWake = async (wake: Wake & { delivery: string }): Promise<T3WakeState> => {
-    const { requireStopped, ...resend } = wake;
-    const retry: T3WakeInput = resend;
+    const { requireStopped, ...retry } = wake;
     const delivery = await engine.getDelivery({ id: wake.delivery });
     const { harness, host, session: thread } = delivery;
     // Check 3 of a confirm's wake: only a stopped agent is waiting on it.
@@ -886,18 +897,44 @@ export function createT3Adapter(options: T3AdapterOptions) {
     if (harness !== 't3' || !host?.trim() || !thread?.trim()) {
       return { reason: 'no_thread', state: 'skipped' };
     }
-    const setup = ready();
-    if ('state' in setup) {
-      return wakeStateOf(setup, retry);
-    }
-    const connection = await readConnection(setup);
-    if ('state' in connection) {
-      return wakeStateOf(connection, retry);
-    }
-    return sendWake(setup, connection, retry, { host, session: thread });
+    return wakeThread(retry, { host, session: thread });
   };
 
-  /** Wake the delivery's thread after its write; every failure is a state, never a throw. */
+  /** A cleared block's wake, to the thread that waited on it. */
+  const runTaskWake = async (retry: T3TaskWakeInput): Promise<T3WakeState> => {
+    const thread = blockedThread(await engine.getNode({ facets: ['history'], id: retry.task }));
+    return thread === null ? { reason: 'no_thread', state: 'skipped' } : wakeThread(retry, thread);
+  };
+
+  /**
+   * Run one wake after its write: log its outcome with the record's id and
+   * never the message, and answer every failure as a state, never a throw.
+   */
+  const settleWake = async (
+    record: { delivery: string } | { task: string },
+    retry: T3WakeInput,
+    run: () => Promise<T3WakeState>,
+  ): Promise<T3WakeState> => {
+    try {
+      const state = await run();
+      if (state.state !== 'skipped') {
+        logEvent(http, 't3_wake', { ...record, outcome: state.state });
+      }
+      return state;
+    } catch {
+      // Whatever failed, the write stands; the error's text may hold T3's words.
+      logEvent(http, 't3_wake_fault', record);
+      return { retry, state: 'failed' };
+    }
+  };
+
+  /** Wake a cleared task's thread. */
+  const wakeTask = async (retry: T3TaskWakeInput): Promise<T3WakeState> =>
+    settings.enabled
+      ? settleWake({ task: retry.task }, retry, () => runTaskWake(retry))
+      : { reason: 'unconfigured', state: 'skipped' };
+
+  /** Wake the delivery's thread after its write. */
   const wake = async (request: Wake): Promise<T3WakeState> => {
     if (!settings.enabled) {
       return { reason: 'unconfigured', state: 'skipped' };
@@ -906,18 +943,10 @@ export function createT3Adapter(options: T3AdapterOptions) {
     if (delivery === null) {
       return { reason: 'no_delivery', state: 'skipped' };
     }
-    try {
-      const state = await runWake({ ...request, delivery });
-      if (state.state !== 'skipped') {
-        logWake(delivery, state.state);
-      }
-      return state;
-    } catch {
-      // Whatever failed, the write stands; the error's text may hold T3's words.
-      logEvent(http, 't3_wake_fault', { delivery });
-      const { requireStopped: _checked, ...resend } = request;
-      return { retry: { ...resend, delivery }, state: 'failed' };
-    }
+    const { requireStopped: _checked, ...resend } = request;
+    return settleWake({ delivery }, { ...resend, delivery }, () =>
+      runWake({ ...request, delivery }),
+    );
   };
 
   return {
@@ -1068,6 +1097,18 @@ export function createT3Adapter(options: T3AdapterOptions) {
     },
 
     /**
+     * Clear a task's block, then wake the thread that waited on it. The write
+     * throws as it would alone; once it returns, nothing throws.
+     */
+    unblockAndWake: async <R extends { id: string }>(
+      attempt: string,
+      write: () => Promise<R>,
+    ): Promise<T3Woken<R>> => {
+      const record = await write();
+      return { record, wake: await wakeTask({ action: 'unblock', attempt, task: record.id }) };
+    },
+
+    /**
      * The decisions walkthrough's one wake,
      * once the console function has written its answers: skipped
      * `unconfigured`, then `no_delivery`, then `no_overturn` when no answer
@@ -1107,6 +1148,9 @@ export function createT3Adapter(options: T3AdapterOptions) {
       const parsed = parseWakeInput(input);
       if ('field' in parsed) {
         return { field: parsed.field, state: 'invalid' };
+      }
+      if (parsed.action === 'unblock') {
+        return wakeTask(parsed);
       }
       // Check 1 runs first on a Retry too, before the decision read.
       if (!settings.enabled) {

@@ -74,18 +74,30 @@ async function enterHold(
   });
 }
 
-async function releaseHold(store: Store, id: string, from: Exclude<Hold, 'none'>): Promise<Node> {
+async function releaseHold(
+  store: Store,
+  id: string,
+  from: Exclude<Hold, 'none'>,
+  reason: string | null = null,
+): Promise<Node> {
   return store.transact(async (w) => {
     const task = await requireTask(w, id);
     if (task.hold !== from) {
-      throw validation(`task is not ${from} (is ${String(task.hold)})`);
+      const now = task.hold === 'none' ? '' : ` (is ${String(task.hold)})`;
+      throw validation(`task is not ${from}${now}`);
     }
     // Re-enter the rankable set at the bottom — but only if the lifecycle is
     // rankable once un-held (todo/in_progress). A held `under_review` or `staged` task
     // stays non-rankable on release (not actionable until its review gate clears).
     const rank = isRankable(task.lifecycle, 'none') ? await appendRank(w, task.project_id) : null;
     await w.updateNode(id, { ...RELEASED_HOLD, rank });
-    await logTransition(w, { from_value: from, kind: 'hold', node_id: id, to_value: 'none' });
+    await logTransition(w, {
+      from_value: from,
+      kind: 'hold',
+      node_id: id,
+      reason,
+      to_value: 'none',
+    });
     await stamp(w, id);
     return reloadNode(w, id);
   });
@@ -107,5 +119,9 @@ export const blockTask = (
   owner?: BlockOwner,
 ): Promise<Node> => enterHold(store, id, 'blocked', reason, owner);
 
-export const unblockTask = (store: Store, id: string): Promise<Node> =>
-  releaseHold(store, id, 'blocked');
+/**
+ * Clear a block. The reply answers it, or says what was done, and is the reason
+ * on the transition that clears it; a blank one is no reply.
+ */
+export const unblockTask = (store: Store, id: string, reply?: string): Promise<Node> =>
+  releaseHold(store, id, 'blocked', reply?.trim() || null);

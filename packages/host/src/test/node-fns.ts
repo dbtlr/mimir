@@ -94,7 +94,6 @@ export function serveNodes(world: Partial<NodeWorld> = {}): NodeWorld {
     stage,
     start,
     submit,
-    unblock,
     undepend,
     unpark,
     unqueue,
@@ -102,6 +101,11 @@ export function serveNodes(world: Partial<NodeWorld> = {}): NodeWorld {
   ]) {
     vi.mocked(write).mockImplementation(echo);
   }
+  // A cleared block answers its wake beside the record; these worlds have no T3.
+  vi.mocked(unblock).mockImplementation(async ({ data }) => ({
+    record: echoOf(data.id),
+    wake: { reason: 'unconfigured', state: 'skipped' },
+  }));
   vi.mocked(groom).mockImplementation(async ({ data }) => data.ids.map(echoOf));
   vi.mocked(tag).mockImplementation(async ({ data }) => data);
   vi.mocked(untag).mockImplementation(async ({ data }) => ({ ...data, removed: data.tags.length }));

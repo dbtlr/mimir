@@ -2,7 +2,13 @@ import { parseEngineInput } from '@mimir/contract';
 import { z } from 'zod';
 
 import { T3_ATTEMPT_PATTERN, T3_WAKE_ACTIONS } from './t3-states';
-import type { T3WakeAction, T3WakeField, T3WakeInput } from './t3-states';
+import type {
+  T3DeliveryWakeInput,
+  T3TaskWakeInput,
+  T3WakeAction,
+  T3WakeField,
+  T3WakeInput,
+} from './t3-states';
 
 /*
  * The wake's pure parts: the fixed phrase of each action,
@@ -12,6 +18,7 @@ import type { T3WakeAction, T3WakeField, T3WakeInput } from './t3-states';
  */
 
 const DELIVERY_ID = /^[A-Z]{2,4}-d\d{1,10}$/;
+const TASK_ID = /^[A-Z]{2,4}-\d{1,10}$/;
 const DECISION_ID = /^[A-Z]{2,4}-q\d{1,10}$/;
 /** An instant in the since read's spelling: ISO 8601 UTC with milliseconds. */
 const SINCE_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -36,7 +43,10 @@ const PHRASES: Record<T3WakeAction, (delivery: string, decision: string | null) 
  * The message a wake sends. Nothing the operator typed reaches it: the agent
  * reads the reason, note, or fields from Mimir, as data.
  */
-export function wakeMessage(input: Omit<T3WakeInput, 'attempt'>): string {
+export function wakeMessage(input: T3WakeInput): string {
+  if (input.action === 'unblock') {
+    return `Mimir: the operator cleared the block on ${input.task}. Read the reply, if there is one, then carry on: mimir get ${input.task} --col history`;
+  }
   const phrase = PHRASES[input.action](input.delivery, input.decision);
   return `Mimir: the operator ${phrase}. Read what changed: mimir get ${input.delivery} --since ${input.since}`;
 }
@@ -71,15 +81,39 @@ const shapeSchema = z.strictObject({
   since: z.unknown(),
 });
 
-/** A `wakeT3` input that parsed: well-formed fields, not yet checked against the store. */
-export type T3WakeRequest = T3WakeInput;
+const taskShapeSchema = z.strictObject({
+  action: z.literal('unblock'),
+  attempt: z.unknown(),
+  task: z.unknown(),
+});
+
+const isAttempt = (value: unknown): value is string =>
+  typeof value === 'string' && T3_ATTEMPT_PATTERN.test(value);
+
+/** Check the Retry of a cleared block's wake. */
+function parseTaskWake(input: unknown): T3TaskWakeInput | { field: T3WakeField } {
+  const { action, attempt, task } = parseEngineInput(taskShapeSchema, input);
+  if (typeof task !== 'string' || !TASK_ID.test(task)) {
+    return { field: 'task' };
+  }
+  return isAttempt(attempt) ? { action, attempt, task } : { field: 'attempt' };
+}
+
+/** Whether an unchecked input is a task's wake; a delivery's takes every other shape. */
+const namesUnblock = (input: unknown): boolean =>
+  typeof input === 'object' && input !== null && 'action' in input && input.action === 'unblock';
 
 /**
- * Check a Retry's input. An input that is not an object with these five keys
+ * Check a Retry's input: a cleared block's by {@link parseTaskWake}, and any
+ * other as a delivery's. A delivery input that is not an object with these five keys
  * is a thrown validation error; a bad field reads `invalid`, naming it. The
  * decision's delivery is checked against the store by the adapter.
  */
-export function parseWakeInput(input: unknown): T3WakeRequest | { field: T3WakeField } {
+export function parseWakeInput(input: unknown): T3WakeInput | { field: T3WakeField } {
+  return namesUnblock(input) ? parseTaskWake(input) : parseDeliveryWake(input);
+}
+
+function parseDeliveryWake(input: unknown): T3DeliveryWakeInput | { field: T3WakeField } {
   const shape = parseEngineInput(shapeSchema, input);
   const { action, attempt, decision, delivery, since } = shape;
   if (!isWakeAction(action)) {
@@ -95,7 +129,7 @@ export function parseWakeInput(input: unknown): T3WakeRequest | { field: T3WakeF
   } else if (decision !== null) {
     return { field: 'decision' };
   }
-  if (typeof attempt !== 'string' || !T3_ATTEMPT_PATTERN.test(attempt)) {
+  if (!isAttempt(attempt)) {
     return { field: 'attempt' };
   }
   if (!isSince(since)) {

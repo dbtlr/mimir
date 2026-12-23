@@ -37,9 +37,21 @@ directly from the card when it offers an action.
 | --- | --- |
 | A task with questions | Choose **Answer…**, work through the questions, then select **Send**. |
 | Provisional decisions | Choose **Review** with the decision count. Confirm or overturn each answer, then send them together. [Overturns update linked tasks](decisions.md). |
-| A task blocked on you | Resolve the problem, open the task, and unblock it. |
+| A task blocked on you | Choose **Reply…**, answer or say what you did, then select **Reply and unblock**. The reply is optional: with an empty box, select **Unblock**. |
 | A delivery stopped on you | Read the reason. Choose **Clear stop** once work can continue. |
 | A guidance change, _Your call_ | Read it with `mimir get` and its ID, then [rule on it from the CLI](../output/guidance.md#rule-on-a-change-from-the-cli). |
+
+A reply stays on the task's timeline. If the agent was working in a T3 thread
+and the host is [set up for T3](../guides/host-integrations.md), Mimir tells the
+thread to read it. The line under the reply box says when it will. If T3 cannot
+take the message, for example because its connection expired, the reply is still
+saved, and a notice says the thread was not told and what you can do.
+
+An unsent reply stays with its task until you send it or reload the page. A
+reply answers only the request it was typed for. If that block is cleared
+without it, or the agent asks something else first, nothing is sent: your words
+stay where you typed them and on the task's page until you select **Discard
+reply**, which you can undo.
 
 ### The Needs you page
 

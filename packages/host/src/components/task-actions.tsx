@@ -1,6 +1,6 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 import { taskWrites, useTransition } from '../api/node-mutations';
@@ -20,6 +20,8 @@ import { Reason } from './patterns/reason';
 import { RecordMore, moreEntries } from './record-head';
 import { T3LaunchSettingsHost, canLaunchOnT3, useT3LaunchEntries } from './t3-launch-control';
 import { TaskEditSheet } from './task-edit-sheet';
+import { TaskReplyButton } from './task-reply';
+import type { ShownReply } from './task-reply';
 import { ActionButton } from './ui/action-button';
 import type { ActionButtonProps } from './ui/action-button';
 
@@ -80,6 +82,7 @@ function useTaskActions({
   tree,
   offline: hostOffline,
   leaveTo,
+  onReplying,
   sent,
 }: {
   node: EngineNode;
@@ -90,6 +93,8 @@ function useTaskActions({
   leaveTo?: RefObject<HTMLElement | null>;
   /** Told as a lifecycle or hold write is sent; what it returns is told whether it succeeded (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
+  /** Told the task while a reply to it is typed in Unblock…, and null after. */
+  onReplying?: (id: string | null) => void;
 }): TaskActionModel {
   const id = node.id;
   const desktop = useMediaQuery(DESKTOP);
@@ -122,6 +127,8 @@ function useTaskActions({
     verb: VerbSpec;
     opener: Element | null;
     open: boolean;
+    /** The block's reason as the page showed it, which an Unblock names. */
+    request: string;
   }>();
   const [editing, setEditing] = useState<string>();
   const moreRef = useRef<HTMLButtonElement | null>(null);
@@ -143,7 +150,13 @@ function useTaskActions({
       return;
     }
     if (v.needsReason) {
-      setReason({ id, open: true, opener: document.activeElement, verb: v });
+      setReason({
+        id,
+        open: true,
+        opener: document.activeElement,
+        request: node.holdReason?.trim() ?? '',
+        verb: v,
+      });
     } else {
       void sendQuietly({ verb: v.verb });
     }
@@ -171,10 +184,23 @@ function useTaskActions({
   ]);
 
   const asking = reason?.id === id && reason.open ? reason : undefined;
+  // The inspector keeps a task whose reply is being typed: a block cleared elsewhere can take
+  // the task off the list, before the send or with its refusal, and the words with it.
+  const replying = asking?.verb.verb === 'unblock';
+  useEffect(() => {
+    if (!replying || onReplying === undefined) {
+      return undefined;
+    }
+    onReplying(id);
+    return () => {
+      onReplying(null);
+    };
+  }, [id, onReplying, replying]);
   const overlays = (
     <>
       <Reason
         title={asking === undefined ? '' : transitionLabel(asking.verb.verb)}
+        label={asking?.verb.verb === 'unblock' ? 'Your reply' : undefined}
         required={asking?.verb.verb === 'unqueue'}
         open={asking !== undefined}
         commitHeld={offline}
@@ -192,7 +218,11 @@ function useTaskActions({
                 return;
               }
               const { verb } = asking.verb;
-              await send(text === '' ? { verb } : { reason: text, verb });
+              await send({
+                verb,
+                ...(text === '' ? {} : { reason: text }),
+                ...(verb === 'unblock' ? { request: asking.request } : {}),
+              });
             },
           },
         ]}
@@ -329,15 +359,52 @@ type InspectorActionsProps = {
   offline: boolean;
   /** The inspector's toggle, which takes focus from a reason dialog whose task left the list. */
   leaveTo: RefObject<HTMLElement | null>;
+  /**
+   * The reply the panel shows. Its button leads in place of the main actions
+   * while the block waits for it, and above them once it cannot be sent.
+   */
+  reply?: ShownReply;
+  /** Told the task while a reply to it is typed in More's Unblock…, and null after. */
+  onReplying?: (id: string | null) => void;
   /** The inspection told of each write sent, so it can keep or move the selection (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
 };
 
-function InspectorActions({ node, offline, leaveTo, sent }: InspectorActionsProps) {
-  const model = useTaskActions({ leaveTo, node, offline, sent, tree: 'read' });
+/** The reply's button in the footer, which hands the focus it held to More as it leaves. */
+function ReplyCell({
+  reply,
+  moreRef,
+  sent,
+}: {
+  reply: ShownReply;
+  moreRef: TaskActionModel['moreRef'];
+  sent: InspectorActionsProps['sent'];
+}) {
+  const cell = useRef<HTMLSpanElement>(null);
+  useFocusHandoff({ block: cell, to: moreRef });
+  return (
+    <span ref={cell} className={cn('grid', !reply.answers && 'col-span-2')}>
+      <TaskReplyButton {...reply} size="panel" sent={sent} />
+    </span>
+  );
+}
+
+function InspectorActions({
+  node,
+  offline,
+  leaveTo,
+  onReplying,
+  reply,
+  sent,
+}: InspectorActionsProps) {
+  const model = useTaskActions({ leaveTo, node, offline, onReplying, sent, tree: 'read' });
+  const main = reply?.answers === true ? [] : model.main;
   return (
     <>
-      {model.main.map(({ verb, label }, index) => (
+      {reply !== undefined && (
+        <ReplyCell key={String(reply.answers)} reply={reply} moreRef={model.moreRef} sent={sent} />
+      )}
+      {main.map(({ verb, label }, index) => (
         <MainAction
           key={verb.verb}
           model={model}
@@ -348,7 +415,7 @@ function InspectorActions({ node, offline, leaveTo, sent }: InspectorActionsProp
         />
       ))}
       {/* One cell whatever comes before it, so a change of state keeps More mounted. */}
-      <span className={cn('grid', model.main.length === 0 && 'col-start-2')}>
+      <span className={cn('grid', main.length === 0 && 'col-start-2')}>
         <RecordMore
           labelled
           title={node.title}

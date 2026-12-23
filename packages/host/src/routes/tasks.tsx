@@ -1,14 +1,16 @@
 import type { EngineNode, StatusSelector, TaskStatusWord } from '@mimir/contract';
 import { STATUS_SELECTOR_VALUES } from '@mimir/contract';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 
 import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../api/browse-queries';
+import { nodeQuery } from '../api/node-queries';
 import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { GroomingChip } from '../components/grooming-chip';
+import { blockedReason } from '../components/needs-you-cards';
 import { mainVerbs } from '../components/node-record';
 import { ActionMenu } from '../components/patterns/action-menu';
 import { FeedCard } from '../components/patterns/feed/card';
@@ -45,6 +47,8 @@ import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
+import { TaskReplyField, useTaskReply } from '../components/task-reply';
+import type { ShownReply } from '../components/task-reply';
 import { IconButton } from '../components/ui/icon-button';
 import { SortIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
@@ -54,6 +58,7 @@ import { foldByDay } from '../lib/day-folds';
 import { byFinishedOrder, finishedAtOf } from '../lib/finished-order';
 import { visibleGrooming } from '../lib/grooming';
 import { nodeLink } from '../lib/record-url';
+import { hasUnsentReply, useUnsentReplies } from '../lib/reply-drafts';
 import { STATUS_META, TASK_STATUS_ORDER } from '../lib/status';
 import {
   PRESET_LABEL,
@@ -179,15 +184,23 @@ function taskFacts(node: EngineNode): PreviewFact[] {
  * A live task's desktop inspection: its
  * preview's status, record and facts, with where it sits on its own line under
  * the title (`inspectionContext`) rather than as a fact. The status line gives
- * no age; the record's newest note carries its own.
+ * no age; the record's newest note carries its own. A task blocked on you leads
+ * with the block's reason, as its card's preview does, and takes a reply.
  */
-function taskInspection(node: EngineNode): Preview {
+function taskInspection(node: EngineNode, reply: ShownReply | undefined): Preview {
   return {
     facts: taskFacts(node),
     id: node.id,
     lead: <StatusBadge status={node.status} />,
     open: nodeLink(node.id),
-    record: taskRecord(node.id),
+    ...(reply === undefined
+      ? { record: taskRecord(node.id) }
+      : {
+          reason: blockedReason(reply.task, reply.answers),
+          record: taskRecord(node.id, { text: reply.task.reason }),
+          // The button sits with the panel's actions.
+          reply: { button: null, field: <TaskReplyField {...reply} />, kept: !reply.answers },
+        }),
     title: node.title,
   };
 }
@@ -202,14 +215,25 @@ function inspectionContext(node: EngineNode): string | undefined {
 function InspectedTaskActions({
   node,
   leaveTo,
+  onReplying,
+  reply,
   sent,
 }: {
   node: EngineNode;
+  reply: ShownReply | undefined;
   leaveTo: RefObject<HTMLElement | null>;
+  onReplying: (id: string | null) => void;
   sent: (key: string) => (succeeded: boolean) => void;
 }) {
   return (
-    <TaskInspectorActions node={node} offline={useFrameOffline()} leaveTo={leaveTo} sent={sent} />
+    <TaskInspectorActions
+      node={node}
+      offline={useFrameOffline()}
+      leaveTo={leaveTo}
+      {...(reply === undefined ? {} : { reply })}
+      onReplying={onReplying}
+      sent={sent}
+    />
   );
 }
 
@@ -234,7 +258,7 @@ function taskPreview(node: EngineNode): Preview {
           },
         ];
   return {
-    ...taskInspection(node),
+    ...taskInspection(node, undefined),
     age: relativeTime(node.updatedAt),
     facts: [...parent, ...taskFacts(node)],
   };
@@ -460,6 +484,9 @@ function TasksList({ project }: { project: string }) {
       from,
     );
   };
+  useUnsentReplies();
+  // The task whose reply is being typed in More, which the inspector keeps as it does unsent words.
+  const [replying, setReplying] = useState<string | null>(null);
   const inspection = useFeedInspection(
     useMemo(() => live.map((node) => node.id), [live]),
     table,
@@ -467,6 +494,7 @@ function TasksList({ project }: { project: string }) {
       ...(kept === undefined ? {} : { initial: kept }),
       // A write from the inspector waits for the list's read before it keeps or moves the selection (MMR-976).
       freshAt: () => qc.getQueryState(listKey)?.dataUpdatedAt ?? 0,
+      keeps: (key) => key === replying || hasUnsentReply(key),
       listedAt: tasks.dataUpdatedAt,
       onLeave: (from, view) => {
         keepList(view, from);
@@ -489,11 +517,22 @@ function TasksList({ project }: { project: string }) {
   if (listedTask !== undefined && listedTask !== heldTask) {
     setHeldTask(listedTask);
   }
-  const inspected =
-    listedTask ??
-    (heldTask !== undefined && heldTask.id === inspection.shown ? heldTask : undefined);
+  const held =
+    listedTask === undefined && heldTask !== undefined && heldTask.id === inspection.shown
+      ? heldTask
+      : undefined;
+  // Kept for its unsent reply, the task is read on its own: its block may be gone.
+  const { data: away } = useQuery({
+    ...nodeQuery(held?.id ?? ''),
+    enabled: held !== undefined && hasUnsentReply(held.id),
+  });
+  const inspected = listedTask ?? (held === undefined ? undefined : { ...held, ...away });
   // While the inspector offers Stage, Start or Unblock, New task steps back to an outline (MMR-974).
-  const inspectorLeads = table && inspected !== undefined && mainVerbs(inspected, true).length > 0;
+  const reply = useTaskReply(inspected);
+  const inspectorLeads =
+    table &&
+    inspected !== undefined &&
+    (reply?.answers === true || mainVerbs(inspected, true).length > 0);
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
   // Removing it returns to live tasks, which have no finish time, so the finish-time bounds go too.
@@ -609,7 +648,7 @@ function TasksList({ project }: { project: string }) {
           table &&
           inspected !== undefined && (
             <FeedInspectorPanel
-              preview={taskInspection(inspected)}
+              preview={taskInspection(inspected, reply)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
               actions={
@@ -617,6 +656,8 @@ function TasksList({ project }: { project: string }) {
                   key={inspected.id}
                   node={inspected}
                   leaveTo={inspection.toggleRef}
+                  reply={reply}
+                  onReplying={setReplying}
                   sent={inspection.sent}
                 />
               }
