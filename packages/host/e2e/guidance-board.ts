@@ -223,11 +223,17 @@ export async function seedGuidanceConsole({
   const task = async (title: string) =>
     (await operator.create({ parent: phase.id, title, type: 'task' })).id;
 
+  const origin = await task('Write down the rules the project works by');
+
   at(24 * 20);
+  await agent.start({ id: origin });
+  await operator.done({ id: origin });
   const first = await open(
     'The first rules',
     'The rules this project already works by, written down once.',
-    FIRST_RULES.map((text) => adding(text)),
+    FIRST_RULES.map((text) =>
+      adding(text, text.wording === ONE_BOARD ? { sources: [origin] } : {}),
+    ),
   );
   await approve(await check(first.id));
   const ids = first.drafts.map((draft) => draft.rule);
