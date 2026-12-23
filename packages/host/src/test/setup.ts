@@ -8,6 +8,7 @@
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 
+import { forgetReplyDrafts } from '../lib/reply-drafts';
 import { forgetOpenerFocusRequest } from '../lib/walkthrough-mark';
 import { PINNED_TIME_ZONE } from './global-setup';
 
@@ -265,6 +266,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   forgetOpenerFocusRequest();
+  forgetReplyDrafts();
   const calls = unmocked.calls.splice(0);
   if (calls.length > 0) {
     throw new Error(

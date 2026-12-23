@@ -1,10 +1,10 @@
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getNode, groom } from '../api/fns/nodes';
+import { getNode, groom, unblock } from '../api/fns/nodes';
 import { tree } from '../api/fns/shell';
 import { review } from '../api/fns/views';
 import { browserTimeZone } from '../api/queries';
@@ -148,6 +148,9 @@ const positionOf = (text: string) =>
 /** The focus card, named by the title of the one member the queue shows. */
 const cardFor = (row: NeedsYouTask) => screen.findByRole('region', { name: row.task.title });
 
+/** The box a block's reply is typed in. */
+const replyBox = () => screen.getByRole('textbox', { name: /^Your reply/u });
+
 describe('the focus queue at /?mode=focus', () => {
   it('shows the first decision with its path, description, and question, and names the next', async () => {
     serve(needsYou(question, block), {
@@ -257,6 +260,51 @@ describe('the focus queue at /?mode=focus', () => {
     expect(within(actions).getByRole('link', { name: 'Open task page' }).getAttribute('href')).toBe(
       '/p/MMR/52',
     );
+  });
+
+  it('takes the reply to a block under its reason, focus on the card so a held key clears nothing', async () => {
+    serve(needsYou(block));
+    await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
+
+    const shown = await cardFor(block);
+    await waitFor(() => {
+      expect(shown).toHaveFocus();
+    });
+    fireEvent.change(replyBox(), {
+      target: { value: 'It is in the vault' },
+    });
+    fireEvent.click(within(shown).getByRole('button', { name: 'Reply and unblock' }));
+    await waitFor(() => {
+      expect(unblock).toHaveBeenCalledExactlyOnceWith({
+        data: {
+          attempt: expect.any(String),
+          id: 'MMR-52',
+          reason: 'It is in the vault',
+        },
+      });
+    });
+  });
+
+  it('keeps a block cleared elsewhere while its reply is unsent, and moves on once it is discarded', async () => {
+    const { poll } = serve(needsYou(block, question));
+    const client = reviewClient();
+    await renderRoute(consoleRoutes, '/?mode=focus', client);
+    await cardFor(block);
+    fireEvent.change(replyBox(), { target: { value: 'It is in the vault' } });
+
+    poll(needsYou(question));
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['review'] });
+    });
+    await screen.findByText('This block was cleared elsewhere, so your reply was not sent.');
+    expect(replyBox()).toHaveValue('It is in the vault');
+    expect(screen.getByRole('region', { name: 'Screenshot a signed-in page' })).toHaveTextContent(
+      'Needs an API token',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard reply' }));
+    await expect(cardFor(question)).resolves.toBeVisible();
+    expect(unblock).not.toHaveBeenCalled();
   });
 
   it('skips without writing, and returns to the Needs you page with the skipped decision still listed', async () => {

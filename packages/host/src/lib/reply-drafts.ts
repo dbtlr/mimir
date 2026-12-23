@@ -43,6 +43,12 @@ export function dropReplyDraft(task: string): void {
   }
 }
 
+/** Forget every reply, as a reload does. The drafts outlive a test, so its setup calls this after each. */
+export function forgetReplyDrafts(): void {
+  drafts.clear();
+  announce();
+}
+
 /** A task's reply when it holds words; a box of blanks holds none. */
 export function unsentReply(task: string): ReplyDraft | undefined {
   const draft = drafts.get(task);

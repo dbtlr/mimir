@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, vi } from 'vitest';
 
-import { done, getNode, returnTask, stage } from '../api/fns/nodes';
+import { done, getNode, returnTask, stage, unblock } from '../api/fns/nodes';
 import { serveBrowse, serveListSelecting } from './browse-fns';
 import { engineContainer, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
@@ -278,6 +278,27 @@ describe('tasksPage inspector actions', () => {
       expect(screen.getByRole('button', { name: 'New task' }).dataset.variant).toBe(newTask);
     },
   );
+
+  it('leads a task blocked on you with its reason and sends the reply typed under it', async () => {
+    const waiting = {
+      blockOwner: 'you' as const,
+      hold: 'blocked' as const,
+      holdReason: 'Which store?',
+      status: 'blocked' as const,
+    };
+    const user = await openDesktop('desktop', lone(waiting));
+    await user.click(await screen.findByRole('button', { name: 'Lone task' }));
+    const panel = await inspector('Lone task');
+
+    expect(panel).toHaveTextContent('Blocked on you. Which store?');
+    await user.type(within(panel).getByRole('textbox', { name: /^Your reply/u }), 'SQLite');
+    await user.click(within(panel).getByRole('button', { name: 'Reply and unblock' }));
+    await waitFor(() => {
+      expect(unblock).toHaveBeenCalledExactlyOnceWith({
+        data: { attempt: expect.any(String), id: 'MMR-20', reason: 'SQLite' },
+      });
+    });
+  });
 
   it('a staged task keeps Mark done and Send back… in More, which sits alone in the second column', async () => {
     const user = await openDesktop('desktop', lone({ lifecycle: 'staged', status: 'staged' }));
