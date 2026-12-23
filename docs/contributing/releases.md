@@ -28,7 +28,9 @@ starts the release workflow, which builds the per-platform binaries and
 publishes a non-prerelease GitHub Release with notes pulled from the changelog.
 There is no next-cycle commit: the next fragment to merge starts the next
 prerelease stream. An official cut also prunes old prereleases lag-by-one,
-keeping the previous official's cycle trail one release longer.
+keeping the previous official's cycle trail one release longer. It never prunes
+the version in `packages/cli/src/last-local-version.ts`, which the CLI tells an
+operator to install to [export a local board](../guides/move-to-a-host.md).
 
 The full operational runbook — exact commands and the post-publish verify gate —
 lives in the `release-cut` skill (`.agents/skills/release-cut/`).
