@@ -91,6 +91,19 @@ describe('the Wording tab', () => {
     expect(button('Show only what changed')).toBeInTheDocument();
   });
 
+  it('shows a draft that only moves words into another layout, and says so', async () => {
+    const wording = '- Never write to a store.\n- Tests may.';
+    const version = { ...DRAFTED.version, wording } as NonNullable<EngineRule['version']>;
+    await show(
+      { drafts: [draft({ wording: wording.replace('- Tests', '  - Tests') })] },
+      { rules: [rule({ version })] },
+    );
+    const section = await screen.findByRole('region', { name: 'One board across clients' });
+    await within(section).findByText('Only its layout changed. The words are the same.');
+    expect(within(section).getAllByText('Tests may.')).toHaveLength(2);
+    expect(within(section).queryByText('The wording stays the same.')).toBeNull();
+  });
+
   it('heads an added and a retired rule with what approving does, and a declined change with what stayed', async () => {
     const drafts = [
       draft({ action: 'add', base_version: null, rule: 'MMR-g13', title: 'Marks' }),

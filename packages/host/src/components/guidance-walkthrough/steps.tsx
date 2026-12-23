@@ -67,14 +67,21 @@ function Reworded({ rule: { base, draft } }: { rule: ChangeRule }) {
         </Part>
       ))}
       <Part label="It says now">
-        {added === 0 && removed === 0 ? (
+        {after === base.wording ? (
           <p className="text-body text-ink">The same. Its wording doesn’t change.</p>
         ) : (
-          <Quote>
-            <MarkedWording against={after} show="removed" cut>
-              {base.wording}
-            </MarkedWording>
-          </Quote>
+          <>
+            {added === 0 && removed === 0 && (
+              <p className="mb-2 text-body text-ink">
+                Only its layout changes. The words are the same.
+              </p>
+            )}
+            <Quote>
+              <MarkedWording against={after} show="removed" cut>
+                {base.wording}
+              </MarkedWording>
+            </Quote>
+          </>
         )}
       </Part>
     </>
@@ -112,6 +119,7 @@ function Retired({ rule: { base } }: { rule: ChangeRule }) {
       <p className="text-body text-pretty text-ink">
         Approving retires it. Agents would stop reading it, and it stays in history.
       </p>
+      <MarkKey marks={['removed']} className="mt-3" />
       <Part label="It says now">
         <MarkedWording against="" show="removed" size="reading">
           {base.wording}

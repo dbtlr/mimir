@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { atRest, boxOf, contrast } from './helpers';
+import { atRest, boxOf, contrast, setTextSize } from './helpers';
 import type { Rgb } from './helpers';
 import { test } from './kit-worker';
 
@@ -122,6 +122,15 @@ test('a Walkthrough row without Back gives the commit the phone’s row, and its
   expect(wide.width).toBe(220);
   // The 600 column's right edge, where every other step's commit ends.
   expect(wide.x + wide.width).toBe(48 + 600);
+
+  // At 200% text the same width is under 48rem, so the button fills the row as a phone's does.
+  await setTextSize(page, 32);
+  await page.goto(kitUrl);
+  layer = await open(page, 'Show the refusal…', 'Only a host owns a board’s store');
+  const row = await boxOf(
+    layer.getByRole('button', { name: 'Send for a new check' }).locator('..'),
+  );
+  expect((await commit()).width).toBe(row.width);
 });
 
 test('the rail names its closing step as the caller does, and the editor its second tab', async ({

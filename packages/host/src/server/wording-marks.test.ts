@@ -160,6 +160,8 @@ describe('marks never break the Markdown', () => {
   });
 });
 
+const shown = (after: string, against: string) => marked(html(after, { against, show: 'both' }));
+
 describe('both texts in one', () => {
   test('removed words stand before the ones that took their place', () => {
     expect(both('Write to a hosted store now.', 'Write to a store later.')).toBe(
@@ -185,6 +187,51 @@ describe('both texts in one', () => {
     expect(markup.replaceAll('\n', '')).toBe(
       '<ul><li>One stays.</li><li>{-Two goes.-}</li><li>Three stays.</li></ul>',
     );
+  });
+
+  test('words taken out of a code block are struck where they stood', () => {
+    expect(
+      both(
+        '```sh\nmimir import --dry-run --all store.json\n```',
+        '```sh\nmimir import store.json\n```',
+      ),
+    ).toBe('mimir import {---dry-run --all-} store.json');
+    // A flag at the end of a line stays on it, and a whole line keeps its own.
+    expect(both('```\none --a\ntwo\nthree\nfour\n```', '```\none\ntwo\nfour\n```')).toBe(
+      'one {---a-}\ntwo\n{-three-}\nfour',
+    );
+  });
+
+  test('a footnote written anew shows what it said and what it says', () => {
+    expect(both('Do it.[^a]\n\n[^a]: Only today.', 'Do it.[^a]\n\n[^a]: Every week.')).toContain(
+      '{-Only today.-}\n{+Every week.+}',
+    );
+  });
+
+  test('a removed link is plain words, with its old address where that is what changed', () => {
+    expect(
+      shown(
+        'Read [the guide][g].\n\n[g]: https://b.test',
+        'Read [the guide][g].\n\n[g]: https://a.test',
+      ),
+    ).toBe(
+      '<p>Read <a href="https://b.test">{-the guide (https://a.test)-} {+the guide+}</a>.</p>',
+    );
+    expect(
+      shown('Read [the new guide](https://a.test).', 'Read [the old guide](https://a.test).'),
+    ).toBe('<p>Read <a href="https://a.test">the {-old-} {+new+} guide</a>.</p>');
+    expect(
+      shown('[a](https://b.test) [b](https://a.test)', '[a](https://a.test) [b](https://b.test)'),
+    ).toContain('{-a (https://a.test)-}');
+    expect(
+      shown('See [it](https://a.test).', 'See ![art](https://i.test) [it](https://a.test).'),
+    ).toBe('<p>See <a href="https://a.test">{-Image: art (https://i.test)-} it</a>.</p>');
+  });
+
+  test('a list item that is one link keeps its old address when only that changed', () => {
+    expect(
+      both('- [The guide][g]\n\n[g]: https://a.test', '- [The guide][g]\n\n[g]: https://b.test'),
+    ).toBe('{-The guide (https://a.test)-}\n{+The guide+}');
   });
 });
 

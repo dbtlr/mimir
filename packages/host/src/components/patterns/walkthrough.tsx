@@ -459,7 +459,7 @@ export function WalkthroughRow({
   useLayoutEffect(() => {
     noteFocus.restore();
   });
-  const beside = desktop && noteFits;
+  const beside = desktop && noteFits && back !== undefined;
   // Every slot stays in place, empty or not, so React keeps Back and the commit across a switch.
   // The note beside takes its three columns itself: `desktop` is 768px, but `md` is 48rem, which a
   // larger browser font size moves past 768px.

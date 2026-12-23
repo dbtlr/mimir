@@ -111,8 +111,8 @@ function RewordedRule({
 }) {
   const after = draft.wording ?? '';
   const { added, removed } = wordingChange(base.wording, after);
-  const same = added === 0 && removed === 0;
-  const cut = !whole && !same;
+  const reworded = added > 0 || removed > 0;
+  const cut = !whole && reworded;
   const fields = fieldChanges(draft, base);
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
@@ -133,7 +133,12 @@ function RewordedRule({
         ))}
       </WordingCard>
       <WordingCard head={proposedHead(lifecycle, base.version + 1)}>
-        {same && !whole ? (
+        {!reworded && after !== base.wording && (
+          <p className="mb-2 text-meta leading-5 text-ink-dim">
+            Only its layout changed. The words are the same.
+          </p>
+        )}
+        {after === base.wording && !whole ? (
           <p className="text-body text-ink">The wording stays the same.</p>
         ) : (
           <MarkedWording against={base.wording} checked={checked} show="added" cut={cut}>

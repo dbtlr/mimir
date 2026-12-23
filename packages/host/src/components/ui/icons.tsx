@@ -67,7 +67,7 @@ export function InboxIcon({ className }: IconProps) {
 
 /*
  * Desktop project navigation's glyphs (MMR-970): Home, Needs you, and a
- * project's six views, each beside its sidebar link.
+ * project's seven views, each beside its sidebar link.
  */
 
 export function HomeIcon({ className }: IconProps) {

@@ -141,6 +141,21 @@ describe('the steps', () => {
   });
 });
 
+describe('a rule’s step', () => {
+  it('says only the layout changed when no words did, and shows both texts', async () => {
+    const now = rule().version?.wording ?? '';
+    await open(waiting({ drafts: [draft({ wording: `> ${now}` }), draft({ rule: 'MMR-g6' })] }));
+    const says = screen.getByRole('region', { name: 'It says now' });
+    expect(says).toHaveTextContent(`Only its layout changes. The words are the same.${now}`);
+  });
+
+  it('names the mark on the words a retirement strikes', async () => {
+    const retire = { action: 'retire', title: null, why: null, wording: null } as const;
+    await open(waiting({ drafts: [draft(retire), draft({ rule: 'MMR-g6' })] }));
+    expect(layer().getByRole('list', { name: 'Marks' })).toHaveTextContent(/^Removed$/u);
+  });
+});
+
 /** The change once another session has saved one word over the first rule. */
 const edited = (over: Partial<EngineChange> = {}) =>
   waiting({

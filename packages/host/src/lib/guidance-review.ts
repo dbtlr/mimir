@@ -69,6 +69,9 @@ export function ruleEffect(draft: EngineDraft, base: Base | null | undefined): s
   const fields = fieldChanges(draft, base).map(({ field }) => FIELD[field].phrase);
   const lines = [
     ...(counts.length > 0 ? [listed(counts)] : []),
+    ...(counts.length === 0 && draft.wording !== base.wording
+      ? ['changes the layout of its wording, not the words']
+      : []),
     ...(fields.length > 0 ? [`changes ${listed(fields)}`] : []),
   ];
   return lines.length === 0
