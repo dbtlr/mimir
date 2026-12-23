@@ -412,12 +412,7 @@ function FocusCard({
     ? replyTaskOf({ ...row.task, blockOwner: 'you', hold: 'blocked' })
     : undefined;
   return (
-    <TaskCard
-      id={row.task.id}
-      title={row.task.title}
-      lead={<MemberLead row={row} />}
-      waits
-    >
+    <TaskCard id={row.task.id} title={row.task.title} lead={<MemberLead row={row} />} waits>
       {(about) =>
         reply === undefined ? (
           <>
