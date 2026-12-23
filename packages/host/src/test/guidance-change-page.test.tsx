@@ -232,6 +232,15 @@ describe('the Check tab', () => {
     expect(solid()).toStrictEqual(['Edit the wording']);
   });
 
+  it('offers Send with settings while the message shows beside an open gap', async () => {
+    await show(overdueWithGap(), { tab: '?tab=check' });
+    fireEvent.click(button('Send to another agent'));
+    fireEvent.click(button('More actions for MMR-c1'));
+    await expect(
+      screen.findByRole('button', { name: 'Send with settings…' }),
+    ).resolves.toBeInTheDocument();
+  });
+
   it('asks whether an edit fixed the gap, and calls it fixed only then', async () => {
     vi.mocked(guidanceAnswer).mockResolvedValue(change());
     await show(gapped([finding()], { revision: 2, state: 'changed_since_check' }), {

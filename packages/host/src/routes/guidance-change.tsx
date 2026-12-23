@@ -205,7 +205,8 @@ function ChangeBody({ change, conn }: { change: EngineChange; conn: Connectivity
   const sending = asking || message.send.sent !== null;
   // The message is on the page wherever the change needs an agent, and Send with settings goes with it.
   const sends =
-    standing === 'needs_check' || ((past || standing === 'being_checked') && gaps === 0 && sending);
+    standing === 'needs_check' ||
+    (sending && (standing === 'being_checked' || (past && gaps === 0)));
 
   const tabs: RecordTab<ChangeTab>[] = [
     { ...some(change.drafts.length), label: 'Wording', value: 'wording' },
