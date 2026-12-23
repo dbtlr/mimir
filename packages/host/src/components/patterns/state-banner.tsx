@@ -86,7 +86,8 @@ export function BannerFacts({ children }: { children: ReactNode }) {
 /**
  * The banner's buttons (a seed's triage verbs), 16 below what is above them,
  * 12 apart and wrapping, as the record header's actions row spaces its own.
+ * Buttons that all have nothing to offer leave no gap behind.
  */
 export function BannerActions({ children }: { children: ReactNode }) {
-  return <div className="mt-4 flex flex-wrap items-center gap-3">{children}</div>;
+  return <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">{children}</div>;
 }

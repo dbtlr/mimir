@@ -350,6 +350,7 @@ export function ListFold({
   defaultOpen = false,
   open: held,
   onOpenChange,
+  section,
   children,
 }: {
   label: string;
@@ -358,6 +359,8 @@ export function ListFold({
   /** Whether it is open, when the list holds that itself. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Heads a part of a record's page, such as a guidance change's earlier checks, with a section heading. */
+  section?: boolean;
   children: ReactNode;
 }) {
   const [own, setOwn] = useState(defaultOpen);
@@ -367,6 +370,7 @@ export function ListFold({
       label={label}
       count={count}
       open={open}
+      section={section}
       onOpenChange={(next) => {
         setOwn(next);
         onOpenChange?.(next);

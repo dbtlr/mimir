@@ -56,6 +56,24 @@ export function dayAndTime(at: Date, zone: string, now = Date.now()): string {
   return `${dayName(at, zone, now)}, ${time}`;
 }
 
+/** An instant beside a state's word: the time alone today ("14:20"), else its day too ("yesterday, 16:10"). */
+export function momentName(at: Date, zone: string, now = Date.now()): string {
+  const both = dayAndTime(at, zone, now);
+  return both.startsWith('Today, ')
+    ? shippedTime(at, zone)
+    : both.replace(/^Yesterday/u, 'yesterday');
+}
+
+/** The same instant inside a sentence: "at 14:20", "yesterday at 16:10", "on 23 November at 09:14". */
+export function momentPhrase(at: Date, zone: string, now = Date.now()): string {
+  const name = momentName(at, zone, now);
+  if (!name.includes(', ')) {
+    return `at ${name}`;
+  }
+  const phrase = name.replace(', ', ' at ');
+  return phrase.startsWith('yesterday') ? phrase : `on ${phrase}`;
+}
+
 /**
  * `items` folded by the day `at` falls on in `zone`, newest day first. Rows
  * keep the order `items` gives them within a day; the days sort on their own,
