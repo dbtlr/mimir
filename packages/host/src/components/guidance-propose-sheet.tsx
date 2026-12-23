@@ -5,17 +5,28 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { isConflict } from '../api/errors';
+import { useEditRule } from '../api/guidance-mutations';
 import {
+  guidanceChangeHistoryQuery,
   guidanceChangeQuery,
   guidanceChangesQuery,
+  guidanceRuleQuery,
   guidanceRulesQuery,
 } from '../api/guidance-queries';
-import type { EngineChange } from '../api/guidance-queries';
+import type { EngineChange, EngineRule } from '../api/guidance-queries';
 import { projectsQuery } from '../api/shell-queries';
 import { RULE_KIND_WORD } from '../lib/guidance-list';
 import { keptText } from './guidance-edit-kept';
-import { NEW_CHANGE, closedMeanwhile, movedReason, textReady } from './guidance-edit-model';
-import type { Moved, RuleText, TypedReasons } from './guidance-edit-model';
+import {
+  NEW_CHANGE,
+  closedMeanwhile,
+  draftInput,
+  editBase,
+  movedReason,
+  sameText,
+  textReady,
+} from './guidance-edit-model';
+import type { EditBase, Moved, RuleText, TypedReasons } from './guidance-edit-model';
 import {
   ChangeFields,
   HELD_NOTE,
@@ -52,6 +63,18 @@ type Typed = {
   reasons: TypedReasons;
   text: RuleText;
 };
+
+/** What one save sent that got no answer, so it may have landed. */
+type Sent = { choice: string; reason: string; text: RuleText };
+
+/** The proposal such a save made, and the change it is in. */
+type Landed = { base: EditBase; change: EngineChange; rule: EngineRule; sent: Sent };
+
+/** Whether the console put the rule in the change: an agent's write names its session, and the operator's none. */
+const addedHere = (change: EngineChange, rule: string): boolean =>
+  change.history?.some(
+    (row) => row.kind === 'member' && row.rule_id === rule && row.session === null,
+  ) === true;
 
 const EMPTY: Typed = {
   choice: NEW_CHANGE,
@@ -92,12 +115,13 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
   const [moved, setMoved] = useState<{ said: Moved; turn: number }>();
   const [failure, setFailure] = useState<string>();
   const titleBox = useRef<HTMLInputElement>(null);
-  const [mayHaveSaved, setMayHaveSaved] = useState(false);
+  const [unanswered, setUnanswered] = useState<readonly Sent[]>([]);
   const changes = useQuery({ ...guidanceChangesQuery(projectKey), enabled: open });
   const projects = useQuery(projectsQuery);
   const reason = useShownReason(form.choice, form.reasons);
   const held = useSaveHeld([changes]);
   const save = useSaveIntoChange(projectKey);
+  const editRule = useEditRule();
   const saySaved = useSaySaved();
   const { kind, text } = form;
 
@@ -116,42 +140,92 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
     setMoved((last) => ({ said, turn: (last?.turn ?? 0) + 1 }));
   };
 
-  /** The change this rule joined by a save whose answer never came, if it did. */
-  const landed = async (): Promise<EngineChange | undefined> => {
-    if (!mayHaveSaved) {
+  /**
+   * The proposal an unanswered save made, if it landed. It holds the words sent
+   * and came from the console: one that only looks like it is somebody else's.
+   */
+  const findLanded = async (): Promise<Landed | undefined> => {
+    if (unanswered.length === 0) {
       return undefined;
     }
     const { rules } = await readFirst(qc, guidanceRulesQuery(projectKey, 'proposed'));
-    const rule = rules.find(
-      (each) =>
-        each.title === text.title.trim() &&
-        each.applies_to === text.applies_to.trim() &&
-        each.held_by !== null,
+    const alike = rules.filter(
+      (row) =>
+        row.held_by !== null && unanswered.some((sent) => sent.text.title.trim() === row.title),
     );
-    return rule?.held_by == null
-      ? undefined
-      : readFirst(qc, guidanceChangeQuery(rule.held_by), MOVED_UNREAD);
+    const read = await Promise.all(
+      alike.map(({ id }) => readFirst(qc, guidanceRuleQuery(id), MOVED_UNREAD)),
+    );
+    for (const rule of read) {
+      const base = editBase(rule);
+      const into = base?.held?.change;
+      const sent = unanswered.findLast(
+        ({ choice, text: words }) =>
+          (choice === NEW_CHANGE || choice === into) &&
+          base !== undefined &&
+          sameText(words, base.text),
+      );
+      if (base !== undefined && into !== undefined && sent !== undefined) {
+        const change = await readFirst(qc, guidanceChangeHistoryQuery(into), MOVED_UNREAD);
+        if (addedHere(change, rule.id)) {
+          return { base, change, rule, sent };
+        }
+      }
+    }
+    return undefined;
+  };
+
+  /** Puts what is typed now over the proposal that landed. */
+  const saveOver = async (
+    { base, change, rule, sent }: Landed,
+    as: GuidanceRuleKind,
+  ): Promise<EngineChange> => {
+    if (form.choice !== change.id && form.choice !== sent.choice) {
+      update({ ...form, choice: change.id });
+      say({
+        replaces: false,
+        says: 'Your first save put it there. Your text is still here, and saving puts it there too.',
+        title: `“${change.title}” already holds this rule`,
+      });
+      throw new SaveStoppedError();
+    }
+    if (rule.kind !== as) {
+      await editRule.mutateAsync({ id: rule.id, kind: as });
+    }
+    const saved = await save({
+      choice: change.id,
+      draft: draftInput(rule.id, base, text),
+      reason: {
+        // A reason these saves sent is the operator's own to replace; any other is newer.
+        from: unanswered.some((each) => each.reason === change.reason)
+          ? change.reason
+          : reason.from,
+        text: reason.text,
+      },
+      title: change.title,
+    });
+    return saved ?? change;
   };
 
   const send = async (as: GuidanceRuleKind): Promise<EngineChange | undefined> => {
     const title = text.title.trim();
+    const landed = await findLanded();
     try {
-      return (
-        (await landed()) ??
-        (await save({
-          choice: form.choice,
-          draft: {
-            action: 'add',
-            applies_to: text.applies_to.trim(),
-            kind: as,
+      return await (landed === undefined
+        ? save({
+            choice: form.choice,
+            draft: {
+              action: 'add',
+              applies_to: text.applies_to.trim(),
+              kind: as,
+              title,
+              why: text.why.trim(),
+              wording: text.wording.trim(),
+            },
+            reason,
             title,
-            why: text.why.trim(),
-            wording: text.wording.trim(),
-          },
-          reason,
-          title,
-        }))
-      );
+          })
+        : saveOver(landed, as));
     } catch (error) {
       if (error instanceof ReasonMovedError) {
         const latest = { from: error.latest, text: reason.text };
@@ -160,8 +234,12 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
         throw new SaveStoppedError();
       }
       if (isConflict(error)) {
-        // A new rule meets no other draft, so its change has closed.
-        const change = await readFirst(qc, guidanceChangeQuery(form.choice), MOVED_UNREAD);
+        // A new rule meets no other draft, so its change has closed, or the proposal that landed moved on.
+        const change = await readFirst(
+          qc,
+          guidanceChangeQuery(landed?.change.id ?? form.choice),
+          MOVED_UNREAD,
+        );
         const reasons = { ...form.reasons, [NEW_CHANGE]: { from: '', text: reason.text } };
         update({ ...form, choice: NEW_CHANGE, reasons });
         say(closedMeanwhile(change));
@@ -185,7 +263,9 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
     } catch (error) {
       const note = failureNote(error);
       setFailure(note);
-      setMayHaveSaved(mayHaveSaved || (note !== undefined && !(error instanceof SaveStoppedError)));
+      if (note !== undefined && !(error instanceof SaveStoppedError)) {
+        setUnanswered([...unanswered, { choice: form.choice, reason: reason.text.trim(), text }]);
+      }
       throw error;
     }
   };

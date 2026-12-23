@@ -3,7 +3,7 @@ import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { guidanceDraft, guidanceOpen, guidanceRules } from '../api/fns/guidance';
+import { guidanceDraft, guidanceEditRule, guidanceOpen, guidanceRules } from '../api/fns/guidance';
 import type { EngineRule } from '../api/guidance-queries';
 import { forgetKept } from '../components/guidance-edit-kept';
 import { guidanceRoute } from '../router';
@@ -164,6 +164,48 @@ describe('Propose a rule', () => {
     wording: 'Say which host a board is on.',
   };
 
+  /** `MMR-c2` as the host has it: it holds a proposal of these words, which `session` wrote. */
+  const serveProposed = ({
+    session,
+    wording = DRAFT.wording,
+  }: {
+    session: string | null;
+    wording?: string;
+  }) => {
+    const held = draft({ ...DRAFT, action: 'add', base_version: null, rule: 'MMR-g13', wording });
+    const joined = {
+      at: held.created_at,
+      caller: null,
+      change_id: 'MMR-c2',
+      from_value: null,
+      kind: 'member',
+      reason: null,
+      rule_id: 'MMR-g13',
+      session,
+      to_value: 'added',
+    } as const;
+    serveGuidance({
+      changes: [
+        change({
+          drafts: [held],
+          history: [joined],
+          id: 'MMR-c2',
+          reason: 'We run two hosts now.',
+        }),
+      ],
+      rules: [
+        rule({
+          draft: held,
+          held_by: 'MMR-c2',
+          id: 'MMR-g13',
+          kind: 'product',
+          state: 'proposed',
+          version: null,
+        }),
+      ],
+    });
+  };
+
   it('opens a change under the rule’s title', async () => {
     vi.mocked(guidanceOpen).mockResolvedValue(change({ id: 'MMR-c2' }));
     await fill();
@@ -184,16 +226,62 @@ describe('Propose a rule', () => {
     await fill();
     await save();
     await expect(screen.findByText(/may have saved/u)).resolves.toBeInTheDocument();
-    const landed = draft({ ...DRAFT, action: 'add', base_version: null, rule: 'MMR-g13' });
-    serveGuidance({
-      changes: [change({ id: 'MMR-c2' })],
-      rules: [
-        rule({ draft: landed, held_by: 'MMR-c2', id: 'MMR-g13', state: 'proposed', version: null }),
-      ],
-    });
+    serveProposed({ session: null });
     await save();
     expect(guidanceOpen).toHaveBeenCalledOnce();
+    expect(guidanceDraft).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('saves words edited after a lost answer over the proposal that landed', async () => {
+    vi.mocked(guidanceOpen).mockRejectedValue(new Error('Failed to fetch'));
+    vi.mocked(guidanceDraft).mockResolvedValue(change({ id: 'MMR-c2' }));
+    await fill();
+    await save();
+    await screen.findByText(/may have saved/u);
+    serveProposed({ session: null });
+    type('Wording', 'Say which host, always.');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Kind' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Principle' }));
+    await save();
+    expect(guidanceEditRule).toHaveBeenCalledWith({ data: { id: 'MMR-g13', kind: 'principle' } });
+    expect(guidanceDraft).toHaveBeenCalledWith({
+      data: {
+        draft: { edit: 1, rule: 'MMR-g13', wording: 'Say which host, always.' },
+        id: 'MMR-c2',
+      },
+    });
+    expect(guidanceOpen).toHaveBeenCalledOnce();
+  });
+
+  it('says where the first save went when another change was picked since', async () => {
+    vi.mocked(guidanceOpen).mockRejectedValue(new Error('Failed to fetch'));
+    await fill();
+    await save();
+    await screen.findByText(/may have saved/u);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Change' }));
+    fireEvent.click(await screen.findByRole('option', { name: GAPS.title }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    serveProposed({ session: null });
+    await save();
+    await screen.findByRole('region', { name: `“${change().title}” already holds this rule` });
+    expect(guidanceDraft).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Wording' })).toHaveValue(DRAFT.wording);
+  });
+
+  it.each([
+    ['of other wording', { session: null, wording: 'Somebody else’s words.' }],
+    ['an agent wrote word for word', { session: 'writer' }],
+  ])('never takes a proposal %s for its own', async (_name, theirs) => {
+    vi.mocked(guidanceOpen).mockRejectedValueOnce(new Error('Failed to fetch'));
+    vi.mocked(guidanceOpen).mockResolvedValue(change({ id: 'MMR-c3' }));
+    await fill();
+    await save();
+    await screen.findByText(/may have saved/u);
+    serveProposed(theirs);
+    await save();
+    expect(guidanceOpen).toHaveBeenCalledTimes(2);
+    expect(guidanceDraft).not.toHaveBeenCalled();
   });
 
   it('moves to a new change when the one picked has closed, with every word kept', async () => {
