@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
 
+import type { GuidanceHistory } from '@mimir/contract';
+
 import type {
   ExportedGuidanceChange,
+  ExportedGuidanceCheck,
   ExportedGuidanceRule,
   ExportedGuidanceSource,
 } from '../export';
@@ -48,13 +51,44 @@ const draft = (of: string, more: Partial<Draft> = {}): Draft => ({
   updated_at: at,
   ...more,
 });
+type Finding = ExportedGuidanceCheck['findings'][number];
+const finding = (number: number, more: Partial<Finding> = {}): Finding => ({
+  answer: null,
+  answer_caller: null,
+  answer_reason: null,
+  answer_session: null,
+  answered_at: null,
+  number,
+  text: 'It is vague',
+  ...more,
+});
+const tried = { as_intended: true, case: 'A tab', reading: 'It is kept' };
+const check = (
+  number: number,
+  more: Partial<ExportedGuidanceCheck> = {},
+): ExportedGuidanceCheck => ({
+  caller: null,
+  cases: [tried],
+  findings: [],
+  finished_at: at,
+  guidance_number: 1,
+  number,
+  revision: 1,
+  session: 'reader',
+  snapshot: { drafts: [], reason: 'r', title: 't' },
+  started_at: at,
+  ...more,
+});
 const change = (
   id: string,
   lifecycle: ExportedGuidanceChange['lifecycle'],
   drafts: Draft[],
+  more: Partial<ExportedGuidanceChange> = {},
 ): ExportedGuidanceChange => ({
+  checks: [],
   created_at: at,
   drafts,
+  guidance_number: null,
   id,
   lifecycle,
   outcome_reason: lifecycle === 'declined' || lifecycle === 'withdrawn' ? 'No' : null,
@@ -64,6 +98,7 @@ const change = (
   seq: Number(id.slice(5)),
   title: 'Revise',
   updated_at: at,
+  ...more,
 });
 const adds = (of: string, more: Partial<Draft> = {}) =>
   draft(of, { action: 'add', base_version: null, ...more });
@@ -72,8 +107,10 @@ const adds = (of: string, more: Partial<Draft> = {}) =>
  * GDN-g1 is in force at v2 and held by the open c3 as a reword; g2 is retired and
  * g3 took over from it; g4 is in force and c3 would retire it; g5 is proposed, and
  * c3 would have it replace g4. c4 is withdrawn: its closed draft of g3 says g1 is
- * replaced, and so does c3's removed one, though g1 stayed in force. OTH-g1 and
- * OTH-c1 are another project's.
+ * replaced, and so does c3's removed one, though g1 stayed in force. c1 was
+ * approved without a check. c3 is at revision 2 with three checks: the first, of
+ * revision 1, has a finding fixed and one left open; the operator sent back the
+ * second; and the third never finished. OTH-g1 and OTH-c1 are another project's.
  */
 const board = () => ({
   artifacts: [
@@ -81,18 +118,43 @@ const board = () => ({
     { id: 'OTH-a1', project_key: 'OTH' },
   ],
   guidance_changes: [
-    change('GDN-c1', 'approved', [adds('GDN-g1'), adds('GDN-g2'), adds('GDN-g4')]),
-    change('GDN-c2', 'approved', [
-      draft('GDN-g1'),
-      draft('GDN-g2', { action: 'retire' }),
-      adds('GDN-g3', { replaces: 'GDN-g2' }),
-    ]),
-    change('GDN-c3', 'open', [
-      draft('GDN-g1', { base_version: 2, state: 'held' }),
-      draft('GDN-g4', { action: 'retire', state: 'held' }),
-      adds('GDN-g5', { replaces: 'GDN-g4', state: 'held' }),
-      draft('GDN-g3', { replaces: 'GDN-g1', state: 'removed' }),
-    ]),
+    change('GDN-c1', 'approved', [adds('GDN-g1'), adds('GDN-g2'), adds('GDN-g4')], {
+      guidance_number: 1,
+    }),
+    change(
+      'GDN-c2',
+      'approved',
+      [
+        draft('GDN-g1'),
+        draft('GDN-g2', { action: 'retire' }),
+        adds('GDN-g3', { replaces: 'GDN-g2' }),
+      ],
+      { checks: [check(1)], guidance_number: 2 },
+    ),
+    change(
+      'GDN-c3',
+      'open',
+      [
+        draft('GDN-g1', { base_version: 2, state: 'held' }),
+        draft('GDN-g4', { action: 'retire', state: 'held' }),
+        adds('GDN-g5', { replaces: 'GDN-g4', state: 'held' }),
+        draft('GDN-g3', { replaces: 'GDN-g1', state: 'removed' }),
+      ],
+      {
+        checks: [
+          check(1, {
+            cases: [{ ...tried, as_intended: false }],
+            findings: [
+              finding(1, { answer: 'fixed', answered_at: at }),
+              finding(2, { answer: 'left_open', answer_reason: 'So be it', answered_at: at }),
+            ],
+          }),
+          check(2, { guidance_number: 2, revision: 2 }),
+          check(3, { cases: null, finished_at: null, guidance_number: 2, revision: 2 }),
+        ],
+        revision: 2,
+      },
+    ),
     change('GDN-c4', 'withdrawn', [draft('GDN-g3', { replaces: 'GDN-g1' })]),
     change('OTH-c1', 'open', [adds('OTH-g1', { state: 'held' })]),
   ],
@@ -100,15 +162,26 @@ const board = () => ({
     {
       at,
       caller: null,
-      change_id: 'GDN-c1' as string | null,
+      change_id: 'GDN-c1',
       from_value: null,
-      kind: 'member' as const,
+      kind: 'member',
       reason: null,
-      rule_id: 'GDN-g1' as string | null,
+      rule_id: 'GDN-g1',
       session: 's',
       to_value: 'added',
     },
-  ],
+    {
+      at,
+      caller: null,
+      change_id: 'GDN-c3',
+      from_value: null,
+      kind: 'sent_back',
+      reason: 'Say which',
+      rule_id: null,
+      session: null,
+      to_value: '2',
+    },
+  ] satisfies GuidanceHistory[] as GuidanceHistory[],
   guidance_relations: [{ related_id: 'GDN-g2', rule_id: 'GDN-g1' }],
   guidance_rules: [
     rule('GDN-g1', [version(1, 'GDN-c1'), version(2, 'GDN-c2')], {
@@ -129,7 +202,10 @@ const board = () => ({
     { id: 'GDN-3', project_id: 'GDN', type: 'task' },
     { id: 'OTH-3', project_id: 'OTH', type: 'task' },
   ],
-  projects: [{ key: 'GDN' }, { key: 'OTH' }],
+  projects: [
+    { guidance_number: 2, key: 'GDN' },
+    { guidance_number: 0, key: 'OTH' },
+  ],
 });
 type Board = ReturnType<typeof board>;
 
@@ -173,6 +249,22 @@ const sourced = (source: ExportedGuidanceSource) => onRule(1, () => ({ sources: 
 const related = (rule_id: string, related_id: string) => (b: Board) => {
   b.guidance_relations = [{ related_id, rule_id }];
 };
+const onCheck =
+  (seq: number, number: number, edit: Partial<ExportedGuidanceCheck>) =>
+  (b: Board): void => {
+    Object.assign(at0(at0(b.guidance_changes, seq - 1).checks, number - 1), edit);
+  };
+const onFinding =
+  (number: number, edit: Partial<Finding>) =>
+  (b: Board): void => {
+    const [first] = at0(b.guidance_changes, 2).checks;
+    Object.assign(at0(first?.findings ?? [], number - 1), edit);
+  };
+const sentBack =
+  (edit: Partial<Board['guidance_history'][number]>) =>
+  (b: Board): void => {
+    Object.assign(at0(b.guidance_history, 1), edit);
+  };
 const logged =
   (edit: Partial<Board['guidance_history'][number]>) =>
   (b: Board): void => {
@@ -194,7 +286,7 @@ const cases: [name: string, edit: (b: Board) => void, faults: string[]][] = [
   [
     'a missing project',
     (b) => {
-      b.projects = [{ key: 'GDN' }];
+      b.projects = [{ guidance_number: 2, key: 'GDN' }];
     },
     ['OTH-g1 names project OTH, which is missing', 'OTH-c1 names project OTH, which is missing'],
   ],
@@ -528,6 +620,146 @@ const cases: [name: string, edit: (b: Board) => void, faults: string[]][] = [
     'a log instant',
     logged({ at: 'x' }),
     ['GDN-c1 history row 1 at is not a canonical UTC instant'],
+  ],
+  // Approvals.
+  [
+    'an approved change with no number',
+    (b) => {
+      onChange(2, { guidance_number: null })(b);
+      b.projects = [
+        { guidance_number: 1, key: 'GDN' },
+        { guidance_number: 0, key: 'OTH' },
+      ];
+      onCheck(3, 2, { guidance_number: 1 })(b);
+      onCheck(3, 3, { guidance_number: 1 })(b);
+    },
+    ['GDN-c2 is approved but has no guidance number'],
+  ],
+  [
+    'a number on a change that is not approved',
+    (b) => {
+      onChange(4, { guidance_number: 3 })(b);
+      b.projects = [
+        { guidance_number: 3, key: 'GDN' },
+        { guidance_number: 0, key: 'OTH' },
+      ];
+    },
+    ['GDN-c4 has guidance number 3, but is withdrawn'],
+  ],
+  [
+    'two changes with one number',
+    onChange(2, { guidance_number: 1 }),
+    ['GDN has guidance number 2, but its approved changes are not numbered from 1 to it'],
+  ],
+  [
+    'a project past its last approval',
+    (b) => {
+      b.projects = [
+        { guidance_number: 2, key: 'GDN' },
+        { guidance_number: 1, key: 'OTH' },
+      ];
+    },
+    ['OTH has guidance number 1, but its approved changes are not numbered from 1 to it'],
+  ],
+  // Checks.
+  [
+    'a gap in the checks',
+    onCheck(3, 3, { number: 4 }),
+    ['GDN-c3 checks do not count up from 1 without a gap'],
+  ],
+  [
+    'a check of a revision to come',
+    onCheck(3, 2, { revision: 3 }),
+    ['GDN-c3 check 2 read revision 3, which the change has not reached'],
+  ],
+  [
+    'a check past the project’s number',
+    onCheck(3, 2, { guidance_number: 3 }),
+    ['GDN-c3 check 2 names guidance number 3, which the project has not reached'],
+  ],
+  ['a blank session', onCheck(3, 2, { session: ' ' }), ['GDN-c3 check 2 session is blank']],
+  [
+    'a check’s instants',
+    onCheck(3, 2, { finished_at: 'x', started_at: 'x' }),
+    [
+      'GDN-c3 check 2 started_at is not a canonical UTC instant',
+      'GDN-c3 check 2 finished_at is not a canonical UTC instant',
+    ],
+  ],
+  [
+    'a finished check with no cases',
+    onCheck(3, 2, { cases: [] }),
+    ['GDN-c3 check 2 is finished with no cases'],
+  ],
+  [
+    'an unfinished check with cases',
+    onCheck(3, 3, { cases: [tried] }),
+    ['GDN-c3 check 3 is not finished, but has cases or findings'],
+  ],
+  [
+    'an unfinished check with a finding',
+    onCheck(3, 3, { findings: [finding(1)] }),
+    ['GDN-c3 check 3 is not finished, but has cases or findings'],
+  ],
+  [
+    'a case not read as intended, with no finding',
+    onCheck(3, 2, { cases: [{ ...tried, as_intended: false }] }),
+    ['GDN-c3 check 2 has a case not read as intended, but no finding'],
+  ],
+  [
+    'a blank case and reading',
+    onCheck(3, 2, { cases: [{ as_intended: true, case: '', reading: ' ' }] }),
+    ['GDN-c3 check 2 case is blank', 'GDN-c3 check 2 reading is blank'],
+  ],
+  [
+    'cases no schema reads',
+    (b) => {
+      Object.assign(at0(at0(b.guidance_changes, 2).checks, 1), { cases: 'x' });
+    },
+    ['GDN-c3 check 2 has cases or a snapshot that cannot be read'],
+  ],
+  // Findings.
+  [
+    'a gap in the findings',
+    onFinding(2, { number: 3 }),
+    ['GDN-c3 check 1 findings do not count up from 1 without a gap'],
+  ],
+  ['a blank finding', onFinding(1, { text: '' }), ['GDN-c3 check 1 finding 1 text is blank']],
+  [
+    'a finding left open with no reason',
+    onFinding(2, { answer_reason: null }),
+    ['GDN-c3 check 1 finding 2 is left open with no reason'],
+  ],
+  [
+    'a finding fixed in the text that has it',
+    onCheck(3, 2, { findings: [finding(1, { answer: 'fixed', answered_at: at })] }),
+    ["GDN-c3 check 2 finding 1 is fixed, but the check read the change's present revision"],
+  ],
+  [
+    'an answer with no instant',
+    onFinding(1, { answered_at: null }),
+    ['GDN-c3 check 1 finding 1 has an answer that disagrees with answered_at'],
+  ],
+  [
+    'an instant with no answer',
+    onFinding(1, { answer: null }),
+    ['GDN-c3 check 1 finding 1 has an answer that disagrees with answered_at'],
+  ],
+  [
+    'a reason with no answer',
+    onFinding(2, { answer: null, answered_at: null }),
+    ['GDN-c3 check 1 finding 2 says who answered it or why, but has no answer'],
+  ],
+  // Send-backs.
+  [
+    'a send-back of a check the change does not have',
+    sentBack({ to_value: '4' }),
+    ['GDN-c3 history row 2 sent back check 4, which the change does not have'],
+  ],
+  [
+    'a send-back of no change',
+    sentBack({ change_id: null, rule_id: 'GDN-g1' }),
+    ['GDN-g1 history row 2 sent back check 2, which the change does not have'],
   ],
 ];
 

@@ -19,6 +19,7 @@ export type InboxFacts =
   | { source: 'blocked'; blocking: boolean; inLiveDelivery: boolean; priority: Priority | null }
   | { source: 'delivery' }
   | { source: 'decisions'; deliveryLifecycle: DeliveryLifecycle | null }
+  | { source: 'guidance_change' }
   | { source: 'needs_answers' }
   | { source: 'brief' };
 
@@ -37,6 +38,9 @@ export function inboxKindOf(facts: InboxFacts): InboxKind {
     }
     case 'decisions': {
       return facts.deliveryLifecycle === 'milestone' ? 'decisions_milestone' : 'decisions';
+    }
+    case 'guidance_change': {
+      return 'guidance_change';
     }
     case 'needs_answers': {
       return 'needs_answers';
@@ -61,7 +65,7 @@ export type InboxDecisionStamp = { id: string; joined_at: string };
 /**
  * One record the inbox currently holds. `subject` is the task id, the stopped
  * delivery's id, a decisions bundle's delivery id (or its project key when the
- * decisions have no delivery), or the brief id.
+ * decisions have no delivery), the guidance change's id, or the brief id.
  */
 export type InboxMember = {
   kind: InboxKind;
@@ -78,6 +82,8 @@ export type InboxMember = {
    * a brief's id is one episode.
    */
   since?: string;
+  /** Guidance changes only: the change's title, which the working set does not hold. */
+  title?: string;
 };
 
 const TASK_KINDS: ReadonlySet<InboxKind> = new Set(['blocked', 'blocked_holding', 'needs_answers']);
@@ -257,6 +263,19 @@ export async function inboxMembersOf(
     ...taskMembers,
     ...(await Promise.all(stopped.map((row) => deliveryMember(store, row)))),
     ...decisionMembers(set, decisions, joinedAt),
+    ...records.flatMap((row) =>
+      row.kind === 'guidance_change'
+        ? [
+            {
+              kind: inboxKindOf({ source: 'guidance_change' }),
+              project: row.change.project,
+              since: row.change.awaiting_since,
+              subject: row.change.id,
+              title: row.change.title,
+            },
+          ]
+        : [],
+    ),
     ...briefs.map((brief) => ({
       kind: inboxKindOf({ source: 'brief' }),
       project: brief.project_key,

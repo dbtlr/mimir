@@ -19,8 +19,10 @@ const draft = (rule: string) => ({
   wording: null,
 });
 const change = (seq: number, rules: string[]): StoreExport['guidance_changes'][number] => ({
+  checks: [],
   created_at: at,
   drafts: rules.map(draft),
+  guidance_number: null,
   id: `GDN-c${String(seq)}`,
   lifecycle: 'open',
   outcome_reason: null,

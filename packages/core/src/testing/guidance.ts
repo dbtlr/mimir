@@ -1,81 +1,38 @@
-import type { Kysely } from 'kysely';
+import type { EngineInput } from '@mimir/contract';
 
-import type { DB } from '../store-sql/schema';
+import { LocalEngine } from '../engine';
+import type { Store } from '../store';
 
-/**
- * Put an open change in force, as the approval that MMR-1104 builds will: each
- * reworded or added rule gets its next version, each retired one its instant,
- * and the change closes as approved with its drafts. Test-only: no Engine
- * method settles a change yet, and `@mimir/core` does not export this.
- */
-export async function settleGuidanceChange(
-  { db }: { db: Kysely<DB> },
-  change: string,
-  at = new Date().toISOString(),
-): Promise<void> {
-  await db.transaction().execute(async (tx) => {
-    const drafts = await tx
-      .selectFrom('guidance_draft')
-      .selectAll()
-      .where('change_id', '=', change)
-      .where('state', '=', 'held')
-      .orderBy('id')
-      .execute();
-    if (drafts.length === 0) {
-      throw new Error(`${change} is not an open change with drafts`);
-    }
-    for (const draft of drafts) {
-      const { applies_to, rule_id, title, why, wording } = draft;
-      const retired = draft.action === 'retire';
-      if (!retired) {
-        if (title === null || wording === null || applies_to === null || why === null) {
-          throw new Error(`the draft of ${rule_id} has no text`);
-        }
-        await tx
-          .insertInto('guidance_version')
-          .values({
-            applies_to,
-            change_id: change,
-            replaces: draft.replaces,
-            rule_id,
-            settled_at: at,
-            title,
-            version: (draft.base_version ?? 0) + 1,
-            why,
-            wording,
-          })
-          .execute();
-      }
-      await tx
-        .updateTable('guidance_rule')
-        .set({ updated_at: at, ...(retired ? { retired_at: at } : {}) })
-        .where('id', '=', rule_id)
-        .execute();
-    }
-    await tx
-      .updateTable('guidance_draft')
-      .set({ state: 'closed' })
-      .where('change_id', '=', change)
-      .where('state', '=', 'held')
-      .execute();
-    await tx
-      .updateTable('guidance_change')
-      .set({ lifecycle: 'approved', updated_at: at })
-      .where('id', '=', change)
-      .execute();
-    await tx
-      .insertInto('guidance_history')
-      .values({
-        at,
-        caller: 'console',
-        change_id: change,
-        from_value: 'open',
-        kind: 'lifecycle',
-        reason: null,
-        rule_id: null,
-        session: null,
-        to_value: 'approved',
-      })
-      .execute();
+/** One case read as the change intends: the least a finished check holds. */
+export const cleanCase = { as_intended: true, case: 'A plain case', reading: 'As written' };
+
+/** Check a change as it stands in a session of its own, and finish with what it found. */
+export async function checkGuidanceChange(
+  { store }: { store: Store },
+  id: string,
+  { findings = [], session = 'fresh-reader' }: { findings?: string[]; session?: string } = {},
+) {
+  const reader = new LocalEngine(store.withCaller('device:reader'));
+  const { checks } = await reader.guidanceStartCheck({ id, session });
+  const [started] = checks;
+  if (started === undefined) {
+    throw new Error(`${id} started no check`);
+  }
+  const check = started.number;
+  return reader.guidanceFinishCheck({ cases: [cleanCase], check, findings, id, session });
+}
+
+/** Put an open change in force, as the operator does: a clean check, then the approval of what it read. */
+export async function approveGuidanceChange(
+  fixture: { store: Store },
+  id: string,
+  more: Pick<EngineInput<'guidanceApprove'>, 'note'> = {},
+) {
+  const { settled_checks, revision } = await checkGuidanceChange(fixture, id);
+  return new LocalEngine(fixture.store.withCaller('console')).guidanceApprove({
+    ...more,
+    id,
+    revision,
+    settled_checks,
   });
 }

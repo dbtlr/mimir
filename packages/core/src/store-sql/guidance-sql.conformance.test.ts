@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 
 import type { EngineInput } from '@mimir/contract';
 
@@ -8,13 +8,14 @@ import { bootPglite } from '../store-postgres/testing';
 import { sqliteDialect } from '../store-sqlite/dialect';
 import { backends, errorOf } from '../testing/conformance';
 import type { Instance } from '../testing/conformance';
-import { settleGuidanceChange } from '../testing/guidance';
+import { approveGuidanceChange, checkGuidanceChange } from '../testing/guidance';
 import type { StoreDialect } from './dialect';
 import { createSqlStore } from './store';
 
 /*
  * The guidance rules each database decides: the one held draft of a rule, what a
- * write that loses it is told, and the order and filters of the two lists. The
+ * write that loses it is told, that an approval lands whole or not at all, and the
+ * order and filters of the two lists. The
  * rules JavaScript decides are in `../guidance-verbs.conformance.test.ts`.
  */
 
@@ -46,7 +47,7 @@ describe.each(backends)('one held draft ($name)', ({ make, name }) => {
     e = new LocalEngine(f.store);
     await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
     await opening(e, [adding('one'), adding('two')]);
-    await settleGuidanceChange(f, 'GDN-c1');
+    await approveGuidanceChange(f, 'GDN-c1');
   });
   afterAll(async () => {
     await f.close();
@@ -111,6 +112,76 @@ describe.each(backends)('one held draft ($name)', ({ make, name }) => {
   });
 });
 
+describe.each(backends)('an approval ($name)', ({ make, name }) => {
+  let f: Instance;
+  let e: LocalEngine;
+  const dialect = dialects[name]!;
+  const whole = async () => {
+    const { exported_at: _at, ...document } = await f.store.export();
+    return document;
+  };
+  const approve = () => e.guidanceApprove({ id: 'GDN-c2', revision: 1, settled_checks: 1 });
+
+  beforeAll(async () => {
+    f = await make();
+    e = new LocalEngine(f.store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    await opening(
+      e,
+      ['one', 'two', 'three'].map((title) => adding(title)),
+    );
+    await approveGuidanceChange(f, 'GDN-c1');
+    await opening(e, [
+      { action: 'reword', rule: 'GDN-g1', wording: 'Else.' },
+      { action: 'reword', rule: 'GDN-g2', wording: 'Else.' },
+      { action: 'retire', rule: 'GDN-g3' },
+      adding('four'),
+    ]);
+    await checkGuidanceChange(f, 'GDN-c2');
+  });
+  afterAll(async () => {
+    await f.close();
+  });
+
+  test('that fails part way writes nothing, and lands whole once it can', async () => {
+    // g2's next version is taken, so g1's is already written when g2's is refused.
+    const taken = { rule_id: 'GDN-g2', version: 2 } as const;
+    await f.db
+      .insertInto('guidance_version')
+      .values({
+        ...taken,
+        applies_to: 'x',
+        change_id: 'GDN-c1',
+        replaces: null,
+        settled_at: '2026-01-01T00:00:00.000Z',
+        title: 'x',
+        why: 'x',
+        wording: 'x',
+      })
+      .execute();
+    const before = await whole();
+    const failure = await approve().catch((error: unknown) => error);
+    expect(dialect.isUniqueViolation(failure)).toBe(true);
+    expect(await whole()).toEqual(before);
+    await f.db
+      .deleteFrom('guidance_version')
+      .where('rule_id', '=', taken.rule_id)
+      .where('version', '=', taken.version)
+      .execute();
+    expect((await approve()).guidance_number).toBe(2);
+    expect(
+      (await e.guidanceRules({ project: 'GDN' })).map(({ current_version, id }) => [
+        id,
+        current_version,
+      ]),
+    ).toEqual([
+      ['GDN-g1', 2],
+      ['GDN-g2', 2],
+      ['GDN-g4', 1],
+    ]);
+  });
+});
+
 describe.each(backends)('the guidance lists ($name)', ({ make }) => {
   let f: Instance;
   let e: LocalEngine;
@@ -132,16 +203,19 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
         }),
       ),
     );
-    await settleGuidanceChange(f, 'GDN-c1', '2026-01-01T00:00:00.000Z');
+    setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    await approveGuidanceChange(f, 'GDN-c1');
     await opening(e, [
       { action: 'retire', rule: 'GDN-g1' },
       { action: 'reword', rule: 'GDN-g2', title: 'rule 2, again' },
     ]);
-    await settleGuidanceChange(f, 'GDN-c2', '2026-02-01T00:00:00.000Z');
+    setSystemTime(new Date('2026-02-01T00:00:00.000Z'));
+    await approveGuidanceChange(f, 'GDN-c2');
+    setSystemTime();
     await opening(e, [adding('first words')]);
     await e.guidanceWithdraw({ id: 'GDN-c3', reason: 'later' });
     await opening(e, [{ action: 'add', rule: 'GDN-g11', title: 'newer words' }]);
-    await e.guidanceDecline({ id: 'GDN-c4', reason: 'no' });
+    await e.guidanceDecline({ id: 'GDN-c4', reason: 'no', revision: 1 });
     await opening(e, [{ action: 'reword', rule: 'GDN-g3' }, adding('gone'), adding('held')], 'b');
     await e.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g12', session: 'a' });
     await e.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g3', session: 'b' });

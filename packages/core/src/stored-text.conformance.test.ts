@@ -148,7 +148,51 @@ describe.each(sqliteOnly)('stored text ($name)', (backend) => {
     ['guidance rule tag', 'tag[0]', (e) => e.guidanceEditRule({ id: 'NUL-g1', tag: [NUL] })],
     ['guidance change title', 'title', (e) => e.guidanceEditChange({ id: 'NUL-c1', title: NUL })],
     ['withdraw reason', 'reason', (e) => e.guidanceWithdraw({ id: 'NUL-c1', reason: NUL })],
-    ['guidance decline reason', 'reason', (e) => e.guidanceDecline({ id: 'NUL-c1', reason: NUL })],
+    [
+      'guidance decline reason',
+      'reason',
+      (e) => e.guidanceDecline({ id: 'NUL-c1', reason: NUL, revision: 1 }),
+    ],
+    [
+      'guidance approval note',
+      'note',
+      (e) => e.guidanceApprove({ id: 'NUL-c1', note: NUL, revision: 1, settled_checks: 1 }),
+    ],
+    [
+      'guidance send-back reason',
+      'reason',
+      (e) => e.guidanceSendBack({ id: 'NUL-c1', reason: NUL, revision: 1 }),
+    ],
+    [
+      'guidance check session',
+      'session',
+      (e) => e.guidanceStartCheck({ id: 'NUL-c1', session: NUL }),
+    ],
+    [
+      'guidance check reading',
+      'cases[0].reading',
+      (e) =>
+        e.guidanceFinishCheck({
+          cases: [{ as_intended: true, case: 'c', reading: NUL }],
+          check: 1,
+          findings: [],
+          id: 'NUL-c1',
+          session: 's',
+        }),
+    ],
+    [
+      'guidance answer reason',
+      'reason',
+      (e) =>
+        e.guidanceAnswer({
+          answer: 'left_open',
+          check: 1,
+          finding: 1,
+          id: 'NUL-c1',
+          reason: NUL,
+          session: 's',
+        }),
+    ],
     ['annotation', 'content', (e) => e.annotate({ content: NUL, id: ids.task })],
     ['tag', 'tags[0]', (e) => e.tag({ ids: [ids.task], tags: [NUL] })],
     ['groom note', 'note', (e) => e.groom({ ids: [ids.task], note: NUL, state: 'groomed' })],

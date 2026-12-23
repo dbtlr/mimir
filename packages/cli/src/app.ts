@@ -81,6 +81,7 @@ import { dependCommand, undependCommand } from './commands/depend';
 import { doctorCommand } from './commands/doctor';
 import { getCommand } from './commands/get';
 import { groomCommand } from './commands/groom';
+import { approveVerb } from './commands/guidance-rulings';
 import { dismissCommand, inboxCommand, readCommand } from './commands/inbox';
 import { installationInstallCommand, installationProtocolCommand } from './commands/installation';
 import { itemCommand } from './commands/item';
@@ -880,6 +881,7 @@ export function createApp(source: CliSource) {
       .command(itemCommand(ports))
       .command(limitationVerb(ports))
       .command(declineVerb(ports))
+      .command(approveVerb(ports))
       // MMR-551: structure and node writes.
       .command(createCommand(ports))
       .command(updateCommand(ports))

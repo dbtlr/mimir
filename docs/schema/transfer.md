@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 21. Import
-  accepts versions 1 through 21.
+  independently of the database schema. Export writes version 22. Import
+  accepts versions 1 through 22.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -35,7 +35,7 @@ for commands.
 
 | Collection | Contents |
 | --- | --- |
-| `projects` | Active and archived projects, eight counters per project, `pinned`, `briefed`, and `remote` |
+| `projects` | Active and archived projects, eight counters per project, `guidance_number`, `pinned`, `briefed`, and `remote` |
 | `nodes` | Initiatives, phases, and tasks |
 | `edges` | Dependency edges |
 | `tags` | Project and node tags. Artifact tags travel with the Artifact. |
@@ -49,7 +49,7 @@ for commands.
 | `delivery_follow_ups` | Links ordered by project, delivery sequence, then row order |
 | `briefs` | Briefs with pieces and read marks ordered by project and brief sequence |
 | `guidance_rules` | Rules with their versions, tags, and sources ordered by project and rule sequence |
-| `guidance_changes` | Changes with their drafts, removed ones included, ordered by project and change sequence |
+| `guidance_changes` | Changes with their `guidance_number`, their drafts, removed ones included, and their checks with cases, findings, and snapshots, ordered by project and change sequence |
 | `guidance_relations` | Pairs of related rules, the lower sequence first |
 | `guidance_history` | Guidance history rows in insertion order |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
@@ -91,8 +91,7 @@ anything a write accepts, such as line breaks or an open code fence.
 
 Version 21 carries [guidance](guidance.md) and its two project counters. An older
 document imports with no guidance and zero counters. Import writes settled
-versions, retirements, and approved changes as the document states them, although
-no Engine method makes one yet. The check of history callers covers
+versions, retirements, and approved changes as the document states them. The check of history callers covers
 `guidance_history` too. Import refuses, and `mimir-host doctor` reports:
 
 - an ID that does not match its project and sequence, or a reference to a missing
@@ -115,7 +114,32 @@ no Engine method makes one yet. The check of history callers covers
   no write would take, a history row that names neither a change nor a rule, and an
   instant that is not canonical UTC.
 
-Import also refuses a rule or change ID stated twice. It rebuilds the order in which
+Version 22 carries each change's checks, with their findings, and its
+`guidance_number`, and each project's guidance number. An older document imports with
+no checks. Its approved changes are numbered from 1 in each project, by
+`updated_at` and then by sequence, and the project's number is the last of them. The
+check of callers covers each check's `caller` and each finding's `answer_caller`, and so
+do the refusals of a grant name that a document or the store already credits. Import
+also refuses, and `mimir-host doctor` reports:
+
+- an approved change with no guidance number, one that is not approved and has one, and
+  a project whose approved changes are not numbered from 1 to its own number;
+- checks that skip a number, a check whose `revision` is above its change's or whose
+  `guidance_number` is above its project's, and a blank session;
+- blank text in a case, a reading, a finding, or an answer's reason, an instant that is
+  not canonical UTC, and cases or a snapshot of another shape;
+- a finished check with no cases, an unfinished one with cases or findings, and a case
+  not read as intended in a check with no findings;
+- findings that skip a number, a `left_open` answer with no reason, a `fixed` answer in
+  a check of the change's current revision, an answer with no instant or an instant
+  with no answer, and a reason, session, or caller on a finding with no answer;
+- a `sent_back` row that names no check of its change.
+
+An approved change does not need a check, because a version 21 document can hold one
+that was approved without it.
+
+A resume raises the project's guidance number, as it does a counter, and never lowers
+it. Import also refuses a rule or change ID stated twice. It rebuilds the order in which
 each rule was drafted across changes from the `member` rows of the history.
 
 A brief needs a unique ID matching its project and sequence, an existing

@@ -9,6 +9,8 @@ import type { DeliveryValue, ProjectReceipt } from '@mimir/render';
  * three under one set of views.
  */
 import { deliveryEchoViews } from './deliveries';
+import { guidanceChangeViews } from './guidance';
+import type { GuidanceChangeValue } from './guidance';
 import { seedEchoViews } from './seeds';
 import type { SeedEcho } from './seeds';
 import { recordViews } from './views';
@@ -18,8 +20,8 @@ import type { NodeEcho } from './writes';
 /** A project a verb archived or restored. */
 export type ProjectEcho = ProjectReceipt & { archivedAt: string | null; key: string };
 
-/** What a lifecycle verb echoes: a node, a seed, or a project. */
-export type LifecycleEcho = NodeEcho | SeedEcho | ProjectEcho | DeliveryValue;
+/** What a lifecycle verb echoes: a node, a seed, a project, a delivery, or a guidance change. */
+export type LifecycleEcho = NodeEcho | SeedEcho | ProjectEcho | DeliveryValue | GuidanceChangeValue;
 
 const projectViews = recordViews<ProjectEcho>({
   // A project echoes just its key and archive stamp, on one line.
@@ -41,6 +43,9 @@ function composed(format: Format): View<LifecycleEcho> {
     render: (echo, context) => {
       if ('delivery' in echo) {
         return deliveryEchoViews[format].render(echo, context);
+      }
+      if ('change' in echo) {
+        return guidanceChangeViews[format].render(echo, context);
       }
       if ('node' in echo) {
         return node.render(echo, context);

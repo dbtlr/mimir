@@ -4,6 +4,7 @@ import { getBrief, markBriefRead } from '../daily-brief/intent';
 import { getDecision } from '../decisions/intent';
 import { deriveSet, findNodeInSet } from '../derive';
 import { notFound, validation } from '../errors';
+import { readGuidanceChange } from '../guidance/intent';
 import { parseIdentity } from '../ids';
 import type { Identity } from '../ids';
 import type { InboxEntry, InboxMark, InboxOps } from '../inbox/store';
@@ -26,8 +27,8 @@ type EntryTarget = { kinds: readonly InboxEntry['kind'][] } & (
 const missing = (id: string) => notFound(`${id} doesn't exist`);
 
 /**
- * The entries `id` names, or a refusal: a project, seed, or artifact is the wrong
- * kind; an id that names no record (or one in an archived project) is not found.
+ * The entries `id` names, or a refusal: a project, seed, artifact, or guidance rule is
+ * the wrong kind; an id that names no record (or one in an archived project) is not found.
  * A decision names the bundle it is in, which the mark's transaction resolves.
  */
 async function targetOf(store: Store, id: string): Promise<EntryTarget> {
@@ -55,6 +56,10 @@ async function targetOf(store: Store, id: string): Promise<EntryTarget> {
     case 'decision': {
       await getDecision(store, id);
       return { decision: id, kinds: ['decisions_milestone', 'decisions'] };
+    }
+    case 'guidance_change': {
+      await readGuidanceChange(store, { id });
+      return { kinds: ['guidance_change'], subject: id };
     }
     case 'brief': {
       await getBrief(store, id);

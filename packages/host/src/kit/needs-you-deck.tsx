@@ -196,6 +196,9 @@ const idOf = (row: Row): string => {
   if (row.kind === 'task') {
     return row.task.id;
   }
+  if (row.kind === 'guidance_change') {
+    return row.change.id;
+  }
   return row.kind === 'decision' ? row.decision.id : row.delivery.id;
 };
 const projectOf = (row: Row) => idOf(row).slice(0, idOf(row).indexOf('-'));

@@ -6,6 +6,7 @@
 export * from './conformance';
 export * from './errors';
 export * from './guidance';
+export { addingRule } from './guidance-board';
 export * from './pairing-host';
 export * from './store';
 export * from './window-version';

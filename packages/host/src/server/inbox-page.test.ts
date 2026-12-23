@@ -15,7 +15,7 @@ import {
   updateProject,
 } from '@mimir/core';
 import type { KindSettingStore } from '@mimir/core';
-import { createSqliteTestStore } from '@mimir/core/testing';
+import { addingRule, checkGuidanceChange, createSqliteTestStore } from '@mimir/core/testing';
 
 import { countBadge } from './badge-count';
 import { readInboxPage } from './inbox-page';
@@ -67,6 +67,14 @@ beforeEach(async () => {
       recommended: 1,
     });
   }
+  await engine.guidanceOpen({
+    drafts: [addingRule('one')],
+    project: 'AAA',
+    reason: 'r',
+    session: 's',
+    title: 'Rules',
+  });
+  await checkGuidanceChange(handle, 'AAA-c1');
   await groomTasks(store, [await task('asks')], 'needs_answers', '1. Which one?\n2. When?');
   await store.briefs.save({
     model: 'writer',

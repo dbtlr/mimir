@@ -19,7 +19,7 @@ Each supplies its own SQL statements and encodings.
 | [History and direction](schema/history.md) | Transitions, annotations, and direction text |
 | [Supporting records](schema/records.md) | Artifacts and links, Seeds and their history, Scratchpads, tags, briefs, inbox entries, inbox kind settings, and access grants |
 | [Deliveries and decisions](schema/deliveries.md) | Membership, answers, options, history, findings, follow-ups, and journals |
-| [Guidance](schema/guidance.md) | Rules, their settled versions, changes, drafts, links, and history |
+| [Guidance](schema/guidance.md) | Rules, their settled versions, changes, drafts, checks, links, and history |
 | [Closed vocabularies](#closed-vocabularies) | Allowed column values and derived statuses |
 | [Schema version and migrations](schema/migrations.md) | Database versions, upgrade order, constraints, and diagnostics |
 | [Transfer document](schema/transfer.md) | Portable JSON collections, defaults for older versions, and import checks |
@@ -92,14 +92,15 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `delivery.hold`                         | `none`, `stopped`, `paused`                                |
 | `delivery_history.kind`                 | `lifecycle`, `hold`, `member`                              |
 | `delivery_finding.kind`                 | `limitation`, `declined`                                   |
-| `inbox_entry.kind`                      | `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`, `decisions`, `needs_answers`, `brief` |
-| `inbox_kind_setting.kind`               | the same seven kinds as `inbox_entry.kind`                 |
+| `inbox_entry.kind`                      | `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`, `decisions`, `guidance_change`, `needs_answers`, `brief` |
+| `inbox_kind_setting.kind`               | the same eight kinds as `inbox_entry.kind`                 |
 | `access_grant.access`                   | `read`, `write`, `manage`                                  |
 | `guidance_rule.kind`                    | `principle`, `architecture`, `product`, `branding`         |
 | `guidance_change.lifecycle`             | `open`, `approved`, `declined`, `withdrawn`                |
 | `guidance_draft.action`                 | `add`, `reword`, `retire`                                  |
 | `guidance_draft.state`                  | `held`, `removed`, `closed`                                |
-| `guidance_history.kind`                 | `lifecycle`, `member`, `draft`, `field`                    |
+| `guidance_finding.answer`               | `fixed`, `left_open` (null until answered)                 |
+| `guidance_history.kind`                 | `lifecycle`, `member`, `draft`, `field`, `sent_back`       |
 | `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags; a guidance rule's are in `guidance_tag`) |
 | `project.key`                           | two to four uppercase letters                              |
 

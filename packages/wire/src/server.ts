@@ -384,6 +384,14 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.getSeed.input, value))
       .output(engineSchemas.getSeed.output)
       .query(({ input }) => engine.getSeed(input)),
+    guidanceAnswer: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceAnswer.input, value))
+      .output(engineSchemas.guidanceAnswer.output)
+      .mutation(({ input }) => engine.guidanceAnswer(input)),
+    guidanceApprove: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceApprove.input, value))
+      .output(engineSchemas.guidanceApprove.output)
+      .mutation(({ input }) => engine.guidanceApprove(input)),
     guidanceChanges: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceChanges.input, value))
       .output(engineSchemas.guidanceChanges.output)
@@ -404,6 +412,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceEditRule.input, value))
       .output(engineSchemas.guidanceEditRule.output)
       .mutation(({ input }) => engine.guidanceEditRule(input)),
+    guidanceFinishCheck: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceFinishCheck.input, value))
+      .output(engineSchemas.guidanceFinishCheck.output)
+      .mutation(({ input }) => engine.guidanceFinishCheck(input)),
     guidanceOpen: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceOpen.input, value))
       .output(engineSchemas.guidanceOpen.output)
@@ -416,6 +428,14 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceRules.input, value))
       .output(engineSchemas.guidanceRules.output)
       .query(({ input }) => engine.guidanceRules(input)),
+    guidanceSendBack: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceSendBack.input, value))
+      .output(engineSchemas.guidanceSendBack.output)
+      .mutation(({ input }) => engine.guidanceSendBack(input)),
+    guidanceStartCheck: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceStartCheck.input, value))
+      .output(engineSchemas.guidanceStartCheck.output)
+      .mutation(({ input }) => engine.guidanceStartCheck(input)),
     guidanceWithdraw: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceWithdraw.input, value))
       .output(engineSchemas.guidanceWithdraw.output)

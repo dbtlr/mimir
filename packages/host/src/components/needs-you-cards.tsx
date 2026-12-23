@@ -41,12 +41,12 @@ export type NeedsYouWrites = {
   clearStop: (delivery: string) => Promise<unknown>;
 };
 
-/** A violet lead's mark: Stopped's violet bars, else the solid Needs you mark (a set of decisions, a question). */
+/** A violet lead's mark: Stopped's violet bars, else the solid Needs you mark (a set of decisions, a question, a guidance change). */
 export function attentionMark(word: string): StateMarkValue {
   return word === 'Stopped' ? STATE_MARKS.delivery.stopped : STATE_MARKS.signal['needs-you'];
 }
 
-/** A violet mark and a word: the lead of a stopped delivery, a set of decisions, or a question. */
+/** A violet mark and a word: the lead of a stopped delivery, a set of decisions, a question, or a guidance change. */
 export function AttentionLead({ word }: { word: string }) {
   return <StateBadge mark={attentionMark(word)} label={word} className="whitespace-normal" />;
 }
@@ -120,16 +120,19 @@ export function needsYouContent(card: NeedsYouCard): DeckCardContent {
 }
 
 /**
- * Marks a stopped delivery's or a bundle's inbox entry read while its preview
- * shows, from the review read the card came from; a bundle covers the decisions
- * the card holds. It draws nothing. A task's preview marks through its record.
+ * Marks a stopped delivery's, a guidance change's, or a bundle's inbox entry read
+ * while its preview shows, from the review read the card came from; a bundle
+ * covers the decisions the card holds. It draws nothing. A task's preview marks
+ * through its record.
  */
 function MarkPreviewOpened({ card }: { card: NeedsYouCard }) {
   const review = useQuery({ ...reviewQuery(), enabled: false });
+  // A stop's detail is its reason; a guidance change waits on a ruling, which gives no words.
+  const waits = card.preview.open.kind === 'delivery' ? (card.detail ?? null) : null;
   useMarkOpened(
     card.action?.kind === 'review'
       ? { decisions: card.members, subject: card.id }
-      : { says: { reason: card.detail ?? null }, subject: card.id },
+      : { says: { reason: waits }, subject: card.id },
     [review],
   );
   return null;

@@ -56,14 +56,18 @@ function markCommand(ports: Ports, verb: 'read' | 'dismiss') {
     extensions: [
       helpCommand({
         examples: [
-          { command: `${verb} MMR-12`, note: 'a task, delivery, decision, or brief id' },
+          {
+            command: `${verb} MMR-12`,
+            note: 'a task, delivery, decision, guidance change, or brief id',
+          },
           { command: 'inbox -f ids', note: 'the ids the rows take' },
         ],
       }),
     ],
   })
     .argument('id', {
-      description: 'The task, delivery, decision, or brief (KEY-seq, KEY-dN, KEY-qN, KEY-bN).',
+      description:
+        'The task, delivery, decision, guidance change, or brief (KEY-seq, KEY-dN, KEY-qN, KEY-cN, KEY-bN).',
       required: true,
     })
     .option('ascii', asciiOption)

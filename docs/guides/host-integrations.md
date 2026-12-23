@@ -77,14 +77,16 @@ notification for each record, so when a record moves to a heavier kind, the new
 notification replaces the earlier one. Briefs are announced together by the
 morning brief pass.
 
-Four kinds have push off until you turn it on: `blocked` (a task blocked on you
+Five kinds have push off until you turn it on: `blocked` (a task blocked on you
 that isn't holding up other work), `decisions` (decisions on a delivery that
-isn't at its milestone, or with no delivery), `needs_answers`, and `brief`. Turn
+isn't at its milestone, or with no delivery), `guidance_change` (a change to a
+project's rules that awaits your ruling), `needs_answers`, and `brief`. Turn
 on **Notify** for a kind in Settings › Notifications, or use `mimir-host`:
 
 ```sh
 mimir-host kinds set blocked push on
 mimir-host kinds set decisions push on
+mimir-host kinds set guidance_change push on
 mimir-host kinds set needs_answers push on
 mimir-host kinds set brief push on
 ```
@@ -101,6 +103,7 @@ is on again.
 | `delivery_stopped`    | Stopped deliveries       |
 | `decisions_milestone` | Decisions at milestone   |
 | `decisions`           | Other decisions          |
+| `guidance_change`     | Guidance changes         |
 | `needs_answers`       | Tasks that need answers  |
 | `brief`               | Briefs                   |
 
@@ -143,6 +146,7 @@ reaches the icon at the next of either.
 | `delivery_stopped`    | on    | on   |
 | `decisions_milestone` | on    | on   |
 | `decisions`           | on    | off  |
+| `guidance_change`     | on    | off  |
 | `needs_answers`       | off   | off  |
 | `brief`               | off   | off  |
 

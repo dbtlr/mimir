@@ -501,6 +501,8 @@ describe.each(arms)('$name', (arm) => {
           "UPDATE guidance_source SET task = 'GDN-2' WHERE task = 'GDN-3'",
           "UPDATE guidance_relation SET rule_id = 'GDN-g99' WHERE related_id = 'GDN-g4'",
           'UPDATE guidance_history SET change_id = NULL, rule_id = NULL WHERE id = 1',
+          "UPDATE guidance_check SET session = '' WHERE change_id = 'GDN-c7'",
+          "UPDATE project SET guidance_number = 4 WHERE key = 'GDN'",
         ]);
         const { findings } = await f.doctor.diagnose(undefined);
         expect(new Set(findings.map((row) => row.code))).toEqual(new Set(['invalid-guidance']));
@@ -508,12 +510,18 @@ describe.each(arms)('$name', (arm) => {
           ['GDN', 'guidance_rule/GDN-g1', 'source GDN-2 is a phase, not a task'],
           ['GDN', 'guidance_rule/GDN-g8', 'retired_at is not a canonical UTC instant'],
           ['GDN', 'guidance_rule/GDN-g8', 'is retired but has no version'],
+          ['GDN', 'guidance_check/GDN-c7', 'check 1 session is blank'],
           ['OTH', 'guidance_change/OTH-c1', 'identity disagrees with project or seq'],
           ['OTH', 'guidance_change/OTH-c1', 'names project GONE, which is missing'],
           [
             'OTH',
             'guidance_change/OTH-c1',
             'draft of OTH-g1 names rule OTH-g1, which is in another project',
+          ],
+          [
+            'GDN',
+            'project/GDN',
+            'has guidance number 4, but its approved changes are not numbered from 1 to it',
           ],
           ['GDN', 'guidance_relation/GDN-g99', 'is missing, but is related to GDN-g4'],
           ['store', 'guidance_history/guidance', 'history row 1 names no change and no rule'],
@@ -548,6 +556,8 @@ describe.each(arms)('$name', (arm) => {
           "UPDATE guidance_draft SET change_id = 'GDN-c98' WHERE change_id = 'GDN-c4'",
           "UPDATE guidance_tag SET rule_id = 'GDN-g98' WHERE tag = 'api'",
           "UPDATE guidance_source SET rule_id = 'GDN-g98' WHERE artifact IS NOT NULL",
+          "UPDATE guidance_check SET change_id = 'GDN-c98' WHERE change_id = 'GDN-c7'",
+          "UPDATE guidance_finding SET check_number = 9 WHERE change_id = 'GDN-c5' AND check_number = 1",
         ]);
         const orphans = (await f.doctor.diagnose('GDN')).findings.filter((row) =>
           row.message.startsWith('names a missing'),
@@ -557,6 +567,8 @@ describe.each(arms)('$name', (arm) => {
           ['invalid-guidance', 'guidance_tag/GDN-g98', 'names a missing guidance rule'],
           ['invalid-guidance', 'guidance_source/GDN-g98', 'names a missing guidance rule'],
           ['invalid-guidance', 'guidance_draft/GDN-c98', 'names a missing guidance change'],
+          ['invalid-guidance', 'guidance_check/GDN-c98', 'names a missing guidance change'],
+          ['invalid-guidance', 'guidance_finding/GDN-c5', 'names a missing guidance check'],
         ]);
       } finally {
         await f.close();
@@ -613,8 +625,10 @@ describe.each(arms)('$name', (arm) => {
         // 0037 adds the discard columns; the step cannot add them twice.
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
-        // 0039 adds the guidance tables and counters; the step cannot add them twice.
+        // 0039 and 0040 add the guidance tables and counters; the steps cannot add them twice.
         for (const table of [
+          'finding',
+          'check',
           'history',
           'source',
           'relation',
@@ -629,6 +643,7 @@ describe.each(arms)('$name', (arm) => {
         for (const kind of ['rule', 'change']) {
           await sql.raw(`ALTER TABLE project DROP COLUMN last_guidance_${kind}_seq`).execute(f.db);
         }
+        await sql.raw('ALTER TABLE project DROP COLUMN guidance_number').execute(f.db);
         // 0036 adds the access-grant table; the step cannot add it twice.
         await sql.raw('DROP TABLE access_grant').execute(f.db);
         // 0033 adds the kind-setting table; the step cannot add it twice.
@@ -667,6 +682,7 @@ describe.each(arms)('$name', (arm) => {
             '0037_discarded_scratchpad',
             '0038_manage_grant',
             '0039_guidance',
+            '0040_guidance_check',
           ],
           from: 21,
           to: SCHEMA_VERSION,

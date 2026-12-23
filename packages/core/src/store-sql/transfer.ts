@@ -153,6 +153,7 @@ export async function streamSqlStore(
       'last_brief_seq',
       'last_guidance_rule_seq',
       'last_guidance_change_seq',
+      'guidance_number',
     ])
     .execute();
   const countersByKey = new Map(counters.map((row) => [row.key, row]));
@@ -220,6 +221,7 @@ export async function streamSqlStore(
       },
       created_at: project.created_at,
       description: project.description,
+      guidance_number: row?.guidance_number ?? 0,
       key: project.key,
       name: project.name,
       pinned: project.pinned,
@@ -249,7 +251,7 @@ export async function streamSqlStore(
     ),
     edges: rowsOf(workingSet.edges),
     exported_at: exportedAt,
-    guidance_changes: readWhenReached(() => exportGuidanceChanges(ex)),
+    guidance_changes: readWhenReached(() => exportGuidanceChanges(ex, dialect)),
     guidance_history: readWhenReached(() => exportGuidanceHistory(ex)),
     guidance_relations: readWhenReached(() => exportGuidanceRelations(ex)),
     guidance_rules: readWhenReached(() => exportGuidanceRules(ex)),
@@ -432,6 +434,10 @@ function tagsFor(tags: TagIndex, entityType: 'node' | 'project', id: string): st
  */
 const guidanceOwner = (row: GuidanceHistory): string => row.change_id ?? row.rule_id ?? '';
 
+/** Entries in the order of their own numbers. */
+const byNumber = <Entry extends { number: number }>(entries: readonly Entry[]): Entry[] =>
+  entries.toSorted((a, b) => a.number - b.number);
+
 /** The sequence number a rendered task id carries (`MMR-12` -> 12). */
 const taskSeq = (id: string): number => Number(id.slice(id.lastIndexOf('-') + 1));
 
@@ -488,7 +494,15 @@ function bundlesOf(
     guidance_changes: new Map(
       document.guidance_changes.map((change) => [
         change.id,
-        { ...change, history: guidanceLog.get(change.id) ?? [] },
+        {
+          ...change,
+          // A document may list these in any order; the store reads them by number.
+          checks: byNumber(change.checks).map(({ findings: found, ...check }) => ({
+            check,
+            findings: byNumber(found),
+          })),
+          history: guidanceLog.get(change.id) ?? [],
+        },
       ]),
     ),
     guidance_rules: new Map(
@@ -511,7 +525,8 @@ function bundlesOf(
     seeds: new Map(),
   };
   for (const project of document.projects) {
-    const { counters: _counters, ...record } = project;
+    // Both only go up, so a resume raises them instead of comparing them.
+    const { counters: _counters, guidance_number: _number, ...record } = project;
     bundles.projects.set(project.key, {
       history: (history.get(project.key) ?? []).map(comparableTransition),
       next: comparableNext(owned.get(project.key)?.next),
@@ -702,6 +717,17 @@ async function assertNoRivalPads(
   }
 }
 
+/** Who started each check of a guidance change, and who answered each finding. */
+const checkCallers = ({
+  guidance_changes,
+}: Pick<BodilessExport, 'guidance_changes'>): { caller: string | null }[] =>
+  guidance_changes.flatMap(({ checks }) =>
+    checks.flatMap(({ caller, findings }) => [
+      { caller },
+      ...findings.map(({ answer_caller }) => ({ caller: answer_caller })),
+    ]),
+  );
+
 /** The whole import inside one open transaction — the preview runs it too. */
 async function applyImport(
   tx: Transaction<DB>,
@@ -734,6 +760,7 @@ async function applyImport(
       [
         ...document.transitions,
         ...document.guidance_history,
+        ...checkCallers(document),
         ...[...document.seeds, ...document.decisions, ...document.deliveries].flatMap(
           (record): readonly { caller: string | null }[] => record.history,
         ),
@@ -792,7 +819,7 @@ async function applyImport(
   const newProjects = new Set<string>();
 
   const projectRows: Insertable<ProjectTable>[] = [];
-  const stale: { key: string; counters: ExportedCounters }[] = [];
+  const stale: { key: string; counters: ExportedCounters; guidance_number: number }[] = [];
   const tagRows: Insertable<TagTable>[] = [];
   const tags = indexTags(document);
   const pushTags = (entityType: 'node' | 'project', entityId: string): void => {
@@ -811,6 +838,7 @@ async function applyImport(
         briefed: dialect.codecs.bool.encode(project.briefed),
         created_at: project.created_at,
         description: project.description,
+        guidance_number: project.guidance_number,
         key: project.key,
         last_artifact_seq: counters.artifact,
         last_brief_seq: counters.brief,
@@ -830,7 +858,7 @@ async function applyImport(
       // The allocator never moves backwards: after the import the next create
       // must miss every identity the document brought, and must not
       // fall back below what a prior run of this import already set.
-      stale.push({ counters, key: project.key });
+      stale.push({ counters, guidance_number: project.guidance_number, key: project.key });
     }
     pushTags('project', project.key);
   }
@@ -906,7 +934,7 @@ async function applyImport(
     tx.insertInto('project').values(chunk).execute(),
   );
   for (const project of stale) {
-    await raiseCounters(tx, project.key, project.counters);
+    await raiseCounters(tx, project);
   }
   await insertBatched(nodeRows, dialect.maxParameters, (chunk) =>
     tx.insertInto('node').values(chunk).execute(),
@@ -1127,14 +1155,18 @@ const EMPTY_COLLECTIONS = {
  */
 async function raiseCounters(
   tx: Transaction<DB>,
-  key: string,
-  counters: ExportedCounters,
+  {
+    counters,
+    guidance_number,
+    key,
+  }: { counters: ExportedCounters; guidance_number: number; key: string },
 ): Promise<void> {
   await tx
     .updateTable('project')
     .set((eb) => {
       const atLeast = (
         column:
+          | 'guidance_number'
           | 'last_artifact_seq'
           | 'last_seed_seq'
           | 'last_seq'
@@ -1147,6 +1179,7 @@ async function raiseCounters(
       ): Expression<number> =>
         eb.case().when(column, '<', floor).then(floor).else(eb.ref(column)).end();
       return {
+        guidance_number: atLeast('guidance_number', guidance_number),
         last_artifact_seq: atLeast('last_artifact_seq', counters.artifact),
         last_brief_seq: atLeast('last_brief_seq', counters.brief),
         last_decision_seq: atLeast('last_decision_seq', counters.decision),

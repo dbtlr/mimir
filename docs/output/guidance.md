@@ -20,9 +20,15 @@ write takes and returns.
 | `guidanceEditRule` | `guidance` with `action` `edit_rule` | None |
 | `guidanceEditChange` | `guidance` with `action` `edit_change` | None |
 | `guidanceWithdraw` | `guidance` with `action` `withdraw` | None |
-| `guidanceDecline` | None: the ruling is the operator's | None |
+| `guidanceStartCheck` | `guidance` with `action` `start_check` | None |
+| `guidanceFinishCheck` | `guidance` with `action` `finish_check` | None |
+| `guidanceAnswer` | `guidance` with `action` `answer` | None |
+| `guidanceApprove` | None: the ruling is the operator's | `mimir approve KEY-cN` |
+| `guidanceSendBack` | None: the ruling is the operator's | `mimir return KEY-cN` |
+| `guidanceDecline` | None: the ruling is the operator's | `mimir decline KEY-cN` |
 
-Every other verb refuses a rule's or a change's ID as `validation`. An unknown ID,
+`inboxRead` and `inboxDismiss` (`mimir read KEY-cN` and `mimir dismiss KEY-cN`) take a
+change's ID. Every other verb refuses a rule's or a change's ID as `validation`. An unknown ID,
 or one in an archived project, refuses as `not_found`.
 
 ## Read a rule
@@ -53,14 +59,29 @@ not in force: `draft`, `replaced by v3` with the number of the current version, 
 ## Read a change
 
 `getGuidanceChange` takes `id` and an optional `history: true`. It returns `id`,
-`project_key`, `seq`, `title`, `reason`, `lifecycle`, `revision`, `outcome_reason`,
-`created_at`, `updated_at`, `sessions`, and `drafts`. `sessions` lists the distinct
+`project_key`, `seq`, `title`, `reason`, `lifecycle`, `state`, `revision`,
+`guidance_number`, `outcome_reason`, `created_at`, `updated_at`, `sessions`, `drafts`,
+`checks`, `settled_checks`, `sent_back`, and `approved_since`. `state` is the
+[derived state](../schema/guidance.md#a-changes-state). `sessions` lists the distinct
 sessions that edited it, first edit first. `drafts` lists its rules in the order
 they joined: for an open change the held ones, and for a closed change the ones it
 closed with. Each has `rule`, `action`, `base_version`, `title`, `wording`,
 `applies_to`, `why`, `replaces`, `edit`, `state`, `created_at`, and `updated_at`.
-With `history`, the answer adds the change's rows as `history` and its removed drafts as
-`removed_drafts`.
+With `history`, the answer adds the change's rows as `history`, its removed drafts as
+`removed_drafts`, and each check's `snapshot`.
+
+| Field | Contents |
+| --- | --- |
+| `checks` | Highest number first. Each has `number`, `revision`, `guidance_number`, `current`, `session`, `caller`, `started_at`, `finished_at`, `cases`, and `findings`. `current` says whether it still counts. `cases` is null until it finishes |
+| `findings` | In order, each with `number`, `text`, `answer`, `answer_reason`, `answer_session`, `answer_caller`, and `answered_at` |
+| `settled_checks` | How many of its checks are finished with an answer to every finding. An approval names it |
+| `sent_back` | The latest time it was sent back: `at`, `reason`, and `check`, the last check that stopped counting. Null when it never was |
+| `approved_since` | For an open change with a finished check that was not sent back, the changes approved since the highest-numbered one started, oldest first: `change`, `guidance_number`, and `rules`. Otherwise empty |
+
+Text output leads with the state in words, and says who checked which revision. A
+change in `needs_check` whose current check has finished lacks only answers, so its text
+reads "checked, with findings to answer", as does the refusal of a ruling on it. A list
+row has no checks to tell the two apart, so it reads "needs a check or an answer".
 
 ## List rules and changes
 
@@ -73,8 +94,8 @@ its latest draft. On the `list` tool `kind` picks the list, so the filter is
 then by sequence.
 
 `guidanceChanges` takes `project` and an optional `lifecycle` (`open` by default,
-any other, or `all`). Each row has `id`, `title`, `lifecycle`, `revision`, `rules` (their IDs),
-`created_at`, and `updated_at`, oldest first.
+any other, or `all`). Each row has `id`, `title`, `lifecycle`, `state`, `revision`,
+`rules` (their IDs), `created_at`, and `updated_at`, oldest first.
 
 ## Write
 
@@ -87,9 +108,14 @@ rule. The answer carries each draft's `edit`, which the next save needs.
 | `guidanceDraft` | `id` (the change), `draft`, `session` |
 | `guidanceRemove` | `id` (the change), `rule`, `session` |
 | `guidanceEditRule` | `id` (the rule) and any of `kind`, `tag`, `untag`, `relate`, `unrelate`, `source`, `unsource` |
-| `guidanceEditChange` | `id` (the change) and `title`, `reason`, or both |
+| `guidanceEditChange` | `id` (the change), `title`, `reason`, or both, and `session` |
 | `guidanceWithdraw` | `id` (the change), `reason` |
-| `guidanceDecline` | `id` (the change), `reason` |
+| `guidanceStartCheck` | `id` (the change), `session` |
+| `guidanceFinishCheck` | `id` (the change), `check` (its number), `cases` (one or more), `findings` (none or more texts), `session` |
+| `guidanceAnswer` | `id` (the change), `check`, `finding` (its number), `answer` (`fixed` or `left_open`), `reason` (required for `left_open`, a note on `fixed`), `session` |
+| `guidanceApprove` | `id` (the change), `revision`, `settled_checks`, and optional `note` |
+| `guidanceSendBack` | `id` (the change), `revision`, `reason` |
+| `guidanceDecline` | `id` (the change), `revision`, `reason` |
 
 A `draft` is one of these:
 
@@ -112,6 +138,32 @@ A `draft` is one of these:
 required except from the console, which must leave it out
 ([Sessions](../schema/guidance.md#sessions)).
 
+### Check a change
+
+1. `guidanceStartCheck` answers with the change as the check will be held to it. The
+   new check is first in `checks`, and its `number` is what the next call names.
+2. The reader tries the drafts on cases, and reads the rules in force that they touch.
+3. `guidanceFinishCheck` records the cases and findings. A check of text that has since
+   moved on is still recorded, and `current` is false.
+
+A case that was not read as intended needs at least one finding, so that the problem
+has an answer before the change reaches the operator.
+
+### Rule on a change from the CLI
+
+`mimir get KEY-cN` prints the drafts, the checks, and the revision. Each ruling takes
+the revision, and an approval also takes how many checks were settled:
+
+```sh
+mimir approve AUR-c1 --revision 4 --checks 2
+mimir return AUR-c1 "Say which parsers" --revision 4
+mimir decline AUR-c1 "Too broad" --revision 4
+```
+
+`approve` takes an optional note as its words. A ruling that
+leaves out a number it takes is a usage error whose hint is the read. `return` and `decline` keep what they do on a task and a
+delivery.
+
 ## Refusals
 
 | Case | Code | The refusal says |
@@ -126,3 +178,17 @@ required except from the console, which must leave it out
 | `replaces` names a rule that stays in force | `validation` | Its hint is to retire that rule in the same change |
 | A proposed rule is reworded or retired | `validation` | Its hint is to draft it with `add` |
 | A rule is removed, or switched from `retire` to `reword`, while a draft beside it replaces it | `validation` | Which draft names it |
+| A ruling names another `revision` | `conflict` | The current one, and which rules or fields changed since |
+| Approve or send back in a state other than `awaiting_operator` | `conflict` | The state, and what it still needs: a check, or an answer to a named finding |
+| An approval names another number of `settled_checks` | `conflict` | Each check that was settled since. Its hint is to read the change again |
+| Withdraw a change that is `awaiting_operator` | `conflict` | Its hint is to ask the operator to decline it or send it back |
+| A check started by a session that edited the change, or by the console | `validation` | Which of the two it was. Its hint is to use a fresh session |
+| A check finished by another session | `validation` | The session that started it |
+| A check finished twice, or a finding answered twice | `conflict` | When it was finished or answered |
+| A case not read as intended, with no finding | `validation` | Which case |
+| `fixed` while the check's revision is still the change's | `validation` | Its hint is to edit the draft, or leave the finding open with a reason |
+| A check or a finding that does not exist | `not_found` | Its number |
+
+A ruling that could be refused for more than one of these is refused for the first: the
+change is closed, the revision differs, the state does not allow it, or another check
+was settled.

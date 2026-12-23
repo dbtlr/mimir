@@ -24,7 +24,7 @@ import { browserTimeZone } from './queries';
  * the persister's buster (lib/persist.ts), so a bump drops every snapshot
  * written in the old shape instead of restoring it into the new code.
  */
-export const VIEW_CACHE_VERSION = 14;
+export const VIEW_CACHE_VERSION = 15;
 
 /** Home's review report, as the Engine returns it. */
 export type ReviewReport = ConsoleOutput<'review'>;
@@ -32,7 +32,7 @@ export type ReviewReport = ConsoleOutput<'review'>;
 /** A work page's report, as the Engine returns it. */
 export type WorkReport = ConsoleOutput<'projectWork'>;
 
-/** One row of the needs-you set (a stopped delivery, a decision, or a task), on a work page or in a review group. */
+/** One row of the needs-you set (a stopped delivery, a decision, a guidance change, or a task), on a work page or in a review group. */
 export type NeedsYouMember = WorkReport['needsYou'][number];
 export type NeedsYouTask = Extract<NeedsYouMember, { kind: 'task' }>;
 export function needsYouId(row: NeedsYouMember): string {
@@ -45,6 +45,9 @@ export function needsYouId(row: NeedsYouMember): string {
     }
     case 'delivery': {
       return row.delivery.id;
+    }
+    case 'guidance_change': {
+      return row.change.id;
     }
     default: {
       const unexpected: never = row;
@@ -63,6 +66,9 @@ export function needsYouTitle(row: NeedsYouMember): string {
     case 'delivery': {
       return row.delivery.title;
     }
+    case 'guidance_change': {
+      return row.change.title;
+    }
     default: {
       const unexpected: never = row;
       return unexpected;
@@ -79,6 +85,9 @@ export function needsYouLabel(row: NeedsYouMember): string {
     }
     case 'delivery': {
       return 'Stopped';
+    }
+    case 'guidance_change': {
+      return 'Your call';
     }
     default: {
       const unexpected: never = row;

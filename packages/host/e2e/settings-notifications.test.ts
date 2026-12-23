@@ -22,12 +22,12 @@ type Edges = { bottom: number; left: number; right: number; top: number };
 const overlap = (a: Edges, b: Edges) =>
   a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
-/** Open the page and answer the table's 14 switches. */
+/** Open the page and answer the table's 16 switches. */
 async function open(page: Page, fixture: PwaFixture, width: number) {
   await page.setViewportSize({ height: 900, width });
   await page.goto(`${fixture.origin}${PATH}`);
   const switches = page.getByRole('table').getByRole('switch');
-  await expect(switches).toHaveCount(14);
+  await expect(switches).toHaveCount(16);
   return switches;
 }
 

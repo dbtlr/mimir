@@ -2,7 +2,7 @@ import type { EngineInput } from '@mimir/contract';
 
 import { LocalEngine } from '../engine';
 import type { Instance } from './conformance';
-import { settleGuidanceChange } from './guidance';
+import { approveGuidanceChange, checkGuidanceChange } from './guidance';
 
 type DraftInput = EngineInput<'guidanceDraft'>['draft'];
 
@@ -19,7 +19,7 @@ export const addingRule = (name: string, more: Partial<DraftInput> = {}): DraftI
 
 /**
  * A board that holds every state guidance can be in, written through the Engine
- * and settled by {@link settleGuidanceChange}:
+ * and checked and ruled on by the functions of `./guidance`:
  *
  * - GDN-g1 is in force at v2, with tags, relations and both kinds of source;
  *   g2, g3, g5, g6 are in force; g4 is retired and g7 took over from it; g8 is
@@ -29,9 +29,12 @@ export const addingRule = (name: string, more: Partial<DraftInput> = {}): DraftI
  *   newest draft is in the older change.
  * - c6's closed draft and c7's removed one name a `replaces` rule that stayed in
  *   force.
+ * - c5 was checked twice. The operator sent it back after the first check, whose
+ *   one finding was left open. The second read it before its last edit, and one
+ *   of its two findings has no answer. c7 has a check that never finished.
  * - OTH-g1 and OTH-c1 are a second project's, written between GDN's.
  */
-export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'store'>) {
+export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
   const console_ = new LocalEngine(store.withCaller('console'));
   const agent = new LocalEngine(store.withCaller('grant:guide'));
   const open = (drafts: DraftInput[], session: string, project = 'GDN') =>
@@ -50,15 +53,15 @@ export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'st
     ['one', 'two', 'three', 'four', 'five', 'six'].map((name) => addingRule(name)),
     's1',
   );
-  await settleGuidanceChange({ db }, 'GDN-c1');
+  await approveGuidanceChange({ store }, 'GDN-c1', { note: 'The first rules' });
   await open(
     [{ action: 'retire', rule: 'GDN-g4' }, addingRule('seven', { replaces: 'GDN-g4' })],
     's1',
   );
-  await settleGuidanceChange({ db }, 'GDN-c2');
+  await approveGuidanceChange({ store }, 'GDN-c2');
   await open([addingRule('one', { kind: 'branding' })], 's9', 'OTH');
   await open([{ action: 'reword', rule: 'GDN-g1', title: 'Rule one, again' }], 's2');
-  await settleGuidanceChange({ db }, 'GDN-c3');
+  await approveGuidanceChange({ store }, 'GDN-c3');
   await open([addingRule('eight', { kind: 'architecture' })], 's2');
   await console_.guidanceWithdraw({ id: 'GDN-c4', reason: 'Too early' });
 
@@ -70,7 +73,18 @@ export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'st
     ],
     's3',
   );
+  await checkGuidanceChange({ store }, 'GDN-c5', { findings: ['g2 says two things'] });
+  await agent.guidanceAnswer({
+    answer: 'left_open',
+    check: 1,
+    finding: 1,
+    id: 'GDN-c5',
+    reason: 'One needs the other',
+    session: 's3',
+  });
+  await console_.guidanceSendBack({ id: 'GDN-c5', reason: 'Take g2 out', revision: 1 });
   await agent.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g2', session: 's4' });
+  await checkGuidanceChange({ store }, 'GDN-c5', { findings: ['g9 is vague', 'g3 is used'] });
   await open(
     [
       { action: 'retire', rule: 'GDN-g5' },
@@ -78,7 +92,7 @@ export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'st
     ],
     's5',
   );
-  await console_.guidanceDecline({ id: 'GDN-c6', reason: 'Both stay' });
+  await console_.guidanceDecline({ id: 'GDN-c6', reason: 'Both stay', revision: 1 });
   await console_.guidanceDraft({
     draft: { action: 'reword', rule: 'GDN-g2', why: 'A second reason' },
     id: 'GDN-c5',
@@ -87,7 +101,8 @@ export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'st
     draft: { edit: 2, rule: 'GDN-g2', why: 'A third reason' },
     id: 'GDN-c5',
   });
-  await console_.guidanceEditChange({ id: 'GDN-c5', title: 'Revise again' });
+  await agent.guidanceEditChange({ id: 'GDN-c5', session: 's7', title: 'Revise again' });
+  await console_.guidanceAnswer({ answer: 'fixed', check: 2, finding: 1, id: 'GDN-c5' });
 
   await open(
     [
@@ -99,6 +114,8 @@ export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'st
   );
   await agent.guidanceRemove({ id: 'GDN-c7', rule: 'GDN-g10', session: 's6' });
   await agent.guidanceRemove({ id: 'GDN-c7', rule: 'GDN-g6', session: 's6' });
+
+  await agent.guidanceStartCheck({ id: 'GDN-c7', session: 's8' });
 
   // Tags and links given out of order: a document lists each in one order.
   await console_.guidanceEditRule({

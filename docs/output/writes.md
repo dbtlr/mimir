@@ -24,7 +24,7 @@ accepted options.
 | Operation | Behavior |
 | --- | --- |
 | `create` | Takes a record type explicitly. `create project "Aurora" --key AUR --yes` confirms the immutable key. Other work uses `--parent`. |
-| `start`, `submit`, `stage`, `return` | Move a task through work and review. `stage` accepts reviewed work on the branch. `return` sends it back to work. |
+| `start`, `submit`, `stage`, `return` | Move a task through work and review. `stage` accepts reviewed work on the branch. `return` sends it back to work. On a [guidance change](guidance.md#rule-on-a-change-from-the-cli), `return` is a ruling. |
 | `done`, `abandon`, `reopen` | Completion and abandonment release holds. Reopening returns a terminal task to unheld work in progress. [Delivery members](deliveries.md#delivery-membership) finish with `land`. |
 | `block`, `unblock`, `park`, `unpark` | Change the hold without changing progress. Unqueue a reserved task first. To change a block owner, unblock and block again. |
 | `depend`, `undepend` | Add or remove prerequisites with `--on`. These edges determine `awaiting` and `blocking`. |
@@ -160,15 +160,15 @@ the affected task IDs.
 
 `mimir read ID` and `mimir dismiss ID` mark the
 open inbox entry that a record's id names, and print what they marked. They take
-a task, a delivery, a decision, or a brief id; the ids that `mimir inbox -f ids`
-prints are exactly these. A project, seed, or artifact id is refused as the
-wrong kind, an id that names no record is `not_found`, and a word no argument
+a task, a delivery, a decision, a guidance change, or a brief id; the ids that
+`mimir inbox -f ids` prints are exactly these. A project, seed, artifact, or
+guidance rule id is refused as the wrong kind, an id that names no record is `not_found`, and a word no argument
 takes exits 2 before anything is written.
 
 - A task names the open entry whose subject is that task. A delivery names its
   `delivery_stopped` entry only. A decision names the open bundle entry that holds
-  it, which is its delivery's or, with no delivery, its project's. A brief names
-  its own `brief` entry.
+  it, which is its delivery's or, with no delivery, its project's. A guidance change
+  names its `guidance_change` entry, and a brief its own `brief` entry.
 - A mark on a bundle covers every decision the bundle holds when it is written.
   The reply lists the bundle's decision ids on a second line
   (`decisions: KEY-q1, KEY-q2`), read just after the mark: a decision recorded in

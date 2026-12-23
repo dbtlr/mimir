@@ -8,8 +8,8 @@ import { review } from '../api/fns/views';
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { toast } from '../components/patterns/notice';
 import { inboxRoute } from '../router';
-import { INBOX_ROWS, serveInbox } from './inbox-fns';
-import { blocked, decision, question, report, stopped } from './needs-you-fixtures';
+import { GUIDANCE_CHANGE_ROW, INBOX_ROWS, serveInbox } from './inbox-fns';
+import { blocked, decision, guidanceChange, question, report, stopped } from './needs-you-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { stubViewport } from './viewport';
@@ -142,6 +142,25 @@ describe('opening an entry', () => {
     );
     await waitFor(() => {
       expect(router.state.location.href).toBe('/p/MMR/d2?mode=decisions');
+    });
+  });
+
+  it('shows a guidance change with how to rule on it, marks it, and opens its project', async () => {
+    const reviewed = report([guidanceChange('MMR-c1', { rules: ['MMR-g1', 'MMR-g2'] })]);
+    await openInbox({ reviewed, rows: [GUIDANCE_CHANGE_ROW] });
+    expect(linesOf(/^Counts toward your badge/u)).toStrictEqual([
+      'MMRKeep cells wholeGuidance change. Your call on 2 rules.3h',
+    ]);
+    const panel = await previewOf('Keep cells whole');
+    expect(within(panel).getByText('Your call')).toBeVisible();
+    expect(
+      within(panel).getByText(
+        'Read it with mimir get MMR-c1, then approve, return, or decline it from the CLI.',
+      ),
+    ).toBeVisible();
+    expect(within(panel).getByRole('link', { name: /^Open/u })).toHaveAttribute('href', '/p/MMR');
+    await waitFor(() => {
+      expect(readInboxEntry).toHaveBeenCalledWith({ data: { id: 'MMR-c1' } });
     });
   });
 

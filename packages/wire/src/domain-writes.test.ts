@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import { createProject, LocalEngine, updateProject } from '@mimir/core';
-import { createTestStore, errorOf, pairTestDevice, WINDOW_VERSION } from '@mimir/core/testing';
+import {
+  checkGuidanceChange,
+  createTestStore,
+  errorOf,
+  pairTestDevice,
+  WINDOW_VERSION,
+} from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
 import { RemoteEngine } from './client';
@@ -144,7 +150,7 @@ test('guidance writes cross the wire with Date instants and read back identicall
   expect(drafted.drafts.map((draft) => draft.rule)).toEqual(['GDN-g1', 'GDN-g2']);
   const removed = await remote.guidanceRemove({ id, rule: 'GDN-g2', session });
   expect(removed.revision).toBe(3);
-  const renamed = await remote.guidanceEditChange({ id, title: 'Rules' });
+  const renamed = await remote.guidanceEditChange({ id, session, title: 'Rules' });
   expect(renamed.title).toBe('Rules');
   const edited = await remote.guidanceEditRule({ id: 'GDN-g1', tag: ['x'] });
   expect(await local.getGuidanceRule({ id: 'GDN-g1' })).toEqual(edited);
@@ -157,8 +163,42 @@ test('guidance writes cross the wire with Date instants and read back identicall
     session,
     title: 'Second try',
   });
-  const declined = await remote.guidanceDecline({ id: again.id, reason: 'No' });
+  const at = { check: 1, id: again.id };
+  const started = await remote.guidanceStartCheck({ id: again.id, session: 'reader' });
+  expect(started.checks[0]?.started_at).toBeInstanceOf(Date);
+  const finished = await remote.guidanceFinishCheck({
+    ...at,
+    cases: [{ as_intended: true, case: 'A tab', reading: 'Kept' }],
+    findings: ['Vague'],
+    session: 'reader',
+  });
+  expect(finished.checks[0]?.finished_at).toBeInstanceOf(Date);
+  const answered = await remote.guidanceAnswer({
+    ...at,
+    answer: 'left_open',
+    finding: 1,
+    reason: 'So be it',
+    session,
+  });
+  expect(answered.checks[0]?.findings[0]?.answered_at).toBeInstanceOf(Date);
+  const sent = await remote.guidanceSendBack({ id: again.id, reason: 'Say which', revision: 1 });
+  expect(sent.sent_back?.at).toBeInstanceOf(Date);
+  expect(await local.getGuidanceChange({ id: again.id })).toEqual(sent);
+  const declined = await remote.guidanceDecline({ id: again.id, reason: 'No', revision: 1 });
   expect(await local.getGuidanceChange({ id: again.id })).toEqual(declined);
+
+  const last = await remote.guidanceOpen({
+    drafts: [{ action: 'add', rule: 'GDN-g1' }],
+    project: 'GDN',
+    reason: 'Again',
+    session,
+    title: 'Third try',
+  });
+  await checkGuidanceChange(fixture, last.id);
+  const ruling = { id: last.id, note: 'Good', revision: 1, settled_checks: 1 };
+  const approved = await remote.guidanceApprove(ruling);
+  expect(approved).toMatchObject({ guidance_number: 1, state: 'approved' });
+  expect(await local.getGuidanceChange({ id: last.id })).toEqual(approved);
 });
 
 test('delivery lists, follow-ups, and since reads cross the wire with Date instants', async () => {

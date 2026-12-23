@@ -135,3 +135,11 @@ every real instant.
   `project.last_guidance_change_seq` (default 0) and the eight `guidance_` tables on
   both backends. A partial unique index lets one open change hold a rule. It changes
   no existing row.
+
+- `0040_guidance_check` adds `guidance_check` and `guidance_finding`,
+  `project.guidance_number` (default 0), and nullable
+  `guidance_change.guidance_number`, and numbers any approved change an import left, by
+  `updated_at` and then by sequence. It admits the `sent_back` kind in
+  `guidance_history` and the `guidance_change` kind in `inbox_entry` and
+  `inbox_kind_setting`. SQLite rebuilds those three tables, and every stored row keeps
+  its ID and values.

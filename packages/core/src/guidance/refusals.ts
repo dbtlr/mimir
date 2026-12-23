@@ -1,8 +1,8 @@
-import type { GuidanceChangeLifecycle } from '@mimir/contract';
+import type { GuidanceChangeLifecycle, GuidanceChangeState } from '@mimir/contract';
 import { ago } from '@mimir/helpers';
 
 import { conflict, notFound, validation } from '../errors';
-import type { StoredDraft, StoredRule } from './store';
+import type { StoredCheck, StoredDraft, StoredRule } from './store';
 
 /* The refusals the guidance contract documents (docs/output/guidance.md), each in one place. */
 
@@ -84,4 +84,109 @@ export const sessionFromConsole = () =>
   validation('a write from the console names no session', 'leave session out');
 
 export const sessionMissing = () =>
-  validation('an edit of a draft must name the session that made it', 'pass session');
+  validation('a write to a guidance change must name the session that made it', 'pass session');
+
+/* Checks. */
+
+const FRESH_SESSION = 'check it from a fresh agent session, one that did not edit it';
+
+export const checkFromConsole = () =>
+  validation('the console names no session, so it cannot check a change', FRESH_SESSION);
+
+export const ownWork = (id: string, session: string) =>
+  validation(`session ${session} edited ${id}, so it cannot check it`, FRESH_SESSION);
+
+/** A check by its change, and a finding by its check. */
+const checkName = (id: string, check: number) => `${id} check ${String(check)}`;
+const findingName = (id: string, check: number, finding: number) =>
+  `finding ${String(finding)} of ${checkName(id, check)}`;
+
+export const missingCheck = (id: string, check: number) =>
+  notFound(`${checkName(id, check)} doesn't exist`);
+
+export const missingFinding = (id: string, check: number, finding: number) =>
+  notFound(`${findingName(id, check, finding)} doesn't exist`);
+
+export const othersCheck = (id: string, { number, session }: StoredCheck) =>
+  validation(
+    `${checkName(id, number)} was started by session ${session}`,
+    'only that session can finish it; start a check of your own',
+  );
+
+export const finishedAlready = (id: string, check: number, at: string) =>
+  conflict(`${checkName(id, check)} finished at ${at}`, 'start a new check to add to it');
+
+export const unansweredCase = (place: number) =>
+  validation(
+    `case ${String(place)} was not read as intended, and the check has no finding`,
+    'add a finding, so the problem has an answer before the change reaches the operator',
+  );
+
+export const answeredAlready = (id: string, check: number, finding: number, at: string) =>
+  conflict(
+    `${findingName(id, check, finding)} was answered at ${at}`,
+    'an answer is given once; read the change',
+  );
+
+export const notYetFixed = (id: string, check: number, finding: number) =>
+  validation(
+    `${findingName(id, check, finding)} cannot be fixed: the text it read is unchanged`,
+    'edit the draft first, or leave the finding open with a reason',
+  );
+
+/* Rulings. */
+
+export const movedOn = (
+  id: string,
+  { named, revision }: { named: number; revision: number },
+  changes: readonly string[],
+) =>
+  conflict(
+    `${id} is at revision ${String(revision)}, not ${String(named)}${changes.length === 0 ? '' : `: ${changes.join(', ')}`}`,
+    `read ${id} again before ruling on it`,
+  );
+
+const STATE_WORDS: Record<GuidanceChangeState, string> = {
+  approved: 'is approved',
+  awaiting_operator: 'awaits the operator',
+  being_checked: 'is being checked',
+  changed_since_check: 'changed after its check',
+  declined: 'is declined',
+  needs_check: 'needs a check',
+  withdrawn: 'is withdrawn',
+};
+
+/** What an open change lacks before the operator can approve it or send it back. */
+export function notAwaiting(
+  id: string,
+  state: GuidanceChangeState,
+  { checked, checks }: { checked: boolean; checks: readonly StoredCheck[] },
+) {
+  const unanswered = checks.flatMap(({ findings, number }) =>
+    findings
+      .filter(({ answered_at }) => answered_at === null)
+      .map((finding) => `finding ${String(finding.number)} of check ${String(number)}`),
+  );
+  const needs = [
+    ...(checked ? [] : ['a finished check of its present text']),
+    ...(unanswered.length === 0 ? [] : [`an answer to ${unanswered.join(', ')}`]),
+  ];
+  const stands =
+    state === 'needs_check' && checked ? 'is checked, with findings to answer' : STATE_WORDS[state];
+  return conflict(`${id} ${stands}`, `it still needs ${needs.join(', and ')}`);
+}
+
+export function otherChecks(id: string, named: number, settled: readonly StoredCheck[]) {
+  const since = settled.slice(named).map(({ number }) => `check ${String(number)}`);
+  const count = `${String(settled.length)} settled ${settled.length === 1 ? 'check' : 'checks'}`;
+  return conflict(
+    `${id} has ${count}, not ${String(named)}${since.length === 0 ? '' : `: ${since.join(', ')} settled since`}`,
+    `read ${id} again before ruling on it`,
+  );
+}
+
+export const awaitsRuling = (id: string) =>
+  conflict(
+    `${id} awaits the operator, so it cannot be withdrawn`,
+    'ask the operator to decline it or send it back',
+  );

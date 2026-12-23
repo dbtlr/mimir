@@ -32,7 +32,8 @@ Indexes cover `(node_id, id)`, `(at, id)`, and `(project_key, id)`. Derived flip
 
 Every history table (`transition_log`, `seed_history`, `decision_history`,
 `delivery_history`, and `guidance_history`) has a nullable `caller` column. The host sets it in the same
-insert as the row. No Engine input carries it.
+insert as the row. No Engine input carries it. A [check of a guidance change](guidance.md#guidance_check)
+and the answer to a finding store one in the same way, on their own rows.
 
 | Value           | Who wrote the change                                       |
 | --------------- | ---------------------------------------------------------- |

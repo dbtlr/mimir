@@ -53,10 +53,15 @@ still needs answers stays visible with its next question.
 ### The inbox
 
 **Inbox** in the sidebar lists what asks for your attention across projects,
-heaviest first: blocked tasks, stopped deliveries, decisions, questions, and
-unread briefs. Entries that count toward your badge come first, then everything
-else. Select an entry to preview its record and act on it. A brief opens its
-own page.
+heaviest first: blocked tasks, stopped deliveries, decisions, guidance changes,
+questions, and unread briefs. Entries that count toward your badge come first,
+then everything else. Select an entry to preview its record and act on it. A
+brief opens its own page.
+
+A guidance change is a proposed edit to the rules a project works by. The console
+cannot rule on one yet. Read it with `mimir get KEY-cN`, then
+[approve it, send it back, or decline it](../output/guidance.md#rule-on-a-change-from-the-cli)
+from a paired CLI.
 
 Choose **Dismiss** (✕) to take an entry off the inbox. You cannot undo it, but
 the record does not change: if it still waits on you, it stays on the Needs you

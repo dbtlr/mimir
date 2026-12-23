@@ -111,7 +111,7 @@ A `write` or `manage` grant also sees the tools that write. Most take an `action
 | `note` | Adds notes, checklist items, and tags, and sets the grooming state. | `annotate`, `item_add`, `item_check`, `item_drop`, `tag`, `untag`, `groom` |
 | `seed` | Files and settles seeds. | `create`, `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage` |
 | `decision` | Records an answer and its outcome. | `decide`, `update`, `confirm`, `overturn` |
-| `guidance` | Drafts changes to the project's rules. | `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw` |
+| `guidance` | Drafts and checks changes to the project's rules. | `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`, `start_check`, `finish_check`, `answer` |
 | `delivery` | Runs an attempt to deliver a phase. | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline` |
 | `artifact` | Keeps a document with the work. | `attach`, `update` |
 | `scratchpad` | Keeps working notes across sessions. | `create`, `update`, `checkpoint`, `agenda_add`, `agenda_complete`, `agenda_supersede`, `freeze`, `discard` |
@@ -129,7 +129,7 @@ The tool list leaves out the tools, actions, and fields its grant's level cannot
 use. If the agent calls one anyway, the host refuses, and the refusal names the
 level it needs. No tool deletes a record. What
 [stays with the operator](access-grants.md#know-what-each-level-can-do), such as
-reading the inbox or a brief or declining a guidance change, has no tool.
+reading the inbox or a brief or ruling on a guidance change, has no tool.
 
 Answers are the text the CLI prints, with every ID in full. Times are in UTC and
 say so. A read that prints or filters by time takes a `timeZone`, such as

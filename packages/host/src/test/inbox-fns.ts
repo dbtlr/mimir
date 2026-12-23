@@ -28,7 +28,16 @@ const base = (kind: InboxKind) => ({
   started_at: STARTED,
 });
 
-/** One row of each kind, in the inbox's order. */
+/** A guidance change that awaits a ruling, whose place is after the decisions. */
+export const GUIDANCE_CHANGE_ROW: InboxPageRow = {
+  ...base('guidance_change'),
+  id: 8,
+  rules: ['MMR-g1', 'MMR-g2'],
+  subject: 'MMR-c1',
+  title: 'Keep cells whole',
+};
+
+/** One row of every kind but a guidance change, in the inbox's order. */
 export const INBOX_ROWS: InboxPageRow[] = [
   {
     ...base('blocked_holding'),

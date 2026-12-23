@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import { LocalEngine } from '@mimir/core';
-import { createTestStore, settleGuidanceChange } from '@mimir/core/testing';
+import { createTestStore, approveGuidanceChange } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
@@ -32,7 +32,7 @@ beforeAll(async () => {
     ],
     title: 'First',
   });
-  await settleGuidanceChange(fixture, 'MMR-c1');
+  await approveGuidanceChange(fixture, 'MMR-c1');
   await engine.guidanceOpen({
     ...opening,
     drafts: [{ action: 'reword', rule: 'MMR-g1', wording: 'Drafted.' }],
@@ -63,7 +63,7 @@ test.each([
   ],
   [
     'MMR-c2',
-    /^MMR-c2 · open · revision 1\n[^]*\nMMR-g1 · draft · reword of v1 · edit 1\n/,
+    /^MMR-c2 · needs a check · revision 1\n[^]*\nMMR-g1 · draft · reword of v1 · edit 1\n/,
     { drafts: [{ edit: 1, wording: 'Drafted.' }], lifecycle: 'open', sessions: ['s-1'] },
   ],
 ])('get %s reads it in every format', async (id, text, fields) => {

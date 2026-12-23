@@ -70,9 +70,30 @@ export function stopped(
   };
 }
 
+export function guidanceChange(
+  id: string,
+  { rules, at = T0 }: { rules: string[]; at?: Date },
+): Extract<Row, { kind: 'guidance_change' }> {
+  return {
+    change: {
+      awaiting_since: at,
+      id,
+      project: id.slice(0, id.indexOf('-')),
+      revision: 4,
+      rules,
+      seq: Number(id.slice(id.indexOf('-c') + 2)),
+      title: `Change ${id}`,
+    },
+    kind: 'guidance_change',
+  };
+}
+
 const idOf = (row: Row): string => {
   if (row.kind === 'task') {
     return row.task.id;
+  }
+  if (row.kind === 'guidance_change') {
+    return row.change.id;
   }
   return row.kind === 'decision' ? row.decision.id : row.delivery.id;
 };

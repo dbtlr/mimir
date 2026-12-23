@@ -96,6 +96,7 @@ describe('Every device', () => {
       ['Stopped deliveriesUntil settled or dismissed', 'true true'],
       ['Decisions at milestoneUntil settled or dismissed', 'true true'],
       ['Other decisionsUntil opened or dismissed', 'true false'],
+      ['Guidance changesUntil settled or dismissed', 'true false'],
       ['Tasks that need answersUntil opened or dismissed', 'false false'],
       ['BriefsUntil opened or dismissed', 'false false'],
     ]);

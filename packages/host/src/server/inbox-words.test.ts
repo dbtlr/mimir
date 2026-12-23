@@ -98,6 +98,16 @@ describe('an entry’s words', () => {
       { decisions: ids(2, 'AUR-q'), kind: 'decisions', subject: 'AUR', tasks: [] },
       'Decisions. No delivery yet. No tasks linked.',
     ],
+    [
+      'a guidance change of one rule',
+      { kind: 'guidance_change', rules: ['AUR-g1'], subject: 'AUR-c1' },
+      'Guidance change. Your call on 1 rule.',
+    ],
+    [
+      'a guidance change of several rules',
+      { kind: 'guidance_change', rules: ['AUR-g1', 'AUR-g2'], subject: 'AUR-c1' },
+      'Guidance change. Your call on 2 rules.',
+    ],
     ['a question', { kind: 'needs_answers', questions: 2 }, 'Question. 2 to answer.'],
     [
       'a question whose task also waits',
@@ -163,6 +173,13 @@ describe('what a card adds to its needs-you card', () => {
         }),
       ),
     ).toEqual({ detail: ['3 open decisions across 4 tasks.'], lead: 'At milestone.' });
+  });
+
+  test('a guidance change says what it is, since its status line says Your call', () => {
+    expect(inboxCardWords(row({ kind: 'guidance_change', rules: ['AUR-g1'] }))).toEqual({
+      detail: ['1 rule.'],
+      lead: 'Guidance change.',
+    });
   });
 
   test('a heavy one with no task to name says it holds up work, and any other adds nothing', () => {

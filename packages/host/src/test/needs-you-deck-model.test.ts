@@ -6,7 +6,16 @@ import {
   needsYouCounts,
   needsYouSections,
 } from '../components/needs-you-deck-model';
-import { T0, blocked, decision, hoursAgo, question, report, stopped } from './needs-you-fixtures';
+import {
+  blocked,
+  decision,
+  guidanceChange,
+  hoursAgo,
+  question,
+  report,
+  stopped,
+  T0,
+} from './needs-you-fixtures';
 import { needsYouRow } from './views-fixtures';
 
 /*
@@ -278,6 +287,36 @@ describe('a stopped delivery', () => {
     );
     expect(card?.preview.reason).toEqual({ text: 'The agent stopped itself' });
     expect(card?.preview.text).toBeUndefined();
+  });
+});
+
+describe('a guidance change', () => {
+  it('is Your call, says how to rule on it, and opens its project', () => {
+    const [card, next] = needsYouCards(
+      report([guidanceChange('MMR-c4', { rules: ['MMR-g1', 'MMR-g7'] }), question('FLT-8')]),
+    );
+    expect(next?.id).toBe('FLT-8');
+    expect(card).toEqual({
+      at: T0,
+      detail: 'Guidance change. 2 rules.',
+      id: 'MMR-c4',
+      key: 'MMR-c4',
+      lead: { kind: 'attention', word: 'Your call' },
+      members: ['MMR-c4'],
+      preview: {
+        facts: [
+          { ids: ['MMR-g1', 'MMR-g7'], label: 'Rules' },
+          { label: 'Revision', text: '4' },
+        ],
+        open: { key: 'MMR', kind: 'project' },
+        reason: { text: 'This guidance change waits on your ruling.' },
+        text: 'Read it with mimir get MMR-c4, then approve, return, or decline it from the CLI.',
+      },
+      project: 'Mimir',
+      projectKey: 'MMR',
+      records: 1,
+      title: 'Change MMR-c4',
+    });
   });
 });
 

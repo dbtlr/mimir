@@ -1,7 +1,10 @@
-import { tagRefusal } from '@mimir/contract';
+import { guidanceCaseSchema, guidanceSnapshotSchema, tagRefusal } from '@mimir/contract';
+import { isMember } from '@mimir/helpers';
+import { z } from 'zod';
 
 import type {
   ExportedGuidanceChange,
+  ExportedGuidanceCheck,
   ExportedGuidanceRule,
   ExportedGuidanceSource,
   StoreExport,
@@ -11,10 +14,16 @@ import { isCanonicalInstant } from '../time';
 
 /** One broken rule, worded to follow the id of the record it is about. */
 export type GuidanceFault = {
-  /** The rule or the change, or `guidance` for a log row that names neither. */
+  /** The rule, the change, or the project, or `guidance` for a log row that names none. */
   id: string;
   message: string;
-  table: 'guidance_change' | 'guidance_history' | 'guidance_relation' | 'guidance_rule';
+  table:
+    | 'guidance_change'
+    | 'guidance_check'
+    | 'guidance_history'
+    | 'guidance_relation'
+    | 'guidance_rule'
+    | 'project';
 };
 
 /** The guidance collections, with the fields of the records they reference. */
@@ -22,7 +31,7 @@ export type GuidanceRecords = Pick<
   StoreExport,
   'guidance_changes' | 'guidance_history' | 'guidance_relations' | 'guidance_rules'
 > & {
-  projects: readonly { key: string }[];
+  projects: readonly { guidance_number: number; key: string }[];
   nodes: readonly { id: string; type: string; project_id: string }[];
   artifacts: readonly { id: string; project_key: string }[];
 };
@@ -38,7 +47,8 @@ type Board = {
   changes: ReadonlyMap<string, ExportedGuidanceChange>;
   drafted: ReadonlySet<string>;
   nodes: ReadonlyMap<string, { type: string; project_key: string }>;
-  projects: ReadonlySet<string>;
+  /** Each project's guidance number, by its key. */
+  projects: ReadonlyMap<string, number>;
   rules: ReadonlyMap<string, ExportedGuidanceRule>;
 };
 
@@ -50,7 +60,7 @@ function boardOf(records: GuidanceRecords): Board {
     nodes: new Map(
       records.nodes.map((row) => [row.id, { project_key: row.project_id, type: row.type }]),
     ),
-    projects: new Set(records.projects.map(({ key }) => key)),
+    projects: new Map(records.projects.map((row) => [row.key, row.guidance_number])),
     rules: new Map(records.guidance_rules.map((row) => [row.id, row])),
   };
 }
@@ -126,9 +136,12 @@ function replacedRule(
   return rule;
 }
 
+/** Whether numbers given in any order count up from 1 without a gap. */
+const countsUp = (numbers: readonly number[]): boolean =>
+  numbers.toSorted((a, b) => a - b).every((number, index) => number === index + 1);
+
 function checkVersions(rule: ExportedGuidanceRule, board: Board, fail: Fail): void {
-  const numbers = rule.versions.map(({ version }) => version).toSorted((a, b) => a - b);
-  if (numbers.some((number, index) => number !== index + 1)) {
+  if (!countsUp(rule.versions.map(({ version }) => version))) {
     fail('versions do not count up from 1 without a gap');
   }
   for (const version of rule.versions) {
@@ -303,6 +316,13 @@ function checkChange(
       checkText(change, ['outcome_reason'], fail);
     }
   }
+  if ((lifecycle === 'approved') !== (change.guidance_number !== null)) {
+    fail(
+      change.guidance_number === null
+        ? 'is approved but has no guidance number'
+        : `has guidance number ${String(change.guidance_number)}, but is ${lifecycle}`,
+    );
+  }
   if (lifecycle === 'open' && !drafts.some(({ state }) => state === 'held')) {
     fail('is open but holds no draft');
   }
@@ -310,6 +330,116 @@ function checkChange(
     checkDraft(draft, change, board, heldRules, (message) => {
       fail(`draft of ${draft.rule} ${message}`);
     });
+  }
+}
+
+const casesSchema = z.array(guidanceCaseSchema).nullable();
+
+type Finding = ExportedGuidanceCheck['findings'][number];
+
+function checkFinding(finding: Finding, fixable: boolean, fail: Fail): void {
+  const { answer, answer_reason } = finding;
+  checkText(finding, ['text', 'answer_reason'], fail);
+  checkInstants(finding, ['answered_at'], fail);
+  if ((answer === null) !== (finding.answered_at === null)) {
+    fail('has an answer that disagrees with answered_at');
+  }
+  if (answer === 'left_open' && answer_reason === null) {
+    fail('is left open with no reason');
+  }
+  if (answer === 'fixed' && !fixable) {
+    fail("is fixed, but the check read the change's present revision");
+  }
+  if (
+    answer === null &&
+    [answer_reason, finding.answer_session, finding.answer_caller].some((field) => field !== null)
+  ) {
+    fail('says who answered it or why, but has no answer');
+  }
+}
+
+/** Whether a check carries what a finished or an unfinished one can. */
+function checkCheck(
+  check: ExportedGuidanceCheck,
+  change: ExportedGuidanceChange,
+  { projects }: Board,
+  fail: Fail,
+): void {
+  // A stored value no schema reads is a fault of its own, and nothing else can be read off it.
+  if (
+    !casesSchema.safeParse(check.cases).success ||
+    !guidanceSnapshotSchema.safeParse(check.snapshot).success
+  ) {
+    fail('has cases or a snapshot that cannot be read');
+    return;
+  }
+  const { cases, findings, finished_at } = check;
+  checkText(check, ['session'], fail);
+  checkInstants(check, ['started_at', 'finished_at'], fail);
+  if (check.revision > change.revision) {
+    fail(`read revision ${String(check.revision)}, which the change has not reached`);
+  }
+  const latest = projects.get(change.project_key);
+  if (latest !== undefined && check.guidance_number > latest) {
+    fail(
+      `names guidance number ${String(check.guidance_number)}, which the project has not reached`,
+    );
+  }
+  if (finished_at === null) {
+    if (cases !== null || findings.length > 0) {
+      fail('is not finished, but has cases or findings');
+    }
+    return;
+  }
+  if (cases === null || cases.length === 0) {
+    fail('is finished with no cases');
+  }
+  for (const tried of cases ?? []) {
+    checkText(tried, ['case', 'reading'], fail);
+  }
+  if (findings.length === 0 && (cases ?? []).some(({ as_intended }) => !as_intended)) {
+    fail('has a case not read as intended, but no finding');
+  }
+  if (!countsUp(findings.map(({ number }) => number))) {
+    fail('findings do not count up from 1 without a gap');
+  }
+  for (const finding of findings) {
+    checkFinding(finding, check.revision < change.revision, (message) => {
+      fail(`finding ${String(finding.number)} ${message}`);
+    });
+  }
+}
+
+function checkChecks(change: ExportedGuidanceChange, board: Board, fail: Fail): void {
+  if (!countsUp(change.checks.map(({ number }) => number))) {
+    fail('checks do not count up from 1 without a gap');
+  }
+  for (const check of change.checks) {
+    checkCheck(check, change, board, (message) => {
+      fail(`check ${String(check.number)} ${message}`);
+    });
+  }
+}
+
+/** Each project's approved changes are numbered from 1 to its own guidance number. */
+function checkApprovals(
+  changes: readonly ExportedGuidanceChange[],
+  { projects }: Board,
+  failOn: (id: string) => Fail,
+): void {
+  const numbers = Map.groupBy(
+    changes.filter(({ guidance_number }) => guidance_number !== null),
+    ({ project_key }) => project_key,
+  );
+  for (const [key, latest] of projects) {
+    const approved = (numbers.get(key) ?? []).flatMap(
+      ({ guidance_number }) => guidance_number ?? [],
+    );
+    if (approved.length !== latest || !countsUp(approved)) {
+      failOn(key)(
+        `has guidance number ${String(latest)}, but its approved changes are not numbered from 1 to it`,
+      );
+    }
   }
 }
 
@@ -360,6 +490,12 @@ function checkHistory(
     if (change_id !== null && change === undefined) {
       fail(`names change ${change_id}, which is missing`);
     }
+    if (row.kind === 'sent_back') {
+      const checks = (change?.checks ?? []).map(({ number }) => String(number));
+      if (!isMember(row.to_value ?? '', checks)) {
+        fail(`sent back check ${String(row.to_value)}, which the change does not have`);
+      }
+    }
     if (rule_id !== null) {
       const rule = rules.get(rule_id);
       const fault = outOfReach(rule, change?.project_key ?? rule?.project_key ?? '');
@@ -372,8 +508,8 @@ function checkHistory(
 
 /**
  * Every way stored or imported guidance breaks its contract
- * (docs/schema/transfer.md, version 21): import refuses what this finds, and
- * doctor reports it. A state only an approval can reach is not a fault.
+ * (docs/schema/transfer.md, versions 21 and 22): import refuses what this finds, and
+ * doctor reports it. An approved change with no check is not a fault.
  */
 export function guidanceFaults(records: GuidanceRecords): GuidanceFault[] {
   const faults: GuidanceFault[] = [];
@@ -390,7 +526,9 @@ export function guidanceFaults(records: GuidanceRecords): GuidanceFault[] {
   const heldRules = new Set<string>();
   for (const change of records.guidance_changes) {
     checkChange(change, board, heldRules, failIn('guidance_change')(change.id));
+    checkChecks(change, board, failIn('guidance_check')(change.id));
   }
+  checkApprovals(records.guidance_changes, board, failIn('project'));
   checkRelations(records.guidance_relations, board, failIn('guidance_relation'));
   checkHistory(records.guidance_history, board, failIn('guidance_history'));
   return faults;

@@ -9,8 +9,10 @@ import { blockTask, updateNode } from '../mutations';
 import { createRunStore } from '../runs';
 import { sandboxPostgresUrlFromEnvironment } from '../sandbox-authority';
 import type { StoreDialect } from '../store-sql/dialect';
+import { createSqlStore } from '../store-sql/store';
 import { errorOf, observe, seedWorkingSet, withoutStamp } from '../testing/conformance';
-import { settleGuidanceChange } from '../testing/guidance';
+import { approveGuidanceChange, checkGuidanceChange } from '../testing/guidance';
+import { addingRule } from '../testing/guidance-board';
 import { nodeIdOf, pairTestDevice, projectIdOf } from '../testing/store';
 import { createTokenStore } from '../tokens';
 import { documentSource } from '../transfer-source';
@@ -103,6 +105,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0037_discarded_scratchpad',
           '0038_manage_grant',
           '0039_guidance',
+          '0040_guidance_check',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -1058,7 +1061,7 @@ lane(
         await first.create({ key: 'GDN', name: 'Guidance', type: 'project' });
         const text = { applies_to: 'All', title: 'One', why: 'It matters', wording: 'Do it.' };
         await openGuidance(first, [{ ...text, action: 'add', kind: 'principle' }]);
-        await settleGuidanceChange(handles[0], 'GDN-c1');
+        await approveGuidanceChange({ store: createPostgresStore(handles[0].db) }, 'GDN-c1');
         // Both changes are open already, so the two drafts share no row but the rule's.
         const other = { ...text, action: 'add', kind: 'product' } as const;
         const changes = [
@@ -1092,4 +1095,83 @@ lane(
       }
     });
   },
+);
+
+lane(
+  'approvals racing on a real server each take a number, and a reader sees one whole or not at all',
+  async () => {
+    await onFreshSchema(async (url) => {
+      const handles = [openPostgres(url), openPostgres(url)] as const;
+      try {
+        await upgradeSchema(handles[0].db);
+        const store = createPostgresStore(handles[0].db);
+        const first = new LocalEngine(store);
+        const second = new LocalEngine(createPostgresStore(handles[1].db));
+        await first.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+        const ready = async (...titles: string[]) => {
+          const { id } = await openGuidance(
+            first,
+            titles.map((title) => addingRule(title)),
+          );
+          await checkGuidanceChange({ store }, id);
+          return { id, revision: 1, settled_checks: 1 };
+        };
+
+        let last = 0;
+        for (let round = 0; round < 10; round += 1) {
+          const [one, two] = [await ready('One'), await ready('Two')];
+          const settled = await Promise.allSettled([
+            first.guidanceApprove(one),
+            second.guidanceApprove(two),
+            second.guidanceApprove(one),
+          ]);
+          const numbers = settled.flatMap((result) =>
+            result.status === 'fulfilled' ? [result.value.guidance_number] : [],
+          );
+          expect(new Set(numbers)).toEqual(new Set([last + 1, last + 2]));
+          expect(settled.find((result) => result.status === 'rejected')?.reason).toMatchObject({
+            code: 'conflict',
+            message: `${one.id} is approved`,
+          });
+          last += 2;
+        }
+
+        // A reader between the last write of an approval and its commit.
+        const whole = async () => {
+          const { exported_at: _at, ...document } = await createPostgresStore(
+            handles[1].db,
+          ).export();
+          return document;
+        };
+        const change = await ready('Three', 'Four');
+        const before = await whole();
+        const { promise: written, resolve: wrote } = Promise.withResolvers<void>();
+        const { promise: released, resolve: release } = Promise.withResolvers<void>();
+        const held: StoreDialect = {
+          ...postgresDialect,
+          write: (db, fn) =>
+            postgresDialect.write(db, async (tx) => {
+              const value = await fn(tx);
+              wrote();
+              await released;
+              return value;
+            }),
+        };
+        const approved = new LocalEngine(createSqlStore(handles[0].db, held)).guidanceApprove(
+          change,
+        );
+        await written;
+        expect(await whole()).toEqual(before);
+        release();
+        await approved;
+        const after = await second.getGuidanceChange({ id: change.id });
+        expect(after).toMatchObject({ guidance_number: last + 1, state: 'approved' });
+        expect(await second.guidanceRules({ project: 'GDN' })).toHaveLength(2 * 10 + 2);
+      } finally {
+        await Promise.all(handles.map((handle) => handle.close()));
+      }
+    });
+  },
+  // Ten rounds of races on a real server, each replayed on a serialization failure.
+  30_000,
 );

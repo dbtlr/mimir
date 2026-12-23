@@ -63,13 +63,25 @@ function taskPath(id: string): string {
   return `/p/${params.key}/${params.seq}`;
 }
 
-/** A record's own line in the review read: hold reason, question, or stop reason. */
+/** The console path a record's event opens. A guidance change has no page, so it opens its project's. */
+function targetOf({ kind, project, subject }: InboxRow): string {
+  if (kind === 'guidance_change') {
+    return `/p/${project}`;
+  }
+  return kind === 'delivery_stopped' ? deliveryPath(subject) : taskPath(subject);
+}
+
+/** A record's own line in the review read: hold reason, question, stop reason, or what a change asks. */
 function ownWords(kind: InboxKind, row: NeedsYouRow | undefined): string | null | undefined {
   if (row?.kind === 'delivery') {
     return row.delivery.hold_reason;
   }
   if (row?.kind === 'decision') {
     return row.decision.question;
+  }
+  if (row?.kind === 'guidance_change') {
+    const count = row.change.rules.length;
+    return `Guidance change. Your call on ${count === 1 ? '1 rule' : `${String(count)} rules`}.`;
   }
   if (row?.kind === 'task') {
     return kind === 'needs_answers' ? row.question : row.task.holdReason;
@@ -80,6 +92,9 @@ function ownWords(kind: InboxKind, row: NeedsYouRow | undefined): string | null 
 function rowId(row: NeedsYouRow): string {
   if (row.kind === 'task') {
     return row.task.id;
+  }
+  if (row.kind === 'guidance_change') {
+    return row.change.id;
   }
   return row.kind === 'decision' ? row.decision.id : row.delivery.id;
 }
@@ -124,7 +139,7 @@ function textOf(row: InboxRow, records: ReadonlyMap<string, NeedsYouRow>): Text 
       orFallback(ownWords(row.kind, records.get(row.subject)), row.subject),
       BODY_LIMIT,
     ),
-    target: row.kind === 'delivery_stopped' ? deliveryPath(row.subject) : taskPath(row.subject),
+    target: targetOf(row),
     title: recordTitle(row),
   };
 }

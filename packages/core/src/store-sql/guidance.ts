@@ -22,9 +22,11 @@ import type {
   ExportedGuidanceRule,
   StoreExport,
 } from '../export';
+import type { ChangeLogRow } from '../guidance/changed-since';
 import { inJoinOrder } from '../guidance/join-order';
 import { orderedLinks, orderedRelations, orderedSources } from '../guidance/links';
 import { missing } from '../guidance/refusals';
+import { stateOfChange } from '../guidance/state';
 import type {
   ChangeReadOptions,
   GuidanceStore,
@@ -37,6 +39,16 @@ import { parseIdentity, renderChangeRef, renderRuleRef } from '../ids';
 import { lockActiveBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
+import {
+  checkRecordsOf,
+  createCheckWriter,
+  exportGuidanceChecks,
+  insertExportedChecks,
+  listAwaiting,
+  readChecks,
+  rulesOfChanges,
+  standingOf,
+} from './guidance-checks';
 import { nextSeq } from './next-seq';
 import type { DB, Executor, GuidanceDraftTable } from './schema';
 import { toRowId } from './schema';
@@ -187,10 +199,29 @@ async function readRule(
   };
 }
 
+/** The rows an edit of a change writes: its drafts, its rules, and its own words. */
+const editsOf = (ex: Executor, change: string) =>
+  ex
+    .selectFrom('guidance_history')
+    .where('change_id', '=', change)
+    .where('kind', 'in', ['member', 'draft', 'field']);
+
+/** The distinct sessions that edited a change, first edit first. */
+async function sessionsOf(ex: Executor, change: string): Promise<string[]> {
+  const rows = await editsOf(ex, change)
+    .select('session')
+    .where('session', 'is not', null)
+    .groupBy('session')
+    .orderBy((eb) => eb.fn.min('id'))
+    .execute();
+  return rows.flatMap(({ session }) => session ?? []);
+}
+
 const isRemoved = (draft: DraftRow): boolean => draft.state === 'removed';
 
 async function readChange(
   ex: Executor,
+  dialect: StoreDialect,
   id: string,
   { history }: ChangeReadOptions = {},
 ): Promise<GuidanceChangeView | undefined> {
@@ -212,19 +243,11 @@ async function readChange(
     .where('change_id', '=', id)
     .orderBy('id')
     .execute();
-  const sessions = await ex
-    .selectFrom('guidance_history')
-    .select('session')
-    .where('change_id', '=', id)
-    .where('kind', 'in', ['member', 'draft'])
-    .where('session', 'is not', null)
-    .groupBy('session')
-    .orderBy((eb) => eb.fn.min('id'))
-    .execute();
   return {
     ...row,
+    ...(await readChecks(ex, dialect, row, { snapshots: history === true })),
     drafts: drafts.filter((draft) => !isRemoved(draft)).map(draftView),
-    sessions: sessions.flatMap(({ session }) => session ?? []),
+    sessions: await sessionsOf(ex, id),
     ...(history === true
       ? {
           history: await historyOf(ex, 'change_id', id),
@@ -347,22 +370,15 @@ async function listChanges(
     query = query.where('lifecycle', '=', lifecycle);
   }
   const rows = await query.orderBy('seq').execute();
-  const rules = new Map<string, string[]>();
-  for (const chunk of inLists(
-    rows.map((row) => row.id),
-    dialect.maxParameters,
-  )) {
-    for (const row of await ex
-      .selectFrom('guidance_draft')
-      .select(['change_id', 'rule_id'])
-      .where('change_id', 'in', chunk)
-      .where('state', '!=', 'removed')
-      .orderBy('id')
-      .execute()) {
-      rules.set(row.change_id, [...(rules.get(row.change_id) ?? []), row.rule_id]);
-    }
-  }
-  return rows.map((row) => Object.assign(row, { rules: rules.get(row.id) ?? [] }));
+  const ids = rows.map((row) => row.id);
+  const rules = await rulesOfChanges(ex, dialect, ids);
+  const records = await checkRecordsOf(ex, dialect, ids);
+  return rows.map((row) =>
+    Object.assign(row, {
+      rules: rules.get(row.id) ?? [],
+      state: stateOfChange(standingOf(records, row)),
+    }),
+  );
 }
 
 const storedDraft = (row: DraftRow): StoredDraft => ({ ...row, id: toRowId(row.id) });
@@ -429,6 +445,7 @@ async function replaceLinks(
 
 function createGuidanceWriter(
   tx: Transaction<DB>,
+  dialect: StoreDialect,
   caller: Caller | null,
   project: string,
 ): GuidanceWriter {
@@ -452,6 +469,7 @@ function createGuidanceWriter(
   };
 
   return {
+    ...createCheckWriter(tx, dialect, caller, project),
     appendHistory: async (row) => {
       await tx
         .insertInto('guidance_history')
@@ -486,6 +504,7 @@ function createGuidanceWriter(
         .where('state', '=', 'held')
         .execute();
     },
+    editingSessions: (change) => sessionsOf(tx, change),
     heldDrafts: async (change) => {
       const rows = await tx
         .selectFrom('guidance_draft')
@@ -503,6 +522,7 @@ function createGuidanceWriter(
         .insertInto('guidance_change')
         .values({
           created_at: at,
+          guidance_number: null,
           id,
           lifecycle: 'open',
           outcome_reason: null,
@@ -545,6 +565,9 @@ function createGuidanceWriter(
         .execute();
       return id;
     },
+    insertVersion: async (row) => {
+      await tx.insertInto('guidance_version').values(row).execute();
+    },
     loadChange: (id) =>
       tx
         .selectFrom('guidance_change')
@@ -552,6 +575,11 @@ function createGuidanceWriter(
         .where('id', '=', id)
         .executeTakeFirst(),
     loadLinks: (rule) => linksOf(tx, rule),
+    loadLog: (change): Promise<ChangeLogRow[]> =>
+      editsOf(tx, change)
+        .select(['kind', 'rule_id', 'from_value', 'to_value'])
+        .orderBy('id')
+        .execute(),
     loadRule: async (id) => {
       const row = await tx
         .selectFrom('guidance_rule')
@@ -583,7 +611,17 @@ function createGuidanceWriter(
         holder: holder ?? null,
       };
     },
-    readChange: (id) => readChange(tx, id),
+    nextGuidanceNumber: async () => {
+      const row = await tx
+        .selectFrom('project')
+        .select('guidance_number')
+        .where('key', '=', project)
+        .executeTakeFirstOrThrow();
+      const guidance_number = nextSeq(row.guidance_number, project, 'guidance number');
+      await tx.updateTable('project').set({ guidance_number }).where('key', '=', project).execute();
+      return guidance_number;
+    },
+    readChange: (id) => readChange(tx, dialect, id),
     readRule: (id) => readRule(tx, id),
     removeDraft: async (id) => {
       await tx
@@ -632,16 +670,17 @@ export function createSqlGuidanceStore(
 ): GuidanceStore {
   return {
     caller,
+    listAwaiting: () => dialect.snapshot(db, (tx) => listAwaiting(tx, dialect)),
     listChanges: (input) => dialect.snapshot(db, (tx) => listChanges(tx, dialect, input)),
     listRules: (input) => dialect.snapshot(db, (tx) => listRules(tx, dialect, input)),
     open: (project, fn) =>
       replayingLostClaims(dialect, () =>
         dialect.write(db, async (tx) => {
           await lockActiveBoard(tx, project);
-          return fn(createGuidanceWriter(tx, caller, project));
+          return fn(createGuidanceWriter(tx, dialect, caller, project));
         }),
       ),
-    readChange: (id, options) => dialect.snapshot(db, (tx) => readChange(tx, id, options)),
+    readChange: (id, options) => dialect.snapshot(db, (tx) => readChange(tx, dialect, id, options)),
     readRule: (id, options) => dialect.snapshot(db, (tx) => readRule(tx, id, options)),
     write: ({ id, project }, fn) =>
       replayingLostClaims(dialect, () =>
@@ -651,28 +690,13 @@ export function createSqlGuidanceStore(
           } catch (error) {
             throw error instanceof MimirError ? missing(id) : error;
           }
-          return fn(createGuidanceWriter(tx, caller, project));
+          return fn(createGuidanceWriter(tx, dialect, caller, project));
         }),
       ),
   };
 }
 
 /* Export and import. Each read takes the rows as they stand, so a damaged one is still backed up. */
-
-/** Rows by the record that owns them, each group in the order the rows came. */
-function byOwner<Row>(rows: readonly Row[], ownerOf: (row: Row) => string): Map<string, Row[]> {
-  const owned = new Map<string, Row[]>();
-  for (const row of rows) {
-    const owner = ownerOf(row);
-    const beside = owned.get(owner);
-    if (beside === undefined) {
-      owned.set(owner, [row]);
-    } else {
-      beside.push(row);
-    }
-  }
-  return owned;
-}
 
 export async function exportGuidanceRules(ex: Executor): Promise<ExportedGuidanceRule[]> {
   const rules = await ex
@@ -681,12 +705,15 @@ export async function exportGuidanceRules(ex: Executor): Promise<ExportedGuidanc
     .orderBy('project_key')
     .orderBy('seq')
     .execute();
-  const versions = byOwner(
+  const versions = Map.groupBy(
     await ex.selectFrom('guidance_version').selectAll().orderBy('version').execute(),
     (row) => row.rule_id,
   );
-  const tags = byOwner(await ex.selectFrom('guidance_tag').selectAll().execute(), (r) => r.rule_id);
-  const sources = byOwner(
+  const tags = Map.groupBy(
+    await ex.selectFrom('guidance_tag').selectAll().execute(),
+    (r) => r.rule_id,
+  );
+  const sources = Map.groupBy(
     await ex.selectFrom('guidance_source').selectAll().execute(),
     (row) => row.rule_id,
   );
@@ -701,19 +728,26 @@ export async function exportGuidanceRules(ex: Executor): Promise<ExportedGuidanc
   );
 }
 
-export async function exportGuidanceChanges(ex: Executor): Promise<ExportedGuidanceChange[]> {
+export async function exportGuidanceChanges(
+  ex: Executor,
+  dialect: StoreDialect,
+): Promise<ExportedGuidanceChange[]> {
   const changes = await ex
     .selectFrom('guidance_change')
     .selectAll()
     .orderBy('project_key')
     .orderBy('seq')
     .execute();
-  const drafts = byOwner(
+  const drafts = Map.groupBy(
     await ex.selectFrom('guidance_draft').selectAll().orderBy('id').execute(),
     (row) => row.change_id,
   );
+  const checks = await exportGuidanceChecks(ex, dialect);
   return changes.map((change) =>
-    Object.assign(change, { drafts: (drafts.get(change.id) ?? []).map(draftView) }),
+    Object.assign(change, {
+      checks: checks.get(change.id) ?? [],
+      drafts: (drafts.get(change.id) ?? []).map(draftView),
+    }),
   );
 }
 
@@ -727,7 +761,7 @@ export const exportGuidanceHistory = (ex: Executor): Promise<GuidanceHistory[]> 
 /** Guidance rows an export has no place for, because the rule or the change they belong to is gone. */
 export async function orphanGuidanceRows(
   ex: Executor,
-): Promise<{ owner: string; record: 'change' | 'rule'; table: string }[]> {
+): Promise<{ owner: string; record: 'change' | 'check' | 'rule'; table: string }[]> {
   const ofRule = ['guidance_version', 'guidance_tag', 'guidance_source'] as const;
   const orphans: { owner: string; record: 'change' | 'rule'; table: string }[] = [];
   for (const table of ofRule) {
@@ -749,12 +783,46 @@ export async function orphanGuidanceRows(
     )
     .orderBy('id')
     .execute();
+  const checks = await ex
+    .selectFrom('guidance_check')
+    .select('change_id')
+    .where('change_id', 'not in', (eb) =>
+      eb.selectFrom('guidance_change').select('guidance_change.id'),
+    )
+    .orderBy('change_id')
+    .execute();
+  const findings = await ex
+    .selectFrom('guidance_finding')
+    .select('guidance_finding.change_id')
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('guidance_check')
+            .select('guidance_check.number')
+            .whereRef('guidance_check.change_id', '=', 'guidance_finding.change_id')
+            .whereRef('guidance_check.number', '=', 'guidance_finding.check_number'),
+        ),
+      ),
+    )
+    .orderBy('guidance_finding.change_id')
+    .execute();
   return [
     ...orphans,
     ...drafts.map(({ change_id }) => ({
       owner: change_id,
       record: 'change' as const,
       table: 'guidance_draft',
+    })),
+    ...checks.map(({ change_id }) => ({
+      owner: change_id,
+      record: 'change' as const,
+      table: 'guidance_check',
+    })),
+    ...findings.map(({ change_id }) => ({
+      owner: change_id,
+      record: 'check' as const,
+      table: 'guidance_finding',
     })),
   ];
 }
@@ -773,16 +841,17 @@ export type ExportedGuidance = Pick<
  */
 export async function insertExportedGuidance(
   ex: Executor,
-  { maxParameters }: StoreDialect,
+  dialect: StoreDialect,
   { guidance_changes, guidance_history, guidance_relations, guidance_rules }: ExportedGuidance,
 ): Promise<void> {
+  const { maxParameters } = dialect;
   await insertBatched(
     guidance_rules.map(({ sources: _sources, tags: _tags, versions: _versions, ...rule }) => rule),
     maxParameters,
     (chunk) => ex.insertInto('guidance_rule').values(chunk).execute(),
   );
   await insertBatched(
-    guidance_changes.map(({ drafts: _drafts, ...change }) => change),
+    guidance_changes.map(({ checks: _checks, drafts: _drafts, ...change }) => change),
     maxParameters,
     (chunk) => ex.insertInto('guidance_change').values(chunk).execute(),
   );
@@ -800,6 +869,7 @@ export async function insertExportedGuidance(
     maxParameters,
     (chunk) => ex.insertInto('guidance_draft').values(chunk).execute(),
   );
+  await insertExportedChecks(ex, dialect, guidance_changes);
   await insertBatched(
     guidance_rules.flatMap(({ id, tags }) => tags.map((tag) => ({ rule_id: id, tag }))),
     maxParameters,

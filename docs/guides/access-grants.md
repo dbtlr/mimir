@@ -97,9 +97,27 @@ tools cover everything its level allows.
 | Change records in those projects, including a project's description and direction | No | Yes | Yes |
 | Create, archive, or restore a project, or change its name, remote, pin, or brief setting | No | No | Yes |
 | Read or change anything in another project, including filing a seed there | No | No | It covers them all |
-| Decline a guidance change | No | No | No |
+| Check a guidance change | No | Yes | Yes |
+| Approve, send back, or decline a guidance change | No | No | No |
 | Use the inbox and its marks, or read briefs | No | No | No |
 | Use the console's own views | No | No | No |
+
+### Rulings on guidance
+
+An agent with a `write` or `manage` grant can draft a change to a project's rules,
+check another session's change, and answer what a check found. No grant can approve a
+change, send it back, or decline it, and neither can an agent that uses `mimir mcp`,
+although that server uses the machine's pairing.
+
+You rule on a change from [the CLI of a paired device](../output/guidance.md#rule-on-a-change-from-the-cli).
+**The host cannot tell you from an agent that runs that CLI.** On a machine where an
+agent can run `mimir`, only its instructions hold it back: the shipped `mimir` skill
+says that an agent never approves, sends back, or declines a change unless you ask.
+History names the device, not who typed the command. An agent that must not be able to
+rule needs a grant on a machine that is not paired.
+
+A check names the agent session that made it, and a session that edited a change
+cannot check it. The session is what the agent says it is. Mimir does not prove it.
 
 Give a reviewer that must not change the board its own `read` grant. The host
 refuses its writes whatever the client's tool settings say.

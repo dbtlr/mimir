@@ -16,18 +16,69 @@ export const GUIDANCE_CHANGE_LIFECYCLE_VALUES = [
   'declined',
   'withdrawn',
 ] as const;
+/**
+ * Where a change stands. An open change's state is derived from its checks, and
+ * a closed change's is its lifecycle. No state is stored.
+ */
+export const GUIDANCE_CHANGE_STATE_VALUES = [
+  'needs_check',
+  'being_checked',
+  'changed_since_check',
+  'awaiting_operator',
+  'approved',
+  'declined',
+  'withdrawn',
+] as const;
 export const GUIDANCE_DRAFT_ACTION_VALUES = ['add', 'reword', 'retire'] as const;
 export const GUIDANCE_DRAFT_STATE_VALUES = ['held', 'removed', 'closed'] as const;
-export const GUIDANCE_HISTORY_KIND_VALUES = ['lifecycle', 'member', 'draft', 'field'] as const;
+export const GUIDANCE_FINDING_ANSWER_VALUES = ['fixed', 'left_open'] as const;
+export const GUIDANCE_HISTORY_KIND_VALUES = [
+  'lifecycle',
+  'member',
+  'draft',
+  'field',
+  'sent_back',
+] as const;
 
 export type GuidanceRuleKind = (typeof GUIDANCE_RULE_KIND_VALUES)[number];
 export type GuidanceRuleState = (typeof GUIDANCE_RULE_STATE_VALUES)[number];
 export type GuidanceChangeLifecycle = (typeof GUIDANCE_CHANGE_LIFECYCLE_VALUES)[number];
+export type GuidanceChangeState = (typeof GUIDANCE_CHANGE_STATE_VALUES)[number];
+export type GuidanceFindingAnswer = (typeof GUIDANCE_FINDING_ANSWER_VALUES)[number];
 export type GuidanceDraftAction = (typeof GUIDANCE_DRAFT_ACTION_VALUES)[number];
 export type GuidanceDraftState = (typeof GUIDANCE_DRAFT_STATE_VALUES)[number];
 
 /** A sequence, a version, or an edit: positive, and within the stores' int32 columns. */
 const positiveInt32 = z.number().int().positive().max(2_147_483_647);
+/** A guidance number or a count of checks, either of which can be zero. */
+const countInt32 = z.number().int().nonnegative().max(2_147_483_647);
+
+/** One situation a check tried, how the wording was read there, and whether the change intends that. */
+export const guidanceCaseSchema = z.strictObject({
+  as_intended: z.boolean(),
+  case: z.string(),
+  reading: z.string(),
+});
+export type GuidanceCase = z.output<typeof guidanceCaseSchema>;
+
+/** What a check read, copied when it started: the change's own words, and each draft in the order the rules joined. */
+export const guidanceSnapshotSchema = z.strictObject({
+  drafts: z.array(
+    z.strictObject({
+      action: z.enum(GUIDANCE_DRAFT_ACTION_VALUES),
+      applies_to: z.string().nullable(),
+      base_version: positiveInt32.nullable(),
+      replaces: z.string().nullable(),
+      rule: z.string(),
+      title: z.string().nullable(),
+      why: z.string().nullable(),
+      wording: z.string().nullable(),
+    }),
+  ),
+  reason: z.string(),
+  title: z.string(),
+});
+export type GuidanceSnapshot = z.output<typeof guidanceSnapshotSchema>;
 
 /** Every guidance answer built over one instant codec, so both directions share a shape. */
 function guidanceViews<T extends z.ZodType>(instant: T) {
@@ -67,13 +118,51 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
     session: z.string().nullable(),
     to_value: z.string().nullable(),
   });
+  const finding = z.strictObject({
+    answer: z.enum(GUIDANCE_FINDING_ANSWER_VALUES).nullable(),
+    answer_caller: z.string().nullable(),
+    answer_reason: z.string().nullable(),
+    answer_session: z.string().nullable(),
+    answered_at: instant.nullable(),
+    number: positiveInt32,
+    text: z.string(),
+  });
+  const check = z.strictObject({
+    caller: z.string().nullable(),
+    /** Null until it finishes. */
+    cases: z.array(guidanceCaseSchema).nullable(),
+    /** It read the change's present revision, and the operator has not sent the change back since. */
+    current: z.boolean(),
+    findings: z.array(finding),
+    finished_at: instant.nullable(),
+    guidance_number: countInt32,
+    number: positiveInt32,
+    revision: positiveInt32,
+    session: z.string(),
+    /** Only with `history`. */
+    snapshot: guidanceSnapshotSchema.optional(),
+    started_at: instant,
+  });
   const kind = z.enum(GUIDANCE_RULE_KIND_VALUES);
   const state = z.enum(GUIDANCE_RULE_STATE_VALUES);
+  const changeState = z.enum(GUIDANCE_CHANGE_STATE_VALUES);
   const lifecycle = z.enum(GUIDANCE_CHANGE_LIFECYCLE_VALUES);
   return {
     change: z.strictObject({
+      /** The changes approved since its latest finished check started, oldest first. */
+      approved_since: z.array(
+        z.strictObject({
+          change: z.string(),
+          guidance_number: positiveInt32,
+          rules: z.array(z.string()),
+        }),
+      ),
+      /** Highest number first. */
+      checks: z.array(check),
       created_at: instant,
       drafts: z.array(draft),
+      /** Set exactly when it is approved. */
+      guidance_number: positiveInt32.nullable(),
       history: z.array(history).optional(),
       id: z.string(),
       lifecycle,
@@ -83,8 +172,15 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
       /** The drafts of rules taken out of the change, only with `history`. */
       removed_drafts: z.array(draft).optional(),
       revision: positiveInt32,
+      /** The latest time the operator sent it back; `check` is the last check that stopped counting. */
+      sent_back: z
+        .strictObject({ at: instant, check: positiveInt32, reason: z.string() })
+        .nullable(),
       seq: positiveInt32,
       sessions: z.array(z.string()),
+      /** How many of its checks have finished, which an approval names. */
+      settled_checks: countInt32,
+      state: changeState,
       title: z.string(),
       updated_at: instant,
     }),
@@ -96,6 +192,7 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
         revision: positiveInt32,
         /** The ids of the rules it holds, or held when it closed, in the order they joined. */
         rules: z.array(z.string()),
+        state: changeState,
         title: z.string(),
         updated_at: instant,
       }),
@@ -151,6 +248,8 @@ export type GuidanceRuleView = z.input<Views['rule']>;
 export type GuidanceRuleRow = z.input<Views['rules']>[number];
 export type GuidanceChangeView = z.input<Views['change']>;
 export type GuidanceChangeRow = z.input<Views['changes']>[number];
+export type GuidanceCheckView = GuidanceChangeView['checks'][number];
+export type GuidanceFindingView = GuidanceCheckView['findings'][number];
 export type GuidanceDraftView = GuidanceChangeView['drafts'][number];
 export type GuidanceVersionView = NonNullable<GuidanceRuleView['version']>;
 export type GuidanceHistory = NonNullable<GuidanceChangeView['history']>[number];
@@ -203,6 +302,28 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       kind: 'query',
       output: rule,
     },
+    guidanceAnswer: {
+      input: z.strictObject({
+        answer: z.enum(GUIDANCE_FINDING_ANSWER_VALUES),
+        check: positiveInt32,
+        finding: positiveInt32,
+        id: z.string(),
+        reason: z.string().optional(),
+        session,
+      }),
+      kind: 'mutation',
+      output: change,
+    },
+    guidanceApprove: {
+      input: z.strictObject({
+        id: z.string(),
+        note: z.string().optional(),
+        revision: positiveInt32,
+        settled_checks: countInt32,
+      }),
+      kind: 'mutation',
+      output: change,
+    },
     guidanceChanges: {
       input: z.strictObject({
         lifecycle: z.enum([...GUIDANCE_CHANGE_LIFECYCLE_VALUES, 'all']).optional(),
@@ -212,7 +333,7 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       output: changes,
     },
     guidanceDecline: {
-      input: z.strictObject({ id: z.string(), reason: z.string() }),
+      input: z.strictObject({ id: z.string(), reason: z.string(), revision: positiveInt32 }),
       kind: 'mutation',
       output: change,
     },
@@ -225,6 +346,7 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       input: z.strictObject({
         id: z.string(),
         reason: z.string().optional(),
+        session,
         title: z.string().optional(),
       }),
       kind: 'mutation',
@@ -243,6 +365,17 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       }),
       kind: 'mutation',
       output: rule,
+    },
+    guidanceFinishCheck: {
+      input: z.strictObject({
+        cases: z.array(guidanceCaseSchema).min(1),
+        check: positiveInt32,
+        findings: z.array(z.string()),
+        id: z.string(),
+        session,
+      }),
+      kind: 'mutation',
+      output: change,
     },
     guidanceOpen: {
       input: z.strictObject({
@@ -269,6 +402,16 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       }),
       kind: 'query',
       output: rules,
+    },
+    guidanceSendBack: {
+      input: z.strictObject({ id: z.string(), reason: z.string(), revision: positiveInt32 }),
+      kind: 'mutation',
+      output: change,
+    },
+    guidanceStartCheck: {
+      input: z.strictObject({ id: z.string(), session }),
+      kind: 'mutation',
+      output: change,
     },
     guidanceWithdraw: {
       input: z.strictObject({ id: z.string(), reason: z.string() }),

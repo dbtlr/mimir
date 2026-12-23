@@ -121,7 +121,7 @@ A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `relate
 
 A remote client's credential: the projects it reaches and at which level. The
 row stays after the grant is revoked. Creating a grant and a fresh import both
-refuse a name that would make history credit two grants; a resume import is not
+refuse a name that would make history, a guidance check, or an answer to a finding credit two grants; a resume import is not
 checked. It is host-only data and never enters the transfer document.
 
 | Column         | Type      | Null     | Allowed / default                                                  |
@@ -143,7 +143,7 @@ and never enters the transfer document.
 
 | Column  | Type    | Null     | Allowed / default                          |
 | ------- | ------- | -------- | ------------------------------------------ |
-| `kind`  | text    | primary  | one of the seven inbox kinds               |
+| `kind`  | text    | primary  | one of the eight inbox kinds               |
 | `badge` | boolean | optional | null takes the kind's default (`0`/`1` on SQLite) |
 | `push`  | boolean | optional | null takes the kind's default (`0`/`1` on SQLite) |
 
@@ -155,11 +155,11 @@ One episode of a record in an inbox kind. The row stores the episode and the ope
 | -------------- | ------- | -------- | ------------------------------------------------------------------------------------ |
 | `id`           | integer | primary  | ascends with creation (`bigserial` on Postgres)                                      |
 | `project_key`  | text    | required | foreign key to `project.key`                                                         |
-| `subject`      | text    | required | the member: a task, delivery, or brief id, or a decisions bundle's delivery or project key |
-| `kind`         | text    | required | one of the seven inbox kinds                                                         |
+| `subject`      | text    | required | the member: a task, delivery, guidance change, or brief id, or a decisions bundle's delivery or project key |
+| `kind`         | text    | required | one of the eight inbox kinds                                                         |
 | `started_at`   | text    | required | ISO-8601 UTC; when the entry opened                                                  |
 | `read_at`      | text    | optional | ISO-8601 UTC; the read mark, set once                                                |
 | `dismissed_at` | text    | optional | ISO-8601 UTC; the dismissed mark, set once                                           |
 | `ended_at`     | text    | optional | ISO-8601 UTC; null while the entry is open                                           |
 
-A partial unique index on `(subject, kind)` where `ended_at` is null allows one open entry for each subject and kind. The inbox check ends an entry when its subject leaves the kind, and opens a new unread one when the subject returns or moves to another kind. A marked entry also ends and reopens unread when its record entered its current state at or after the entry's latest mark, which covers a record that left the kind and returned between two checks by a recorded change. That time is the latest `hold` transition for a blocked task, the latest `hold`, lifecycle change, or note for a `needs_answers` task, the latest hold to `stopped` for a delivery, and the latest decision to join for a decisions bundle, or the time the record's project last left the archive when that is later. A brief has only the archive time. A task that moves between `blocked` and `blocked_holding` and back between two checks keeps its mark, and an unmarked entry is left alone, except a decisions bundle's: it ends and reopens when every decision the bundle now holds joined after the entry began. A tie in the same millisecond reopens. Marks stay on an ended entry.
+A partial unique index on `(subject, kind)` where `ended_at` is null allows one open entry for each subject and kind. The inbox check ends an entry when its subject leaves the kind, and opens a new unread one when the subject returns or moves to another kind. A marked entry also ends and reopens unread when its record entered its current state at or after the entry's latest mark, which covers a record that left the kind and returned between two checks by a recorded change. That time is the latest `hold` transition for a blocked task, the latest `hold`, lifecycle change, or note for a `needs_answers` task, the latest hold to `stopped` for a delivery, the latest decision to join for a decisions bundle, and the time a guidance change [came to await the operator](guidance.md#a-changes-state), or the time the record's project last left the archive when that is later. A brief has only the archive time. A task that moves between `blocked` and `blocked_holding` and back between two checks keeps its mark, and an unmarked entry is left alone, except a decisions bundle's: it ends and reopens when every decision the bundle now holds joined after the entry began. A tie in the same millisecond reopens. Marks stay on an ended entry.

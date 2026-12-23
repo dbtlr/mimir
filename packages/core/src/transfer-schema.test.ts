@@ -1,3 +1,4 @@
+/* oxlint-disable no-map-spread -- each fixture is an independent copy of the document. */
 import { beforeAll, expect, test } from 'bun:test';
 
 import { MimirError } from './errors';
@@ -159,7 +160,7 @@ function strip(record: object, keys: readonly string[]): Record<string, unknown>
 // rows prove the default, and main-worker.test.ts proves a version-7 import
 // keeps a worker it carries.
 test('the fixture states a value other than the default for every grooming, owner, pin and remote key a legacy row drops', () => {
-  expect(document.schema_version).toBe(21);
+  expect(document.schema_version).toBe(22);
   expect(document.nodes.map((node) => [node.type, node.grooming, node.block_owner])).toEqual([
     ['initiative', null, null],
     ['phase', null, null],
@@ -243,6 +244,78 @@ test.each([1, 18, 20])('a version-%i document reads as having no guidance', (ver
   expect(parseTransferDocument(stray)).toEqual(document);
 });
 
+const closedChange = (
+  seq: number,
+  lifecycle: 'approved' | 'declined',
+  updated_at: string,
+  guidance_number: number | null,
+): StoreExport['guidance_changes'][number] => ({
+  checks: [],
+  created_at: '2026-01-01T00:00:00.000Z',
+  drafts: [],
+  guidance_number,
+  id: `MMR-c${String(seq)}`,
+  lifecycle,
+  outcome_reason: lifecycle === 'declined' ? 'No' : null,
+  project_key: 'MMR',
+  reason: 'r',
+  revision: 1,
+  seq,
+  title: 't',
+  updated_at,
+});
+
+/** A board whose changes were approved out of sequence, two of them in one millisecond. */
+const approvedDocument = (): StoreExport => ({
+  ...document,
+  guidance_changes: [
+    closedChange(1, 'approved', '2026-03-01T00:00:00.000Z', 3),
+    closedChange(2, 'approved', '2026-02-01T00:00:00.000Z', 1),
+    closedChange(3, 'approved', '2026-02-01T00:00:00.000Z', 2),
+    closedChange(4, 'declined', '2026-01-01T00:00:00.000Z', null),
+  ],
+  projects: document.projects.map((project) => ({
+    ...project,
+    guidance_number: project.key === 'MMR' ? 3 : 0,
+  })),
+});
+
+test('a version-21 document reads with no checks, and its approved changes numbered by when they closed', () => {
+  const expected = approvedDocument();
+  const older = {
+    ...expected,
+    guidance_changes: expected.guidance_changes.map((row) =>
+      strip(row, ['checks', 'guidance_number']),
+    ),
+    projects: expected.projects.map((row) => strip(row, ['guidance_number'])),
+    schema_version: 21,
+  };
+  expect(parseTransferDocument(older)).toEqual(expected);
+  // What its version did not have is not read.
+  const stray = {
+    ...older,
+    guidance_changes: older.guidance_changes.map((row) => ({
+      ...row,
+      checks: 'none',
+      guidance_number: 9,
+    })),
+    projects: older.projects.map((row) => ({ ...row, guidance_number: 'x' })),
+  };
+  expect(parseTransferDocument(stray)).toEqual(expected);
+});
+
+test('a version-22 document must state its checks and guidance numbers', () => {
+  const whole = approvedDocument();
+  for (const key of ['checks', 'guidance_number'] as const) {
+    const guidance_changes = whole.guidance_changes.map((row) => strip(row, [key]));
+    expect(() => parseTransferDocument({ ...whole, guidance_changes }), key).toThrow(
+      `guidance_changes.0.${key}`,
+    );
+  }
+  const projects = whole.projects.map((row) => strip(row, ['guidance_number']));
+  expect(() => parseTransferDocument({ ...whole, projects })).toThrow('projects.0.guidance_number');
+});
+
 test('a version-21 document must state its guidance and both counters', () => {
   for (const key of GUIDANCE) {
     expect(() => parseTransferDocument(strip(document, [key])), key).toThrow(key);
@@ -261,14 +334,14 @@ test('a version-21 document must state its guidance and both counters', () => {
 test('a version this binary does not know is refused, never read lossily', () => {
   let refusal: unknown;
   try {
-    parseTransferDocument({ ...structuredClone(document), schema_version: 22 });
+    parseTransferDocument({ ...structuredClone(document), schema_version: 23 });
   } catch (error) {
     refusal = error;
   }
   expect(refusal).toBeInstanceOf(MimirError);
   expect(refusal).toMatchObject({
-    hint: 'this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21',
-    message: 'unsupported transfer document schema version 22',
+    hint: 'this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22',
+    message: 'unsupported transfer document schema version 23',
   });
 });
 

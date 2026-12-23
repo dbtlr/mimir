@@ -7,6 +7,7 @@ import {
   askingTask,
   blockedTask,
   decision,
+  guidanceChange,
   reviewOf,
   stoppedDelivery,
 } from './notification-fixtures';
@@ -32,6 +33,7 @@ const review = reviewOf([
   decision('MMR-q2', 'MMR-d3', 'Which store?'),
   decision('MMR-q10', 'MMR-d3', 'Which cache?'),
   decision('MMR-q3', null, 'Which name?'),
+  guidanceChange('MMR-c4', ['MMR-g1', 'MMR-g2']),
 ]);
 
 const eventFor = (entry: InboxRow) => buildEvents([entry], review, 4)[0]!;
@@ -87,6 +89,13 @@ describe('the text of each kind', () => {
       'Decision on MMR',
       'Which name?',
       '/p/MMR?mode=decisions',
+    ],
+    [
+      'guidance_change',
+      row('guidance_change', 'MMR-c4', 'Keep cells whole'),
+      'Keep cells whole',
+      'Guidance change. Your call on 2 rules.',
+      '/p/MMR',
     ],
   ])('%s', (_name, entry, title, body, target) => {
     expect(eventFor(entry)).toMatchObject({ badge_count: 4, body, target, title });

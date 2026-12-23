@@ -52,7 +52,7 @@ export type ReviewOptions = {
 /** Everything the page derives about one active project before it is ordered. */
 type ProjectFacts = {
   project: Project;
-  /** The project’s needs-you set in the shared five-kind order. */
+  /** The project’s needs-you set in the shared order. */
   needsYou: WorkNeedsYouRow[];
   untriaged: number;
   goingCold: number;
@@ -114,7 +114,7 @@ const tagged = <T extends { task: { id: string } }>(rows: readonly T[]): ReviewW
  * The review page across every active (non-archived) project.
  *
  * - `needsYou`: per project with any, the work page's `needsYou` rows (task rows
- *   follow `needsYouReasonOf`; delivery and decision rows come from
+ *   follow `needsYouReasonOf`; delivery, decision, and guidance change rows come from
  *   `recordNeedsYou`), projects in urgency order.
  * - `queue`: each member’s kind and id, in the shared order across projects.
  * - `projects`: every active project in the rail's order (pinned first, then

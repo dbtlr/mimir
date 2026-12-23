@@ -48,8 +48,8 @@ import {
 } from './engine-node-writes';
 import { notFound, projectNotFound } from './errors';
 import { compareScratchpadRows } from './format';
+import { answerGuidanceFinding, finishGuidanceCheck, startGuidanceCheck } from './guidance/checks';
 import {
-  closeGuidance,
   draftGuidance,
   editGuidanceChange,
   editGuidanceRule,
@@ -60,6 +60,12 @@ import {
   readGuidanceRule,
   removeGuidance,
 } from './guidance/intent';
+import {
+  approveGuidance,
+  declineGuidance,
+  sendBackGuidance,
+  withdrawGuidance,
+} from './guidance/rulings';
 import {
   buildArtifactDetail,
   getArtifact,
@@ -217,12 +223,37 @@ export class LocalEngine extends UniformEngineBase implements Engine {
 
   async guidanceWithdraw(input: EngineInput<'guidanceWithdraw'>) {
     const args = parseStoredInput(engineSchemas.guidanceWithdraw.input, input);
-    return guidanceIntentViews.change.parse(await closeGuidance(this.store, 'withdrawn', args));
+    return guidanceIntentViews.change.parse(await withdrawGuidance(this.store, args));
   }
 
   async guidanceDecline(input: EngineInput<'guidanceDecline'>) {
     const args = parseStoredInput(engineSchemas.guidanceDecline.input, input);
-    return guidanceIntentViews.change.parse(await closeGuidance(this.store, 'declined', args));
+    return guidanceIntentViews.change.parse(await declineGuidance(this.store, args));
+  }
+
+  async guidanceApprove(input: EngineInput<'guidanceApprove'>) {
+    const args = parseStoredInput(engineSchemas.guidanceApprove.input, input);
+    return guidanceIntentViews.change.parse(await approveGuidance(this.store, args));
+  }
+
+  async guidanceSendBack(input: EngineInput<'guidanceSendBack'>) {
+    const args = parseStoredInput(engineSchemas.guidanceSendBack.input, input);
+    return guidanceIntentViews.change.parse(await sendBackGuidance(this.store, args));
+  }
+
+  async guidanceStartCheck(input: EngineInput<'guidanceStartCheck'>) {
+    const args = parseStoredInput(engineSchemas.guidanceStartCheck.input, input);
+    return guidanceIntentViews.change.parse(await startGuidanceCheck(this.store, args));
+  }
+
+  async guidanceFinishCheck(input: EngineInput<'guidanceFinishCheck'>) {
+    const args = parseStoredInput(engineSchemas.guidanceFinishCheck.input, input);
+    return guidanceIntentViews.change.parse(await finishGuidanceCheck(this.store, args));
+  }
+
+  async guidanceAnswer(input: EngineInput<'guidanceAnswer'>) {
+    const args = parseStoredInput(engineSchemas.guidanceAnswer.input, input);
+    return guidanceIntentViews.change.parse(await answerGuidanceFinding(this.store, args));
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {

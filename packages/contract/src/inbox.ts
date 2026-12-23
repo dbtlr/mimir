@@ -12,6 +12,7 @@ export const INBOX_KIND_VALUES = [
   'delivery_stopped',
   'decisions_milestone',
   'decisions',
+  'guidance_change',
   'needs_answers',
   'brief',
 ] as const;
@@ -36,9 +37,10 @@ export type InboxKindSpec = {
 export const INBOX_KINDS: Readonly<Record<InboxKind, InboxKindSpec>> = {
   blocked: { badge: true, clearing: 'read', order: 1, push: false },
   blocked_holding: { badge: true, clearing: 'persistent', order: 0, push: true },
-  brief: { badge: false, clearing: 'read', order: 6, push: false },
+  brief: { badge: false, clearing: 'read', order: 7, push: false },
   decisions: { badge: true, clearing: 'read', order: 4, push: false },
   decisions_milestone: { badge: true, clearing: 'persistent', order: 3, push: true },
   delivery_stopped: { badge: true, clearing: 'persistent', order: 2, push: true },
-  needs_answers: { badge: false, clearing: 'read', order: 5, push: false },
+  guidance_change: { badge: true, clearing: 'persistent', order: 5, push: false },
+  needs_answers: { badge: false, clearing: 'read', order: 6, push: false },
 };

@@ -58,7 +58,8 @@ function useReturnToList(): () => boolean {
 /**
  * What a member leads with, as its Needs you card does: a block its status
  * badge, a question _Question_ after the Needs you mark, a decision _Decision_
- * after it, a stopped delivery _Stopped_ after its violet bars. The word is
+ * after it, a stopped delivery _Stopped_ after its violet bars, a guidance
+ * change _Your call_ after the mark. The word is
  * bright and only the mark is hued (DESIGN.md, Type: Status word).
  */
 function MemberLead({ row }: { row: NeedsYouMember }) {
@@ -75,6 +76,9 @@ function MemberLead({ row }: { row: NeedsYouMember }) {
     }
     case 'delivery': {
       return <AttentionLead word="Stopped" />;
+    }
+    case 'guidance_change': {
+      return <AttentionLead word="Your call" />;
     }
     default: {
       const unexpected: never = row;
@@ -97,14 +101,16 @@ function liveDecisions(report: ReviewReport): Map<string, NeedsYouMember> {
 }
 
 /**
- * What the queue's current card opens: its stopped delivery, or its decision
+ * What the queue's current card opens: its stopped delivery, its guidance change, or its decision
  * with the ones of the same bundle the queue has already shown, so the last
  * card of a bundle marks it.
  */
 function openedBy(row: NeedsYouMember, passed: readonly NeedsYouMember[]): OpenedRecord {
   if (row.kind !== 'decision') {
+    // A guidance change waits on a ruling, which gives no words of its own.
+    const waits = row.kind === 'delivery' ? row.delivery.hold_reason : null;
     return {
-      says: row.kind === 'delivery' ? { reason: row.delivery.hold_reason } : {},
+      says: row.kind === 'task' ? {} : { reason: waits },
       subject: needsYouId(row),
     };
   }

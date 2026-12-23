@@ -104,6 +104,6 @@ test('a word no argument takes exits 2 and writes nothing; a project id is refus
   const wrong = await runArgv(board.app('MMR'), ['read', 'MMR']);
   expect(wrong.exitCode).toBe(1);
   expect(wrong.stderr).toContain('MMR is a project');
-  expect(wrong.stderr).toContain('task, delivery, decision, or brief');
+  expect(wrong.stderr).toContain('task, delivery, decision, guidance change, or brief');
   expect(await board.store.inbox.listOpen()).toEqual(before);
 });

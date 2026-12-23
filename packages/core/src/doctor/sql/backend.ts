@@ -584,19 +584,19 @@ async function checkOrphanDecisionLinks(db: Kysely<DB>): Promise<DoctorFinding[]
 function checkRecordsWithHistory(db: Kysely<DB>, dialect: StoreDialect): Promise<DoctorFinding[]> {
   return dialect.snapshot(db, async (tx) => [
     ...(await checkDecisionsIn(tx, dialect)),
-    ...(await checkGuidanceIn(tx)),
+    ...(await checkGuidanceIn(tx, dialect)),
   ]);
 }
 
 /** Every rule an import of guidance refuses over, and the rows no export can hold. */
-async function checkGuidanceIn(db: Executor): Promise<DoctorFinding[]> {
+async function checkGuidanceIn(db: Executor, dialect: StoreDialect): Promise<DoctorFinding[]> {
   const faults = guidanceFaults({
     artifacts: await db
       .selectFrom('artifact')
       .select(['id', 'project_key'])
       .where('id', 'in', (eb) => eb.selectFrom('guidance_source').select('artifact'))
       .execute(),
-    guidance_changes: await exportGuidanceChanges(db),
+    guidance_changes: await exportGuidanceChanges(db, dialect),
     guidance_history: await exportGuidanceHistory(db),
     guidance_relations: await exportGuidanceRelations(db),
     guidance_rules: await exportGuidanceRules(db),
@@ -605,7 +605,7 @@ async function checkGuidanceIn(db: Executor): Promise<DoctorFinding[]> {
       .select(['id', 'type', 'project_key as project_id'])
       .where('id', 'in', (eb) => eb.selectFrom('guidance_source').select('task'))
       .execute(),
-    projects: await db.selectFrom('project').select('key').execute(),
+    projects: await db.selectFrom('project').select(['key', 'guidance_number']).execute(),
   });
   const orphans = (await orphanGuidanceRows(db)).map(({ owner, record, table }) => ({
     id: owner,

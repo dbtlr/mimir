@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { NeedsYouMember, NeedsYouTask } from '../api/view-queries';
 import { visibleGrooming } from '../lib/grooming';
 import type { Groomable } from '../lib/grooming';
+import { guidanceChangeRuling } from '../lib/inbox-words';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
 import { capitalized } from '../lib/sentence-case';
@@ -120,7 +121,26 @@ function TaskNeedsYouRow({
   );
 }
 
-/** The set's three variants share the attention rule. */
+/** A guidance change that awaits a ruling. It has no page of its own, so its title opens the project's. */
+function GuidanceChangeRow({
+  change,
+}: {
+  change: Extract<NeedsYouMember, { kind: 'guidance_change' }>['change'];
+}) {
+  return (
+    <div className={ATTENTION_RULE}>
+      <BrowserRow
+        to={{ params: { key: change.project }, to: '/p/$key' }}
+        id={change.id}
+        title={change.title}
+        beforeTitle={<AttentionLead word="Your call" />}
+        meta={<p className="text-meta text-ink-dim">{guidanceChangeRuling(change.id)}</p>}
+      />
+    </div>
+  );
+}
+
+/** The set's four variants share the attention rule. */
 export function NeedsYouRow({
   row,
   actions,
@@ -137,6 +157,9 @@ export function NeedsYouRow({
   }
   if (row.kind === 'decision') {
     return <DecisionRow decision={row.decision} currentDelivery={currentId} actions={actions} />;
+  }
+  if (row.kind === 'guidance_change') {
+    return <GuidanceChangeRow change={row.change} />;
   }
   const d = row.delivery;
   return (

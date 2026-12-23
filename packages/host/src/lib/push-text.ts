@@ -33,6 +33,7 @@ export const KIND_NAMES: Record<InboxKind, string> = {
   decisions: 'Other decisions',
   decisions_milestone: 'Decisions at milestone',
   delivery_stopped: 'Stopped deliveries',
+  guidance_change: 'Guidance changes',
   needs_answers: 'Tasks that need answers',
 };
 
