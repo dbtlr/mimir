@@ -70,7 +70,7 @@ export function StateBanner({
 
 /** The banner's prose: 14 / 23 ink, 8 below what is above it. */
 export function BannerText({ children }: { children: ReactNode }) {
-  return <div className="mt-2 text-body leading-[23px] text-pretty text-ink">{children}</div>;
+  return <div className="mt-2 text-body leading-[1.4375rem] text-pretty text-ink">{children}</div>;
 }
 
 /** A label over the banner's prose ("Latest note"): 13 / 20 `ink-dim`, 12 below the head, 2 above its text. */
