@@ -205,11 +205,11 @@ export const T3_WAKE_ACTIONS = [
 export type T3WakeAction = (typeof T3_WAKE_ACTIONS)[number];
 
 /**
- * What `wakeT3` takes: the input that resends one wake. `decision` is a
+ * The input that resends a delivery's wake. `decision` is a
  * decision id for an overturn or a confirm and null for every other action; `since` is
  * the cursor the message used, ISO 8601 with milliseconds.
  */
-export type T3WakeInput = {
+export type T3DeliveryWakeInput = {
   delivery: string;
   action: T3WakeAction;
   decision: string | null;
@@ -217,13 +217,19 @@ export type T3WakeInput = {
   since: string;
 };
 
+/** The input that resends the wake of a task whose block the operator cleared. */
+export type T3TaskWakeInput = { action: 'unblock'; attempt: string; task: string };
+
+/** What `wakeT3` takes: the input that resends one wake. */
+export type T3WakeInput = T3DeliveryWakeInput | T3TaskWakeInput;
+
 /** The input an `invalid` wake names. */
-export type T3WakeField = 'action' | 'attempt' | 'decision' | 'delivery' | 'since';
+export type T3WakeField = 'action' | 'attempt' | 'decision' | 'delivery' | 'since' | 'task';
 
 /**
  * Why a wake was skipped: no feature, no delivery to read, a Send that
  * overturned nothing, a confirm of a delivery that is not stopped, or a
- * delivery not running in T3.
+ * delivery or task with no T3 thread to tell.
  */
 export type T3WakeSkip =
   | 'no_delivery'
@@ -232,7 +238,7 @@ export type T3WakeSkip =
   | 'not_stopped'
   | 'unconfigured';
 
-/** The T3 thread a delivery's handles name, as Open in T3 builds its link. */
+/** The T3 thread a record's handles name, as Open in T3 builds its link. */
 export type T3WakeThread = { host: string; session: string };
 
 /**

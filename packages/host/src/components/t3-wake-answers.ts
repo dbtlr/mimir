@@ -26,6 +26,9 @@ function invalidMessage(field: T3WakeField): string {
     case 'delivery': {
       return 'The T3 thread could not be told: the delivery is not valid.';
     }
+    case 'task': {
+      return 'The T3 thread could not be told: the task is not valid.';
+    }
     case 'since': {
       return 'The T3 thread could not be told: the time of the action is not valid.';
     }
