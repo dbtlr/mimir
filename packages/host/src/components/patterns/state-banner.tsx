@@ -13,14 +13,16 @@ import { cardVariants } from '../ui/card';
  * how long it has held, 13 / 20 `ink-dim`, at the right. A state that waits
  * on the reader takes the attention tone: the card's edge in the violet,
  * which marks only what needs the operator, beside its state's own mark (a
- * Blocked task on you keeps Blocked's red diamond; MMR-940).
+ * Blocked task on you keeps Blocked's red diamond; MMR-940). A state that
+ * something went wrong with takes the warning tone: the edge in red at 40%, as
+ * every warning's banner draws it, beside the outline diamond.
  *
  * A seed's Your call card (MMR-814) is the banner too: the one page whose
  * verbs sit in a Work card rather than the header, in `BannerActions`.
  */
 
-/** A banner's look: the state's mark from the feature, if it names a state, on a neutral edge or the attention tone's. */
-export type StateBannerTone = { tone?: 'neutral' | 'attention'; dot?: ReactNode };
+/** A banner's look: the state's mark from the feature, if it names a state, on a neutral edge, the attention tone's, or the warning tone's. */
+export type StateBannerTone = { tone?: 'neutral' | 'attention' | 'warning'; dot?: ReactNode };
 
 export function StateBanner({
   title,
@@ -38,7 +40,6 @@ export function StateBanner({
   ref?: Ref<HTMLElement>;
 }) {
   const id = useId();
-  const attention = tone === 'attention';
   return (
     <section
       ref={ref}
@@ -47,7 +48,8 @@ export function StateBanner({
       className={cn(
         cardVariants(),
         'px-4 pt-3 pb-4',
-        attention && 'border-attention/35',
+        tone === 'attention' && 'border-attention/35',
+        tone === 'warning' && 'border-state-red/40',
         ref !== undefined &&
           'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
       )}

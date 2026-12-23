@@ -439,17 +439,18 @@ export function WalkthroughBarLine({ children }: { children: ReactNode }) {
  * the row of Back, the note (or nothing), and the commit, so Back and the
  * commit are never remounted and keep focus across a change of arrangement
  * (MMR-784). Only the note moves, so a note that had focus takes it back,
- * its draft kept by the caller.
+ * its draft kept by the caller. A screen with nothing to go back to leaves
+ * `back` out, and with it the note, which the row measures between the two: the
+ * commit then fills the row below `md` and keeps its column from `md` up.
  */
 export function WalkthroughRow({
   back,
   note,
   children,
-}: {
-  back: ReactNode;
-  note?: ReactNode;
-  children: ReactNode;
-}) {
+}: { children: ReactNode } & (
+  | { back: ReactNode; note?: ReactNode }
+  | { back?: undefined; note?: undefined }
+)) {
   const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
   const { note: noteFocus } = useWalkthrough();
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
@@ -469,6 +470,7 @@ export function WalkthroughRow({
         ref={setActions}
         className={cn(
           'grid grid-cols-[auto_minmax(0,1fr)] items-end gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]',
+          back === undefined && 'grid-cols-[minmax(0,1fr)]',
           beside && 'grid-cols-[auto_minmax(0,1fr)_auto]',
         )}
       >

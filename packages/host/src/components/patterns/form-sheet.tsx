@@ -487,22 +487,30 @@ export function FormTokenInput({ disabled, ...props }: ComponentProps<typeof Tok
 }
 
 export type FormProseEditorProps = ComponentProps<typeof Textarea> & {
-  /** The rendered prose, shown on Preview in the editor's place. */
+  /** The rendered prose, shown on the second tab in the editor's place. */
   preview: ReactNode;
+  /** Names the second tab, when what it shows is not a preview: a rule's "What changed". */
+  previewLabel?: string;
 };
 
 /**
  * Long prose with Write and Preview as tabs joined to the editor's top edge: Write is a
  * text box that grows with its text, Preview
- * the caller's rendering of it, in the same place. The editor stays mounted on
+ * the caller's rendering of it, in the same place, under the name the caller
+ * gives it. The editor stays mounted on
  * Preview, so the field's label keeps naming it and the draft keeps its caret.
  */
-export function FormProseEditor({ preview, className, ...props }: FormProseEditorProps) {
+export function FormProseEditor({
+  preview,
+  previewLabel = 'Preview',
+  className,
+  ...props
+}: FormProseEditorProps) {
   return (
     <Tabs defaultValue="write" className="group/prose flex flex-col">
-      <TabsList joined aria-label="Write or preview">
+      <TabsList joined aria-label={`Write or ${previewLabel.toLowerCase()}`}>
         <TabsTab value="write">Write</TabsTab>
-        <TabsTab value="preview">Preview</TabsTab>
+        <TabsTab value="preview">{previewLabel}</TabsTab>
       </TabsList>
       {/* A block textarea: inline, it would sit on the panel's text baseline and add 5 below. */}
       <TabsPanel value="write" keepMounted className="pt-0">
