@@ -78,29 +78,6 @@ const invalidCases: InvalidCase[] = [
     name: 'malformed upstream identity',
   },
   {
-    change: (d) => ({
-      ...d,
-      scratchpads: d.scratchpads.map((p) => ({
-        ...p,
-        agenda: patchFirst(p.agenda, { content: 'one\n2. [ ] injected' }),
-      })),
-    }),
-    field: 'body',
-    name: 'agenda item injection',
-  },
-  {
-    change: (d) => ({
-      ...d,
-      scratchpads: d.scratchpads.map((p) => ({
-        ...p,
-        agenda: patchFirst(p.agenda, { reason: 'one — reason: two', state: 'superseded' }),
-      })),
-    }),
-    field: 'body',
-    name: 'ambiguous supersession reason',
-  },
-
-  {
     change: (d) => ({ ...d, nodes: patchFirst(d.nodes, { parent_id: 'MMR-2' }) }),
     field: 'cycle-parent',
     name: 'parent cycle',
@@ -237,6 +214,50 @@ const invalidCases: InvalidCase[] = [
     }),
     field: 'agenda',
     name: 'agenda sequence',
+  },
+  {
+    change: (d) => ({
+      ...d,
+      scratchpads: d.scratchpads.map((p) => ({
+        ...p,
+        agenda: patchFirst(p.agenda, { content: ' ' }),
+      })),
+    }),
+    field: 'agenda item 1 is blank',
+    name: 'blank agenda item',
+  },
+  {
+    change: (d) => ({
+      ...d,
+      scratchpads: d.scratchpads.map((p) => ({
+        ...p,
+        journal: patchFirst(p.journal, { number: 2 }),
+      })),
+    }),
+    field: 'journal entry 1 is numbered 2',
+    name: 'journal sequence',
+  },
+  {
+    change: (d) => ({
+      ...d,
+      scratchpads: d.scratchpads.map((p) => ({
+        ...p,
+        journal: patchFirst(p.journal, { at: 'yesterday' }),
+      })),
+    }),
+    field: 'journal entry 1 must carry a canonical instant',
+    name: 'journal timestamp',
+  },
+  {
+    change: (d) => ({
+      ...d,
+      scratchpads: d.scratchpads.map((p) => ({
+        ...p,
+        journal: patchFirst(p.journal, { content: '\n' }),
+      })),
+    }),
+    field: 'journal entry 1 is blank',
+    name: 'blank journal entry',
   },
   {
     change: (d) => ({ ...d, scratchpads: patchFirst(d.scratchpads, { discardedAt: 'yesterday' }) }),
@@ -645,23 +666,6 @@ test('a version-19 document, written before discards, parses with each pad live'
   );
   const parsed = parseTransferDocument({ ...exported, schema_version: 19, scratchpads });
   expect(parsed.scratchpads).toEqual(exported.scratchpads);
-});
-
-test('a discarded pad parses with text that a freeze cannot write as Markdown', () => {
-  const text = {
-    agenda: [
-      { content: 'check the cache\nand the retry path', number: 1, reason: null, state: 'open' },
-    ],
-    journal: [{ at: '2026-09-01T12:00:00.000Z', content: 'log:\r\n```\nboom', number: 1 }],
-  };
-  const withPad = (discardedAt: string | null) => ({
-    ...exported,
-    scratchpads: patchFirst(exported.scratchpads, { ...text, discardedAt }),
-  });
-
-  expect(parseRefusal(withPad(null))).toContain('scratchpad');
-  const parsed = parseTransferDocument(withPad('2026-09-02T00:00:00.000Z'));
-  expect(parsed.scratchpads[0]).toMatchObject(text);
 });
 
 test('the unmodified fixture parses', () => {

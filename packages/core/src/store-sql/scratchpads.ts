@@ -116,7 +116,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
   return {
     async create(pad) {
       if (lintScratchpadValue(pad).length > 0) {
-        throw validation('the scratchpad Agenda state is not valid for persistence');
+        throw validation('the scratchpad Journal or Agenda is not valid for persistence');
       }
       await dialect.write(db, async (tx) => {
         if ((await rowOf(tx, pad.id)) !== undefined) {
@@ -194,7 +194,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
           throw validation('the scratchpad updatedAt must advance on replacement');
         }
         if (lintScratchpadValue(pad).length > 0) {
-          throw validation('the scratchpad Agenda state is not valid for persistence');
+          throw validation('the scratchpad Journal or Agenda is not valid for persistence');
         }
         if (pad.project !== row.project_key || pad.createdAt !== row.created_at) {
           throw validation('scratchpad project and createdAt are immutable');

@@ -1,5 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import {
   DELIVERY_HOLD_VALUES,
   DELIVERY_LIFECYCLE_VALUES,
@@ -33,11 +31,7 @@ import {
 } from './ids';
 import { findNul } from './mutations/stored-text';
 import { isRankable, MAX_RANK, RANK_STEP } from './rank';
-import {
-  lintScratchpadValue,
-  decodeScratchpadBody,
-  encodeScratchpadBody,
-} from './scratchpads/codec';
+import { lintScratchpadValue } from './scratchpads/codec';
 import { isCanonicalInstant } from './time';
 import { legacyTransferSchema, recordsStop, transferSchema } from './transfer-schema';
 
@@ -536,19 +530,6 @@ function assertReferences(document: StoreExport): void {
     }
     for (const problem of lintScratchpadValue(pad)) {
       faults.push(`scratchpad ${pad.id}: ${problem}`);
-    }
-    // Only a freeze writes a pad as Markdown, and a discarded pad is never frozen.
-    if (pad.discardedAt === null) {
-      const body = decodeScratchpadBody(encodeScratchpadBody(pad));
-      for (const problem of body.problems) {
-        faults.push(`scratchpad ${pad.id}: ${problem.problem}`);
-      }
-      if (
-        body.value !== null &&
-        !isDeepStrictEqual(body.value, { agenda: pad.agenda, journal: pad.journal })
-      ) {
-        faults.push(`scratchpad ${pad.id}.body cannot preserve the supplied journal or agenda`);
-      }
     }
     projectRef(pad.project, `scratchpad ${pad.id}.project`);
     for (const anchor of pad.anchors) {

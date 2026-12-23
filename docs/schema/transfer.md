@@ -79,6 +79,12 @@ discarded pads and their reasons survive a transfer. A Scratchpad from an older
 document imports live. Import refuses a reason on a pad with no `discardedAt`,
 a blank reason, and a pad that is both discarded and freezing.
 
+Import checks each Scratchpad's Journal and Agenda as data, with the check the
+store runs on a write. Each list is numbered from 1 without gaps, a Journal
+entry carries a canonical UTC instant, no entry or item is blank, and a reason
+belongs to a superseded item, which must have one. The text itself can hold
+anything a write accepts, such as line breaks or an open code fence.
+
 A brief needs a unique ID matching its project and sequence, an existing
 project, and a nonblank model. The page read, save, and optional read mark
 use canonical UTC instants. The page read cannot follow the save.
