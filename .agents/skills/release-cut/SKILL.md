@@ -118,8 +118,9 @@ gh release view vX.Y.Z --json isPrerelease,tagName,assets \
 - Download one binary and confirm its checksum matches `SHA256SUMS`.
 - Prune ran lag-by-one: the just-shipped cycle's `vX.Y.Z-next.*` trail **and the
   previous official's cycle trail** both remain; only cycles older than the
-  previous official are gone (`gh release list`). The one exception is the version
-  in `packages/cli/src/last-local-version.ts`, which always remains. An early cut
+  previous official are gone (`gh release list --limit 500`; the default shows
+  only the newest 30). The one exception is the version in
+  `packages/cli/src/last-local-version.ts`, which always remains. An early cut
   with no qualifying older cycle deletes nothing — that's correct, not a failure.
 
 A failure here is a release problem — fix forward, do not paper over it.
