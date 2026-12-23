@@ -147,6 +147,8 @@ describe('a rule’s step', () => {
     await open(waiting({ drafts: [draft({ wording: `> ${now}` }), draft({ rule: 'MMR-g6' })] }));
     const says = screen.getByRole('region', { name: 'It says now' });
     expect(says).toHaveTextContent(`Only its layout changes. The words are the same.${now}`);
+    // Nothing is marked, so no key names a mark.
+    expect(layer().queryByRole('list', { name: 'Marks' })).toBeNull();
   });
 
   it('names the mark on the words a retirement strikes', async () => {

@@ -51,15 +51,16 @@ function Reworded({ rule: { base, draft } }: { rule: ChangeRule }) {
   }
   const after = draft.wording ?? '';
   const { added, removed } = wordingChange(base.wording, after);
+  const fields = fieldChanges(draft, base);
   return (
     <>
-      <MarkKey />
+      {(added + removed > 0 || fields.length > 0) && <MarkKey />}
       <Part label="It would say">
         <MarkedWording against={base.wording} show="added" size="reading">
           {after}
         </MarkedWording>
       </Part>
-      {fieldChanges(draft, base).map(({ after: next, before, field, label }) => (
+      {fields.map(({ after: next, before, field, label }) => (
         <Part key={field} label={`${label}, also changing`}>
           <MarkedWording against={before} show="both">
             {next}
