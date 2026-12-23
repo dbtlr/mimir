@@ -129,6 +129,9 @@ describe('what approving does to a rule', () => {
       ruleEffect(draft({ applies_to: 'Hosts', title: 'One owner', wording: longer }), base),
     ).toBe('Adds 3 words. Changes its title and what it applies to.');
     expect(ruleEffect(draft({ wording: base.wording }), base)).toBe('Its text stays the same.');
+    expect(ruleEffect(draft({ wording: `> ${base.wording}` }), base)).toBe(
+      'Changes the layout of its wording, not the words.',
+    );
     expect(fieldChanges(draft({ why: 'Because.' }), base)).toEqual([
       { after: 'Because.', before: base.why, field: 'why', label: 'Why it exists' },
     ]);

@@ -671,6 +671,12 @@ and `MarkKey` the key.
   the formatting, never across it.
 - **Both texts in one** strikes the removed words before the ones that took
   their place. A paragraph or list item that went stays a struck block of its own.
+  A removed link is plain words, followed by its old address when the text no
+  longer leads there.
+- **A new layout for the same words** (nesting, a list's kind, a quote, a
+  paragraph break) has no mark. The screen shows both texts and says only the
+  layout changed. It says the wording stays the same only when the stored texts
+  are equal.
 - **Each run is named for a screen reader** at its start and end, in every
   paragraph it crosses: "added" and "end of added", "removed" and "end of
   removed", "edited after the check" and "end of edit".
