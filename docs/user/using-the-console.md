@@ -42,9 +42,10 @@ directly from the card when it offers an action.
 | A guidance change, _Your call_ | Read it with `mimir get` and its ID, then [rule on it from the CLI](../output/guidance.md#rule-on-a-change-from-the-cli). |
 
 A reply stays on the task's timeline. If the agent was working in a T3 thread
-and the console is [connected to T3](../guides/host-integrations.md), the thread
-is told to read it. The line under the reply box says whether a thread will be
-told. An unsent reply stays with its task until you send it or reload the page.
+and the host is [set up for T3](../guides/host-integrations.md), Mimir tells the
+thread to read it. The line under the reply box says when it will. If T3 cannot
+take the message, for example because its connection expired, the reply is still
+saved, and a notice says the thread was not told and what you can do. An unsent reply stays with its task until you send it or reload the page.
 
 ### The Needs you page
 

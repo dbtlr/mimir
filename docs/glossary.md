@@ -107,10 +107,12 @@ _Avoid_: unblock note, resolution
 console, so the agent reads what changed without waiting for its next
 heartbeat. An action on a delivery or one of its decisions wakes the thread the
 delivery's handles name. Clearing a block on a task wakes the thread the task's
-handles name. A block clears those handles, so with none set it wakes the thread
-a block last cleared, unless the task's progress has changed since. An agent
-that blocks again without restating its handles is still told. The message is
-fixed text that names the record and how to read it, never the operator's words.
+handles name. A block clears those handles. With none set, it wakes the thread
+named on the block that cleared them, as long as nothing has moved the task's
+handles or its progress since: not another block, a park, an update, or a
+lifecycle change. An agent that blocks again without restating its handles is
+still told, and one that lost the task is not. The message is fixed text that
+names the record and how to read it, never the operator's words.
 
 **Decision**: A question an agent answered provisionally without stopping
 its work. It records the question, the options, the recommendation, the

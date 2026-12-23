@@ -1032,7 +1032,7 @@ other lists keep this panel.
 | Relation (a parent, a dependency, a bundle's task) | plain text, not a link: the ID in mono `ink-dim` at the line's size with `--mono-adjust`, 6 before its title; one relation a line, 4 apart. A title that wraps hangs under its own first character, not under the ID | same | **adopted (MMR-720)**; the hanging indent **adopted (MMR-873)**: a wrapped title ran back under the ID |
 | Footer | a `line` hairline above, the overflow cue while the body runs on under it (Rules); 12 top, 12 + `env(safe-area-inset-bottom)` bottom, 20 sides. Two equal tracks 12 apart, Open then the action; each button at least 44 tall with 10 / 12 padding, its label centred and wrapping inside the button, both buttons the row's height. Open alone fills the row | 16 top and bottom, 32 sides; right-aligned, content width, 12 apart, Open then the action; 44 tall, 20 side padding; the same overflow cue | **adopted (MMR-720)**; the cue on desktop **adopted (MMR-873)** |
 | Open | an outline button (1px `ink-faint` inset edge, `ink-bright` label), always; its accessible name adds the ID it leads to: the record's ("Open HUGI-15"), or for a delivery's bundle, the delivery's ("Open FLT-d2"); for a project's bundle, the project's key its header shows ("Open MMR") | same | **adopted (MMR-720)** |
-| The card's action | the preview's one solid `action` button, whatever variant the card draws it in | same | **adopted (MMR-720)** |
+| The card's action | the preview's one solid `action` button, whatever variant the card draws it in; for a task blocked on you, the Reply's button takes its place, since the card's _Reply…_ only opens the preview (Reply) | same | **adopted (MMR-720)** |
 | The selected card | the card whose preview is open, under the scrim while the drawer is open: its fill `accent` mixed 7% into `well-850` (a mixed color, not opacity), lighter than a selected segment's `accent/12` wash because it lies under a whole card's body text, which must keep 4.5:1 (the built-UI rating checks it); its 1px edge `accent` in place of `line`, the full-strength ring a selected segment takes; its outline button's edge steps from `ink-faint` to `ink-dim`, keeping 3:1 on the wash; a destructive button (a scoped Now card's Stop, Feed blocks › Now's agent row) keeps its MMR-635 red hairline, and a disabled one its faded edge (Color roles, MMR-936) | same | **adopted (MMR-720, MMR-805)**; kept under the scrim **adopted (MMR-873)** |
 
 Rules:
@@ -1054,7 +1054,8 @@ Rules:
   focusable control in the body in reading order, such as the Details region
   while the body overflows, a link in the leading note or in rendered prose,
   "Show the full description" or "Show less", and _Try again_ in the failed
-  state; then Open; then the card's action. Tab from the last wraps to
+  state; then the reply box, where it is pinned in the footer (Reply); then
+  Open; then the card's action. Tab from the last wraps to
   Close, and Shift+Tab from the title or Close reaches the last. Closing
   returns focus to the card's stretched
   target that opened it. When the card's action leaves the drawer for
@@ -1197,7 +1198,7 @@ opens the preview.
 | --- | --- | --- |
 | Label | "Your reply" as a Field label, "optional" 8 after it (A form) | same |
 | Box | Textarea `grow`: 44 at one line, 110 at four, then it scrolls. No placeholder | same |
-| Help | 8 under the box. Empty: "Clears the block and tells the agent’s T3 thread." With text: "Saves your reply and tells the agent’s T3 thread." With no T3 thread to tell: "Clears the block." and "Saves your reply and clears the block." | same |
+| Help | 8 under the box. Empty: "Clears the block and tells the agent’s T3 thread." With text: "Saves your reply and tells the agent’s T3 thread." With no T3 thread on record, or a host not set up for T3: "Clears the block." and "Saves your reply and clears the block." A connection that has expired or cannot be reached keeps the first pair, and the Notice reports it after the send | same |
 | Button | 16 under the help, the surface's one solid: _Unblock_ with an empty box, _Reply and unblock_ with text. 44 tall; its label wraps inside it | the height of its surface's buttons. It reserves the longer label's width, so typing moves no button beside it |
 | In the preview | pinned in the footer above Open and the button, which keep their two equal tracks, 16 under the help | the same, the buttons right-aligned at content width |
 | In the preview, crowded | while the phone keyboard is open on the box, or when the pinned field would leave the body less than its least view (Preview panel, Height), the field sits in the scrolling body, 16 under the reason and above the blocks that follow it, and the buttons stay pinned | the least-view rule alone; the inspector follows it too |
@@ -1212,13 +1213,23 @@ Rules:
 - **An unsent reply stays with its task** when the preview closes, on Skip,
   and when another row is picked. It never shows on another task. It lasts
   until it is sent or the page reloads.
+- **A block cleared elsewhere never takes typed words away.** When the task
+  stops being blocked on you while its box holds text, whether a refusal or a
+  refresh says so, the surface showing the box stays: the preview does not
+  close, and the banner, the queue's card and the inspector's footer keep the
+  box, its text still selectable. The help line reads "This block was cleared
+  elsewhere, so your reply was not sent." and the button gives way to
+  _Discard reply_, an outline. Closing the preview, Skip or another row leaves
+  the text on the task's page, above its description, until it is discarded or
+  the page reloads. An empty box leaves as any settled task does.
 - **Offline holds the button,** `aria-disabled` as every held write, and
   leaves the box open to type in.
 - **After it lands** the card leaves as a settled card does (Focus and
   motion), and a Notice says "`AUR-15` is unblocked.", or "`AUR-15` is
   unblocked, and its agent was told." once T3 took the message. When T3 did
-  not, the Notice says the reply was saved and the thread was not told, and
-  offers what the failure allows, as a delivery's write does.
+  not, the Notice says the task is unblocked and the thread was not told, with
+  or without a reply, and offers what the failure allows, as a delivery's
+  write does.
 - **More's _Unblock…_ asks through Reason,** with the reply optional. It is
   the way to clear a block on others, and one on you from a tab without the
   banner.
