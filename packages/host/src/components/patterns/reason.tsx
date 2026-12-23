@@ -74,6 +74,8 @@ export type ReasonProps = {
   roomy?: boolean;
   /** Where focus goes on close, for an opener that is not a trigger the dialog knows. */
   finalFocus?: FinalFocus;
+  /** Hears each edit of the text, for a caller that keeps the words when it must hold the commit. */
+  onType?: (text: string) => void;
 };
 
 /**
@@ -101,6 +103,7 @@ export function Reason({
   pending = false,
   roomy = false,
   finalFocus,
+  onType,
 }: ReasonProps) {
   const returnTo = useFinalFocus(open, finalFocus);
   const { busy, commit, key } = useOpening(open, pending, commitDisabled);
@@ -137,6 +140,7 @@ export function Reason({
           commit={commit}
           roomy={roomy}
           onClose={onClose}
+          onType={onType}
         >
           {children}
         </ReasonBody>
@@ -161,7 +165,8 @@ function ReasonBody({
   commit,
   roomy,
   onClose,
-}: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'children'> & {
+  onType,
+}: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'children' | 'onType'> & {
   required: boolean;
   commits: ReasonCommit[];
   commitDisabled: boolean;
@@ -191,7 +196,10 @@ function ReasonBody({
           autoFocus
           value={text}
           readOnly={busy}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            onType?.(event.target.value);
+          }}
         />
       </Field>
       {children !== undefined && (

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -117,8 +117,10 @@ function Review({
   const [read, setRead] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<'send_back' | 'decline' | null>(null);
   // The last ruling that got no answer or a refusal, and its words: it may have landed all the same.
-  const [tried, setTried] = useState<{ as: Ruled; words: string } | null>(null);
+  // `as` is null for words that were typed and never sent.
+  const [tried, setTried] = useState<{ as: Ruled | null; words: string } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const typed = useRef('');
   // A ruling refetches the change before it answers, so its own result never reads as someone else's.
   const [writing, setWriting] = useState(false);
   const [approved, setApproved] = useState<EngineChange | null>(null);
@@ -135,6 +137,17 @@ function Review({
   const steps = count + 2;
   const rule = rules[step];
 
+  /** Closes a reason dialog. Words the change moved past go to the screen that says so. */
+  const closeDialog = () => {
+    if (stopped && typed.current.trim() !== '') {
+      setTried({ as: null, words: typed.current.trim() });
+    }
+    typed.current = '';
+    setDialog(null);
+  };
+  const type = (text: string) => {
+    typed.current = text;
+  };
   const next = () => {
     setRead((done) => new Set(done).add(step));
     setStep(step + 1);
@@ -287,12 +300,13 @@ function Review({
         roomy
         title="Send this change back?"
         description={
-          dialogStop(held, stopped) ??
+          dialogStop(held, stopped, true) ??
           `${count === 1 ? 'The draft stays' : `${draftsPhrase(count)} stay`} open for more work. The change needs a new check before it returns to you.`
         }
         label="What needs to change"
         commitHeld={held || stopped}
-        onClose={() => setDialog(null)}
+        onClose={closeDialog}
+        onType={type}
         commits={[
           {
             label: 'Send back',
@@ -310,7 +324,9 @@ function Review({
         open={dialog === 'decline'}
         held={held}
         moved={stopped}
-        onClose={() => setDialog(null)}
+        keeps
+        onClose={closeDialog}
+        onType={type}
         onDecline={async (reason) => {
           await ruling('declined', reason, () =>
             decline.mutateAsync({ id: opened.id, reason, revision: opened.revision }),

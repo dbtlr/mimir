@@ -218,7 +218,7 @@ describe('a change that moves under it', () => {
     expect(screen.getByText(/It was approved while you were reading\./u)).toBeInTheDocument();
   });
 
-  it('holds a reason being typed, and says why, rather than taking the box away', async () => {
+  it('holds a reason being typed, says why, and keeps its words for the screen under it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await open();
     toCall();
@@ -235,6 +235,7 @@ describe('a change that moves under it', () => {
     expect(guidanceSendBack).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await expect(screen.findByRole('alert')).resolves.toBeInTheDocument();
+    expect(screen.getByText('Say which stores.')).toBeInTheDocument();
   });
 });
 
