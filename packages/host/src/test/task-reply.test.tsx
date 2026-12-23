@@ -271,6 +271,18 @@ describe('an unsent reply', () => {
     expect(unblock).not.toHaveBeenCalled();
   });
 
+  it('selects the card its task comes back with, under the preview that stayed', async () => {
+    const { panel, refetch } = await openPreview();
+    await userEvent.type(box(panel), 'SQLite');
+    await refetch({ node: waiting({ hold: 'none', status: 'ready' }), review: CLEARED });
+    await within(panel).findByText(NOT_SENT);
+    await refetch({ review: report([blocked('MMR-7', 'Which region?')]) });
+    await within(panel).findByText(WAITS_AGAIN);
+    const card = document.querySelector('[data-slot="feed-card-target"]');
+    expect(card).toHaveTextContent('Task MMR-7');
+    expect(card).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('comes back when its discard is undone', async () => {
     await open('/p/MMR/7');
     await userEvent.type(

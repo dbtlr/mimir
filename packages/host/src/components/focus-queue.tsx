@@ -457,7 +457,7 @@ function FocusCard({
 function BlockReason({ reason, waits }: { reason: string; waits: boolean }) {
   return (
     reason !== '' && (
-      <Context label={waits ? 'Blocked on you' : 'Was blocked on you'}>
+      <Context label={waits ? 'Blocked on you' : 'Was blocked on you'} waits={waits}>
         <span className="whitespace-pre-line text-ink">
           <LinkifiedText block>{reason}</LinkifiedText>
         </span>
@@ -522,9 +522,23 @@ function UnsentCard({ reply, onSkip }: { reply: ShownReply; onSkip: () => void }
 }
 
 /** A labelled block of the context a decision turns on. */
-function Context({ label, children }: { label: string; children: ReactNode }) {
+function Context({
+  label,
+  waits = true,
+  children,
+}: {
+  label: string;
+  /** It still waits on you, which its edge marks. */
+  waits?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="rounded-sm border-l-2 border-attention bg-well-800 px-3 py-2 text-meta">
+    <div
+      className={cn(
+        'rounded-sm border-l-2 bg-well-800 px-3 py-2 text-meta',
+        waits ? 'border-attention' : 'border-line-bright',
+      )}
+    >
       <span className={cn(BLOCK_HEADING, 'block')}>{label}</span>
       {children}
     </div>

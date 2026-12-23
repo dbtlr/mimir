@@ -26,6 +26,8 @@ type FeedPreviewState = {
   open: (selection: Selection, opener: HTMLElement) => void;
   /** A card leaving, or showing another record: it is no longer the selected one. */
   release: (selection: Selection) => void;
+  /** A card arriving: it is the selected one when the preview outlasted its record's last card. */
+  adopt: (selection: Selection) => void;
   /** The `previewKey` of the open preview's card. */
   openKey: string | null;
   close: () => void;
@@ -49,15 +51,15 @@ export function useCardPreview(key: string): {
   if (state === null) {
     throw new Error('A feed card or entry row opens its preview, so it sits inside a FeedPreview.');
   }
-  const { selected, open, release, linkOf } = state;
+  const { adopt, selected, open, release, linkOf } = state;
   // The selected copy of a card can leave while another copy of its record stays,
   // so the selection follows the card itself, not only its record's preview.
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    adopt({ card, key });
+    return () => {
       release({ card, key });
-    },
-    [card, key, release],
-  );
+    };
+  }, [adopt, card, key, release]);
   return {
     link: linkOf(key),
     open: (opener) => {
@@ -175,11 +177,20 @@ export function FeedPreview({
   useLayoutEffect(() => {
     latest.current = preview;
   });
+  // The card that left under a preview that stayed.
+  const departed = useRef<string | null>(null);
   const release = useCallback(({ card, key }: Selection) => {
     if (latest.current(key)?.stays === true) {
+      departed.current = card;
       return;
     }
     setSelected((current) => (current?.card === card && current.key === key ? null : current));
+  }, []);
+
+  const adopt = useCallback(({ card, key }: Selection) => {
+    setSelected((current) =>
+      current?.key === key && current.card === departed.current ? { card, key } : current,
+    );
   }, []);
 
   const openKey = isOpen ? selected.key : null;
@@ -188,6 +199,7 @@ export function FeedPreview({
   }, [onOpenKeyChange, openKey]);
   const state = useMemo(
     () => ({
+      adopt,
       close,
       linkOf: (key: string): RecordLink | undefined => {
         const target = preview(key);
@@ -198,7 +210,7 @@ export function FeedPreview({
       release,
       selected: selected?.card ?? null,
     }),
-    [close, open, openKey, preview, release, selected],
+    [adopt, close, open, openKey, preview, release, selected],
   );
 
   return (
