@@ -160,7 +160,7 @@ export function blockedReason({ reason }: Pick<ReplyTask, 'reason'>, waits = tru
 }
 
 /** A task's reply for its preview, which stays open while it holds words nobody has sent. */
-export function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'> {
+function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'> {
   return {
     reply: {
       button: (
@@ -180,7 +180,7 @@ export function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'
  * with, or nothing. `waits` is the reason it is blocked with now, if it is, and
  * `hides` whether something else it waits on stands behind.
  */
-export function keptPreview(
+function keptPreview(
   id: string,
   waits: string | undefined,
   hides = true,
@@ -202,6 +202,31 @@ export function keptPreview(
 }
 
 /**
+ * A stand-in card's preview while its task holds unsent words, or nothing. The
+ * read behind it and the one it waits for can each be the older, so a blocked
+ * task's words can still be sent: the host refuses them if they answer a
+ * request that is gone, and they stay.
+ */
+function standInReply(card: NeedsYouCard): Omit<Preview, 'action'> | undefined {
+  if (card.lead.kind !== 'status') {
+    return keptPreview(card.key, undefined);
+  }
+  // An inbox row says what its task waits with; the Work tab's stand-in does not.
+  const waits = card.preview.reason.text;
+  const kept = waits === undefined ? undefined : keptPreview(card.key, waits);
+  const typed = keptReply(card.key, undefined);
+  if (kept !== undefined || typed === undefined) {
+    return kept;
+  }
+  const task = { ...typed, id: card.key };
+  return {
+    ...needsYouPreview(card),
+    ...previewReply({ answers: true, task }),
+    reason: blockedReason(task),
+  };
+}
+
+/**
  * The preview a surface shows for `key`: its card's, unless the task holds
  * words for a request it no longer waits with, which stay in view until they
  * are discarded, whether the card has left or now asks something else.
@@ -210,16 +235,15 @@ export function shownPreview(
   key: string,
   card: NeedsYouCard | undefined,
 ): Omit<Preview, 'action'> | undefined {
-  // A stand-in card says nothing of the request, so it cannot tell a kept reply from a current one.
+  if (card === undefined) {
+    return keptPreview(key, undefined, false);
+  }
+  const { action } = card;
   const kept =
-    card?.unread === undefined
-      ? keptPreview(
-          key,
-          card?.action?.kind === 'reply' ? card.action.task.reason : undefined,
-          card !== undefined,
-        )
-      : undefined;
-  return kept ?? (card === undefined ? undefined : needsYouPreview(card));
+    card.unread === true
+      ? standInReply(card)
+      : keptPreview(key, action?.kind === 'reply' ? action.task.reason : undefined);
+  return kept ?? needsYouPreview(card);
 }
 
 /** A card's preview, less the action the surface's card-action hook adds. */

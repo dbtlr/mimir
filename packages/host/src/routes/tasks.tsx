@@ -215,12 +215,14 @@ function inspectionContext(node: EngineNode): string | undefined {
 function InspectedTaskActions({
   node,
   leaveTo,
+  onReplying,
   reply,
   sent,
 }: {
   node: EngineNode;
   reply: ShownReply | undefined;
   leaveTo: RefObject<HTMLElement | null>;
+  onReplying: (id: string | null) => void;
   sent: (key: string) => (succeeded: boolean) => void;
 }) {
   return (
@@ -229,6 +231,7 @@ function InspectedTaskActions({
       offline={useFrameOffline()}
       leaveTo={leaveTo}
       {...(reply === undefined ? {} : { reply })}
+      onReplying={onReplying}
       sent={sent}
     />
   );
@@ -482,6 +485,8 @@ function TasksList({ project }: { project: string }) {
     );
   };
   useUnsentReplies();
+  // The task whose reply is being typed in More, which the inspector keeps as it does unsent words.
+  const [replying, setReplying] = useState<string | null>(null);
   const inspection = useFeedInspection(
     useMemo(() => live.map((node) => node.id), [live]),
     table,
@@ -489,7 +494,7 @@ function TasksList({ project }: { project: string }) {
       ...(kept === undefined ? {} : { initial: kept }),
       // A write from the inspector waits for the list's read before it keeps or moves the selection (MMR-976).
       freshAt: () => qc.getQueryState(listKey)?.dataUpdatedAt ?? 0,
-      keeps: hasUnsentReply,
+      keeps: (key) => key === replying || hasUnsentReply(key),
       listedAt: tasks.dataUpdatedAt,
       onLeave: (from, view) => {
         keepList(view, from);
@@ -652,6 +657,7 @@ function TasksList({ project }: { project: string }) {
                   node={inspected}
                   leaveTo={inspection.toggleRef}
                   reply={reply}
+                  onReplying={setReplying}
                   sent={inspection.sent}
                 />
               }

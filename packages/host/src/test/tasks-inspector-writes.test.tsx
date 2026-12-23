@@ -413,6 +413,26 @@ describe('tasksPage inspector actions', () => {
       });
     });
 
+    it('keeps the words when the send is refused because the block had been cleared', async () => {
+      const { dialog, leaves, user } = await typeReply();
+      // The refusal rereads the board, and its task is gone from the list.
+      vi.mocked(unblock).mockImplementationOnce(async () => {
+        leaves();
+        throw new Error('task is not blocked');
+      });
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+      await waitFor(() => {
+        expect(
+          document.querySelector('[data-slot="feed-table-row"][data-key="MMR-20"]'),
+        ).toBeNull();
+      });
+      await waitFor(() => {
+        expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeEnabled();
+      });
+      expect(screen.getByRole('dialog', { name: 'Unblock' })).toBe(dialog);
+      expect(within(dialog).getByRole('textbox')).toHaveValue('SQLite');
+    });
+
     it('moves the selection on once it is sent, as any write that takes its task off the list', async () => {
       const { dialog, leaves, user } = await typeReply();
       leaves();

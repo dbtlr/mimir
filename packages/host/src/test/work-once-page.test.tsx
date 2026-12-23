@@ -546,6 +546,28 @@ describe('Work keeps the tasks it knows need you while their details are unread'
     expect(within(panel).queryByText('Couldn’t load what needs you.')).toBeNull();
   });
 
+  it('keeps words typed for a known task in its preview while the review read has no card for it', async () => {
+    const rows = blockedRows();
+    const { client, panel } = await open('/p/MMR', {
+      reviewed: report(rows),
+      work: engineWork({ needsYou: rows }),
+    });
+    const needs = await region(panel, 'Needs you');
+    await userEvent.click(await within(needs).findByRole('button', { name: 'Reply to MMR-641' }));
+    const preview = await screen.findByRole('dialog', { name: BLOCKED_A });
+    const box = () => within(preview).getByRole('textbox', { name: /^Your reply/u });
+    await userEvent.type(box(), 'Approved');
+
+    vi.mocked(review).mockResolvedValue(report([]));
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await screen.findAllByRole('link', { hidden: true, name: 'Open MMR-642' });
+    expect(preview).toBeVisible();
+    expect(box()).toHaveValue('Approved');
+    expect(preview).toHaveTextContent('Approve the account.');
+  });
+
   it('holds Try again while it reads, then fills the cards in and hands its focus to the card', async () => {
     const rows = blockedRows();
     const pending = open('/p/MMR', { work: engineWork({ needsYou: rows }) });

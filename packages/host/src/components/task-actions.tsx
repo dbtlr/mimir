@@ -82,6 +82,7 @@ function useTaskActions({
   tree,
   offline: hostOffline,
   leaveTo,
+  onReplying,
   sent,
 }: {
   node: EngineNode;
@@ -92,6 +93,8 @@ function useTaskActions({
   leaveTo?: RefObject<HTMLElement | null>;
   /** Told as a lifecycle or hold write is sent; what it returns is told whether it succeeded (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
+  /** Told the task while a reply to it is typed in Unblock…, and null after. */
+  onReplying?: (id: string | null) => void;
 }): TaskActionModel {
   const id = node.id;
   const desktop = useMediaQuery(DESKTOP);
@@ -181,19 +184,18 @@ function useTaskActions({
   ]);
 
   const asking = reason?.id === id && reason.open ? reason : undefined;
-  // A reply being typed holds its task in the inspector as a sent write does, since a block
-  // cleared elsewhere can take the task off the list, and the words with it. Confirm's own
-  // write takes the hold over, and a refusal, which keeps the dialog, takes it back.
-  const [refusals, setRefusals] = useState(0);
+  // The inspector keeps a task whose reply is being typed: a block cleared elsewhere can take
+  // the task off the list, before the send or with its refusal, and the words with it.
   const replying = asking?.verb.verb === 'unblock';
   useEffect(() => {
-    const settle = replying ? sent?.(id) : undefined;
+    if (!replying || onReplying === undefined) {
+      return undefined;
+    }
+    onReplying(id);
     return () => {
-      settle?.(false);
+      onReplying(null);
     };
-    // A refusal is what the hold is taken again after.
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [id, refusals, replying, sent]);
+  }, [id, onReplying, replying]);
   const overlays = (
     <>
       <Reason
@@ -216,16 +218,11 @@ function useTaskActions({
                 return;
               }
               const { verb } = asking.verb;
-              try {
-                await send({
-                  verb,
-                  ...(text === '' ? {} : { reason: text }),
-                  ...(verb === 'unblock' ? { request: asking.request } : {}),
-                });
-              } catch (error) {
-                setRefusals((seen) => seen + 1);
-                throw error;
-              }
+              await send({
+                verb,
+                ...(text === '' ? {} : { reason: text }),
+                ...(verb === 'unblock' ? { request: asking.request } : {}),
+              });
             },
           },
         ]}
@@ -367,6 +364,8 @@ type InspectorActionsProps = {
    * while the block waits for it, and above them once it cannot be sent.
    */
   reply?: ShownReply;
+  /** Told the task while a reply to it is typed in More's Unblock…, and null after. */
+  onReplying?: (id: string | null) => void;
   /** The inspection told of each write sent, so it can keep or move the selection (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
 };
@@ -390,8 +389,15 @@ function ReplyCell({
   );
 }
 
-function InspectorActions({ node, offline, leaveTo, reply, sent }: InspectorActionsProps) {
-  const model = useTaskActions({ leaveTo, node, offline, sent, tree: 'read' });
+function InspectorActions({
+  node,
+  offline,
+  leaveTo,
+  onReplying,
+  reply,
+  sent,
+}: InspectorActionsProps) {
+  const model = useTaskActions({ leaveTo, node, offline, onReplying, sent, tree: 'read' });
   const main = reply?.answers === true ? [] : model.main;
   return (
     <>

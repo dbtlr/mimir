@@ -527,6 +527,21 @@ describe('words typed for a blocked task', () => {
     expect(box(panel)).toHaveValue('Fraunces');
   });
 
+  it('stay in an open preview when a question replaces the block, before the review read says so', async () => {
+    const { refetch, views, world } = await openInbox({
+      reviewed: report([blocked('MMR-4', 'Waiting on a choice')]),
+      rows: [BLOCKED],
+    });
+    const panel = await previewOf('Pick a font');
+    await userEvent.type(box(panel), 'Fraunces');
+
+    views.review = report([]);
+    world.rows = [{ ...QUESTION, subject: 'MMR-4', title: 'Pick a font' }];
+    await refetch();
+    await within(panel).findByText(/^This block was cleared without your reply\./u);
+    expect(box(panel)).toHaveValue('Fraunces');
+  });
+
   it('can still be sent while the review read is older than the entry', async () => {
     keepReplyDraft('MMR-4', {
       reason: 'Waiting on a choice',

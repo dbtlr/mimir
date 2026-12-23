@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { useBrowserOnline } from '../lib/connectivity';
 import type { InboxWords } from '../lib/inbox-words';
-import { hasUnsentReply, useUnsentReplies } from '../lib/reply-drafts';
+import { useUnsentReplies } from '../lib/reply-drafts';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
-import { keptPreview, needsYouPreview, previewReply, shownPreview } from './needs-you-cards';
+import { needsYouPreview, shownPreview } from './needs-you-cards';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import type { Preview, PreviewRecord } from './patterns/feed/preview-panel';
 
@@ -37,7 +37,7 @@ export function inboxDetail(detail: InboxWords['detail']): ReactNode {
  * with that read, so it shows how the read stands.
  */
 function unreadPreview(card: NeedsYouCard, review: PreviewRecord): Omit<Preview, 'action'> {
-  const preview = needsYouPreview(card);
+  const preview = shownPreview(card.key, card) ?? needsYouPreview(card);
   const { kind } = card.preview.open;
   return kind === 'task' ? preview : { ...preview, noun: kind, record: (blocks) => blocks(review) };
 }
@@ -70,17 +70,6 @@ export function useEntryPreviews({
     }
     const row = listed.get(key);
     const unread = row === undefined ? undefined : unreadEntryCard(row);
-    if (row === undefined || unread === undefined) {
-      return shownPreview(key, undefined);
-    }
-    // Either read can be the older one, so while the row says the task is blocked its words can
-    // be sent: the host refuses them once the block is gone, and they stay.
-    const task = { id: row.subject, reason: row.reason?.trim() ?? '', title: unread.title };
-    return unread.lead.kind === 'status' && hasUnsentReply(key)
-      ? (keptPreview(key, task.reason) ?? {
-          ...unreadPreview(unread, read),
-          ...previewReply({ answers: true, task }),
-        })
-      : unreadPreview(unread, read);
+    return unread === undefined ? shownPreview(key, undefined) : unreadPreview(unread, read);
   };
 }
