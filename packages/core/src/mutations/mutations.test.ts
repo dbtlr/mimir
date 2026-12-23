@@ -126,6 +126,31 @@ test('abandon clears rank and records its reason on the log row', async () => {
   });
 });
 
+test('unblock records the reply as the reason of the transition that clears the block', async () => {
+  const id = await task();
+  await blockTask(store, id, 'Can we discard the old cache?', 'you');
+  const unblocked = await unblockTask(store, id, 'Yes, discard it');
+  expect(unblocked).toMatchObject({ block_owner: null, hold: 'none', hold_reason: null });
+  expect((await logs(id)).slice(-2)).toEqual([
+    {
+      from_value: 'none',
+      kind: 'hold',
+      reason: 'Can we discard the old cache?',
+      to_value: 'blocked',
+    },
+    { from_value: 'blocked', kind: 'hold', reason: 'Yes, discard it', to_value: 'none' },
+  ]);
+});
+
+test('unblock without a reply, or with a blank one, records no reason', async () => {
+  const id = await task();
+  for (const reply of [undefined, '  \n ']) {
+    await blockTask(store, id, 'waiting');
+    await unblockTask(store, id, reply);
+    expect((await logs(id)).at(-1)?.reason).toBeNull();
+  }
+});
+
 test('park/unpark and block/unblock leave and re-enter the rankable set', async () => {
   const id = await task();
   const parked = await parkTask(store, id, 'later');

@@ -64,7 +64,8 @@ dispatch a `KEY-dN` to the corresponding `deliveryStart`, `deliveryBlock`,
 `get KEY-dN` does, including members and history, and MCP answers the
 `records` view. Block, park, and abandon
 require a nonblank reason; return accepts an optional reason. The other
-methods accept only the id. A blank optional reason is stored as null. Delivery
+methods accept only the id, and the CLI refuses words after it: a delivery's
+`unblock` takes no reply, unlike a task's. A blank optional reason is stored as null. Delivery
 start refuses task handle flags and skips shell identity fill.
 
 `block KEY-dN "reason" --on others` records an external wait. The optional

@@ -36,7 +36,7 @@ import { arrow } from '@mimir/render/marks';
 import { MimirUsageError } from '../failures';
 import { nodeToken, withListHint, withProjectHint } from '../node-input';
 import { asciiOption, text } from '../options';
-import { reasonWords } from '../parse';
+import { reasonWords, refuseWords } from '../parse';
 import type { Ports } from '../ports';
 import { echoViews } from '../render/echo';
 import type { LifecycleEcho } from '../render/echo';
@@ -145,7 +145,10 @@ const EXAMPLES: Record<UniformVerb, { command: string; note: string }[]> = {
   ],
   submit: [{ command: 'submit MMR-3', note: 'send it for review' }],
   unarchive: [{ command: 'unarchive SAGA', note: 'restore the project' }],
-  unblock: [{ command: 'unblock MMR-3', note: 'clear the hold' }],
+  unblock: [
+    { command: 'unblock MMR-3', note: 'clear the hold' },
+    { command: 'unblock MMR-3 "Yes, discard the old cache"', note: 'answer the block' },
+  ],
   unpark: [
     { command: 'unpark MMR-3', note: 'clear the hold' },
     { command: 'unpark MMR-s4', note: 'a seed: back to untriaged' },
@@ -328,8 +331,12 @@ async function runVerb(ports: Ports, call: Invocation): Promise<LifecycleEcho> {
       );
     }
     const on = blockOwner(call.on);
-    const engine = await ports.engine();
     const opDelivery = DELIVERY_OP_FACTS[call.verb];
+    // A verb may take words for a task and none for a delivery (unblock's reply).
+    if (opDelivery.reason === 'none' && call.reason !== '') {
+      refuseWords([call.reason]);
+    }
+    const engine = await ports.engine();
     let result;
     if (opDelivery.method === 'deliveryBlock') {
       result = await engine.deliveryBlock({ id: call.id, on, reason: call.reason });
@@ -440,7 +447,11 @@ function reasonArgumentFor(verb: UniformVerb) {
   let description = `The reason is ${required}; it is recorded in the transition log.`;
   if (isDeliveryVerb(verb)) {
     const subjects = op.seeds === true ? 'a task or a seed' : 'a task';
-    description = `For ${subjects} the reason is ${required} and recorded in the transition log; for a delivery it is ${DELIVERY_OP_FACTS[verb].reason} and recorded in the delivery history.`;
+    const forDelivery =
+      DELIVERY_OP_FACTS[verb].reason === 'none'
+        ? 'a delivery takes none'
+        : `for a delivery it is ${DELIVERY_OP_FACTS[verb].reason} and recorded in the delivery history`;
+    description = `For ${subjects} the reason is ${required} and recorded in the transition log; ${forDelivery}.`;
   }
   return { description, variadic: true } as const;
 }
@@ -454,7 +465,7 @@ function subjectOf(verb: UniformVerb): string {
   return seeds ? SUBJECT_DESCRIPTIONS.taskOrSeed : SUBJECT_DESCRIPTIONS.task;
 }
 
-/** A task verb that takes no reason: submit, stage, done, unblock, unpark. */
+/** A task verb that takes no reason: submit, stage, done, unpark. */
 function plainTask(verb: UniformVerb, ports: Ports) {
   return new Command(verb, header(verb))
     .argument('id', { description: subjectOf(verb), required: true })
@@ -716,6 +727,6 @@ export const abandonVerb = (ports: Ports) => reasonedTask('abandon', ports);
 export const reopenVerb = (ports: Ports) => reasonedTask('reopen', ports);
 export const parkVerb = (ports: Ports) => reasonedTask('park', ports);
 export const unparkVerb = (ports: Ports) => plainTask('unpark', ports);
-export const unblockVerb = (ports: Ports) => plainTask('unblock', ports);
+export const unblockVerb = (ports: Ports) => reasonedTask('unblock', ports);
 export const archiveVerb = (ports: Ports) => projectVerb('archive', ports);
 export const unarchiveVerb = (ports: Ports) => projectVerb('unarchive', ports);

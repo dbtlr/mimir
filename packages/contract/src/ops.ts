@@ -229,7 +229,8 @@ export const OP_FACTS = {
     transition: { axis: 'archive', from: 'archived', to: 'active' },
   },
   unblock: {
-    reason: 'none',
+    // The reply to the block: an answer, or what was done.
+    reason: 'optional',
     subject: 'task',
     summary: 'clear the blocked hold',
     transition: { axis: 'hold', from: 'blocked', to: 'none' },
