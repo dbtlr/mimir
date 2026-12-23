@@ -33,6 +33,8 @@ function parsedDepth(node: ParsedNode, depth = 0): number {
 }
 
 const quotes = (count: number) => '> '.repeat(count);
+/** A line behind a byte order mark. */
+const marked = (line: string) => `\uFEFF${line}`;
 const OVER = MARKDOWN_NESTING_LIMIT + 1;
 
 /** Lines that open, continue, or close a leaf block, or change which containers a later line continues. */
@@ -148,6 +150,15 @@ describe('the Markdown budget scanner against the GFM parser', () => {
       [`- ${open}`, '  ```', close],
     ]);
     expect(missed(prefixes, DEEP)).toEqual([]);
+  });
+
+  // micromark drops one byte order mark at the start of the document, so the first
+  // line reads from what follows it. A second one, or one on a later line, is text.
+  test('refuses nesting on or after a first line that starts with a byte order mark', () => {
+    expect(missed([[]], DEEP.map(marked))).toEqual([]);
+    expect(
+      missed([...SHAPERS.map((line) => [marked(line)]), [marked(marked('```'))]], DEEP),
+    ).toEqual([]);
   });
 
   // A line holding only `>` is blank inside its quote, so a list item or
