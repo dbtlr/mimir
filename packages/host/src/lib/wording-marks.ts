@@ -23,6 +23,7 @@ type MdNode = {
   value?: string;
   depth?: number;
   url?: string;
+  title?: string | null;
   alt?: string | null;
   lang?: string | null;
   identifier?: string;
@@ -63,10 +64,14 @@ const BLOCKS = new Set(['paragraph', 'heading', 'tableCell', 'code', 'html']);
 /** Blocks shown whole or not at all: half a table or half a snippet misleads. */
 const WHOLE = new Set(['code', 'table']);
 /** Inline nodes whose kind is part of a word. */
-const INLINE = new Set(['strong', 'emphasis', 'delete', 'link', 'linkReference']);
+const INLINE = new Set(['strong', 'emphasis', 'delete', 'link']);
 /** Leaves that are one word however long their text is. */
-const ATOMS = new Set(['image', 'imageReference']);
+const ATOMS = new Set(['image']);
 const TEXTS = new Set(['text', 'inlineCode', 'code', 'html']);
+
+/** A word as it reads; an image reads as its alternative text. */
+const textOf = ({ from, leaf, to }: Word): string =>
+  ATOMS.has(leaf.type) ? (leaf.alt ?? '') : (leaf.value ?? '').slice(from, to);
 
 const SENTENCE_END = /[.!?:;…]["'”’)\]]*$/u;
 
@@ -77,32 +82,49 @@ const parse = (text: string): MdNode =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] }) as MdNode;
 
-/** The addresses a text's reference links lead to, by their identifier. */
-function definitionsOf(node: MdNode, found = new Map<string, string>()): Map<string, string> {
-  if (node.type === 'definition' && node.identifier !== undefined) {
-    found.set(node.identifier, node.url ?? '');
-  }
-  for (const child of childrenOf(node)) {
-    definitionsOf(child, found);
-  }
-  return found;
+const RESOLVED: Partial<Record<string, string>> = {
+  imageReference: 'image',
+  linkReference: 'link',
+};
+
+/** Gives each reference link and image its address, which the other text may define otherwise. */
+function resolveReferences(root: MdNode): void {
+  const definitions = new Map<string | undefined, MdNode>();
+  const walk = (node: MdNode, each: (node: MdNode) => void) => {
+    each(node);
+    for (const child of childrenOf(node)) {
+      walk(child, each);
+    }
+  };
+  walk(root, (node) => {
+    // The first definition of a name is the one that holds.
+    if (node.type === 'definition' && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node);
+    }
+  });
+  walk(root, (node) => {
+    const type = RESOLVED[node.type];
+    const definition = definitions.get(node.identifier);
+    if (type !== undefined && definition !== undefined) {
+      Object.assign(node, { title: definition.title, type, url: definition.url });
+    }
+  });
 }
 
 /** Every word of a tree, in reading order. */
 function wordsOf(root: MdNode): Word[] {
+  resolveReferences(root);
   const words: Word[] = [];
-  const definitions = definitionsOf(root);
-  const address = (node: MdNode) => node.url ?? definitions.get(node.identifier ?? '') ?? '';
   const visit = (node: MdNode, path: readonly MdNode[], block: MdNode, format: string) => {
     const inner = BLOCKS.has(node.type) ? node : block;
     if (ATOMS.has(node.type)) {
-      const key = `${format}\u0000${node.type}\u0000${address(node)}\u0000${node.alt ?? ''}`;
+      const key = `${format}\u0000${node.type}\u0000${node.url ?? ''}\u0000${node.alt ?? ''}`;
       words.push({ block, ends: false, from: 0, key, leaf: node, path, to: 0 });
       return;
     }
     let kind = format;
     if (INLINE.has(node.type) || node.type === 'inlineCode' || node.type === 'code') {
-      kind = `${format}\u0000${node.type}${node.type.startsWith('link') ? address(node) : ''}`;
+      kind = `${format}\u0000${node.type}${node.url ?? ''}`;
     } else if (node.type === 'heading') {
       kind = `heading${String(node.depth)}`;
     }
@@ -172,12 +194,16 @@ const spokenNode = (value: string): MdNode => ({
   type: 'spokenMark',
 });
 
-const spokenElement = (value: string): MdElement => ({
-  children: [textElement(value)],
-  properties: SPOKEN_PROPERTIES,
-  tagName: 'span',
-  type: 'element',
-});
+/** A node as the element it renders to, its line breaks and indentation kept. */
+const asElement = (node: MdNode): MdElement =>
+  node.children === undefined
+    ? textElement(node.value ?? node.alt ?? '')
+    : {
+        children: node.children.map(asElement),
+        properties: node.data?.hProperties ?? {},
+        tagName: node.data?.hName ?? 'span',
+        type: 'element',
+      };
 
 /** A stretch of one leaf's text under one mark, or none. */
 type Piece = { text: string; mark: WordMark | undefined; opens: boolean; closes: boolean };
@@ -313,27 +339,9 @@ class Redraw {
 
   /** A code block, drawn as the elements it renders to, so its spacing survives. */
   private codeBlock(leaf: MdNode, held: readonly number[]): MdNode {
-    const inner = this.pieces(leaf, held).flatMap((piece): MdElement[] => {
-      if (Array.isArray(piece)) {
-        return [];
-      }
-      if (piece.mark === undefined) {
-        return [textElement(piece.text)];
-      }
-      const { start, end } = SPOKEN[piece.mark];
-      return [
-        {
-          children: [
-            ...(piece.opens ? [spokenElement(`${start} `)] : []),
-            textElement(piece.text),
-            ...(piece.closes ? [spokenElement(` ${end}`)] : []),
-          ],
-          properties: markProperties(piece.mark, this.classes),
-          tagName: TAG[piece.mark],
-          type: 'element',
-        },
-      ];
-    });
+    const inner = this.pieces(leaf, held)
+      .flatMap((piece) => (Array.isArray(piece) ? piece : this.marked(piece, textNode(piece.text))))
+      .map(asElement);
     const code: MdElement = {
       children: [...inner, textElement('\n')],
       properties: leaf.lang == null ? {} : { className: [`language-${leaf.lang}`] },
@@ -540,6 +548,45 @@ function inlineCopy(words: readonly Word[]): MdNode[] {
   return out;
 }
 
+/**
+ * Makes the earlier text's links and images plain words, since they may be drawn
+ * inside a link of the later one. One whose address went says it after them.
+ */
+function plainLinks(before: Word[], after: readonly Word[], spans: readonly DiffSpan[]): void {
+  const linkOf = ({ leaf, path }: Word) =>
+    [...path, leaf].find((node) => node.type === 'link' || node.type === 'image');
+  const links = before.map(linkOf);
+  for (const span of spans) {
+    // The words that took their place, and the ones they stood between.
+    const beside = after.slice(Math.max(0, span.after.from - 1), span.after.to + 1);
+    for (let index = span.before.from; !span.kept && index < span.before.to; index += 1) {
+      const word = before[index];
+      const link = links[index];
+      if (word === undefined || link === undefined) {
+        continue;
+      }
+      const text = textOf(word);
+      const url = link.url ?? '';
+      const moved =
+        beside.some((other) => textOf(other) === text && linkOf(other)?.url !== url) ||
+        !beside.some((other) => linkOf(other)?.url === url);
+      const said = links[index + 1] === link || !moved || text === url ? '' : ` (${url})`;
+      const { leaf } = word;
+      const image = ATOMS.has(leaf.type);
+      const start = image ? 'Image: ' : (leaf.value ?? '').slice(0, word.from);
+      leaf.value = `${start}${text}${said}${image ? '' : (leaf.value ?? '').slice(word.to)}`;
+      leaf.type = image ? 'text' : leaf.type;
+      word.to = start.length + text.length + said.length;
+    }
+  }
+  for (const link of links) {
+    if (link?.type === 'link') {
+      link.type = 'plainLink';
+      link.data = { hName: 'span' };
+    }
+  }
+}
+
 /** Puts a block of the earlier text where it stood in the later one. */
 function placeBlock(
   root: MdNode,
@@ -566,10 +613,20 @@ function placeBlock(
     return;
   }
   const wrapped =
-    removed.parent === undefined || removed.parent.type === 'root'
+    removed.parent === undefined || ['root', 'footnoteDefinition'].includes(removed.parent.type)
       ? drawnBlock
       : [{ ...removed.parent, children: [...drawnBlock] }];
   insert(root, path[1], wrapped);
+}
+
+/** What parts a word from the one before it: 2 for a block, 1 for a line of a code block, 0 for neither. */
+function breakBefore(words: readonly Word[], at: number): 0 | 1 | 2 {
+  const [previous, word] = [words[at - 1], words[at]];
+  if (previous === undefined || previous.block !== word?.block) {
+    return 2;
+  }
+  const code = word.leaf.type === 'code' ? (word.leaf.value ?? '') : '';
+  return code.slice(previous.to, word.from).includes('\n') ? 1 : 0;
 }
 
 /**
@@ -582,6 +639,7 @@ function weaveRemoved(
   { spans, drawn, earlier }: { spans: readonly DiffSpan[]; drawn: Drawn[]; earlier: MdNode },
   classes: MarkClasses,
 ): void {
+  plainLinks(before, after, spans);
   const removed = new Set(
     spans.flatMap((span) => (span.kept ? [] : before.slice(span.before.from, span.before.to))),
   );
@@ -600,18 +658,23 @@ function weaveRemoved(
     }
     const gone = before.slice(span.before.from, span.before.to);
     const at = span.after.from;
-    const opensBlock = at === 0 || after[at - 1]?.block !== after[at]?.block;
+    const opens = breakBefore(after, at);
+    const adds = span.after.to > at;
     const placed = new Set<MdNode>();
     const blocks = gone.filter((word, index) => gone[index - 1]?.block !== word.block);
-    for (const { block, path } of blocks.toReversed()) {
+    for (const first of blocks.toReversed()) {
+      const { block, path } = first;
       const words = gone.filter((word) => word.block === block);
-      const ancestry = block === words[0]?.leaf ? [...path, block] : path;
-      const highest = ancestry.findIndex((node, index) => index > 0 && !survivors.has(node));
+      const ancestry = block === first.leaf ? [...path, block] : path;
+      // A footnote's paragraphs go on their own: a second footnote of one name would hide the first.
+      const highest = ancestry.findIndex(
+        (node, index) => index > 0 && node.type !== 'footnoteDefinition' && !survivors.has(node),
+      );
       const whole = highest === -1 ? undefined : ancestry[highest];
       if (whole !== undefined && ancestry.indexOf(block) >= highest && whole.type !== 'tableCell') {
         if (!placed.has(whole)) {
           placed.add(whole);
-          const ahead = at < after.length && opensBlock;
+          const ahead = at < after.length && opens === 2;
           placeBlock(
             root,
             { node: whole, parent: ancestry[highest - 1] },
@@ -621,19 +684,20 @@ function weaveRemoved(
         }
         continue;
       }
-      const [first] = words;
+      const from = before.indexOf(first);
+      const gap = (index: number) =>
+        textNode(!adds && breakBefore(before, index) === 1 ? '\n' : ' ');
       const copy: MdNode = {
         children: [spokenNode('removed '), ...inlineCopy(words), spokenNode(' end of removed')],
         data: { hName: 'del', hProperties: markProperties('removed', classes) },
         type: 'wordMark',
       };
-      const startsBlock = first !== undefined && before[before.indexOf(first) - 1]?.block !== block;
       const target = drawn[at];
       const previous = drawn[at - 1];
-      if (target !== undefined && (!opensBlock || startsBlock || previous === undefined)) {
-        target.ahead = [copy, textNode(' '), ...(target.ahead ?? [])];
+      if (target !== undefined && (breakBefore(before, from) >= opens || previous === undefined)) {
+        target.ahead = [copy, gap(from + words.length), ...(target.ahead ?? [])];
       } else if (previous !== undefined) {
-        previous.behind = [textNode(' '), copy, ...(previous.behind ?? [])];
+        previous.behind = [gap(from), copy, ...(previous.behind ?? [])];
       }
     }
   }
@@ -752,14 +816,7 @@ export function changedPassage(
       end += 1;
     }
     const last = Math.min(end + 1, from + PASSAGE_WORDS);
-    const text = all
-      .slice(from, last)
-      .map((word) =>
-        ATOMS.has(word.leaf.type)
-          ? (word.leaf.alt ?? '')
-          : (word.leaf.value ?? '').slice(word.from, word.to),
-      )
-      .join(' ');
+    const text = all.slice(from, last).map(textOf).join(' ');
     return last <= end ? `${text} …` : text;
   };
   return { after: passage('after'), before: passage('before') };
