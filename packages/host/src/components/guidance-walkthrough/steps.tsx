@@ -52,10 +52,12 @@ function Reworded({ rule: { base, draft } }: { rule: ChangeRule }) {
   const after = draft.wording ?? '';
   const { added, removed } = wordingChange(base.wording, after);
   const fields = fieldChanges(draft, base);
+  const marked = added + removed > 0 || fields.length > 0;
   return (
     <>
-      {(added + removed > 0 || fields.length > 0) && <MarkKey />}
-      <Part label="It would say">
+      {marked && <MarkKey />}
+      {/* With no key, the title's own 12 is half of the label's 24. */}
+      <Part label="It would say" className={marked ? undefined : 'mt-3'}>
         <MarkedWording against={base.wording} show="added" size="reading">
           {after}
         </MarkedWording>

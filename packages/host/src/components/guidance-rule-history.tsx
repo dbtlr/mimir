@@ -11,15 +11,12 @@ import { countWord } from '../lib/guidance-change';
 import { changeLink, ruleLink } from '../lib/record-url';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { StateMark as Mark } from '../lib/state-marks';
-import { INLINE_LINK } from './guidance-rule-banner';
+import { TAP_LINK } from './guidance-rule-banner';
 import { heldFrom, settledOn } from './guidance-rule-words';
 import { MarkdownBody } from './markdown-body';
 import { Mono } from './mono';
 import { cardVariants } from './ui/card';
 import { StateMark } from './ui/state-mark';
-
-/** An inline link with a phone's target: padding widens it on every line and moves no text. */
-const TAP_LINK = cn(INLINE_LINK, 'max-md:-mx-2 max-md:px-2 max-md:py-3.5');
 
 type Version = NonNullable<EngineRule['versions']>[number];
 

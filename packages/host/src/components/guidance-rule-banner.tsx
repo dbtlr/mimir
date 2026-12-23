@@ -20,9 +20,13 @@ import { actionButtonVariants } from './ui/action-button';
 import { Skeleton } from './ui/skeleton';
 import { StateMark } from './ui/state-mark';
 
-/** A link in the banner's prose, in the console's inline link look. */
-export const INLINE_LINK =
-  'text-accent-foreground underline decoration-accent-foreground/40 underline-offset-2 hover:decoration-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent';
+/**
+ * A link in a banner's or a version's own words, in the console's inline link
+ * look. On a phone its padding widens the target on every line and moves no text,
+ * and it lies over the lines beside it, so a press near its edge still lands.
+ */
+export const TAP_LINK =
+  'text-accent-foreground underline decoration-accent-foreground/40 underline-offset-2 hover:decoration-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent max-md:relative max-md:-mx-2 max-md:px-2 max-md:py-3.5';
 
 function OpenChange({ id }: { id: string }) {
   return (
@@ -97,7 +101,7 @@ export function RetiredBanner({ rule }: { rule: EngineRule }) {
         <p className="m-0">
           {next !== undefined && (
             <>
-              <Link {...ruleLink(next.id)} className={INLINE_LINK}>
+              <Link {...ruleLink(next.id)} className={TAP_LINK}>
                 {next.title}
               </Link>{' '}
               took over from it.{' '}

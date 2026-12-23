@@ -192,14 +192,8 @@ test('the pickers of each sheet keep inside a narrow phone at 200% text', async 
   expect(await pickersFit(await openSheet(page, edit, 'Edit wording'))).toEqual([true]);
 });
 
-test('the change that settled a version takes a thumb over every line of its title', async ({
-  page,
-  pwaFixture: fixture,
-}) => {
-  const { ruleWithHistory } = await seed(fixture);
-  await page.setViewportSize(PHONE);
-  await page.goto(`${fixture.origin}${pathOf(ruleWithHistory)}?tab=history`);
-  const link = page.getByRole('link', { name: 'Explain current behavior where it lives' });
+/** Every line of a link's title takes a thumb: 44 tall, and pressed at its top and bottom edge. */
+const takesThumb = async (link: Locator) => {
   await expect(link).toBeVisible();
   await link.scrollIntoViewIfNeeded();
   // Each line of the title, with the presses at its top and bottom edge that miss it.
@@ -211,11 +205,26 @@ test('the change that settled a version takes a thumb over every line of its tit
       ).length,
     })),
   );
-  expect(lines.length).toBeGreaterThan(1);
   for (const { height, missed } of lines) {
     expect(height).toBeGreaterThanOrEqual(44);
     expect(missed).toBe(0);
   }
+  return lines.length;
+};
+
+test('a link in a version or a banner takes a thumb over every line of its title', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { retiredRule, ruleWithHistory } = await seed(fixture);
+  await page.setViewportSize(PHONE);
+  await page.goto(`${fixture.origin}${pathOf(ruleWithHistory)}?tab=history`);
+  const settled = page.getByRole('link', { name: 'Explain current behavior where it lives' });
+  expect(await takesThumb(settled)).toBeGreaterThan(1);
+  await page.goto(`${fixture.origin}${pathOf(retiredRule)}`);
+  await takesThumb(
+    page.getByRole('paragraph').filter({ hasText: 'took over from it' }).getByRole('link'),
+  );
 });
 
 test('a save that meets a newer draft shows it in view, and goes over it only on a second press', async ({
