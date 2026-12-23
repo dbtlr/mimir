@@ -45,7 +45,11 @@ A reply stays on the task's timeline. If the agent was working in a T3 thread
 and the host is [set up for T3](../guides/host-integrations.md), Mimir tells the
 thread to read it. The line under the reply box says when it will. If T3 cannot
 take the message, for example because its connection expired, the reply is still
-saved, and a notice says the thread was not told and what you can do. An unsent reply stays with its task until you send it or reload the page.
+saved, and a notice says the thread was not told and what you can do.
+
+An unsent reply stays with its task until you send it or reload the page. If the
+block is cleared elsewhere first, your words stay on the task's page until you
+select **Discard reply**.
 
 ### The Needs you page
 

@@ -299,7 +299,7 @@ describe('the focus queue at /?mode=focus', () => {
     await screen.findByText('This block was cleared elsewhere, so your reply was not sent.');
     expect(replyBox()).toHaveValue('It is in the vault');
     expect(screen.getByRole('region', { name: 'Screenshot a signed-in page' })).toHaveTextContent(
-      'Needs an API token',
+      'Was blocked on youNeeds an API token',
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard reply' }));

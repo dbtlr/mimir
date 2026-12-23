@@ -83,7 +83,8 @@ async function releaseHold(
   return store.transact(async (w) => {
     const task = await requireTask(w, id);
     if (task.hold !== from) {
-      throw validation(`task is not ${from} (is ${String(task.hold)})`);
+      const now = task.hold === 'none' ? '' : ` (is ${String(task.hold)})`;
+      throw validation(`task is not ${from}${now}`);
     }
     // Re-enter the rankable set at the bottom — but only if the lifecycle is
     // rankable once un-held (todo/in_progress). A held `under_review` or `staged` task

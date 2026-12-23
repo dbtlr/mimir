@@ -194,7 +194,7 @@ function taskInspection(node: EngineNode, reply: InspectedReply | undefined): Pr
     ...(reply === undefined
       ? { record: taskRecord(node.id) }
       : {
-          reason: blockedReason(reply.task),
+          reason: blockedReason(reply.task, reply.answers),
           record: taskRecord(node.id, { text: reply.task.reason }),
           // The button sits with the panel's actions.
           reply: { button: null, field: <TaskReplyField {...reply} /> },

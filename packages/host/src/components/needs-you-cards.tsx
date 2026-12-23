@@ -144,11 +144,11 @@ function MarkPreviewOpened({ card }: { card: NeedsYouCard }) {
   return null;
 }
 
-/** The reason a task blocked on you waits with, its links live. */
-export function blockedReason({ reason }: Pick<ReplyTask, 'reason'>): ReactNode {
+/** The reason a task blocked on you waits with, or waited with once cleared elsewhere, its links live. */
+export function blockedReason({ reason }: Pick<ReplyTask, 'reason'>, waits = true): ReactNode {
   return (
     <>
-      <b>{taskWhy('blocked')}</b>
+      <b>{waits ? taskWhy('blocked') : 'Was blocked on you.'}</b>
       {reason !== '' && (
         <>
           {' '}
@@ -190,7 +190,7 @@ export function unsentReplyPreview(id: string): Omit<Preview, 'action'> | undefi
     id,
     lead: null,
     open: nodeLink(id),
-    reason: blockedReason(task),
+    reason: blockedReason(task, false),
     record: taskRecord(id, { text: draft.reason }),
     title: draft.title,
     ...previewReply(task, false),

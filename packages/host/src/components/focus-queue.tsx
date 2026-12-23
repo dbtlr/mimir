@@ -380,7 +380,7 @@ function FocusCard({
       )}
       {reply !== undefined && (
         <>
-          <BlockReason reason={reply.reason} />
+          <BlockReason reason={reply.reason} waits />
           <ReplyActions task={reply} answers onSkip={onSkip} />
           {about && <div className="mt-2 border-t border-line pt-5">{about}</div>}
         </>
@@ -406,11 +406,11 @@ function FocusCard({
   );
 }
 
-/** What a blocked task waits with, when it says. */
-function BlockReason({ reason }: { reason: string }) {
+/** What a blocked task waits with, or waited with once cleared elsewhere, when it says. */
+function BlockReason({ reason, waits }: { reason: string; waits: boolean }) {
   return (
     reason !== '' && (
-      <Context label="Blocked on you">
+      <Context label={waits ? 'Blocked on you' : 'Was blocked on you'}>
         <span className="whitespace-pre-line text-ink">
           <LinkifiedText block>{reason}</LinkifiedText>
         </span>
@@ -479,7 +479,7 @@ function UnsentCard({ task, onSkip }: { task: ReplyTask; onSkip: () => void }) {
       <h2 id={titleId} className="text-dossier font-semibold text-ink-bright">
         {task.title}
       </h2>
-      <BlockReason reason={task.reason} />
+      <BlockReason reason={task.reason} waits={false} />
       <ReplyActions task={task} answers={false} onSkip={onSkip} />
     </section>
   );

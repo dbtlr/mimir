@@ -247,7 +247,7 @@ describe('an unsent reply', () => {
     await expect(within(panel).findByText(NOT_SENT)).resolves.toBeVisible();
     expect(box(panel)).toHaveValue('SQLite');
     expect(box(panel)).toHaveAttribute('readonly');
-    expect(panel).toHaveTextContent(REASON);
+    expect(panel).toHaveTextContent(`Was blocked on you. ${REASON}`);
     await userEvent.click(button(panel, 'Discard reply'));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();

@@ -151,6 +151,15 @@ test('unblock without a reply, or with a blank one, records no reason', async ()
   }
 });
 
+test('releasing a hold the task does not have says which one it has, if any', async () => {
+  const id = await task();
+  const free = await unblockTask(store, id, 'Use SQLite').catch((error: unknown) => error);
+  expect(free).toMatchObject({ message: 'task is not blocked' });
+  await parkTask(store, id);
+  const parked = await unblockTask(store, id).catch((error: unknown) => error);
+  expect(parked).toMatchObject({ message: 'task is not blocked (is parked)' });
+});
+
 test('park/unpark and block/unblock leave and re-enter the rankable set', async () => {
   const id = await task();
   const parked = await parkTask(store, id, 'later');

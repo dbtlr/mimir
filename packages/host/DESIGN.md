@@ -1217,7 +1217,8 @@ Rules:
   stops being blocked on you while its box holds text, whether a refusal or a
   refresh says so, the surface showing the box stays: the preview does not
   close, and the banner, the queue's card and the inspector's footer keep the
-  box, its text still selectable. The help line reads "This block was cleared
+  box, its text still selectable. The reason leads with "Was blocked on you".
+  The help line reads "This block was cleared
   elsewhere, so your reply was not sent." and the button gives way to
   _Discard reply_, an outline. Closing the preview, Skip or another row leaves
   the text on the task's page, above its description, until it is discarded or
