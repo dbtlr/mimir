@@ -43,7 +43,11 @@ function Sources({ ids, margin }: { ids: readonly string[]; margin: boolean }) {
       );
     }),
   ];
-  return margin ? <MarginRows>{rows}</MarginRows> : <div>{rows}</div>;
+  return margin ? (
+    <MarginRows>{rows}</MarginRows>
+  ) : (
+    <div className="*:first:border-t-0">{rows}</div>
+  );
 }
 
 function Day({ at }: { at: Date }) {

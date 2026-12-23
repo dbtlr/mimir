@@ -249,6 +249,56 @@ export class PwaFixture {
     return seedGuidanceConsole({ agent: engine, key, name, operator: engine });
   }
 
+  /** Put a new rule in force through a checked change, and answer its id. */
+  async settleRule(project: string, title: string): Promise<string> {
+    const engine = this.engine();
+    const draft = {
+      action: 'add' as const,
+      applies_to: 'Every client',
+      kind: 'product' as const,
+      title,
+      why: 'A suite needs it.',
+      wording: 'Say which host a board is on.',
+    };
+    const { drafts, id } = await engine.guidanceOpen({
+      drafts: [draft],
+      project,
+      reason: 'A suite needs it.',
+      session: 'suite-writer',
+      title: `Add: ${title}`.slice(0, 60),
+    });
+    const session = 'suite-check';
+    await engine.guidanceStartCheck({ id, session });
+    const { revision, settled_checks } = await engine.guidanceFinishCheck({
+      cases: [{ as_intended: true, case: 'A client opens a board', reading: 'It names the host.' }],
+      check: 1,
+      findings: [],
+      id,
+      session,
+    });
+    await engine.guidanceApprove({ id, revision, settled_checks });
+    return drafts[0]?.rule ?? '';
+  }
+
+  /** Save over the draft an open change holds of a rule, as an agent on another machine does. */
+  async redraft(rule: string, wording: string): Promise<void> {
+    const engine = this.engine();
+    const { draft, held_by } = await engine.getGuidanceRule({ draft: true, id: rule });
+    if (draft == null || held_by === null) {
+      throw new Error(`no open change holds ${rule}`);
+    }
+    await engine.guidanceDraft({
+      draft: { edit: draft.edit, rule, wording },
+      id: held_by,
+      session: 'another-agent',
+    });
+  }
+
+  /** The wording an open change holds for a rule, as the host's Engine reads it now. */
+  async drafted(rule: string): Promise<string | null> {
+    return (await this.engine().getGuidanceRule({ draft: true, id: rule })).draft?.wording ?? null;
+  }
+
   /** Take what still waits on the operator in a guidance board off the Needs you list, by declining it. */
   async settleGuidance(key: string): Promise<void> {
     const engine = this.engine();

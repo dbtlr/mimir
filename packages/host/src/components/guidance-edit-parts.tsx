@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { guidanceChangeQuery, guidanceChangesQuery } from '../api/guidance-queries';
 import { cn } from '../lib/cn';
@@ -60,6 +60,7 @@ export function ChangeFields({
   onChoice,
   reason,
   onReason,
+  reasonRef,
 }: {
   projectKey: string;
   choice: string;
@@ -67,6 +68,8 @@ export function ChangeFields({
   onChoice: (choice: string) => void;
   reason: ShownReason;
   onReason: (reason: TypedReason) => void;
+  /** The reason's box, for a sheet that opens on it. */
+  reasonRef?: Ref<HTMLTextAreaElement>;
 }) {
   const changes = useQuery(guidanceChangesQuery(projectKey));
   const picked = useQuery({ ...guidanceChangeQuery(choice), enabled: choice !== NEW_CHANGE });
@@ -107,6 +110,7 @@ export function ChangeFields({
       </FormField>
       <FormField label="Why it’s changing">
         <FormGrowTextArea
+          ref={reasonRef}
           value={reason.text}
           readOnly={!reason.ready}
           onChange={(event) => {

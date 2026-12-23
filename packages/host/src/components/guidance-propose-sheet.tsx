@@ -2,7 +2,7 @@ import { GUIDANCE_RULE_KIND_VALUES } from '@mimir/contract';
 import type { GuidanceRuleKind } from '@mimir/contract';
 import { isBlankText } from '@mimir/helpers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { isConflict } from '../api/errors';
 import {
@@ -91,6 +91,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
   const [cleared, setCleared] = useState<Typed>();
   const [moved, setMoved] = useState<{ said: Moved; turn: number }>();
   const [failure, setFailure] = useState<string>();
+  const titleBox = useRef<HTMLInputElement>(null);
   const [mayHaveSaved, setMayHaveSaved] = useState(false);
   const changes = useQuery({ ...guidanceChangesQuery(projectKey), enabled: open });
   const projects = useQuery(projectsQuery);
@@ -194,6 +195,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
       open={open}
       onClose={onClose}
       finalFocus={finalFocus}
+      initialFocus={titleBox}
       title="Propose a rule"
       context={
         <>
@@ -229,6 +231,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
       {moved !== undefined && <MovedCard key={moved.turn} moved={moved.said} />}
       <FormField label="Title">
         <FormTextInput
+          ref={titleBox}
           value={text.title}
           onChange={(event) => {
             edit({ title: event.target.value });

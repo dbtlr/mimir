@@ -1,6 +1,6 @@
 import { isBlankText } from '@mimir/helpers';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { isConflict } from '../api/errors';
 import { guidanceChangeQuery, guidanceRuleQuery } from '../api/guidance-queries';
@@ -94,6 +94,7 @@ function RetireForm({
   );
   const [moved, setMoved] = useState<{ said: Moved; turn: number }>();
   const [failure, setFailure] = useState<string>();
+  const reasonBox = useRef<HTMLTextAreaElement>(null);
   const reason = useShownReason(form.choice, form.reasons);
   const held = useSaveHeld([]) || offline;
   const save = useSaveIntoChange(projectKey);
@@ -199,6 +200,7 @@ function RetireForm({
       open={open}
       onClose={onClose}
       finalFocus={finalFocus}
+      initialFocus={reasonBox}
       title="Retire this rule"
       context={
         <>
@@ -260,6 +262,7 @@ function RetireForm({
           update({ ...form, choice });
         }}
         reason={reason}
+        reasonRef={reasonBox}
         onReason={(next) => {
           update({ ...form, reasons: { ...form.reasons, [form.choice]: next } });
         }}

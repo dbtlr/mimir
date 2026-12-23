@@ -172,7 +172,7 @@ export function RuleHistory({ rule }: { rule: EngineRule }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="mt-0 mb-1 text-meta text-ink-dim">{introOf(rule)}</p>
+      <p className="mt-0 mb-1 text-meta text-pretty text-ink-dim">{introOf(rule)}</p>
       {versions.map((each, index) =>
         inForce && index === 0 ? (
           <VersionCard

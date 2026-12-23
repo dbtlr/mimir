@@ -79,14 +79,23 @@ export function GuidanceChangeCard({
   return (
     <article
       aria-labelledby={`${id}-title`}
-      className={cn(cardVariants(), 'flex flex-col px-4 pt-3 pb-4', waits && 'border-attention/35')}
+      className={cn(
+        cardVariants(),
+        'flex min-w-0 flex-col px-4 pt-3 pb-4',
+        waits && 'border-attention/35',
+      )}
     >
       <FeedStatusLine
         lead={
           change === undefined ? (
-            <StateBadge mark={STATE_MARKS.change[row.state]} label={changeRowWord(row)} />
+            <StateBadge
+              className="whitespace-normal"
+              mark={STATE_MARKS.change[row.state]}
+              label={changeRowWord(row)}
+            />
           ) : (
             <StateBadge
+              className="whitespace-normal"
               mark={STATE_MARKS.change[changeStanding(change)]}
               label={changeWord(change)}
             />
@@ -94,7 +103,8 @@ export function GuidanceChangeCard({
         }
         recordId={row.id}
         age={change && changeMoment(change, { zone: browserTimeZone() })}
-        className="mb-2"
+        // At a large text size the moment takes a line of its own rather than run past the card.
+        className="mb-2 flex-wrap *:first:basis-auto"
       />
       <h3
         id={`${id}-title`}
@@ -121,7 +131,10 @@ export function GuidanceChangeCard({
           {...changeLink(row.id)}
           id={`${id}-open`}
           aria-labelledby={`${id}-open ${id}-title`}
-          className={actionButtonVariants({ size: 'header', variant: 'formOutline' })}
+          className={cn(
+            actionButtonVariants({ size: 'header', variant: 'formOutline' }),
+            'text-center whitespace-normal',
+          )}
         >
           Open the change
         </Link>
