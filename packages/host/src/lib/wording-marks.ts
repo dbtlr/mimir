@@ -159,8 +159,8 @@ type Drawn = {
   mark?: WordMark | undefined;
   hidden?: boolean;
   /** Text put against the word when what stood there is cut: "… " or " …". */
-  lead?: string;
-  trail?: string;
+  lead?: string | undefined;
+  trail?: string | undefined;
   /** Nodes put before or after the word: the words removed at that place. */
   ahead?: MdNode[];
   behind?: MdNode[];
@@ -213,6 +213,8 @@ class Redraw {
   private readonly byLeaf = new Map<MdNode, number[]>();
   /** For a leaf of white space alone, the word after it. */
   private readonly next = new Map<MdNode, number>();
+  /** The first and last word of each link. */
+  private readonly linkEnds = new Map<MdNode, { first: number; last: number }>();
   private readonly words: readonly Word[];
   private readonly drawn: readonly Drawn[];
   private readonly classes: MarkClasses;
@@ -227,6 +229,11 @@ class Redraw {
         this.byLeaf.set(word.leaf, [index]);
       } else {
         held.push(index);
+      }
+      const link = word.path.find((node) => node.type === 'link');
+      if (link !== undefined) {
+        const first = this.linkEnds.get(link)?.first ?? index;
+        this.linkEnds.set(link, { first, last: index });
       }
     }
     this.placeSpaces(root, { word: 0 });
@@ -381,6 +388,29 @@ class Redraw {
     });
   }
 
+  /**
+   * Takes what stands before a link's first word and after its last one out of
+   * the link, so removed words never read as part of its label.
+   */
+  private besideLink(link: MdNode): { ahead: MdNode[]; behind: MdNode[] } {
+    const ends = this.linkEnds.get(link);
+    const first = ends === undefined ? undefined : this.drawn[ends.first];
+    const last = ends === undefined ? undefined : this.drawn[ends.last];
+    const out: { ahead: MdNode[]; behind: MdNode[] } = { ahead: [], behind: [] };
+    // Emptied, not unset: the word still parts from its neighbor there.
+    if (first?.ahead !== undefined && first.hidden !== true) {
+      out.ahead = [...(first.lead === undefined ? [] : [textNode(first.lead)]), ...first.ahead];
+      first.ahead = [];
+      first.lead = first.lead === undefined ? undefined : '';
+    }
+    if (last?.behind !== undefined && last.hidden !== true) {
+      out.behind = [...last.behind, ...(last.trail === undefined ? [] : [textNode(last.trail)])];
+      last.behind = [];
+      last.trail = last.trail === undefined ? undefined : '';
+    }
+    return out;
+  }
+
   private isHidden(index: number): boolean {
     return this.drawn[index]?.hidden === true;
   }
@@ -398,6 +428,7 @@ class Redraw {
     if (node.children === undefined || node.children.length === 0) {
       return [node];
     }
+    const { ahead, behind } = this.besideLink(node);
     const start = node.type === 'list' && node.ordered === true ? (node.start ?? 1) : undefined;
     const children = node.children.flatMap((child, at) => {
       const drawn = this.redraw(child);
@@ -416,7 +447,7 @@ class Redraw {
       return [];
     }
     node.children = children;
-    return [node];
+    return [...ahead, node, ...behind];
   }
 }
 

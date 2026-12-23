@@ -68,6 +68,8 @@
   /* Fenced code keeps the dark theme's ground and ink in both themes. */
   --color-machine: #10101d;
   --color-machine-ink: #c9c6d8;
+  --color-machine-ink-bright: #f4f1fb;
+  --color-machine-ink-dim: #adaabe;
 
   /* the well — page/panel depths (flat; tone carries elevation) */
   --color-well-950: var(--color-machine); /* top bar, list spines */
@@ -77,9 +79,9 @@
   --color-well-recessed: #1a1a2b; /* done / demoted */
 
   /* ink — text depths */
-  --color-ink-bright: #f4f1fb; /* titles, card text */
+  --color-ink-bright: var(--color-machine-ink-bright); /* titles, card text */
   --color-ink: var(--color-machine-ink); /* body */
-  --color-ink-dim: #adaabe; /* secondary */
+  --color-ink-dim: var(--color-machine-ink-dim); /* secondary */
   --color-ink-faint: #747288; /* non-text only: edges, grips, separators (MMR-718) */
   --color-ink-ghost: #606077; /* decoration only */
   /* the top edge of a phone bottom sheet over the scrim, 3:1 or better against the

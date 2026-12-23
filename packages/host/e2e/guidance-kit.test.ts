@@ -73,6 +73,8 @@ for (const scheme of ['dark', 'light'] as const) {
       expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
       // The ink's own cast is the most a mark may carry: teal, green, and violet each say something else.
       expect(Math.max(...ground) - Math.min(...ground)).toBeLessThan(32);
+      const inCode = await painted(marks.locator(`pre [data-mark="${mark}"]`).first());
+      expect(contrast(inCode.text, inCode.ground)).toBeGreaterThanOrEqual(4.5);
     }
     // A late edit stands out from the added words around it by more than its underline.
     const added = await painted(marks.locator('[data-mark="added"]').first());

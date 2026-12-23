@@ -31,6 +31,10 @@ const CHECKED = IN_FORCE.replace('a hosted store', 'a store').replace(
   'the host that runs it. Within Mimir, only the host opens SQLite or PostgreSQL. The CLI and its stdio MCP server are clients. They never open or create a store, and they refuse when they have no host to reach.',
 );
 const PROPOSED = CHECKED.replace('refuse when', 'wait when');
+// Fenced code stays dark in both themes, so its marks need a ground of their own checked.
+const COMMAND = '```sh\nmimir import --dry-run store.json\n```';
+const COMMAND_CHECKED = '```sh\nmimir import --preview store.json\n```';
+const COMMAND_PROPOSED = '```sh\nmimir import --preview store.json --quiet\n```';
 
 export function GuidanceKit() {
   return (
@@ -46,6 +50,9 @@ export function GuidanceKit() {
           </MarkedWording>
           <MarkedWording against={IN_FORCE} show="both" cut>
             {CHECKED}
+          </MarkedWording>
+          <MarkedWording against={COMMAND} checked={COMMAND_CHECKED} show="both">
+            {COMMAND_PROPOSED}
           </MarkedWording>
         </div>
       </Sample>

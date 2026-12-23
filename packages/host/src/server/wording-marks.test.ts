@@ -215,7 +215,7 @@ describe('both texts in one', () => {
         'Read [the guide][g].\n\n[g]: https://a.test',
       ),
     ).toBe(
-      '<p>Read <a href="https://b.test">{-the guide (https://a.test)-} {+the guide+}</a>.</p>',
+      '<p>Read {-the guide (https://a.test)-} <a href="https://b.test">{+the guide+}</a>.</p>',
     );
     expect(
       shown('Read [the new guide](https://a.test).', 'Read [the old guide](https://a.test).'),
@@ -225,7 +225,31 @@ describe('both texts in one', () => {
     ).toContain('{-a (https://a.test)-}');
     expect(
       shown('See [it](https://a.test).', 'See ![art](https://i.test) [it](https://a.test).'),
-    ).toBe('<p>See <a href="https://a.test">{-Image: art (https://i.test)-} it</a>.</p>');
+    ).toBe('<p>See {-Image: art (https://i.test)-} <a href="https://a.test">it</a>.</p>');
+  });
+
+  test('words removed beside a link stand outside it, so they never look like its label', () => {
+    expect(
+      shown('Read [the guide](https://a.test)', 'Read [the guide](https://a.test) first'),
+    ).toBe('<p>Read <a href="https://a.test">the guide</a> {-first-}</p>');
+    expect(
+      shown(
+        'Read **[the guide](https://b.test)** now.',
+        'Read **[the guide](https://a.test)** now.',
+      ),
+    ).toContain(' <a href="https://b.test">{+the guide+}</a></strong>');
+    const long = 'One two three four five six seven eight nine ten eleven twelve';
+    expect(
+      marked(
+        html(`${long} [guide](https://b.test) ${long}.`, {
+          against: `${long} [guide](https://a.test) ${long}.`,
+          cut: true,
+          show: 'both',
+        }),
+      ),
+    ).toMatch(
+      / \{-guide \(https:\/\/a\.test\)-\} <a href="https:\/\/b\.test">\{\+guide\+\}<\/a> /u,
+    );
   });
 
   test('a list item that is one link keeps its old address when only that changed', () => {

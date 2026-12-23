@@ -672,7 +672,10 @@ and `MarkKey` the key.
 - **Both texts in one** strikes the removed words before the ones that took
   their place. A paragraph or list item that went stays a struck block of its own.
   A removed link is plain words, followed by its old address when the text no
-  longer leads there.
+  longer leads there. Words removed at either end of a link stand outside it,
+  so its underline never runs under them.
+- **Fenced code is dark in both themes**, so a mark inside it takes the dark
+  theme's `ink-bright` and `ink-dim` (`machine-ink-bright`, `machine-ink-dim`).
 - **A new layout for the same words** (nesting, a list's kind, a quote, a
   paragraph break) has no mark. The screen shows both texts and says only the
   layout changed. It says the wording stays the same only when the stored texts

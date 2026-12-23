@@ -20,6 +20,10 @@ export const MARK_CLASS: MarkClasses = {
   removed: 'text-ink-dim line-through decoration-ink-dim',
 };
 
+/** Fenced code is dark in both themes, so its marks take the dark theme's inks. */
+const CODE_MARK_INK =
+  '[&_pre]:[--color-ink-bright:var(--color-machine-ink-bright)] [&_pre]:[--color-ink-dim:var(--color-machine-ink-dim)]';
+
 /**
  * One text with its changes marked against another. `show` says which of the
  * two it is: the later text with what it adds, the earlier one with what it
@@ -43,7 +47,7 @@ export function MarkedWording({
     [against, checked, cut, show],
   );
   return (
-    <MarkdownBody size={size} className={className} remarkPlugins={plugins}>
+    <MarkdownBody size={size} className={cn(CODE_MARK_INK, className)} remarkPlugins={plugins}>
       {children}
     </MarkdownBody>
   );
