@@ -9,12 +9,11 @@ import type {
   StatusWord,
 } from '@mimir/contract';
 
-import { dayAndTime } from './day-folds';
+import { momentName } from './day-folds';
 import { STATE_MARKS, statusMark } from './state-marks';
 import type { DeliveryState, MarkFamily, StateMark } from './state-marks';
 import { STATUS_ORDER, isStatusWord } from './status';
 import { describeTransition } from './timeline';
-import { shippedTime } from './work-page';
 
 /*
  * A delivery's state as its page reads it:
@@ -102,14 +101,6 @@ function startedAt(d: Pick<EngineDelivery, 'history'>): Date | undefined {
   return d.history.find((h) => h.kind === 'lifecycle' && h.to_value === 'running')?.at;
 }
 
-/** An instant as the strip names it: the time alone today, else its day too. */
-function when(at: Date, zone: string, now: number): string {
-  const both = dayAndTime(at, zone, now);
-  return both.startsWith('Today, ')
-    ? shippedTime(at, zone)
-    : both.replace(/^Yesterday/u, 'yesterday');
-}
-
 /** The minutes a run took or has taken: first start to its end for a run that is over. */
 function runMinutes(d: EngineDelivery, ended: Date | undefined): number | null {
   const started = startedAt(d);
@@ -134,7 +125,7 @@ export function runTime(d: EngineDelivery, zone: string, now = Date.now()): RunT
   const cap = d.time_cap_minutes;
   const ended = runIsOver(d) ? enteredAt(d, d.lifecycle) : undefined;
   const minutes = runMinutes(d, ended);
-  const endedAside = ended && `${WORD[d.lifecycle]} ${when(ended, zone, now)}`;
+  const endedAside = ended && `${WORD[d.lifecycle]} ${momentName(ended, zone, now)}`;
   if (minutes === null) {
     // A run abandoned before it started says when it ended, as any run that is over does.
     const aside = endedAside ?? (cap === null ? undefined : `${runDuration(cap)} budget`);
@@ -145,7 +136,7 @@ export function runTime(d: EngineDelivery, zone: string, now = Date.now()): RunT
     };
   }
   const started = startedAt(d);
-  const aside = endedAside ?? (started && `Started ${when(started, zone, now)}`);
+  const aside = endedAside ?? (started && `Started ${momentName(started, zone, now)}`);
   const held =
     d.hold === 'none' || ended !== undefined ? [] : [deliveryStanding(d).word.toLowerCase()];
   const over =

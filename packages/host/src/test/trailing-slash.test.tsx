@@ -11,7 +11,7 @@ import { engineArtifactRecord, seedIn } from './browse-fixtures';
 import { serveBrowse } from './browse-fns';
 import { deliveryPageFixture } from './delivery-fixtures';
 import { engineProject, engineTree } from './engine-fixtures';
-import { change, rule } from './guidance-fixtures';
+import { change, check, rule } from './guidance-fixtures';
 import { serveGuidance } from './guidance-fns';
 import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
@@ -58,7 +58,8 @@ const ARTIFACT = engineArtifactRecord({
   title: 'Loose note',
 });
 
-const CHANGE = change();
+/** Waits on a ruling, so its address keeps the walkthrough it asks for. */
+const CHANGE = change({ checks: [check()], settled_checks: 1, state: 'awaiting_operator' });
 
 beforeEach(() => {
   stubViewport('desktop');

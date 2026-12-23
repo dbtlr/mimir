@@ -11,13 +11,17 @@ import { serveGuidance } from './guidance-fns';
 import { GUIDANCE_CHANGE_ROW } from './inbox-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
+import { connectedCatalog } from './t3-fixtures';
+import { serveT3Launch } from './t3-fns';
 
 vi.mock('../api/fns/guidance');
 vi.mock('../api/fns/shell');
+vi.mock('../api/fns/t3');
 
 beforeEach(() => {
   // The page names its project from the project list.
   serveShell();
+  serveT3Launch(connectedCatalog([]), undefined, null);
 });
 
 afterEach(() => {

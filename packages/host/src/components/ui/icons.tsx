@@ -281,6 +281,15 @@ export function ExternalIcon({ className }: IconProps) {
   );
 }
 
+/** Two sheets, one over the other: a button that copies text. */
+export function CopyIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 9h11v11H9zM15 9V4H4v11h5" />
+    </Icon>
+  );
+}
+
 /** A download: an arrow down onto a tray (an artifact's Download .md, MMR-979). */
 export function DownloadIcon({ className }: IconProps) {
   return (

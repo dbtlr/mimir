@@ -70,7 +70,7 @@ export function StateBanner({
 
 /** The banner's prose: 14 / 23 ink, 8 below what is above it. */
 export function BannerText({ children }: { children: ReactNode }) {
-  return <div className="mt-2 text-body leading-[23px] text-pretty text-ink">{children}</div>;
+  return <div className="mt-2 text-body leading-[1.4375rem] text-pretty text-ink">{children}</div>;
 }
 
 /** A label over the banner's prose ("Latest note"): 13 / 20 `ink-dim`, 12 below the head, 2 above its text. */
@@ -86,7 +86,8 @@ export function BannerFacts({ children }: { children: ReactNode }) {
 /**
  * The banner's buttons (a seed's triage verbs), 16 below what is above them,
  * 12 apart and wrapping, as the record header's actions row spaces its own.
+ * Buttons that all have nothing to offer leave no gap behind.
  */
 export function BannerActions({ children }: { children: ReactNode }) {
-  return <div className="mt-4 flex flex-wrap items-center gap-3">{children}</div>;
+  return <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">{children}</div>;
 }

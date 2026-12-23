@@ -224,9 +224,9 @@ export class PwaFixture {
     await runHostCli(['kinds', ...args], this.hostEnv);
   }
 
-  /** Run `mimir-host grant` or `revoke` over the host's store while it serves, as an operator does. */
-  async grants(...args: ['grant' | 'revoke', ...string[]]): Promise<void> {
-    await runHostCli(args, this.hostEnv);
+  /** Run `mimir-host grant` or `revoke` over the host's store while it serves, as an operator does, and answer what it prints. */
+  async grants(...args: ['grant' | 'revoke', ...string[]]): Promise<string> {
+    return runHostCli(args, this.hostEnv);
   }
 
   /** The host's Engine, as the fixture's own client. */
@@ -297,6 +297,13 @@ export class PwaFixture {
   /** The wording an open change holds for a rule, as the host's Engine reads it now. */
   async drafted(rule: string): Promise<string | null> {
     return (await this.engine().getGuidanceRule({ draft: true, id: rule })).draft?.wording ?? null;
+  }
+
+  /** Approve a guidance change as it stands, as the operator does from their own CLI. */
+  async approveChange(id: string): Promise<void> {
+    const engine = this.engine();
+    const { revision, settled_checks } = await engine.getGuidanceChange({ id });
+    await engine.guidanceApprove({ id, revision, settled_checks });
   }
 
   /** Take what still waits on the operator in a guidance board off the Needs you list, by declining it. */

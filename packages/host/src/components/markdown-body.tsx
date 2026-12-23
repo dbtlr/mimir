@@ -373,7 +373,7 @@ export type MarkdownSize = 'default' | 'body' | 'lead' | 'reading';
 
 const SIZE_PROSE: Record<MarkdownSize, string> = {
   // A paragraph's last line never holds a single word (DESIGN.md).
-  body: 'text-body leading-[23px] text-pretty',
+  body: 'text-body leading-[1.4375rem] text-pretty',
   default: 'text-[0.84375rem] leading-[1.75] max-md:text-sm',
   lead: 'text-base leading-[1.5625rem] text-pretty',
   // A wide table scrolls in its wrapper rather than crush its columns to a

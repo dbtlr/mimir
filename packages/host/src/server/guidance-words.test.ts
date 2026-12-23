@@ -135,7 +135,7 @@ describe('what the checks found, in words', () => {
     [
       'an earlier check’s gap',
       [check({ number: 2 }), check({ current: false, findings: [fixed] })],
-      'A fresh agent read it as intended in 1 of 1 case. Earlier checks found 1 gap, now fixed.',
+      'A fresh agent read it as intended in 1 of 1 case. An earlier check found 1 gap, now fixed.',
     ],
   ])('%s', (_name, checks, words) => {
     expect(checkSummary({ checks })).toBe(words);

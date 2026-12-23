@@ -63,7 +63,8 @@ export function moreEntries(groups: readonly (readonly ActionMenuAction[])[]): A
  * A record's More: every action but its main one, as a menu from md and a sheet
  * below it. Its trigger is the ⋯ icon button on the page surface's outline,
  * named for the record (MMR-812). `labelled` is the desktop inspector's: the
- * ellipsis and the word More on the form outline.
+ * ellipsis and the word More on the form outline. `quiet` is a list row's: the
+ * icon with no edge, so a list of them doesn't outweigh its records.
  */
 export function RecordMore({
   title,
@@ -72,6 +73,7 @@ export function RecordMore({
   idLine,
   triggerRef,
   labelled = false,
+  quiet = false,
 }: {
   title: string;
   recordId: string;
@@ -81,6 +83,7 @@ export function RecordMore({
   /** The More button, for a dialog that one of its rows opens to hand focus back to. */
   triggerRef?: Ref<HTMLButtonElement>;
   labelled?: boolean;
+  quiet?: boolean;
 }) {
   if (entries.length === 0) {
     return null;
@@ -98,7 +101,7 @@ export function RecordMore({
             More
           </ActionButton>
         ) : (
-          <IconButton ref={triggerRef} variant="pageOutline" aria-label={name}>
+          <IconButton ref={triggerRef} variant={quiet ? 'ghost' : 'pageOutline'} aria-label={name}>
             <MoreIcon className="size-5 md:size-[18px]" />
           </IconButton>
         )
