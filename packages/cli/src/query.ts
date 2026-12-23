@@ -218,8 +218,8 @@ export async function readNodeSet<V extends 'next' | 'list'>(
       presentation,
       'task',
       empty(project),
-      verb === 'list' ? query.facets : undefined,
-      // A set's records expand what `--col` named, on `list` and `next` alike.
+      query.facets,
+      // A set's records expand what `--col` named.
       new Set(SET_EXPANDED_ROWS.filter((row) => (query.facets as readonly string[]).includes(row))),
     ),
   );

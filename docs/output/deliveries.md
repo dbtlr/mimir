@@ -20,8 +20,8 @@ entries have a null owner.
 - **Every surface carries the whole history.** `create delivery`, `get KEY-dN`,
   `update KEY-dN`, and `deliveries` each return the full log, so an empty
   `history` always means an empty log. `get KEY-dN` is a detail read like
-  `get KEY-sN`, which always carries a seed's description: `--col` changes
-  nothing for a delivery.
+  `get KEY-sN`, which always carries a seed's description. Neither takes a
+  `--col`: naming one [exits 2](columns.md#records-without-node-columns).
 - **Elapsed minutes** are derived from the first lifecycle row entering
   `running`, never below zero, and are null before that transition.
 - **The project is the phase's.** `create delivery` takes `--phase`; a phase

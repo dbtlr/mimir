@@ -19,7 +19,7 @@ import { MimirUsageError } from '../failures';
 import { DATE_QUERY_VERBS } from '../flag-owners';
 import { asciiOption, colOption, text } from '../options';
 import { parseFacets, parseSince, splitColumns } from '../parse';
-import type { Ports } from '../ports';
+import type { IdKind, Ports } from '../ports';
 import { idOf } from '../render/get';
 import type { GetValue } from '../render/get';
 import { presentationOf } from '../render/presentation';
@@ -33,9 +33,25 @@ const views = recordViews<GetValue>({
   table: (value) => tableOf(value),
 });
 
-/** Whether `--col` names `content`, comma-separated or repeated. */
-const wantsContent = (cols: readonly string[]): boolean =>
-  cols.some((c) => c.split(',').some((part) => part.trim() === 'content'));
+/** The columns an artifact's `get` reads. The other records without facets take none. */
+const ARTIFACT_COLUMNS: readonly string[] = ['content', 'tags'];
+
+/** Refuse a `--col` the record `id` names cannot show. A node's columns are `parseFacets`'s to check. */
+function checkRecordColumns(id: string, kind: IdKind | undefined, columns: readonly string[]) {
+  if (kind === undefined || kind === 'node' || kind === 'project') {
+    return;
+  }
+  const accepted = kind === 'artifact' ? ARTIFACT_COLUMNS : [];
+  const refused = columns.find((col) => col !== '' && !accepted.includes(col));
+  if (refused !== undefined) {
+    throw new MimirUsageError(
+      `'${refused}' is not ${kind === 'artifact' ? 'an' : 'a'} ${kind} column`,
+      accepted.length > 0
+        ? `${id} reads only: ${accepted.join(', ')}`
+        : `${id} takes no --col; leave it out to read the record`,
+    );
+  }
+}
 
 /**
  * The `--since` cursor, checked before the store opens: only a delivery id
@@ -63,6 +79,9 @@ async function readRecord(
   since?: Date,
 ): Promise<GetValue> {
   const kind = ports.grammar.idKind(id);
+  const columns = splitColumns(cols);
+  // Checked before the store opens: a wrong invocation never opens it.
+  checkRecordColumns(id, kind, columns);
   if (kind === 'brief') {
     const brief = encodeBrief(await (await ports.engine()).getBrief({ id }));
     return { brief, kind, presentation, wire: { ...brief } };
@@ -87,7 +106,7 @@ async function readRecord(
   if (kind === 'artifact') {
     const engine = await ports.engine();
     const artifact = intentEncoders.artifactDetail.parse(
-      await engine.getArtifact({ content: wantsContent(cols), id }),
+      await engine.getArtifact({ content: columns.includes('content'), id }),
     );
     return { artifact, kind, presentation, wire: ports.wire.artifact(artifact) };
   }
@@ -102,7 +121,6 @@ async function readRecord(
   // `items` is no Engine facet: a task's `get` always carries its checklist, and
   // the column only expands the records line. It is read off the list before the
   // facet parser, which would refuse it.
-  const columns = splitColumns(cols);
   const expandItems = columns.includes('items');
   // Parsed before the store opens: a wrong invocation never opens it.
   const facets = parseFacets(

@@ -65,8 +65,7 @@ integer is never returned.
   in that format. On `list` and `next`, request the column explicitly.
 - `artifacts` lists linked documents with ID, title, tags, and creation time. In `records`, `get` counts them unless `--col artifacts` names the column, which lists each one as `KEY-aN · title`.
   Use `get KEY-aN --col content -f records` for the frozen body.
-  Artifact tables include tags. Requesting `content` or a node-only column
-  such as `history` in an artifact table exits 2 and prints no rows.
+  Artifact tables include tags, and refuse `content` with exit 2.
 - `tags` lists tags. `children` lists child IDs and statuses. `distribution`
   gives counts by status for a container’s children.
 - `verdicts` returns `stale`, `blocking`, and `orphaned` as booleans.
@@ -77,6 +76,13 @@ integer is never returned.
 - `links` on an Artifact feed item lists the attached node IDs in code-unit
   order. An unlinked Artifact returns an empty array.
 - `items` expands a task’s [checklist](related.md#checklist-items).
+
+### Records without node columns
+
+`get` on an Artifact accepts only `content` and `tags`. On a seed, delivery,
+decision, or brief it accepts no `--col`. Any other column exits 2 in every
+format, with a hint naming what the record accepts, and prints nothing to
+stdout. The MCP `get` tool refuses `facets` on these records.
 
 ### List previews and project counts
 
@@ -113,9 +119,9 @@ Other rows omit these keys. The records view prints only non-null values.
 
 ### Node table columns
 
-For `get` and `list`, request compact columns beneath the row with
-`--col`. The default format for `list` is `table`, and `get` uses it
-when requested with `-f table`.
+For `get`, `list`, and `next`, request compact columns beneath the row with
+`--col`. The default format for `list` and `next` is `table`, and `get` uses
+it when requested with `-f table`.
 
 | Column | Table value |
 | --- | --- |
@@ -137,6 +143,7 @@ that require records, and prints no rows.
 
 ```sh
 mimir get AUR-8 -f table --col deps,tags
+mimir next -s AUR --col deps,tags
 mimir list -s AUR -f records --col tags,history
 ```
 
