@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { cn } from '../../lib/cn';
 import { cardVariants } from '../ui/card';
@@ -28,16 +28,21 @@ export function StateBanner({
   children,
   tone = 'neutral',
   dot,
+  ref,
 }: StateBannerTone & {
   title: string;
   /** How long the state has held ("12m ago"). */
   age?: string;
   children?: ReactNode;
+  /** For a banner that takes focus from one it replaces, which it can then hold itself. */
+  ref?: Ref<HTMLElement>;
 }) {
   const id = useId();
   const attention = tone === 'attention';
   return (
     <section
+      ref={ref}
+      tabIndex={ref === undefined ? undefined : -1}
       aria-labelledby={id}
       className={cn(cardVariants(), 'px-4 pt-3 pb-4', attention && 'border-attention/35')}
     >

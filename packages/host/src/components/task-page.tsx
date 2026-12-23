@@ -1,7 +1,7 @@
 import type { EngineNode, EngineOutput, EngineTree, Grooming } from '@mimir/contract';
 import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { browserTimeZone } from '../api/queries';
 import { dayAndTime } from '../lib/day-folds';
@@ -213,7 +213,16 @@ function ReviewBanner({
  * keeps Blocked's red diamond on the attention edge; a block on others, or a
  * park, stays neutral. The one on you takes the reply.
  */
-function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parked' }) {
+function HoldBanner({
+  node,
+  hold,
+  unsent,
+}: {
+  node: EngineNode;
+  hold: 'blocked' | 'parked';
+  /** The banner an unsent reply moves to, which takes this one's focus. */
+  unsent: RefObject<HTMLElement | null>;
+}) {
   const reason = node.holdReason?.trim() ?? '';
   const held = latest(node.history, (e) => e.kind === 'hold' && e.to === hold);
   const onYou = hold === 'blocked' && node.blockOwner === 'you';
@@ -233,16 +242,20 @@ function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parke
           </p>
         </BannerText>
       )}
-      {reply !== undefined && <BannerReply {...reply} />}
+      {reply !== undefined && <BannerReply {...reply} leaveTo={unsent} />}
     </StateBanner>
   );
 }
 
 /** A reply in a banner: its field 16 under the reason, its button filling a phone's card. */
-function BannerReply({ task, answers }: InspectedReply) {
+function BannerReply({
+  task,
+  answers,
+  leaveTo,
+}: InspectedReply & { leaveTo?: RefObject<HTMLElement | null> }) {
   const block = useRef<HTMLDivElement>(null);
-  // Sending it takes the banner away, and the focus it held.
-  useFocusHandoff({ block });
+  // Clearing the block takes the banner away, and the focus it held.
+  useFocusHandoff({ block, to: leaveTo });
   return (
     <div ref={block} className="mt-4 flex flex-col gap-4 md:items-start">
       <div className="w-full">
@@ -254,9 +267,9 @@ function BannerReply({ task, answers }: InspectedReply) {
 }
 
 /** What was typed for a block since cleared elsewhere: the request, the words, and a way to drop them. */
-function UnsentReplyBanner({ task }: { task: ReplyTask }) {
+function UnsentReplyBanner({ task, ref }: { task: ReplyTask; ref: RefObject<HTMLElement | null> }) {
   return (
-    <StateBanner title="Unsent reply" dot={<StatusMark status="blocked" />}>
+    <StateBanner ref={ref} title="Unsent reply" dot={<StatusMark status="blocked" />}>
       {task.reason !== '' && (
         <BannerText>
           <p>
@@ -326,6 +339,7 @@ function stateBanner(
   node: EngineNode,
   annotations: readonly NodeAnnotation[],
   margin: boolean,
+  unsent: RefObject<HTMLElement | null>,
 ): ReactNode {
   const kind = bannerOf(node, annotations);
   if (kind === 'agent') {
@@ -335,7 +349,7 @@ function stateBanner(
     return <ReviewBanner node={node} annotations={annotations} margin={margin} />;
   }
   if (kind === 'blocked' || kind === 'parked') {
-    return <HoldBanner node={node} hold={kind} />;
+    return <HoldBanner node={node} hold={kind} unsent={unsent} />;
   }
   const asked = annotations.at(-1);
   if (kind === 'question' && asked !== undefined) {
@@ -401,10 +415,11 @@ export function TaskWork({
   const blocking = node.deps?.blocking ?? [];
   const banner = bannerOf(node, annotations);
   const reply = useTaskReply(node);
+  const unsent = useRef<HTMLElement>(null);
   return (
     <div className="flex flex-col gap-6">
-      {reply?.answers === false && <UnsentReplyBanner task={reply.task} />}
-      {stateBanner(node, annotations, margin)}
+      {reply?.answers === false && <UnsentReplyBanner ref={unsent} task={reply.task} />}
+      {stateBanner(node, annotations, margin, unsent)}
       {(banner === undefined || banner === 'question') && (
         <GroomWithAgentCard node={node} offline={offline} />
       )}

@@ -106,7 +106,7 @@ function noticed(kind: 'success' | 'warning'): string | null {
 }
 
 /** Clear the block, with the host answering `wake`, and wait for its Notice. */
-async function send(wake: T3WakeState) {
+async function clearWith(wake: T3WakeState) {
   const { panel } = await openPreview();
   vi.mocked(unblock).mockResolvedValueOnce({ record: waiting(), wake });
   await userEvent.click(button(panel, 'Unblock'));
@@ -191,12 +191,12 @@ describe('the Notice', () => {
   } as const;
 
   it('says the agent was told once T3 took the message', async () => {
-    await send({ state: 'sent' });
+    await clearWith({ state: 'sent' });
     expect(noticed('success')).toBe('MMR-7 is unblocked, and its agent was told.');
   });
 
   it('says the task is unblocked and the thread was not told, and Retry sends the same message', async () => {
-    await send({ retry: RETRY, state: 'failed' });
+    await clearWith({ retry: RETRY, state: 'failed' });
     expect(noticed('warning')).toMatch(/^MMR-7 is unblocked\. .*not told/u);
     vi.mocked(wakeT3).mockResolvedValueOnce({ state: 'sent' });
     const retry = vi.mocked(toast.warning).mock.calls[0]?.[1]?.action as { onClick: () => void };
@@ -291,6 +291,8 @@ describe('the task’s page', () => {
     expect(unsent).toHaveTextContent(REASON);
     expect(unsent).toHaveTextContent(NOT_SENT);
     expect(box(unsent)).toHaveValue('SQLite');
+    // The box that held the focus went with its banner.
+    expect(unsent).toHaveFocus();
     await userEvent.click(button(unsent, 'Discard reply'));
     expect(screen.queryByRole('region', { name: 'Unsent reply' })).toBeNull();
   });
