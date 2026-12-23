@@ -357,7 +357,7 @@ describe('the focus queue at /?mode=focus', () => {
     expect(testRouter.history).toHaveLength(1);
   });
 
-  it('lands focus on the next decision’s first action after Skip', async () => {
+  it('lands focus on the next card after Skip', async () => {
     serve(needsYou(question, loomQuestion));
     await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
 
@@ -365,8 +365,7 @@ describe('the focus queue at /?mode=focus', () => {
     skip.focus();
     fireEvent.click(skip);
 
-    const next = await cardFor(loomQuestion);
-    expect(within(next).getByRole('link', { name: 'Answer…' })).toHaveFocus();
+    await expect(cardFor(loomQuestion)).resolves.toHaveFocus();
   });
 
   it('starts the next decision at the top of the page after Skip', async () => {

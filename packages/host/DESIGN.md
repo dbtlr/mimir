@@ -70,6 +70,12 @@ the main landmark.
 [The shared focus hook](src/components/patterns/leave-focus.ts) handles
 ordinary rows. For decisions, feed cards and desktop tables, land on a
 safe target such as a title so a held key cannot commit a second action.
+In the focus queue that target is the card itself, for every kind of card:
+its actions can sit out of view under a long description, and from the card
+Space scrolls it and Tab reaches them.
+
+When a commit's write is refused, focus returns to the commit, unless the
+operator has moved it to another control since.
 
 An inbox entry follows the same rule when it leaves, whether its Dismiss
 ran, another device dismissed it, or its record settled:
@@ -1387,7 +1393,7 @@ takes the sidebar ring (MMR-817).
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| Trail | 13 / 20 `ink-dim`, one line, no type labels, `ink-faint` "/" between steps, 8 apart, 8 above the title; each step a link whose tap target is at least 44 × 44, centred on its text. The steps between the project and the parent fold into "…", a button that shows them; opened, the trail wraps onto more lines, 24 apart, so each step's 44 target clears the next line's, and a step truncates only when it alone overflows its line. Beside the parent, the project truncates first, to 120 (a shorter name keeps its own width); the parent keeps its whole name until it alone overflows, then truncates | the same line; each link 36 tall, and an opened trail's lines 16 apart. The steps between the project and the parent give way first, each to 120, then fold into "…"; then the project truncates to 120, and the parent keeps its whole name until it alone overflows, then truncates. From 1024, on a task, seed or artifact page, no trail: the sidebar beside the page names the project and rings the container | **adopted (MMR-726, MMR-934)**; none from 1024 **adopted (MMR-980)** |
+| Trail | 13 / 20 `ink-dim`, one line, no type labels, `ink-faint` "/" between steps, 8 apart, 8 above the title; each step a link whose tap target is at least 44 × 44, centred on its text. The steps between the project and the parent fold into "…", a button that shows them; opened, the trail wraps onto more lines, 24 apart, so each step's 44 target clears the next line's, a step truncates only when it alone overflows its line, and focus moves from "…" to the first step it showed. Beside the parent, the project truncates first, to 120 (a shorter name keeps its own width); the parent keeps its whole name until it alone overflows, then truncates | the same line; each link 36 tall, and an opened trail's lines 16 apart. The steps between the project and the parent give way first, each to 120, then fold into "…"; then the project truncates to 120, and the parent keeps its whole name until it alone overflows, then truncates. The trail measures again when the page widens or an ancestor changes, and focus on a step or "…" that goes moves to what takes its place. From 1024, on a task, seed or artifact page, no trail: the sidebar beside the page names the project and rings the container | **adopted (MMR-726, MMR-934)**; none from 1024 **adopted (MMR-980)** |
 | Title | Record title (17 / 24, 700), wraps; a long word breaks | Record title from 768 (21 / 28, 700) | **adopted (MMR-726)** |
 | Status line | 8 below the title: the state mark and word, a `line-bright` hairline 14 tall, the type, then the ID in mono, 8 apart, 13 / 20 | same | **adopted (MMR-726)** |
 | Summary | 12 below the status line: `text-body` in ink, 70ch at most, clamped to three lines | same; from 1024 on a page with the record margin it stops at the reading column, `min(70ch, 100% − 288)` | **adopted (MMR-726)**; the reading column **adopted (MMR-980)** |

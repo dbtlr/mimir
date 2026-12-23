@@ -367,6 +367,11 @@ export class PwaFixture {
     await this.engine().deliveryBlock(input);
   }
 
+  /** Lift a delivery's stop, so a suite that needed it leaves the shared host as it found it. */
+  async resumeDelivery(id: string): Promise<void> {
+    await this.engine().deliveryUnblock({ id });
+  }
+
   /** Take a delivery to its milestone, where its decisions stay in the inbox until settled. */
   async milestone(id: string): Promise<void> {
     await this.engine().deliveryStart({ id });

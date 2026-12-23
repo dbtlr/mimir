@@ -270,10 +270,28 @@ export function FocusQueue({ offline }: { offline: boolean }) {
   );
 }
 
+/** A card's surface and, since the card itself takes the focus, a button's focus outline. */
+const QUEUE_CARD =
+  'flex flex-col gap-3 rounded-lg border bg-well-850 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid';
+
 /**
- * Decision cards take focus on the card, so a held key cannot answer.
- * Stopped deliveries keep Skip first; it writes nothing.
+ * Focus for the card the queue shows now, unless the operator has it
+ * elsewhere. It lands on the card, never on one of its actions: a long card's
+ * actions are out of view, where Space or a key still held from the last card
+ * would run one unseen (DESIGN.md, Focus and motion).
  */
+function useCardFocus(): RefObject<HTMLElement | null> {
+  const card = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active === null || active === document.body) {
+      card.current?.focus({ preventScroll: true });
+    }
+  }, []);
+  return card;
+}
+
+/** A decision, a stopped delivery, or a guidance change in the queue, as its needs-you row. */
 function RecordCard({
   row,
   opened,
@@ -289,23 +307,17 @@ function RecordCard({
   onSkip: () => void;
 }) {
   useMarkOpened(opened, [source]);
-  const cardRef = useRef<HTMLElement>(null);
-  const skipRef = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (active === null || active === document.body) {
-      (row.kind === 'decision' ? cardRef.current : skipRef.current)?.focus({ preventScroll: true });
-    }
-  }, [row.kind]);
+  const card = useCardFocus();
   return (
     <section
-      ref={cardRef}
+      ref={card}
       tabIndex={-1}
-      className="flex flex-col gap-3 rounded-lg border border-line bg-well-850 p-5"
+      aria-label={needsYouTitle(row)}
+      className={cn(QUEUE_CARD, 'border-line p-5')}
     >
       <NeedsYouRow row={row} actions={needsYouActions(row, offline)} />
       <div className="flex flex-wrap gap-2">
-        <ActionButton ref={skipRef} {...QUEUE_BUTTON} onClick={onSkip}>
+        <ActionButton {...QUEUE_BUTTON} onClick={onSkip}>
           Skip
         </ActionButton>
       </div>
@@ -314,16 +326,15 @@ function RecordCard({
 }
 
 /**
- * A task's card in the queue, which can take the focus itself: its status
- * line, title and trail, then what the queue asks of it. `children` places the
- * task's description, read with its record.
+ * A task's card in the queue: its status line, title and trail, then what the
+ * queue asks of it. `children` places the task's description, read with its
+ * record.
  */
 function TaskCard({
   id,
   title,
   lead,
   waits,
-  ref,
   children,
 }: {
   id: string;
@@ -331,9 +342,9 @@ function TaskCard({
   lead: ReactNode;
   /** It waits on you, which its edge marks. */
   waits: boolean;
-  ref: RefObject<HTMLElement | null>;
   children: (about: ReactNode) => ReactNode;
 }) {
+  const card = useCardFocus();
   const titleId = useId();
   const projectKey = projectKeyOf(id);
   const { data: node } = useQuery(nodeQuery(id));
@@ -341,11 +352,12 @@ function TaskCard({
   const description = trimBlankLines(node?.description ?? '') ?? '';
   return (
     <section
-      ref={ref}
+      ref={card}
       tabIndex={-1}
       aria-labelledby={titleId}
       className={cn(
-        'flex flex-col gap-3 rounded-lg border border-line-bright bg-well-850 px-5 py-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid max-md:px-3.5',
+        QUEUE_CARD,
+        'border-line-bright px-5 py-4 max-md:px-3.5',
         waits && 'border-l-3 border-l-attention',
       )}
     >
@@ -369,9 +381,7 @@ function TaskCard({
  * One needs-you member with what the operator needs to settle it: its path
  * and description from the task's own record, the question or the reason it is
  * blocked, the row's actions, Skip, and a link to the task page. A block's
- * reply follows its reason, with the description last. The card mounts per
- * member, so when it takes the place of one that left, focus lands on its
- * first action; on a block it lands on the card, so a held key clears nothing.
+ * reply follows its reason, with the description last.
  */
 function FocusCard({
   row,
@@ -382,8 +392,6 @@ function FocusCard({
   offline: boolean;
   onSkip: () => void;
 }) {
-  const cardRef = useRef<HTMLElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
   const node = useQuery(nodeQuery(row.task.id));
   // The question and the block's reason come from the review row, not from the task's own record.
   useMarkOpened(
@@ -400,20 +408,11 @@ function FocusCard({
   );
   const blocked = row.reason === 'blocked';
 
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (active === null || active === document.body) {
-      const first = actionsRef.current?.querySelector<HTMLElement>('button:not(:disabled), a');
-      (blocked ? cardRef.current : first)?.focus({ preventScroll: true });
-    }
-  }, [blocked]);
-
   const reply = blocked
     ? replyTaskOf({ ...row.task, blockOwner: 'you', hold: 'blocked' })
     : undefined;
   return (
     <TaskCard
-      ref={cardRef}
       id={row.task.id}
       title={row.task.title}
       lead={<MemberLead row={row} />}
@@ -424,14 +423,13 @@ function FocusCard({
           <>
             {row.question !== null && (
               <Context label="Latest question">
-                <span className="whitespace-pre-line text-attention-foreground">
+                <span className="wrap-anywhere whitespace-pre-line text-attention-foreground">
                   {row.question}
                 </span>
               </Context>
             )}
             {about}
             <div
-              ref={actionsRef}
               role="group"
               aria-label={`Actions for ${row.task.id}`}
               className="flex flex-wrap gap-2"
@@ -507,15 +505,8 @@ function ReplyParts({
 
 /** The current task while it holds words for a request that was cleared without them. */
 function UnsentCard({ reply, onSkip }: { reply: ShownReply; onSkip: () => void }) {
-  const cardRef = useRef<HTMLElement>(null);
-  // It takes the place of the card that held the focus.
-  useLayoutEffect(() => {
-    if (document.activeElement === null || document.activeElement === document.body) {
-      cardRef.current?.focus({ preventScroll: true });
-    }
-  }, []);
   return (
-    <TaskCard ref={cardRef} id={reply.task.id} title={reply.task.title} lead={null} waits={false}>
+    <TaskCard id={reply.task.id} title={reply.task.title} lead={null} waits={false}>
       {(about) => <ReplyParts reply={reply} about={about} onSkip={onSkip} />}
     </TaskCard>
   );

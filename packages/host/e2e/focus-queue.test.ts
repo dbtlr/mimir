@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { boxOf, recordPath, shot } from './helpers';
+import { boxOf, recordPath, shot, sideways } from './helpers';
 import { test } from './pwa-worker';
 
 /*
@@ -256,5 +256,114 @@ test('the keyboard skips a long task and opens the next, its actions in reach', 
   } finally {
     await fixture.unblock(first.id);
     await fixture.unblock(second.id);
+  }
+});
+
+/** A URL with nowhere to break, as a console or a build log prints one. */
+const LONG_URL = `https://example.com/${'averylongsegment'.repeat(6)}`;
+
+test('every card takes the focus itself, so Space scrolls it and acts on nothing', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'FQF', name: 'Focus queue focus', type: 'project' });
+  const initiative = await fixture.create({ parent: 'FQF', title: 'Plan', type: 'initiative' });
+  const phase = await fixture.create({ parent: initiative.id, title: 'Ship', type: 'phase' });
+  const asked = await fixture.create({
+    description: LONG,
+    parent: phase.id,
+    title: 'Name the long export',
+    type: 'task',
+  });
+  const member = await fixture.create({
+    groomed: true,
+    parent: phase.id,
+    title: 'Write the export',
+    type: 'task',
+  });
+  const run = await fixture.delivery({
+    agreement: 'Ship the export',
+    phase: phase.id,
+    tasks: [member.id],
+    title: 'The export run',
+  });
+  await fixture.groom(asked.id, 'needs_answers', 'Which name?');
+  await fixture.stopDelivery({
+    id: run.id,
+    on: 'you',
+    reason: 'The vendor asks for a signature first. '.repeat(60),
+  });
+  try {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`${fixture.origin}/?mode=focus`);
+    const main = page.locator('main');
+    const scrolled = () => main.evaluate((el) => el.scrollTop);
+    // The queue's order is the Engine's; the test follows whichever card leads.
+    const names = ['Name the long export', 'The export run'];
+    const shown = page.getByRole('region', { name: /^(Name the long export|The export run)$/u });
+    const seen: (string | undefined)[] = [];
+    for (const position of [1, 2]) {
+      await expect(page.getByText(`${String(position)} of 2`)).toBeVisible();
+      await expect(shown).toBeFocused();
+      expect(await scrolled()).toBe(0);
+      for (const name of names) {
+        if ((await card(page, name).count()) === 1) {
+          seen.push(name);
+        }
+      }
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
+      await expect.poll(scrolled).toBeGreaterThan(0);
+      await expect(page).toHaveURL(`${fixture.origin}/?mode=focus`);
+      await expect(shown).toBeFocused();
+      if (position === 1) {
+        await shown.getByRole('button', { name: 'Skip' }).press('Enter');
+      }
+    }
+    expect(seen.toSorted()).toStrictEqual(names);
+  } finally {
+    await fixture.groom(asked.id, 'groomed');
+    await fixture.resumeDelivery(run.id);
+  }
+});
+
+test('a long URL inside a sentence wraps in the card and on the task’s own page on a phone', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'FQU', name: 'Focus queue links', type: 'project' });
+  const initiative = await fixture.create({ parent: 'FQU', title: 'Plan', type: 'initiative' });
+  const blocked = await fixture.create({
+    groomed: true,
+    parent: initiative.id,
+    title: 'Approve the linked account',
+    type: 'task',
+  });
+  const asked = await fixture.create({
+    parent: initiative.id,
+    title: 'Name the linked plugin',
+    type: 'task',
+  });
+  await fixture.blockOnYou(blocked.id, `Please read ${LONG_URL} before you answer`);
+  await fixture.groom(asked.id, 'needs_answers', `Which name, per ${LONG_URL} here?`);
+  try {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`${fixture.origin}/?mode=focus`);
+    const main = page.locator('main');
+    const over = () => main.evaluate((el) => el.scrollWidth - el.clientWidth);
+    const shown = card(page, 'Approve the linked account');
+    await expect(shown.getByRole('link', { name: LONG_URL })).toBeVisible();
+    expect(await over()).toBe(0);
+    await shot(page, SHOTS, 'focus-queue-inline-url-390');
+    await shown.getByRole('button', { name: 'Skip' }).click();
+    await expect(card(page, 'Name the linked plugin').getByText(LONG_URL)).toBeVisible();
+    expect(await over()).toBe(0);
+
+    await page.goto(`${fixture.origin}${recordPath(blocked.id)}`);
+    await expect(main.getByRole('link', { name: LONG_URL })).toBeVisible();
+    expect(await sideways(page)).toBe(0);
+  } finally {
+    await fixture.unblock(blocked.id);
+    await fixture.groom(asked.id, 'groomed');
   }
 });
