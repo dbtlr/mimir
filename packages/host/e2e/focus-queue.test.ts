@@ -312,8 +312,16 @@ test('every card takes the focus itself, so Space scrolls it and acts on nothing
         }
       }
       await page.keyboard.press('Enter');
+      // Space scrolls over several frames, and a card opened before it ends is carried down with it.
+      const rested = main.evaluate(
+        (el) =>
+          new Promise<void>((resolve) => {
+            el.addEventListener('scrollend', () => resolve(), { once: true });
+          }),
+      );
       await page.keyboard.press('Space');
-      await expect.poll(scrolled).toBeGreaterThan(0);
+      await rested;
+      expect(await scrolled()).toBeGreaterThan(0);
       await expect(page).toHaveURL(`${fixture.origin}/?mode=focus`);
       await expect(shown).toBeFocused();
       if (position === 1) {
