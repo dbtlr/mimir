@@ -33,15 +33,11 @@ export function recordTrail(
   nodeId: string,
 ): TrailStep[] {
   const project: TrailStep = {
-    key: projectKey,
     label: tree?.title ?? projectKey,
     to: { params: { key: projectKey }, to: '/p/$key' },
   };
   const above = tree === undefined ? [] : (ancestorsOf(tree, nodeId) ?? []);
-  return [
-    project,
-    ...above.map((node) => ({ key: node.id, label: node.title, to: nodeLink(node.id) })),
-  ];
+  return [project, ...above.map((node) => ({ label: node.title, to: nodeLink(node.id) }))];
 }
 
 /**

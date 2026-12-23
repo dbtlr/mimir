@@ -259,6 +259,31 @@ test('the keyboard skips a long task and opens the next, its actions in reach', 
   }
 });
 
+test('a card that turns from a block into a question takes the focus its button held', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'FQB', name: 'Focus queue both', type: 'project' });
+  const initiative = await fixture.create({ parent: 'FQB', title: 'Plan', type: 'initiative' });
+  const both = await fixture.create({
+    parent: initiative.id,
+    title: 'Blocked with a question',
+    type: 'task',
+  });
+  await fixture.groom(both.id, 'needs_answers', 'Which name?');
+  await fixture.blockOnYou(both.id, 'Approve the account');
+  try {
+    await page.goto(`${fixture.origin}/?mode=focus`);
+    const shown = card(page, 'Blocked with a question');
+    await expect(shown).toBeFocused();
+    await shown.getByRole('button', { name: 'Unblock' }).press('Enter');
+    await expect(shown.getByText('Latest question')).toBeVisible();
+    await expect(shown).toBeFocused();
+  } finally {
+    await fixture.groom(both.id, 'groomed');
+  }
+});
+
 /** A URL with nowhere to break, as a console or a build log prints one. */
 const LONG_URL = `https://example.com/${'averylongsegment'.repeat(6)}`;
 

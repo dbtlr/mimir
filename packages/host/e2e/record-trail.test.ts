@@ -16,7 +16,14 @@ test.use({ actionTimeout: 15_000 });
 
 const PROJECT = 'Operations platform migration and observability overhaul';
 
-type Board = { between: string; fits: string; moves: string; overflows: string };
+type Board = {
+  between: string;
+  fits: string;
+  moves: string;
+  overflows: string;
+  /** The phases above the tasks that fit and overflow. */
+  steps: { fits: string; overflows: string };
+};
 
 let board: Board | undefined;
 
@@ -76,7 +83,8 @@ async function seed(fixture: PwaFixture): Promise<Board> {
     title: 'Feed rows move house',
     type: 'task',
   });
-  board = { between: between.id, fits: fits.id, moves: moves.id, overflows: overflows.id };
+  const steps = { fits: readability.id, overflows: feed.id };
+  board = { between: between.id, fits: fits.id, moves: moves.id, overflows: overflows.id, steps };
   return board;
 }
 
@@ -244,6 +252,26 @@ test('a trail measures again when its record moves to another parent', async ({
   await expectWhole(page, SHORT);
   await moveTo(page, FEED_PHASE);
   await expectFolded(page, FEED_PHASE);
+});
+
+test('a step that holds the focus hands it to the one that takes its place when an agent moves the record', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { between, steps } = await seed(fixture);
+  await page.setViewportSize({ height: 900, width: 900 });
+  await page.goto(`${fixture.origin}${taskPath(between)}`);
+  const trail = trailOf(page);
+  await trail.getByRole('link', { name: 'Bug triage' }).focus();
+  await fixture.reparent(between, steps.fits);
+  // The page reads the tree again once it is stale and the operator comes back to the tab.
+  await expect(async () => {
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    });
+    await expect(trail.getByRole('link')).toHaveText([...SHORT], { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(trail.getByRole('link', { name: 'Console usability' })).toBeFocused();
 });
 
 test('a phone folds the middle step and a wide desktop page shows the whole trail', async ({

@@ -237,7 +237,8 @@ export function FocusQueue({ offline }: { offline: boolean }) {
         )}
         {unsent === undefined && current?.kind === 'task' && (
           <FocusCard
-            key={needsYouId(current)}
+            // A block cleared from a task with a question makes it a new card, which takes the focus.
+            key={`${needsYouId(current)} ${current.reason}`}
             row={current}
             offline={offline}
             onSkip={() => setCursor(index + 1)}

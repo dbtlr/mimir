@@ -21,7 +21,7 @@ import { WayLink } from './way-link';
  */
 
 /** One ancestor in the trail: its name and where it leads. */
-export type TrailStep = { key: string; label: string; to: FeedLink };
+export type TrailStep = { label: string; to: FeedLink };
 
 const NO_TRAIL: readonly TrailStep[] = [];
 
@@ -62,11 +62,11 @@ function trailOverflows(trail: HTMLElement) {
 /**
  * Whether a desktop trail's middle ancestors have given way past their floor,
  * so the trail folds them. Only a whole trail can be measured, so a folded one
- * unfolds, measures, and folds again in one task, before the next paint. It
- * measures when it gains room, when a web font swaps in and resizes every step
- * but not the trail (MMR-1010), and when its `names` change under it: a record
- * moved to another parent, or a renamed ancestor (MMR-1038). A narrower trail
- * that is already folded stays so.
+ * unfolds, measures, and folds again in one task, before the next paint. A
+ * whole trail measures on every resize and a folded one only when it gains
+ * room. Both measure when a web font swaps in and resizes every step but not
+ * the trail (MMR-1010), and when its `names` change under it: a record moved to
+ * another parent, or a renamed ancestor (MMR-1038).
  */
 function useTrailOverflow(trail: RefObject<HTMLElement | null>, measured: boolean, names: string) {
   const [folded, setFolded] = useState(false);
@@ -179,8 +179,10 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
       {shown.map((step, index) => {
         const middle = index > 0 && index < shown.length - 1;
         const parent = index === shown.length - 1 && index > 0;
+        // Keyed by its place, not its record, so an ancestor that replaces another keeps the focus.
+        const place = parent ? 'parent' : `step-${String(index)}`;
         return (
-          <span key={step.key} className="contents">
+          <span key={place} className="contents">
             {index > 0 && <TrailSeparator />}
             {folded && parent && (
               <>

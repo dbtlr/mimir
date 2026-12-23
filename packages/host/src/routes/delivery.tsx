@@ -121,7 +121,6 @@ function DeliveryRecord({ id }: { id: string }) {
   const tabs = deliveryTabs(read, journalCount(read));
   const tab = tabs.find((t) => t.value === (asked ?? 'work'))?.value ?? 'work';
   const phaseStep: TrailStep = {
-    key: read.phase.id,
     label: read.phase.title,
     to: nodeLink(read.phase.id),
   };

@@ -169,12 +169,10 @@ function RuleRecord({ id }: { id: string }) {
         <RecordHeader
           trail={[
             {
-              key: project,
               label: projects.data?.find((each) => each.id === project)?.title ?? project,
               to: { params: { key: project }, to: '/p/$key' },
             },
             {
-              key: 'guidance',
               label: 'Guidance',
               to: { params: { key: project }, to: '/p/$key/guidance' },
             },

@@ -394,6 +394,11 @@ export class PwaFixture {
     await this.engine()[verb]({ id });
   }
 
+  /** Move a record under another parent, as another session does. */
+  async reparent(id: string, to: string): Promise<void> {
+    await this.engine().move({ id, to });
+  }
+
   /** Add a note to a record, so its preview leads with that note. */
   async annotate(id: string, content: string): Promise<void> {
     await this.engine().annotate({ content, id });

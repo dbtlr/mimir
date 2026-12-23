@@ -83,8 +83,8 @@ const isLive = (seed: EngineSeedDetail): boolean => laneOf(seed) !== 'settled';
 /** The trail above a seed: its project, then the project's Seeds list. */
 function seedTrail(projectKey: string, projectLabel: string): TrailStep[] {
   return [
-    { key: projectKey, label: projectLabel, to: { params: { key: projectKey }, to: '/p/$key' } },
-    { key: 'seeds', label: 'Seeds', to: { params: { key: projectKey }, to: '/p/$key/seeds' } },
+    { label: projectLabel, to: { params: { key: projectKey }, to: '/p/$key' } },
+    { label: 'Seeds', to: { params: { key: projectKey }, to: '/p/$key/seeds' } },
   ];
 }
 
