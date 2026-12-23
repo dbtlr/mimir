@@ -865,6 +865,8 @@ the foot of a step or of the check step.
 | Sides under a notch | the fixed top, the body, and the reply bar add each side's safe-area inset to their side padding | the same, except that beside a rail the body and reply bar take the right inset only, and the rail takes the left | **adopted (MMR-947)** |
 | Reply bar | 12 top, 12 + `env(safe-area-inset-bottom)` bottom; the effect line, 8 to the note on its own row, 8 to Back with the button filling the row beside it | 16 top, 16 + `env(safe-area-inset-bottom)` bottom; the effect line, 8 to one row: Back, the note, and the button, at least 220 wide, 8 apart. The note keeps its one 44 line: where its column there would be narrower than its placeholder on one line (beside the rail on a narrow desktop, about 127 at 844 and 171 at 768, or a phone held sideways), it takes the phone's own row above Back and the button, which stays content width at the right. The bar is then 52 taller, and its placeholder never wraps | **adopted (MMR-947)**: the note squeezed to 121 beside a rail held sideways, its placeholder wrapped to three lines, and the bar grew to 149, 38% of the screen |
 | Reply bar with no Back | on a screen with nothing to go back to, such as a refused approval: no note, and the button fills the row | the button keeps its width and its place at the right of the 600 column | **adopted (MMR-1106)** |
+| A guidance change's steps | one screen a rule: its kind, ID, and Applies to, 12 to its title; the whole proposed wording at the reading size (16 / 25), then what it says now, cut to what changed, behind a 2px `line-bright` rule, then the reason; each label 13 / 20 600 `ink-dim`, 24 above and 8 below. Then what the check found, and the call, whose two ways out sit in the body away from the commit | same | **adopted (MMR-1106)** |
+| A ruling refused because the change moved | the steps, the rail, and Back go; a warning banner says what moved and that nothing was approved, over each rule that moved with its late words marked, and the bar holds the one thing to do next. Words typed and not sent stay on the screen, with a button that copies them | same | **adopted (MMR-1106)** |
 | The rail's closing step | (no rail) | the last entry, named and marked by the walkthrough: "Check and send" with the send glyph for decisions and questions, "Your call" for a guidance change | **adopted (MMR-1106)**: the rail named it "Check and send" everywhere |
 | An option's detail | 4 under its option's text: 13 / 20 `ink-dim`, whole, never clamped, with no control to open it; measure 440, `text-wrap: pretty`; its line breaks show | same; the measure takes effect once the column is wider than 440, from a viewport of about 880 beside the rail | **adopted (MMR-875)**: it clamped to 2 lines (3 on desktop) until its option was selected |
 | Scroll cue | once the body has scrolled, the fixed top takes the pinned header's shadow, and its closing hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light (MMR-938). While the body runs on below the reply bar, the reply bar's hairline steps from `line` to `ink-ghost` in dark and `line-bright` in light, and its top edge takes the upward shadow. A body that fits shows neither, and a screen with no reply bar (done, empty, loading) shows the fixed top's cue alone, its shadow and its stepped hairline | same | **adopted (MMR-875)**: `useScrollCue`, as the preview panel |
@@ -1590,6 +1592,32 @@ on the state banner, rather than in the header.
 | Timeline | the Day folds on the thread, newest day first, only the latest open: Filed, then each lane change with its reason after an em dash in `ink-dim`, a promotion with the task it became in 13 mono `ink-dim`; no composer. Its count is the rows | same | **adopted (MMR-814)** |
 | Edit | More › Edit opens the Form sheet "Edit seed": Title, Kind (a Segmented Control: Idea, Bug, Feature), Description (optional, Write and Preview); Save sends only what changed, with what those fields held when the sheet opened. When one of them has changed elsewhere since, the Engine refuses the whole save: its refusal toasts, naming the changed fields, and the sheet stays open on the draft. The desktop Seeds inspector's Edit is the same sheet | same | **adopted (MMR-814)**: was the inline form in the page body; the guard **adopted (MMR-990)**: a save made over a cached or since-replaced description overwrote the newer text |
 | Sidebar | the project keeps the ring, since a seed has no container | same | **adopted (MMR-814)** |
+
+#### Guidance change page
+
+A guidance change's page is the record header over Wording, Check, and Work
+that follows, in `src/routes/guidance-change.tsx`. The page is for reading,
+answering, and linking; a change is approved only in its walkthrough. The
+card at the top of Wording is the State banner, and each view has one solid
+button at most: the header's, or the card's when the card asks for something.
+
+| Part | Phone (< 768) | Desktop (≥ 768) | Mark |
+| --- | --- | --- | --- |
+| Trail | the project, then Guidance | same; none from 1024, where the sidebar names both | **adopted (MMR-1106)** |
+| Actions | _Review both rules_ (_Review the rule_, _Review all three rules_) while it is your call, and _Send for a new check_ once an edit moved it past its check with no gap to answer; then More: Edit the wording, Send with settings while the message shows, Copy link, and Decline this change behind the red hairline while it is open | same | **adopted (MMR-1106)** |
+| State card | what the state asks: the message to the agent (Needs a check, You sent it back), who has the check, the gaps to answer or the late edit in the warning tone, Checked with a text button to the check, or how it closed with its reason. The message box is at most 600 wide, and its buttons sit 16 under it | same | **adopted (MMR-1106)** |
+| A check with no answer | from an hour after it started, "No answer yet", how long an agent has had it, and _Send to another agent_ | same | **adopted (MMR-1106)** |
+| A reworded rule | its title 16 / 24 600 `ink-bright`, 2 to its ID and Applies to in the meta voice, 12 to two cards 12 apart, the wording in force first; 32 between rules. Each card is the Card block's surface, 12 top, 16 sides and bottom, headed 13 / 20 600 `ink-dim` | the cards side by side, 16 apart and equally tall | **adopted (MMR-1106)** |
+| A rule added or retired | one full-width card headed by what approving does, its text at most 70ch; a retired rule's wording is struck through | same | **adopted (MMR-1106)** |
+| Show all of it | a text button under the rules, 14 / 20 500 `accent-foreground`, underlined, its hit area 44 tall; it turns into _Show only what changed_ | its hit area 36 tall | **adopted (MMR-1106)** |
+| Gaps to answer | one card in the warning tone over the check's cases. With one gap, its words, then its answers in a row. With more, the edit button and its help lead, and each gap follows under a `line` hairline, 16 above and below, with its own answers | same | **adopted (MMR-1106)** |
+| A case | a row between `line` hairlines: its mark in a 16 column, the case 16 / 22 500 `ink-bright`, and under it the words _As intended_ or _Not as intended_ with how it was read | same | **adopted (MMR-1106)** |
+| Earlier checks | a fold headed 16 / 24 600 `ink-bright`, its count, then its chevron; closed until opened. Each check's time and gaps, 24 apart, a gap behind a 2px `line-bright` rule | its trigger 36 tall | **adopted (MMR-1106)** |
+| Work that follows | relation rows in the stacked form, each with a quiet More that unlinks it, then _Link a task or seed_ 20 under them | same | **adopted (MMR-1106)** |
+
+A state that changes while the page is open is announced politely and moves no
+focus. A gap answered hands focus to the card, and the last one to the tab's
+heading.
 
 #### Artifact page
 

@@ -71,8 +71,12 @@ questions, and unread briefs. Entries that count toward your badge come first,
 then everything else. Select an entry to preview its record and act on it. A
 brief opens its own page.
 
-A guidance change is a proposed edit to the rules a project works by. Open it to
-rule on it from its own page. You can also
+A guidance change is a proposed edit to the rules a project works by. Its page
+shows what each rule says now beside what it would say, what a fresh agent found
+when it checked the wording, and the work that follows. **Review** reads you one
+rule at a time and ends on your call: approve it, send it back, or decline it. If
+the wording moves while you read, nothing is approved, and you see what changed.
+You can also
 [rule on it from a paired CLI](../output/guidance.md#rule-on-a-change-from-the-cli).
 
 Choose **Dismiss** (✕) to take an entry off the inbox. You cannot undo it, but
