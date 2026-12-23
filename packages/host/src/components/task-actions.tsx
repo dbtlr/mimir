@@ -20,6 +20,8 @@ import { Reason } from './patterns/reason';
 import { RecordMore, moreEntries } from './record-head';
 import { T3LaunchSettingsHost, canLaunchOnT3, useT3LaunchEntries } from './t3-launch-control';
 import { TaskEditSheet } from './task-edit-sheet';
+import { TaskReplyButton } from './task-reply';
+import type { InspectedReply } from './task-reply';
 import { ActionButton } from './ui/action-button';
 import type { ActionButtonProps } from './ui/action-button';
 
@@ -175,6 +177,7 @@ function useTaskActions({
     <>
       <Reason
         title={asking === undefined ? '' : transitionLabel(asking.verb.verb)}
+        label={asking?.verb.verb === 'unblock' ? 'Your reply' : undefined}
         required={asking?.verb.verb === 'unqueue'}
         open={asking !== undefined}
         commitHeld={offline}
@@ -329,15 +332,19 @@ type InspectorActionsProps = {
   offline: boolean;
   /** The inspector's toggle, which takes focus from a reason dialog whose task left the list. */
   leaveTo: RefObject<HTMLElement | null>;
+  /** The reply the task takes, whose button leads in place of the main actions. */
+  reply?: InspectedReply;
   /** The inspection told of each write sent, so it can keep or move the selection (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
 };
 
-function InspectorActions({ node, offline, leaveTo, sent }: InspectorActionsProps) {
+function InspectorActions({ node, offline, leaveTo, reply, sent }: InspectorActionsProps) {
   const model = useTaskActions({ leaveTo, node, offline, sent, tree: 'read' });
+  const main = reply === undefined ? model.main : [];
   return (
     <>
-      {model.main.map(({ verb, label }, index) => (
+      {reply !== undefined && <TaskReplyButton {...reply} size="panel" sent={sent} />}
+      {main.map(({ verb, label }, index) => (
         <MainAction
           key={verb.verb}
           model={model}
@@ -348,7 +355,7 @@ function InspectorActions({ node, offline, leaveTo, sent }: InspectorActionsProp
         />
       ))}
       {/* One cell whatever comes before it, so a change of state keeps More mounted. */}
-      <span className={cn('grid', model.main.length === 0 && 'col-start-2')}>
+      <span className={cn('grid', main.length === 0 && 'col-start-2')}>
         <RecordMore
           labelled
           title={node.title}

@@ -343,13 +343,18 @@ describe('a task', () => {
     });
   });
 
-  it('that is blocked on you shows its reason and has no button', () => {
+  it('that is blocked on you shows its reason, and Reply… for that request', () => {
     const [card] = needsYouCards(report([blocked('MMR-7')]));
     expect(card).toMatchObject({
+      action: {
+        kind: 'reply',
+        label: 'Reply…',
+        name: 'Reply to MMR-7',
+        task: { id: 'MMR-7', reason: 'Approve the account.', title: 'Task MMR-7' },
+      },
       detail: 'Approve the account.',
       lead: { kind: 'status', status: 'blocked' },
     });
-    expect(card?.action).toBeUndefined();
     expect(card?.preview.reason).toEqual({
       strong: 'Blocked on you.',
       text: 'Approve the account.',

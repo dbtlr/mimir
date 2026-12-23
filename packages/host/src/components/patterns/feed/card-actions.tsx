@@ -36,10 +36,11 @@ export type CardPress = {
  * stays open while it is in flight; a `dialog` opens a dialog, which no feed
  * card does today; both are `aria-disabled` offline and in flight. `navigate`
  * opens another surface (_Answer…_, _Review N decisions_) and stays live
- * offline.
+ * offline. `preview` opens the card's own preview, which answers in its place
+ * (_Reply…_), and stays live offline too.
  */
 export type CardAction = {
-  kind: 'write' | 'dialog' | 'navigate';
+  kind: 'write' | 'dialog' | 'navigate' | 'preview';
   label: string;
   /** The accessible name, when the label alone does not say what it acts on. */
   name?: string;
@@ -50,13 +51,23 @@ export type CardAction = {
   returnTarget?: string;
   /** Held by a write on the card's record sent elsewhere, as one in flight from the card holds it. */
   held?: boolean;
-  run: (press: CardPress) => void;
+  /** What the press runs; one of kind `preview` opens the preview and runs nothing. */
+  run?: (press: CardPress) => void;
 };
 
 /** What the hook needs of a card: its identity, its preview's key, and its action. */
 export type ActionCard = { key: string; previewKey: string; action?: CardAction };
 
 const PANEL = '[data-slot="drawer-content"]';
+
+/** The stretched target of the card a button sits on: what opens its preview. */
+function previewTarget(button: HTMLElement): HTMLElement | null {
+  return (
+    button
+      .closest('[data-slot="feed-card"]')
+      ?.querySelector<HTMLElement>('[data-slot="feed-card-target"]') ?? null
+  );
+}
 
 /** A surface's card element for an identity, found by the surface's identity attribute. */
 export function cardElement(
@@ -107,6 +118,7 @@ export function useCardActions<Card extends ActionCard>({
     (card: Card) =>
       card.action !== undefined &&
       card.action.kind !== 'navigate' &&
+      card.action.kind !== 'preview' &&
       (offline || card.action.held === true || pending.has(card.key)),
     [offline, pending],
   );
@@ -140,7 +152,10 @@ export function useCardActions<Card extends ActionCard>({
       if (card.action?.kind === 'dialog') {
         setDialogCard(card.key);
       }
-      card.action?.run({ button, from, write });
+      if (card.action?.kind === 'preview') {
+        previewTarget(pressed)?.click();
+      }
+      card.action?.run?.({ button, from, write });
     },
     [identity, root, settle],
   );
@@ -150,9 +165,15 @@ export function useCardActions<Card extends ActionCard>({
   const previewOf = useCallback(
     (previewKey: string): Preview | undefined => {
       const card = byPreview.get(previewKey);
-      const base = card === undefined ? undefined : preview(previewKey);
+      // A preview can outlast its card (`stays`), so it is asked for with or without one.
+      const base = preview(previewKey);
       const action = card?.action;
-      if (card === undefined || base === undefined || action === undefined) {
+      if (
+        card === undefined ||
+        base === undefined ||
+        action === undefined ||
+        action.kind === 'preview'
+      ) {
         return base;
       }
       return {

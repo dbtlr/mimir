@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { T3WakeField, T3WakeInput, T3WakeState } from '../api/fns/deliveries';
 import { toast } from './patterns/notice';
 import { openAction } from './t3-launch-answers';
@@ -12,6 +14,8 @@ export type WakeAnnouncement = {
   reconnect: () => void;
   /** Go to the Connections page, where T3's settings are shown. */
   openConnections: () => void;
+  /** Says what the write did before the sentence given; "Saved." when left out. */
+  saved?: (rest: string) => ReactNode;
 };
 
 /** The words for the field a Retry's `invalid` names. */
@@ -38,7 +42,8 @@ function invalidMessage(field: T3WakeField): string {
   }
 }
 
-const NOT_TOLD = 'Saved. The T3 thread was not told';
+const NOT_TOLD = 'The T3 thread was not told';
+const savedThen = (rest: string): ReactNode => `Saved. ${rest}`;
 
 /**
  * Say what a wake answered. A sent or skipped wake says
@@ -46,26 +51,26 @@ const NOT_TOLD = 'Saved. The T3 thread was not told';
  * why; only `unreachable` and `failed` offer Retry, with the state's `retry`.
  */
 export function announceWake(wake: T3WakeState, context: WakeAnnouncement): void {
-  const { origin, reconnect, retry } = context;
+  const { origin, reconnect, retry, saved = savedThen } = context;
   switch (wake.state) {
     case 'sent':
     case 'skipped': {
       return;
     }
     case 'misconfigured': {
-      toast.warning(`${NOT_TOLD}: T3 is not set up correctly.`, {
+      toast.warning(saved(`${NOT_TOLD}: T3 is not set up correctly.`), {
         action: { label: 'Connections', onClick: context.openConnections },
       });
       return;
     }
     case 'disconnected': {
-      toast.warning(`${NOT_TOLD}: connect T3 again.`, {
+      toast.warning(saved(`${NOT_TOLD}: connect T3 again.`), {
         action: { label: 'Reconnect T3', onClick: reconnect },
       });
       return;
     }
     case 'unreachable': {
-      toast.warning(`${NOT_TOLD}: T3 did not answer.`, {
+      toast.warning(saved(`${NOT_TOLD}: T3 did not answer.`), {
         action: {
           label: 'Retry',
           onClick: () => {
@@ -79,14 +84,14 @@ export function announceWake(wake: T3WakeState, context: WakeAnnouncement): void
       // T3 refuses a send to a thread with broader modes than Mimir's connection.
       const message = `${NOT_TOLD}: T3 refused the message. The thread may run with more access than Mimir’s T3 connection; reconnect T3 with full access.`;
       const action = openAction(origin ?? '', { harness: 't3', ...wake.thread });
-      toast.warning(message, {
+      toast.warning(saved(message), {
         cancel: { label: 'Reconnect T3', onClick: reconnect },
         ...(origin === null || action === undefined ? {} : { action }),
       });
       return;
     }
     case 'failed': {
-      toast.warning(`${NOT_TOLD}.`, {
+      toast.warning(saved(`${NOT_TOLD}.`), {
         action: {
           label: 'Retry',
           onClick: () => {

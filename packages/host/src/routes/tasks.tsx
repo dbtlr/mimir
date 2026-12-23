@@ -9,6 +9,7 @@ import { FINISHED_PAGE_SIZE, isFinishedSelection, tasksBrowserQuery } from '../a
 import { browserTimeZone } from '../api/queries';
 import { BrowserSearch } from '../components/browser-list';
 import { GroomingChip } from '../components/grooming-chip';
+import { blockedReason } from '../components/needs-you-cards';
 import { mainVerbs } from '../components/node-record';
 import { ActionMenu } from '../components/patterns/action-menu';
 import { FeedCard } from '../components/patterns/feed/card';
@@ -45,6 +46,8 @@ import { SizeBadge, StaleBadge } from '../components/signal-badges';
 import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
+import { TaskReplyField, useTaskReply } from '../components/task-reply';
+import type { InspectedReply } from '../components/task-reply';
 import { IconButton } from '../components/ui/icon-button';
 import { SortIcon } from '../components/ui/icons';
 import { Skeleton } from '../components/ui/skeleton';
@@ -179,15 +182,23 @@ function taskFacts(node: EngineNode): PreviewFact[] {
  * A live task's desktop inspection: its
  * preview's status, record and facts, with where it sits on its own line under
  * the title (`inspectionContext`) rather than as a fact. The status line gives
- * no age; the record's newest note carries its own.
+ * no age; the record's newest note carries its own. A task blocked on you leads
+ * with the block's reason, as its card's preview does, and takes a reply.
  */
-function taskInspection(node: EngineNode): Preview {
+function taskInspection(node: EngineNode, reply: InspectedReply | undefined): Preview {
   return {
     facts: taskFacts(node),
     id: node.id,
     lead: <StatusBadge status={node.status} />,
     open: nodeLink(node.id),
-    record: taskRecord(node.id),
+    ...(reply === undefined
+      ? { record: taskRecord(node.id) }
+      : {
+          reason: blockedReason(reply.task),
+          record: taskRecord(node.id, { text: reply.task.reason }),
+          // The button sits with the panel's actions.
+          reply: { button: null, field: <TaskReplyField {...reply} /> },
+        }),
     title: node.title,
   };
 }
@@ -202,14 +213,22 @@ function inspectionContext(node: EngineNode): string | undefined {
 function InspectedTaskActions({
   node,
   leaveTo,
+  reply,
   sent,
 }: {
   node: EngineNode;
+  reply: InspectedReply | undefined;
   leaveTo: RefObject<HTMLElement | null>;
   sent: (key: string) => (succeeded: boolean) => void;
 }) {
   return (
-    <TaskInspectorActions node={node} offline={useFrameOffline()} leaveTo={leaveTo} sent={sent} />
+    <TaskInspectorActions
+      node={node}
+      offline={useFrameOffline()}
+      leaveTo={leaveTo}
+      {...(reply === undefined ? {} : { reply })}
+      sent={sent}
+    />
   );
 }
 
@@ -234,7 +253,7 @@ function taskPreview(node: EngineNode): Preview {
           },
         ];
   return {
-    ...taskInspection(node),
+    ...taskInspection(node, undefined),
     age: relativeTime(node.updatedAt),
     facts: [...parent, ...taskFacts(node)],
   };
@@ -493,7 +512,11 @@ function TasksList({ project }: { project: string }) {
     listedTask ??
     (heldTask !== undefined && heldTask.id === inspection.shown ? heldTask : undefined);
   // While the inspector offers Stage, Start or Unblock, New task steps back to an outline (MMR-974).
-  const inspectorLeads = table && inspected !== undefined && mainVerbs(inspected, true).length > 0;
+  const reply = useTaskReply(inspected);
+  const inspectorLeads =
+    table &&
+    inspected !== undefined &&
+    (reply?.answers === true || mainVerbs(inspected, true).length > 0);
 
   // The chip for the view: the preset, or a status a link carries that no Show option holds.
   // Removing it returns to live tasks, which have no finish time, so the finish-time bounds go too.
@@ -609,7 +632,7 @@ function TasksList({ project }: { project: string }) {
           table &&
           inspected !== undefined && (
             <FeedInspectorPanel
-              preview={taskInspection(inspected)}
+              preview={taskInspection(inspected, reply)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
               actions={
@@ -617,6 +640,7 @@ function TasksList({ project }: { project: string }) {
                   key={inspected.id}
                   node={inspected}
                   leaveTo={inspection.toggleRef}
+                  reply={reply}
                   sent={inspection.sent}
                 />
               }

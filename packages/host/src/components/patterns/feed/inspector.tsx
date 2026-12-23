@@ -577,15 +577,29 @@ function useFitToScroller(shown: string, hasActions: boolean): RefObject<HTMLEle
  * The inspector's footer: the task's actions in
  * two equal columns on `well-850`, pinned under the scrolling content. While
  * the content continues below, its top edge takes the upward shadow and the
- * brighter line; at the end only the `line` hairline remains.
+ * brighter line; at the end only the `line` hairline remains. Under a pinned
+ * reply it reads as one footer with it, 16 below the help. A reply's button
+ * takes the row's room beside More, which keeps its own width.
  */
-function InspectorActions({ continues, children }: { continues: boolean; children: ReactNode }) {
+function InspectorActions({
+  continues,
+  reply,
+  replyPinned,
+  children,
+}: {
+  continues: boolean;
+  reply: boolean;
+  replyPinned: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       data-slot="inspector-actions"
-      data-continues={continues ? '' : undefined}
+      data-continues={continues && !replyPinned ? '' : undefined}
       className={cn(
-        'relative z-10 grid shrink-0 grid-cols-2 gap-3 border-t border-line bg-well-850 px-4 py-3',
+        'relative z-10 grid shrink-0 gap-3 bg-well-850 px-4 pb-3',
+        reply ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-2',
+        replyPinned ? 'pt-4' : 'border-t border-line pt-3',
         CONTINUES_FOOT,
       )}
     >
@@ -697,9 +711,15 @@ export function FeedInspectorPanel({
         compact
         preview={preview}
         scrollerClassName={hasActions ? 'min-h-24' : undefined}
-        renderFooter={(continues) =>
+        renderFooter={(continues, replyPinned) =>
           hasActions ? (
-            <InspectorActions continues={continues}>{actions}</InspectorActions>
+            <InspectorActions
+              continues={continues}
+              reply={preview.reply !== undefined}
+              replyPinned={replyPinned}
+            >
+              {actions}
+            </InspectorActions>
           ) : (
             continues && (
               <div

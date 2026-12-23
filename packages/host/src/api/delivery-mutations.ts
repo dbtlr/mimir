@@ -1,9 +1,7 @@
 import type { EngineInput } from '@mimir/contract';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useMutation } from '@tanstack/react-query';
 
 import { toast } from '../components/patterns/notice';
-import { announceWake } from '../components/t3-wake-answers';
 import { newAttempt } from '../lib/t3-attempt';
 import {
   answerDecisions,
@@ -15,11 +13,10 @@ import {
   deliveryUnpark,
   deliveryUpdate,
   overturn,
-  wakeT3,
 } from './fns/deliveries';
-import type { AnswerDecisionsInput, T3WakeInput, T3WakeState } from './fns/deliveries';
+import type { AnswerDecisionsInput, T3WakeState } from './fns/deliveries';
 import { useInvalidateOnWrite } from './mutations';
-import { t3OriginQuery, useConnectT3 } from './t3-queries';
+import { useWakeAnnouncer } from './wake-announcer';
 
 /*
  * The operator's delivery and decision writes. Each
@@ -28,41 +25,6 @@ import { t3OriginQuery, useConnectT3 } from './t3-queries';
  * state's own `retry`, which carries that attempt. The write refreshes the
  * shared read keys.
  */
-
-/** The wake's toasts, wired to the console: Retry, Reconnect T3, and the Connections page. */
-function useWakeAnnouncer() {
-  const { data } = useQuery(t3OriginQuery);
-  const navigate = useNavigate();
-  const connect = useConnectT3((answer) => {
-    toast.error(
-      answer.state === 'misconfigured'
-        ? `T3 is not set up: ${answer.setting} is ${answer.problem}.`
-        : 'T3 could not be reached to reconnect.',
-    );
-  });
-  const retryWake = useMutation({
-    mutationFn: (input: T3WakeInput) => wakeT3({ data: input }),
-    onError: (err: Error) => toast.error(err.message),
-    onSuccess: (wake) => {
-      announce(wake);
-    },
-  });
-  function announce(wake: T3WakeState) {
-    announceWake(wake, {
-      openConnections: () => {
-        void navigate({ to: '/settings/connections' });
-      },
-      origin: data?.origin ?? null,
-      reconnect: () => {
-        connect.mutate();
-      },
-      retry: (input) => {
-        retryWake.mutate(input);
-      },
-    });
-  }
-  return announce;
-}
 
 /**
  * One waking write: the server function takes the input plus a fresh attempt

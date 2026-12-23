@@ -1,9 +1,11 @@
 import type { EngineNode, EngineOutput, EngineTree, Grooming } from '@mimir/contract';
 import { Link } from '@tanstack/react-router';
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { browserTimeZone } from '../api/queries';
 import { dayAndTime } from '../lib/day-folds';
+import { useFocusHandoff } from '../lib/focus-main';
 import { visibleGrooming } from '../lib/grooming';
 import { externalRefText } from '../lib/links';
 import { trimBlankLines } from '../lib/preview-text';
@@ -29,6 +31,8 @@ import {
 } from './patterns/state-banner';
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
+import { TaskReplyButton, TaskReplyField, replyTaskOf, useTaskReply } from './task-reply';
+import type { InspectedReply, ReplyTask } from './task-reply';
 import { Badge } from './ui/badge';
 import { StateMark, StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
@@ -207,12 +211,14 @@ function ReviewBanner({
 /**
  * A hold: its mark, name, reason, and how long it has held. Blocked on you
  * keeps Blocked's red diamond on the attention edge; a block on others, or a
- * park, stays neutral.
+ * park, stays neutral. The one on you takes the reply.
  */
 function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parked' }) {
   const reason = node.holdReason?.trim() ?? '';
   const held = latest(node.history, (e) => e.kind === 'hold' && e.to === hold);
   const onYou = hold === 'blocked' && node.blockOwner === 'you';
+  const task = replyTaskOf(node);
+  const reply = task === undefined ? undefined : { answers: true, task };
   return (
     <StateBanner
       title={holdLabel(hold, node.blockOwner)}
@@ -227,6 +233,38 @@ function HoldBanner({ node, hold }: { node: EngineNode; hold: 'blocked' | 'parke
           </p>
         </BannerText>
       )}
+      {reply !== undefined && <BannerReply {...reply} />}
+    </StateBanner>
+  );
+}
+
+/** A reply in a banner: its field 16 under the reason, its button filling a phone's card. */
+function BannerReply({ task, answers }: InspectedReply) {
+  const block = useRef<HTMLDivElement>(null);
+  // Sending it takes the banner away, and the focus it held.
+  useFocusHandoff({ block });
+  return (
+    <div ref={block} className="mt-4 flex flex-col gap-4 md:items-start">
+      <div className="w-full">
+        <TaskReplyField task={task} answers={answers} />
+      </div>
+      <TaskReplyButton task={task} answers={answers} size="header" />
+    </div>
+  );
+}
+
+/** What was typed for a block since cleared elsewhere: the request, the words, and a way to drop them. */
+function UnsentReplyBanner({ task }: { task: ReplyTask }) {
+  return (
+    <StateBanner title="Unsent reply" dot={<StatusMark status="blocked" />}>
+      {task.reason !== '' && (
+        <BannerText>
+          <p>
+            <LinkifiedText block>{task.reason}</LinkifiedText>
+          </p>
+        </BannerText>
+      )}
+      <BannerReply task={task} answers={false} />
     </StateBanner>
   );
 }
@@ -362,8 +400,10 @@ export function TaskWork({
   const prerequisites = node.deps === undefined ? [] : prerequisiteRows(node.deps);
   const blocking = node.deps?.blocking ?? [];
   const banner = bannerOf(node, annotations);
+  const reply = useTaskReply(node);
   return (
     <div className="flex flex-col gap-6">
+      {reply?.answers === false && <UnsentReplyBanner task={reply.task} />}
       {stateBanner(node, annotations, margin)}
       {(banner === undefined || banner === 'question') && (
         <GroomWithAgentCard node={node} offline={offline} />

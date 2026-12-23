@@ -93,8 +93,8 @@ function usable(element: HTMLElement | null): element is HTMLElement {
 /**
  * A feed whose cards open a preview. It holds which card is selected, and the preview drawer is
  * modal: while it is open the page is inert, so a press outside it only closes
- * it and no other card can open. A navigation, or the selected card leaving,
- * closes it too, and closing returns focus to the card that opened it.
+ * it and no other card can open. A navigation, or the selected card leaving
+ * (unless its preview `stays`), closes it too, and closing returns focus to the card that opened it.
  * `preview` maps a card's `previewKey` to what its preview shows; its Open is
  * where the card's ID link leads too.
  */
@@ -170,7 +170,15 @@ export function FeedPreview({
     setShown({ card, key });
   }, []);
 
+  // Read as a card leaves, so it is the last render's, which knew the words the preview holds.
+  const latest = useRef(preview);
+  useLayoutEffect(() => {
+    latest.current = preview;
+  });
   const release = useCallback(({ card, key }: Selection) => {
+    if (latest.current(key)?.stays === true) {
+      return;
+    }
     setSelected((current) => (current?.card === card && current.key === key ? null : current));
   }, []);
 

@@ -1,0 +1,79 @@
+import type { ReactNode } from 'react';
+
+import { cn } from '../../lib/cn';
+import { ActionButton } from '../ui/action-button';
+import type { ActionButtonProps } from '../ui/action-button';
+import { Field, FieldDescription, FieldLabel, FieldOptional } from '../ui/field';
+import { Textarea } from '../ui/textarea';
+
+/*
+ * Reply (DESIGN.md, Reply): use it to answer a record that waits on the
+ * operator, beside the words it waits with. The field and its button are two
+ * parts, since a surface pins the button in its footer and may move the field.
+ */
+
+/** The optional reply: its label, a box that grows from one line to four, and what sending does. */
+export function ReplyField({
+  help,
+  value,
+  onChange,
+  readOnly = false,
+}: {
+  help: ReactNode;
+  value: string;
+  onChange: (text: string) => void;
+  /** While it is sent, and once there is nothing left to answer: the words stay selectable. */
+  readOnly?: boolean;
+}) {
+  return (
+    <Field>
+      <FieldLabel className="flex items-baseline">
+        Your reply
+        <FieldOptional />
+      </FieldLabel>
+      <Textarea
+        grow
+        value={value}
+        readOnly={readOnly}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+      <FieldDescription>{help}</FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * The reply's button. Its label follows the box, and from `md` it keeps the
+ * width of `widest`, so typing moves no button beside it.
+ */
+export function ReplyButton({
+  label,
+  widest,
+  held,
+  className,
+  ...props
+}: Omit<ActionButtonProps, 'children' | 'disabled'> & {
+  label: string;
+  /** The longest label it can take. */
+  widest: string;
+  /** It cannot send now: it stays focusable and does nothing. */
+  held: boolean;
+}) {
+  return (
+    <ActionButton
+      {...props}
+      aria-disabled={held ? true : undefined}
+      className={cn('min-w-0 text-center whitespace-normal', className)}
+    >
+      {/* The widest label sits under the shown one, unseen, unread and with no height. */}
+      <span
+        data-widest={widest}
+        className="flex flex-col items-center after:invisible after:h-0 after:overflow-hidden after:content-[attr(data-widest)] max-md:after:hidden"
+      >
+        {label}
+      </span>
+    </ActionButton>
+  );
+}

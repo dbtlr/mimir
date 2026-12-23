@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { useBrowserOnline } from '../lib/connectivity';
 import type { InboxWords } from '../lib/inbox-words';
+import { useUnsentReplies } from '../lib/reply-drafts';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
-import { needsYouPreview } from './needs-you-cards';
+import { needsYouPreview, unsentReplyPreview } from './needs-you-cards';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import type { Preview, PreviewRecord } from './patterns/feed/preview-panel';
 
@@ -55,6 +56,7 @@ export function useEntryPreviews({
   cards: ReadonlyMap<string, NeedsYouCard>;
   review: UseQueryResult<ReviewReport>;
 }): (key: string) => Omit<Preview, 'action'> | undefined {
+  useUnsentReplies();
   const online = useBrowserOnline();
   const read: PreviewRecord =
     review.isError || (!online && !review.isFetching)
@@ -68,6 +70,6 @@ export function useEntryPreviews({
     }
     const row = listed.get(key);
     const unread = row === undefined ? undefined : unreadEntryCard(row);
-    return unread === undefined ? undefined : unreadPreview(unread, read);
+    return unread === undefined ? unsentReplyPreview(key) : unreadPreview(unread, read);
   };
 }

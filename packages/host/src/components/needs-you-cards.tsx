@@ -5,12 +5,15 @@ import type { ReactNode } from 'react';
 import { nodeQuery } from '../api/node-queries';
 import { reviewQuery } from '../api/view-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
+import { unsentReply } from '../lib/reply-drafts';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { StateMark as StateMarkValue } from '../lib/state-marks';
 import { relativeTime } from '../lib/time';
 import { useMarkOpened } from '../lib/use-mark-opened';
 import { markState, useOpenerPath } from '../lib/walkthrough-mark';
 import { entryName } from './decisions-entry';
+import { LinkifiedText } from './linkified-text';
+import { taskWhy } from './needs-you-deck-model';
 import type {
   NeedsYouCard,
   NeedsYouFact,
@@ -23,13 +26,16 @@ import type { FeedLink } from './patterns/feed/link';
 import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
 import { taskRecord } from './task-preview-record';
+import { TaskReplyButton, TaskReplyField } from './task-reply';
+import type { ReplyTask } from './task-reply';
 import { StateBadge, StatusBadge } from './ui/status-badge';
 
 /*
  * The needs-you cards as the console draws and acts on them: their leads, content, previews, and
  * actions, for both surfaces that show them, the Needs you deck and the Needs
  * you page. A walkthrough's navigation, _Review N decisions_ and a question's
- * _Answer…_, carries its mark, and Clear stop reports its write.
+ * _Answer…_, carries its mark, Clear stop reports its write, and _Reply…_ on a
+ * task blocked on you opens the preview, which holds the reply.
  */
 
 /** The cards' one write: Clear stop. */
@@ -138,6 +144,59 @@ function MarkPreviewOpened({ card }: { card: NeedsYouCard }) {
   return null;
 }
 
+/** The reason a task blocked on you waits with, its links live. */
+export function blockedReason({ reason }: Pick<ReplyTask, 'reason'>): ReactNode {
+  return (
+    <>
+      <b>{taskWhy('blocked')}</b>
+      {reason !== '' && (
+        <>
+          {' '}
+          <LinkifiedText block>{reason}</LinkifiedText>
+        </>
+      )}
+    </>
+  );
+}
+
+/** A task's reply for its preview, which stays open while it holds words nobody has sent. */
+function previewReply(task: ReplyTask, answers: boolean): Pick<Preview, 'reply' | 'stays'> {
+  return {
+    reply: {
+      button: (
+        <TaskReplyButton
+          task={task}
+          answers={answers}
+          className="max-md:h-auto max-md:min-h-11 max-md:px-3 max-md:py-2.5"
+        />
+      ),
+      field: <TaskReplyField task={task} answers={answers} />,
+    },
+    stays: unsentReply(task.id) !== undefined,
+  };
+}
+
+/**
+ * The preview of a task whose card has left, its block cleared elsewhere,
+ * while a reply typed for it is unsent; nothing once the reply is discarded.
+ */
+export function unsentReplyPreview(id: string): Omit<Preview, 'action'> | undefined {
+  const draft = unsentReply(id);
+  if (draft === undefined) {
+    return undefined;
+  }
+  const task = { ...draft, id };
+  return {
+    id,
+    lead: null,
+    open: nodeLink(id),
+    reason: blockedReason(task),
+    record: taskRecord(id, { text: draft.reason }),
+    title: draft.title,
+    ...previewReply(task, false),
+  };
+}
+
 /** A card's preview, less the action the surface's card-action hook adds. */
 export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
   const { reason, text, facts, open } = card.preview;
@@ -150,22 +209,28 @@ export function needsYouPreview(card: NeedsYouCard): Omit<Preview, 'action'> {
     project: card.project,
     // A task's card has a reason, which leads its record: each note is an update.
     ...(open.kind === 'task' ? { record: taskRecord(open.id, reason) } : {}),
-    reason:
-      reason.strong === undefined ? (
-        <>
-          {/* A stand-in's words come from the inbox row, not from the read a mark rests on. */}
-          {open.kind !== 'task' && card.unread === undefined && <MarkPreviewOpened card={card} />}
-          {reason.text}
-        </>
-      ) : (
-        <>
-          <b>{reason.strong}</b>
-          {reason.text === undefined ? null : ` ${reason.text}`}
-        </>
-      ),
+    ...(card.action?.kind === 'reply' ? previewReply(card.action.task, true) : {}),
+    reason: card.action?.kind === 'reply' ? blockedReason(card.action.task) : saidReason(card),
     text,
     title: card.title,
   };
+}
+
+/** Any other card's reason: its opening sentence, if it has one, then its text. */
+function saidReason(card: NeedsYouCard): ReactNode {
+  const { open, reason } = card.preview;
+  return reason.strong === undefined ? (
+    <>
+      {/* A stand-in's words come from the inbox row, not from the read a mark rests on. */}
+      {open.kind !== 'task' && card.unread === undefined && <MarkPreviewOpened card={card} />}
+      {reason.text}
+    </>
+  ) : (
+    <>
+      <b>{reason.strong}</b>
+      {reason.text === undefined ? null : ` ${reason.text}`}
+    </>
+  );
 }
 
 /** Reports a write's progress to the surface: in flight until it lands or is refused. Up next's Start reports through it too (MMR-727). */
@@ -246,6 +311,9 @@ export function useNeedsYouActions({
             void navigate({ ...nodeLink(action.task), search: { mode: 'questions' }, state });
           },
         };
+      }
+      case 'reply': {
+        return { kind: 'preview', label: action.label, name: action.name };
       }
       default: {
         const unexpected: never = action;

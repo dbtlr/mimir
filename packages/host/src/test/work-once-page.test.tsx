@@ -578,8 +578,7 @@ describe('Work keeps the tasks it knows need you while their details are unread'
     });
     const card = cardOf(within(needs).getByRole('button', { name: BLOCKED_A }));
     expect(card).toHaveTextContent('Approve the account.');
-    // A blocked task's card has no button of its own once its details are read.
-    expect(card.querySelector('[data-slot="feed-card-action"]')).toBeNull();
+    expect(within(card).getByRole('button', { name: 'Reply to MMR-641' })).toBeVisible();
     await waitFor(() => {
       expect(within(needs).getByRole('button', { name: BLOCKED_A })).toHaveFocus();
     });

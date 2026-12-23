@@ -102,6 +102,9 @@ export type PreviewRecordRead = (
   open: boolean,
 ) => ReactNode;
 
+/** A reply's two parts, each reading its own state. */
+export type PreviewReply = { field: ReactNode; button: ReactNode };
+
 /**
  * What a preview shows, from the
  * feature: the card's status line and title, the reason the item is here in
@@ -133,6 +136,14 @@ export type Preview = {
   /** What the record is, in the read's loading and failed lines ("this seed’s details"); a task by default. */
   noun?: string;
   facts?: readonly PreviewFact[];
+  /**
+   * The answer the item takes (DESIGN.md, Reply): its field, which the frame
+   * pins over the footer or sets under the reason, and its button, the
+   * preview's one solid in place of an action's.
+   */
+  reply?: PreviewReply;
+  /** It holds words nobody has sent: the preview stays open when its card leaves. */
+  stays?: boolean;
   open: FeedLink;
   /** The ID Open leads to when the header names no record (a delivery's bundle), for Open's name. */
   openId?: string;
@@ -182,6 +193,9 @@ export type PreviewPanelProps = {
   /** Where focus goes on close: the card that opened the preview. */
   finalFocus?: FinalFocus;
 };
+
+/** The most a pinned reply adds around its field: 16 over it and its hairline. */
+const REPLY_INSET = 17;
 
 /** A button in the footer: on a phone it shares the row in equal tracks and wraps its label. */
 const FOOTER_BUTTON =
@@ -279,6 +293,24 @@ export function headerPins({ room, header, body, minBody }: PinRoom): boolean {
   return header + body <= room + 1 || room - header >= minBody;
 }
 
+/**
+ * Whether the reply's field stays pinned over the footer (DESIGN.md, Reply).
+ * It moves into the body, under the reason, while the phone keyboard is open
+ * on it, and when pinned it would leave the body less than `minBody` under a
+ * pinned header. It gives way before the header does. The field takes the same
+ * room in the scroller in both places, so the choice never flips back.
+ */
+export function replyPins({
+  room,
+  header,
+  body,
+  minBody,
+  field,
+  typing,
+}: PinRoom & { field: number; typing: boolean }): boolean {
+  return !typing && (header + body <= room + 1 || room - header - field >= minBody);
+}
+
 /** The px of a computed length, or `fallback` when it is not one (no layout). */
 function px(value: string, fallback = 0): number {
   const parsed = Number.parseFloat(value);
@@ -286,20 +318,26 @@ function px(value: string, fallback = 0): number {
 }
 
 /**
- * Measures `headerPins` as the panel resizes: the scroller's room, the
- * header, and the body's content. A panel with no layout yet (a header with
+ * Measures `replyPins`, then `headerPins`, as the panel resizes: the
+ * scroller's room, the header, the reply, and the body's content. A panel with no layout yet (a header with
  * no height) keeps the header pinned.
  */
 function useHeaderPin({
   scroller,
   header,
   body,
+  reply,
+  typing,
 }: {
   scroller: RefObject<HTMLDivElement | null>;
   header: RefObject<HTMLElement | null>;
   body: RefObject<HTMLDivElement | null>;
-}): boolean {
-  const [pinned, setPinned] = useState(true);
+  /** The reply's field, without the insets its place gives it; null in a preview with none. */
+  reply: RefObject<HTMLDivElement | null>;
+  /** The phone keyboard is open on the reply. */
+  typing: boolean;
+}): { header: boolean; reply: boolean } {
+  const [pinned, setPinned] = useState({ header: true, reply: !typing });
   useLayoutEffect(() => {
     const room = scroller.current;
     const head = header.current;
@@ -307,24 +345,36 @@ function useHeaderPin({
     if (room === null || head === null || scrolling === null) {
       return undefined;
     }
+    const set = (next: { header: boolean; reply: boolean }) => {
+      setPinned((was) => (was.header === next.header && was.reply === next.reply ? was : next));
+    };
     const decide = () => {
       if (head.offsetHeight === 0) {
-        setPinned(true);
+        set({ header: true, reply: !typing });
         return;
       }
       const style = getComputedStyle(scrolling);
       // The lead is the first block's 16 / 25 text: the reason, the leading note, or About's opening.
       const lead = scrolling.querySelector('[data-lead]');
       const line = lead === null ? 0 : px(getComputedStyle(lead).lineHeight);
-      const minBody = px(style.paddingTop) + px(style.paddingBottom) + 2 * line;
-      setPinned(
-        headerPins({
-          body: scrolling.scrollHeight,
-          header: head.offsetHeight,
-          minBody,
-          room: room.clientHeight,
+      // Under a pinned reply the body's end room is a spacer above it, not padding.
+      const end = scrolling.querySelector<HTMLElement>('[data-body-end]')?.offsetHeight ?? 0;
+      const minBody = px(style.paddingTop) + px(style.paddingBottom) + end + 2 * line;
+      const field = reply.current?.offsetHeight ?? 0;
+      const rooms = {
+        body: scrolling.scrollHeight,
+        header: head.offsetHeight,
+        minBody,
+        room: room.clientHeight,
+      };
+      const replyPinned = replyPins({ ...rooms, field: field + REPLY_INSET, typing });
+      set({
+        header: headerPins({
+          ...rooms,
+          minBody: minBody + (replyPinned && field > 0 ? field + REPLY_INSET : 0),
         }),
-      );
+        reply: replyPinned,
+      });
     };
     decide();
     if (typeof ResizeObserver === 'undefined') {
@@ -337,10 +387,13 @@ function useHeaderPin({
     if (content !== null) {
       observer.observe(content);
     }
+    if (reply.current !== null) {
+      observer.observe(reply.current);
+    }
     return () => {
       observer.disconnect();
     };
-  }, [scroller, header, body]);
+  }, [scroller, header, body, reply, typing]);
   return pinned;
 }
 
@@ -373,7 +426,7 @@ function PreviewContent({
   title: RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
 }) {
-  const { action } = preview;
+  const { action, reply } = preview;
 
   // The title takes focus on every open, a touch's included. UI SDK before 0.1.0-beta.18
   // focused the drawer itself on a touch's open; this effect does not rely on either.
@@ -416,14 +469,16 @@ function PreviewContent({
           </button>
         </>
       }
-      renderFooter={(continues) => (
+      renderFooter={(continues, replyPinned) => (
         <div
           data-slot="preview-footer"
-          data-continues={continues ? '' : undefined}
+          data-continues={continues && !replyPinned ? '' : undefined}
           className={cn(
-            'relative z-10 grid shrink-0 gap-3 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+            'relative z-10 grid shrink-0 gap-3 bg-well-850 frame-px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
             CONTINUES_FOOT,
-            action === undefined ? 'grid-cols-1' : 'grid-cols-2',
+            // Under a pinned reply its buttons sit 16 below the help, with no line between.
+            replyPinned ? 'pt-4' : 'border-t border-line pt-3',
+            action === undefined && reply === undefined ? 'grid-cols-1' : 'grid-cols-2',
           )}
         >
           <Link
@@ -456,6 +511,7 @@ function PreviewContent({
               {action.label}
             </ActionButton>
           )}
+          {reply?.button}
         </div>
       )}
     />
@@ -536,8 +592,8 @@ export function PreviewFrame({
   header: ReactNode;
   /** The header's insets. */
   headerClassName: string;
-  /** The footer, told whether the body continues past its bottom edge. */
-  renderFooter?: (continues: boolean) => ReactNode;
+  /** The footer, told whether the body continues past its bottom edge, and whether a reply is pinned over it. */
+  renderFooter?: (continues: boolean, replyPinned: boolean) => ReactNode;
   compact?: boolean;
   /** The scroller's own size rules, as the room it keeps beside a footer. */
   scrollerClassName?: string;
@@ -547,7 +603,13 @@ export function PreviewFrame({
   const scroller = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const pinned = useHeaderPin({ body, header: headerRef, scroller });
+  const field = useRef<HTMLDivElement>(null);
+  const phone = useDrawerSide() === 'bottom';
+  const [focused, setFocused] = useState(false);
+  const typing = phone && focused;
+  const pins = useHeaderPin({ body, header: headerRef, reply: field, scroller, typing });
+  const pinned = pins.header;
+  const replyPinned = preview.reply !== undefined && pins.reply;
   const scrolls = pinned ? body : scroller;
   useRestingBody({ body: scrolls, head: headerRef, measure: measureRests });
   const { attach, scrolled, continues, overflows } = useScrollCue();
@@ -556,6 +618,13 @@ export function PreviewFrame({
   useLayoutEffect(() => {
     attach(scrolls.current);
   }, [attach, scrolls]);
+
+  // A box that moves while it has focus stays in view, whole with its help.
+  useLayoutEffect(() => {
+    if (!replyPinned && field.current?.contains(document.activeElement) === true) {
+      field.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [replyPinned]);
 
   const bar = !pinned && crowded !== undefined;
   const rememberFocus = useFocusAcrossSwap(bar, scroller);
@@ -602,7 +671,21 @@ export function PreviewFrame({
             {bar ? crowded.header : header}
           </header>
           {blocks && (
-            <PreviewBody bodyRef={body} pinned={pinned} overflows={overflows} compact={compact}>
+            <PreviewBody
+              bodyRef={body}
+              pinned={pinned}
+              overflows={overflows}
+              compact={compact}
+              reply={
+                preview.reply && {
+                  continues,
+                  field: preview.reply.field,
+                  onFocused: setFocused,
+                  pinned: replyPinned,
+                  ref: field,
+                }
+              }
+            >
               {preview.record === undefined ? (
                 <PreviewBlocks preview={preview} />
               ) : (
@@ -615,7 +698,7 @@ export function PreviewFrame({
           )}
         </div>
       </div>
-      {renderFooter?.(continues)}
+      {renderFooter?.(continues, replyPinned)}
     </>
   );
 }
@@ -925,6 +1008,7 @@ function PreviewBody({
   pinned,
   overflows,
   compact,
+  reply,
   children,
 }: {
   bodyRef: RefObject<HTMLDivElement | null>;
@@ -932,8 +1016,10 @@ function PreviewBody({
   overflows: boolean;
   /** The inspector's insets: 16 at the sides and top, 20 below. */
   compact: boolean;
+  reply: BodyReply | undefined;
   children: ReactNode;
 }) {
+  const inset = compact ? 'px-4 pt-4 pb-5' : 'frame-px-5 pt-6 pb-8 md:frame-px-8 md:pt-8 md:pb-10';
   return (
     <div
       ref={bodyRef}
@@ -941,11 +1027,76 @@ function PreviewBody({
       {...(overflows ? { 'aria-label': 'Details', role: 'region', tabIndex: 0 } : {})}
       className={cn(
         'outline-none [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
-        compact ? 'px-4 pt-4 pb-5' : 'frame-px-5 pt-6 pb-8 md:frame-px-8 md:pt-8 md:pb-10',
+        inset,
         pinned ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'shrink-0',
+        reply !== undefined && 'flex flex-col',
+        reply?.pinned === true && 'pb-0 md:pb-0',
       )}
     >
-      <div>{children}</div>
+      {reply === undefined ? (
+        <div>{children}</div>
+      ) : (
+        <div
+          className={cn(
+            'flex shrink-0 grow flex-col',
+            // In the body, the reply follows the reason and the other blocks follow the reply.
+            !reply.pinned && '[&>[data-preview-block]:not(:first-child)]:order-2',
+          )}
+        >
+          {children}
+          {reply.pinned && (
+            <div aria-hidden data-body-end="" className={compact ? 'h-5' : 'h-8 md:h-10'} />
+          )}
+          <PreviewReplyField reply={reply} compact={compact} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A reply as the body places it. */
+type BodyReply = {
+  field: ReactNode;
+  pinned: boolean;
+  /** The body runs on under the pinned field, whose top edge then carries the footer's cue. */
+  continues: boolean;
+  onFocused: (focused: boolean) => void;
+  ref: RefObject<HTMLDivElement | null>;
+};
+
+/**
+ * The reply's field, last in the body in both its places. Pinned, it sticks to
+ * the body's bottom edge, flush with the footer it reads as part of; else it
+ * sits 16 under the reason, by its order alone, so moving it never remounts
+ * the box and the phone keyboard stays open.
+ */
+function PreviewReplyField({ reply, compact }: { reply: BodyReply; compact: boolean }) {
+  return (
+    <div
+      data-slot="preview-reply"
+      data-pinned={reply.pinned ? '' : undefined}
+      data-continues={reply.pinned && reply.continues ? '' : undefined}
+      onFocus={() => {
+        reply.onFocused(true);
+      }}
+      onBlur={() => {
+        reply.onFocused(false);
+      }}
+      className={cn(
+        reply.pinned
+          ? cn(
+              'sticky bottom-0 z-10 mt-auto border-t border-line bg-well-850 pt-3',
+              CONTINUES_FOOT,
+              compact
+                ? '-mx-4 px-4'
+                : 'mr-[calc(-1.25rem-var(--frame-inset-right))] ml-[calc(-1.25rem-var(--frame-inset-left))] frame-px-5 md:mr-[calc(-2rem-var(--frame-inset-right))] md:ml-[calc(-2rem-var(--frame-inset-left))] md:frame-px-8 md:pt-4',
+            )
+          : 'order-1 pt-4',
+      )}
+    >
+      <div ref={reply.ref} className="scroll-mb-8">
+        {reply.field}
+      </div>
     </div>
   );
 }

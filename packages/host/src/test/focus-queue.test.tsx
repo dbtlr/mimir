@@ -241,7 +241,7 @@ describe('the focus queue at /?mode=focus', () => {
     expect(positionOf('1 of 1')).toBeDefined();
   });
 
-  it('shows a block on you with what it waits on, a link to its task, and no action', async () => {
+  it('shows a block on you with what it waits on, its reply’s button, and a link to its task', async () => {
     serve(needsYou(block));
     await renderRoute(consoleRoutes, '/?mode=focus', reviewClient());
 
@@ -253,7 +253,7 @@ describe('the focus queue at /?mode=focus', () => {
       within(actions)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Skip']);
+    ).toEqual(['Unblock', 'Skip']);
     expect(within(actions).getByRole('link', { name: 'Open task page' }).getAttribute('href')).toBe(
       '/p/MMR/52',
     );
@@ -496,7 +496,7 @@ describe('the focus queue’s type (DESIGN.md, Type; MMR-1012)', () => {
       expect(control).toHaveClass('text-label', 'min-h-11', 'md:min-h-9');
       expect(control).not.toHaveClass('text-xs');
     }
-    expect(within(await cardFor(block)).getByText('Waiting on')).toHaveClass(
+    expect(within(await cardFor(block)).getByText('Blocked on you')).toHaveClass(
       'text-meta',
       'font-semibold',
     );
