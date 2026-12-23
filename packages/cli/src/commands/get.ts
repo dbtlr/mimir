@@ -99,7 +99,7 @@ async function readRecord(
   }
   if (kind === 'delivery') {
     // A delivery's detail read carries its whole history, as a seed's carries
-    // its description, on every transport and whatever `--col` names.
+    // its description, on every transport.
     const delivery = encodeDelivery(await (await ports.engine()).getDelivery({ id }));
     return { delivery, kind, presentation, wire: { ...delivery } };
   }
