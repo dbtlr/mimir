@@ -78,7 +78,10 @@ export type GuidanceWriter = {
   insertChange: (row: { at: string; reason: string; title: string }) => Promise<string>;
   /** Allocate the next rule id and insert the rule. */
   insertRule: (row: { at: string; kind: GuidanceRuleKind }) => Promise<string>;
-  /** Hold a rule in a change, at edit 1. */
+  /**
+   * Hold a rule in a change, at edit 1, or at one past the last edit of a draft of
+   * it the change let go, so no save made over that draft matches this one.
+   */
   insertDraft: (
     row: DraftText &
       Pick<StoredDraft, 'action' | 'change_id' | 'rule_id'> & {

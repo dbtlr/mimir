@@ -125,6 +125,13 @@ describe('access grants', () => {
     await from.grants.create({ ...reviewer, access: 'write', name: 'mover' });
     await createProject(from.store, { key: 'OLD', name: 'Shelved' });
     await archiveProject(from.store.withCaller('grant:mover'), 'OLD');
+    await new LocalEngine(from.store.withCaller('grant:guide')).guidanceOpen({
+      drafts: [addingRule('one')],
+      project: 'ENG',
+      reason: 'r',
+      session: 's',
+      title: 't',
+    });
     const to = await createSqliteTestStore();
     closes.push(to.close);
     await to.store.import(documentSource(await from.store.export()), {
@@ -133,10 +140,12 @@ describe('access grants', () => {
     });
     const grants = createAccessGrantStore({ db: to.db, dialect: sqliteDialect });
     expect(await grants.list({ all: true })).toEqual([]);
-    expect(await errorOf(grants.create({ ...reviewer, name: 'mover' }))).toMatchObject({
-      code: 'conflict',
-      message: 'the name mover is already taken',
-    });
+    for (const name of ['mover', 'guide']) {
+      expect(await errorOf(grants.create({ ...reviewer, name }))).toMatchObject({
+        code: 'conflict',
+        message: `the name ${name} is already taken`,
+      });
+    }
     expect((await grants.create({ ...reviewer, name: 'mover2' })).grant.name).toBe('mover2');
   });
 

@@ -88,7 +88,7 @@ the change closes.
 | `base_version` | integer    | optional | the version in force when drafted; null exactly for `add`              |
 | `title`, `wording`, `applies_to`, `why` | text | optional | the proposed text; all set for `add` and `reword`, all null for `retire` |
 | `replaces`     | text       | optional | the rule this one would take over from; null for `retire`              |
-| `edit`         | integer    | required | starts at 1 and goes up on each save that changes the draft            |
+| `edit`         | integer    | required | starts at 1, or at one past its last `edit` when the rule rejoins the change; goes up on each save that changes the draft |
 | `state`        | text       | required | `held` \| `removed` \| `closed`; starts `held`                         |
 | `created_at`, `updated_at` | text | required | when the rule joined, and the last save                            |
 

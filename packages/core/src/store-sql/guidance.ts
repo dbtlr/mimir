@@ -517,9 +517,15 @@ function createGuidanceWriter(
       return id;
     },
     insertDraft: async ({ at, ...row }) => {
+      const { edit } = await tx
+        .selectFrom('guidance_draft')
+        .select((eb) => eb.fn.max('edit').as('edit'))
+        .where('change_id', '=', row.change_id)
+        .where('rule_id', '=', row.rule_id)
+        .executeTakeFirstOrThrow();
       await tx
         .insertInto('guidance_draft')
-        .values({ ...row, created_at: at, edit: 1, state: 'held', updated_at: at })
+        .values({ ...row, created_at: at, edit: (edit ?? 0) + 1, state: 'held', updated_at: at })
         .execute();
     },
     insertRule: async ({ at, kind }) => {

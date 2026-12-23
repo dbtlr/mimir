@@ -103,7 +103,7 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
       ['GDN-g2', 'removed', 1],
       ['GDN-g3', 'held', 1],
       ['GDN-g9', 'held', 1],
-      ['GDN-g2', 'held', 2],
+      ['GDN-g2', 'held', 3],
     ]);
     expect(document.guidance_relations).toEqual([
       { related_id: 'GDN-g2', rule_id: 'GDN-g1' },

@@ -84,7 +84,7 @@ export async function seedGuidanceBoard({ db, store }: Pick<Instance, 'db' | 'st
     id: 'GDN-c5',
   });
   await console_.guidanceDraft({
-    draft: { edit: 1, rule: 'GDN-g2', why: 'A third reason' },
+    draft: { edit: 2, rule: 'GDN-g2', why: 'A third reason' },
     id: 'GDN-c5',
   });
   await console_.guidanceEditChange({ id: 'GDN-c5', title: 'Revise again' });

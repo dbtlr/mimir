@@ -100,7 +100,8 @@ type ProseFields = { description?: string | null; next?: string | null };
  * deeper, or more link and footnote definitions, than the console's renderer
  * can parse in reasonable time (MMR-s215). The check reads the text once
  * without parsing it. Runs in the Engine's domain layer on every description
- * write, and on a guidance draft's wording, after the blank refusal and BEFORE any patch or write is built, so a
+ * write, and on a guidance draft's wording, after the blank refusal and BEFORE any
+ * patch or write is built, so a
  * refused create leaves no record and a refused edit leaves the stored text.
  * Stored descriptions are not checked: they read back unchanged, and the
  * readers that parse them fall back to the source text.
@@ -109,7 +110,9 @@ export function refuseExcessMarkdown(text: string | null | undefined, field = 'd
   if (typeof text !== 'string') {
     return;
   }
-  // Match the text returned by the store. Leading spaces can turn a quote into code.
+  // Match a description as the store returns it, trimmed: leading spaces can turn a quote
+  // into code. A guidance wording is stored as sent, so one that opens with indented code
+  // can be refused for marks that are not quotes.
   const excess = markdownExcess(text.trim());
   if (excess === undefined) {
     return;

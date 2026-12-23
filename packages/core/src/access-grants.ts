@@ -220,6 +220,7 @@ const HISTORY_TABLES = [
   'seed_history',
   'decision_history',
   'delivery_history',
+  'guidance_history',
 ] as const;
 
 /**

@@ -504,6 +504,26 @@ describe('a session', () => {
 });
 
 describe('taking a rule out', () => {
+  test('leaves no number a save made over the draft taken out could match once it joins again', async () => {
+    await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', title: 'Read by one session' });
+    await remove('GDN-c4', 'GDN-g1');
+    const rejoined = await draft(
+      'GDN-c4',
+      { action: 'reword', rule: 'GDN-g1', wording: 'Newer text.' },
+      'agent-2',
+    );
+    expect(draftOf(rejoined, 'GDN-g1')).toMatchObject({ edit: 2, wording: 'Newer text.' });
+    expect(
+      await refusal(() => draft('GDN-c4', { edit: 1, rule: 'GDN-g1', wording: 'Stale text.' })),
+    ).toMatchObject({
+      code: 'conflict',
+      hint: expect.stringContaining('wording: Newer text.'),
+    });
+    expect(
+      draftOf(await draft('GDN-c4', { edit: 2, rule: 'GDN-g1', why: 'Read again' }), 'GDN-g1'),
+    ).toMatchObject({ edit: 3 });
+  });
+
   test('frees it and keeps its draft, and it can join again', async () => {
     await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', title: 'Mine' });
     await remove('GDN-c4', 'GDN-g1');
