@@ -276,6 +276,21 @@ function RuleSection({
   );
 }
 
+/** How a rule's texts part: other words, or the same words in another layout. Undefined for one that is not reworded. */
+function rewordOf({ base, draft }: ChangeRule): 'words' | 'layout' | 'same' | undefined {
+  if (draft.action !== 'reword') {
+    return undefined;
+  }
+  if (base == null || draft.wording === null) {
+    return 'words';
+  }
+  if (draft.wording === base.wording) {
+    return 'same';
+  }
+  const { added, removed } = wordingChange(base.wording, draft.wording);
+  return added + removed > 0 ? 'words' : 'layout';
+}
+
 /** Every rule of the change, the key to its marks, and the switch between what changed and all of it. */
 export function ChangeWording({
   change,
@@ -291,7 +306,14 @@ export function ChangeWording({
   read: GuidanceSnapshot | undefined;
 }) {
   const [whole, setWhole] = useState(false);
-  const compared = rules.some(({ draft }) => draft.action === 'reword');
+  const reworded = rules.map(rewordOf);
+  // A new layout shows both texts whole; only the others leave out what stays.
+  const cuts = reworded.some((how) => how === 'words' || how === 'same');
+  const compared = rules.some(
+    ({ base, draft }, index) =>
+      reworded[index] === 'words' ||
+      (reworded[index] !== undefined && base != null && fieldChanges(draft, base).length > 0),
+  );
   const struck =
     compared ||
     (takesEffect(change.lifecycle) && rules.some(({ draft }) => draft.action === 'retire'));
@@ -329,7 +351,7 @@ export function ChangeWording({
           />
         ))}
       </div>
-      {compared && (
+      {cuts && (
         <div className="mt-3 flex flex-col gap-2">
           {!whole && (
             <p className="text-meta leading-5 text-ink-dim">

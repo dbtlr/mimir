@@ -102,6 +102,9 @@ describe('the Wording tab', () => {
     await within(section).findByText('Only its layout changed. The words are the same.');
     expect(within(section).getAllByText('Tests may.')).toHaveLength(2);
     expect(within(section).queryByText('The wording stays the same.')).toBeNull();
+    // Both texts are whole and unmarked, so nothing says otherwise.
+    expect(screen.queryByText('Text that stays the same is left out.')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Marks' })).toBeNull();
   });
 
   it('heads an added and a retired rule with what approving does, and a declined change with what stayed', async () => {
