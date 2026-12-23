@@ -259,9 +259,10 @@ function RetireForm({
       noteTone={failure !== undefined && !held ? 'error' : 'default'}
       onCommit={async () => {
         setFailure(undefined);
+        const dropSaved = kept.saving(id);
         try {
           const saved = await send();
-          kept.drop(id);
+          dropSaved();
           if (saved !== undefined) {
             saySaved(saved);
           }

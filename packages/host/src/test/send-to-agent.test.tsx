@@ -27,7 +27,7 @@ const LAUNCHED: T3ChangeLaunchResult = {
 /** The hook as a card uses it: the caller's text box, the button, the missing line, and More's row. */
 function Card({ of }: { of: EngineChange }) {
   const [text, setText] = useState('Check MMR-c1.');
-  const send = useSendToAgent({ change: of, onTextChange: setText, text });
+  const send = useSendToAgent({ change: of, onSent: vi.fn(), onTextChange: setText, text });
   return (
     <>
       <textarea

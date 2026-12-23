@@ -61,10 +61,13 @@ export function useSendToAgent({
   change,
   text,
   onTextChange,
+  onSent,
 }: {
   change: EngineChange;
   text: string;
   onTextChange: (text: string) => void;
+  /** This page sent the text. A send from another tab only shows in `sent`. */
+  onSent: (text: string) => void;
 }): SendToAgent {
   const project = change.project_key;
   const threadStart = useThreadStart(project, change.lifecycle === 'open');
@@ -95,6 +98,7 @@ export function useSendToAgent({
 
   const startWith = async (choice: LaunchChoice): Promise<T3LaunchedThread> => {
     const thread = await start(choice, text);
+    onSent(text);
     rememberSent(change, thread);
     return thread;
   };

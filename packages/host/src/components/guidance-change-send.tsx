@@ -40,14 +40,18 @@ export type AgentMessageState = {
 export function useAgentMessage(change: EngineChange): AgentMessageState {
   const [typed, setTyped] = useState<string | null>(null);
   const text = typed ?? agentMessage(change);
-  const send = useSendToAgent({ change, onTextChange: setTyped, text });
-  // What the last send sent, so an edit made after it is kept for the next one.
+  // What this page sent last, so an edit made after it, or beside another tab's send, is kept.
+  const [sentText, setSentText] = useState<string | null>(null);
+  const send = useSendToAgent({ change, onSent: setSentText, onTextChange: setTyped, text });
   const sentAt = send.sent?.at ?? null;
-  const [last, setLast] = useState({ at: sentAt, text });
-  if (last.at !== sentAt) {
-    setLast({ at: sentAt, text });
-    if (sentAt === null && typed === last.text) {
-      setTyped(null);
+  const [lastAt, setLastAt] = useState(sentAt);
+  if (lastAt !== sentAt) {
+    setLastAt(sentAt);
+    if (sentAt === null) {
+      setSentText(null);
+      if (typed === sentText) {
+        setTyped(null);
+      }
     }
   }
   return { onText: setTyped, send, text };

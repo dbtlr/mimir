@@ -276,6 +276,13 @@ export function movedNotice(
       title: 'Changed while you were reading',
     };
   }
+  if (next.kind === 'gaps' && now.state === 'needs_check') {
+    return {
+      next,
+      text: `${changed}, and a new check has ${gapsHeading(openGaps(now).length).toLowerCase()}.`,
+      title: 'Changed while you were reading',
+    };
+  }
   return {
     next,
     text: `${changed}, so it needs a new check.`,

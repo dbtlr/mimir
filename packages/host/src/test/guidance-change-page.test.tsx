@@ -7,6 +7,7 @@ import { launchChangeT3 } from '../api/fns/t3';
 import type { EngineChange, EngineRule } from '../api/guidance-queries';
 import { POLL_MS } from '../api/queries';
 import { createQueryClient } from '../api/query-client';
+import { rememberSent } from '../lib/sent-to-agent';
 import { changeRoute } from '../router';
 import { change, check, draft, finding, rule } from './guidance-fixtures';
 import { serveGuidance } from './guidance-fns';
@@ -334,7 +335,25 @@ describe('Work that follows', () => {
   });
 });
 
-describe('offline', () => {
+describe('offline and other tabs', () => {
+  it('keeps an unsent edit when another tab sends its own message', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await show({});
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message to the agent' }), {
+      target: { value: 'Mine.' },
+    });
+    act(() => rememberSent(change(), { environmentId: 'env-1', threadId: 'thread-1' }));
+    const started = new Date(Date.now() - 22 * 60 * 60_000);
+    const running = check({ finished_at: null, started_at: started });
+    serveGuidance({
+      changes: [change({ checks: [running], state: 'being_checked' })],
+      rules: [DRAFTED],
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(POLL_MS));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to another agent' }));
+    expect(screen.getByRole('textbox', { name: 'Message to the agent' })).toHaveValue('Mine.');
+  });
+
   it('holds every write with its reason, keeps the message, and sends nothing on reconnect', async () => {
     const view = await show({});
     const box = screen.getByRole('textbox', { name: 'Message to the agent' });

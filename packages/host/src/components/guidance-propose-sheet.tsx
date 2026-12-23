@@ -90,6 +90,9 @@ const isEmpty = ({ kind, reasons, text }: Typed): boolean =>
 
 const kept = keptText<Typed>();
 
+/** The saves that got no answer, kept past a close as the text is, so a later one still finds what landed. */
+const unanswered = keptText<readonly Sent[]>();
+
 export type GuidanceProposeSheetProps = {
   projectKey: string;
   open: boolean;
@@ -115,7 +118,6 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
   const [moved, setMoved] = useState<{ said: Moved; turn: number }>();
   const [failure, setFailure] = useState<string>();
   const titleBox = useRef<HTMLInputElement>(null);
-  const [unanswered, setUnanswered] = useState<readonly Sent[]>([]);
   const changes = useQuery({ ...guidanceChangesQuery(projectKey), enabled: open });
   const projects = useQuery(projectsQuery);
   const reason = useShownReason(form.choice, form.reasons);
@@ -145,13 +147,13 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
    * and came from the console: one that only looks like it is somebody else's.
    */
   const findLanded = async (): Promise<Landed | undefined> => {
-    if (unanswered.length === 0) {
+    const sends = unanswered.recall(projectKey) ?? [];
+    if (sends.length === 0) {
       return undefined;
     }
     const { rules } = await readFirst(qc, guidanceRulesQuery(projectKey, 'proposed'));
     const alike = rules.filter(
-      (row) =>
-        row.held_by !== null && unanswered.some((sent) => sent.text.title.trim() === row.title),
+      (row) => row.held_by !== null && sends.some((sent) => sent.text.title.trim() === row.title),
     );
     const read = await Promise.all(
       alike.map(({ id }) => readFirst(qc, guidanceRuleQuery(id), MOVED_UNREAD)),
@@ -159,7 +161,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
     for (const rule of read) {
       const base = editBase(rule);
       const into = base?.held?.change;
-      const sent = unanswered.findLast(
+      const sent = sends.findLast(
         ({ choice, text: words }) =>
           (choice === NEW_CHANGE || choice === into) &&
           base !== undefined &&
@@ -197,7 +199,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
       draft: draftInput(rule.id, base, text),
       reason: {
         // A reason these saves sent is the operator's own to replace; any other is newer.
-        from: unanswered.some((each) => each.reason === change.reason)
+        from: unanswered.recall(projectKey)?.some((each) => each.reason === change.reason)
           ? change.reason
           : reason.from,
         text: reason.text,
@@ -254,9 +256,11 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
       return;
     }
     setFailure(undefined);
+    const dropSaved = kept.saving(projectKey);
     try {
       const saved = await send(kind);
-      kept.drop(projectKey);
+      dropSaved();
+      unanswered.drop(projectKey);
       if (saved !== undefined) {
         saySaved(saved);
       }
@@ -264,7 +268,10 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
       const note = failureNote(error);
       setFailure(note);
       if (note !== undefined && !(error instanceof SaveStoppedError)) {
-        setUnanswered([...unanswered, { choice: form.choice, reason: reason.text.trim(), text }]);
+        unanswered.keep(projectKey, [
+          ...(unanswered.recall(projectKey) ?? []),
+          { choice: form.choice, reason: reason.text.trim(), text },
+        ]);
       }
       throw error;
     }

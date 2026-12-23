@@ -233,6 +233,22 @@ describe('Propose a rule', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('never proposes it twice after the sheet was closed and opened again', async () => {
+    vi.mocked(guidanceOpen).mockRejectedValue(new Error('Failed to fetch'));
+    await fill();
+    await save();
+    await screen.findByText(/may have saved/u);
+    serveProposed({ session: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Propose a rule' }));
+    await screen.findByRole('dialog', { name: 'Propose a rule' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(guidanceOpen).toHaveBeenCalledOnce();
+  });
+
   it('saves words edited after a lost answer over the proposal that landed', async () => {
     vi.mocked(guidanceOpen).mockRejectedValue(new Error('Failed to fetch'));
     vi.mocked(guidanceDraft).mockResolvedValue(change({ id: 'MMR-c2' }));

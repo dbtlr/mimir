@@ -105,6 +105,15 @@ describe('what the refused screen says and offers', () => {
     expect(edited({ state: 'being_checked' })?.next.kind).toBe('page');
   });
 
+  test('an edit whose new check left a gap asks for the answer, not another check', () => {
+    const found = check({ findings: [finding()], number: 2, revision: 2 });
+    expect(edited({ checks: [found, check()], state: 'needs_check' })).toEqual({
+      next: { kind: 'gaps', label: 'Answer the gap' },
+      text: 'Nothing was approved. One word changed while you were reading, and a new check has one gap to answer.',
+      title: 'Changed while you were reading',
+    });
+  });
+
   test('a second check with a gap leads to the gap', () => {
     const live = over({
       checks: [check({ findings: [finding()], number: 2 }), check()],

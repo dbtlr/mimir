@@ -248,6 +248,7 @@ function EditForm({
       return;
     }
     setFailure(undefined);
+    const dropSaved = kept.saving(id);
     let saved: EngineChange | undefined;
     try {
       saved = await send(form);
@@ -255,7 +256,7 @@ function EditForm({
       setFailure(failureNote(error));
       throw error;
     }
-    kept.drop(id);
+    dropSaved();
     if (saved !== undefined && change === undefined && form.base.held === null) {
       saySaved(saved);
     }

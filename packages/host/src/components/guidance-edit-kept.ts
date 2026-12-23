@@ -9,6 +9,11 @@ export type Kept<T> = {
   recall: (key: string) => T | undefined;
   keep: (key: string, typed: T) => void;
   drop: (key: string) => void;
+  /**
+   * Call as a save starts. What it answers with drops the text once that save
+   * lands, unless more was typed since, in a sheet opened while it was out.
+   */
+  saving: (key: string) => () => void;
 };
 
 /** Every store's own reset, for `forgetKept`. */
@@ -28,6 +33,14 @@ export function keptText<T>(): Kept<T> {
       texts.set(key, typed);
     },
     recall: (key) => texts.get(key),
+    saving: (key) => {
+      const sent = texts.get(key);
+      return () => {
+        if (texts.get(key) === sent) {
+          texts.delete(key);
+        }
+      };
+    },
   };
 }
 

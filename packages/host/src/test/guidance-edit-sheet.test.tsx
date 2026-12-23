@@ -143,6 +143,24 @@ describe('a rule no change holds', () => {
     expect(box).toHaveValue(TYPED);
     expect(guidanceOpen).not.toHaveBeenCalled();
   });
+
+  it('keeps what was typed after the page was left with a save still out', async () => {
+    serve([rule()], []);
+    const out = Promise.withResolvers<EngineChange>();
+    vi.mocked(guidanceOpen).mockReturnValue(out.promise);
+    const first = await openSheet();
+    type(first.box, TYPED);
+    type(why(), 'It named one store.');
+    await press();
+    first.unmount();
+
+    const second = await openSheet();
+    type(second.box, 'Newer words.');
+    await act(async () => out.resolve(change()));
+    second.unmount();
+    const { box } = await openSheet();
+    expect(box).toHaveValue('Newer words.');
+  });
 });
 
 describe('a rule an open change holds', () => {
