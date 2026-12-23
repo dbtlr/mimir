@@ -145,7 +145,7 @@ describe('a rule no change holds', () => {
 });
 
 describe('a rule an open change holds', () => {
-  it('saves over the draft on the edit it was made over, then the reason', async () => {
+  it('saves over the draft on the edit it was made over, and the reason', async () => {
     serve([heldRule({ edit: 3 })]);
     vi.mocked(guidanceDraft).mockResolvedValue(change({ drafts: [draft({ edit: 4 })] }));
     vi.mocked(guidanceEditChange).mockResolvedValue(change());
@@ -175,24 +175,24 @@ describe('a rule an open change holds', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('sends the reason alone after one that failed behind a saved draft', async () => {
+  it('says the reason saved when the draft behind it is refused, and never sends it twice', async () => {
     serve([heldRule()]);
-    vi.mocked(guidanceDraft).mockResolvedValue(change({ drafts: [draft({ edit: 2 })] }));
-    vi.mocked(guidanceEditChange).mockRejectedValueOnce(new MimirError('validation', 'too long'));
     vi.mocked(guidanceEditChange).mockResolvedValue(change());
+    vi.mocked(guidanceDraft).mockRejectedValueOnce(new MimirError('validation', 'too long'));
+    vi.mocked(guidanceDraft).mockResolvedValue(change());
     const { box, onClose } = await openSheet();
     await waitFor(() => expect(why()).toHaveValue(REASON));
     type(box, TYPED);
     type(why(), 'It named one store.');
     await press();
     await expect(
-      screen.findByText(/The wording saved, but the reason didn’t/u),
+      screen.findByText(/The reason saved, but the draft didn’t/u),
     ).resolves.toBeVisible();
-    expect(why()).toHaveValue('It named one store.');
 
+    serve([heldRule()], [change({ reason: 'It named one store.' })]);
     await press();
-    expect(guidanceDraft).toHaveBeenCalledOnce();
-    expect(guidanceEditChange).toHaveBeenCalledTimes(2);
+    expect(guidanceEditChange).toHaveBeenCalledOnce();
+    expect(guidanceDraft).toHaveBeenCalledTimes(2);
     expect(onClose).toHaveBeenCalledOnce();
   });
 

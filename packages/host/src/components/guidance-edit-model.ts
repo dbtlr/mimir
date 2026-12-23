@@ -140,12 +140,6 @@ export type OtherChange = {
   lifecycle: 'open' | 'approved' | 'declined' | 'withdrawn';
 };
 
-const CLOSED_WORD = {
-  approved: 'approved',
-  declined: 'declined',
-  withdrawn: 'withdrawn',
-} as const;
-
 const quoted = (title: string) => `“${title}”`;
 
 /** The part of a rule's text that moved, for the sheet to show beside what was typed. */
@@ -160,6 +154,13 @@ function newerText(before: EditBase, now: EditBase): Moved['newer'] {
     ...(moved.includes('applies_to') ? { applies_to: now.text.applies_to } : {}),
   };
 }
+
+/** What the sheet says when the change it was saving into has closed. */
+export const closedMeanwhile = ({ lifecycle, title }: OtherChange): Moved => ({
+  replaces: false,
+  says: 'Your text is still here. Save it in a new change, or choose one that’s open.',
+  title: `${quoted(title)} ${lifecycle === 'open' ? 'moved on' : `was ${lifecycle}`} while you were writing`,
+});
 
 /**
  * Says what moved between the text the sheet opened on and the rule as it is
@@ -193,12 +194,7 @@ export function movedSince(
     };
   }
   if (change !== undefined && change.lifecycle !== 'open') {
-    return {
-      newer,
-      replaces: false,
-      says: 'Your text is still here. Save it in a new change, or choose one that’s open.',
-      title: `${quoted(change.title)} was ${CLOSED_WORD[change.lifecycle]} while you were writing`,
-    };
+    return { ...closedMeanwhile(change), newer };
   }
   if (before.held !== null) {
     return {

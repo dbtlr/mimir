@@ -1,6 +1,5 @@
 import { isBlankText } from '@mimir/helpers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FetchQueryOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
 import { isConflict } from '../api/errors';
@@ -32,10 +31,11 @@ import {
   useShownReason,
 } from './guidance-edit-parts';
 import {
+  MOVED_UNREAD,
   ReasonMovedError,
   SaveStoppedError,
   failureNote,
-  readNow,
+  readFirst,
   useSaveIntoChange,
   useSaySaved,
 } from './guidance-edit-save';
@@ -70,12 +70,6 @@ export type GuidanceEditSheetProps = {
 type Typed = { base: EditBase; choice: string; reasons: TypedReasons; text: RuleText };
 
 const kept = keptText<Typed>();
-
-const UNSURE = 'The host didn’t answer, so this may have saved. Save again to make sure.';
-const NOT_SENT = 'The host didn’t answer, so nothing was saved. Save again to retry.';
-const REASON_LEFT = 'The wording saved, but the reason didn’t. Save again to send it.';
-const MOVED_UNREAD =
-  'Something changed while you were writing, and the newer text didn’t load. Save again to see it.';
 
 /**
  * The edit sheet for one rule's wording, opened from its page, or from a change
@@ -172,7 +166,7 @@ function EditForm({
         // The reason of a change that has closed is where the new one's starts.
         reasons = { ...reasons, [choice]: { from: '', text: reason.text } };
       } else if (reasonEdited(reason)) {
-        const holder = await readFirst(guidanceChangeQuery(base.held.change), MOVED_UNREAD);
+        const holder = await readFirst(qc, guidanceChangeQuery(base.held.change), MOVED_UNREAD);
         reasons = { ...reasons, [choice]: { from: holder.reason, text: reason.text } };
         shown = withReason(said, holder.reason);
       }
@@ -182,29 +176,17 @@ function EditForm({
     throw new SaveStoppedError();
   };
 
-  /** Reads before it writes; a read that fails stops the save with `note`. */
-  const readFirst = async <Data, Key extends QueryKey>(
-    query: FetchQueryOptions<Data, Error, Data, Key>,
-    note: string,
-  ): Promise<Data> => {
-    try {
-      return await readNow(qc, query);
-    } catch {
-      throw new SaveStoppedError(note);
-    }
-  };
-
   const send = async (from: Typed): Promise<EngineChange | undefined> => {
     let over = from;
     if (from.base.held === null) {
       // The contract guards a draft held, not a rule joining a change, so the rule is read first.
-      const now = await readFirst(guidanceRuleQuery(id), NOT_SENT);
+      const now = await readFirst(qc, guidanceRuleQuery(id));
       const base = editBase(now);
       if (now.state === 'retired') {
         return stopOn(from, now, RETIRED_MEANWHILE);
       }
       if (base !== undefined && alreadySaved(from.text, base)) {
-        // An earlier save landed though its answer never came; its reason may still be to send.
+        // An earlier save landed though its answer never came.
         over = { ...from, base, choice: base.held?.change ?? from.choice };
       } else {
         const said = base === undefined ? undefined : movedSince(from.base, base, undefined);
@@ -213,35 +195,19 @@ function EditForm({
         }
       }
     }
-    let landed = false;
     try {
-      return await save(
-        {
-          choice: over.choice,
-          draft: draftInput(id, over.base, over.text),
-          reason,
-          title: over.text.title.trim(),
-        },
-        (saved) => {
-          const draft = saved.drafts.find((each) => each.rule === id);
-          if (draft !== undefined) {
-            // If the reason then fails, the next Save sends the reason alone.
-            landed = true;
-            const at = { change: saved.id, edit: draft.edit };
-            over = { ...over, base: { ...over.base, held: at, retires: false, text: over.text } };
-            update({ ...over, reasons: { ...over.reasons, [over.choice]: reason } });
-          }
-        },
-      );
+      return await save({
+        choice: over.choice,
+        draft: draftInput(id, over.base, over.text),
+        reason,
+        title: over.text.title.trim(),
+      });
     } catch (error) {
       if (error instanceof ReasonMovedError) {
         const latest = { from: error.latest, text: reason.text };
         update({ ...over, reasons: { ...over.reasons, [over.choice]: latest } });
         say(movedReason(error.latest));
         throw new SaveStoppedError();
-      }
-      if (landed && !isConflict(error)) {
-        throw new SaveStoppedError(REASON_LEFT);
       }
       if (isConflict(error)) {
         return settle(over, error);
@@ -252,7 +218,7 @@ function EditForm({
 
   /** Reads a refused save against the rule and its change as they stand. */
   const settle = async (from: Typed, refusal: Error): Promise<EngineChange | undefined> => {
-    const now = await readFirst(guidanceRuleQuery(id), MOVED_UNREAD);
+    const now = await readFirst(qc, guidanceRuleQuery(id), MOVED_UNREAD);
     if (now.state === 'retired') {
       return stopOn(from, now, RETIRED_MEANWHILE);
     }
@@ -263,7 +229,7 @@ function EditForm({
     const named =
       from.choice === NEW_CHANGE
         ? undefined
-        : await readFirst(guidanceChangeQuery(from.choice), MOVED_UNREAD);
+        : await readFirst(qc, guidanceChangeQuery(from.choice), MOVED_UNREAD);
     const said = movedSince(from.base, base, named);
     if (said === undefined) {
       toast.error(refusal.message);
@@ -281,7 +247,7 @@ function EditForm({
     try {
       saved = await send(form);
     } catch (error) {
-      setFailure(failureNote(error, UNSURE));
+      setFailure(failureNote(error));
       throw error;
     }
     kept.drop(id);

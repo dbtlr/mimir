@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { FetchQueryOptions, QueryClient, QueryKey } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 
-import { refusedByHost } from '../api/errors';
+import { isConflict, refusedByHost } from '../api/errors';
 import {
   GUIDANCE_OFFLINE,
   useEditChange,
@@ -43,12 +43,16 @@ export class SaveStoppedError extends Error {
   }
 }
 
+export const UNSURE = 'The host didn’t answer, so this may have saved. Save again to make sure.';
+export const MOVED_UNREAD =
+  'Something changed while you were writing, and the newer text didn’t load. Save again to see it.';
+
 /**
  * What the footer says of a save that failed: nothing for a refusal, which its
  * Notice explains, and `unsure` for an answer that never came, since the write
  * may have landed.
  */
-export function failureNote(error: unknown, unsure: string): string | undefined {
+export function failureNote(error: unknown, unsure = UNSURE): string | undefined {
   if (error instanceof SaveStoppedError) {
     return error.note;
   }
@@ -57,11 +61,23 @@ export function failureNote(error: unknown, unsure: string): string | undefined 
   return refused ? undefined : unsure;
 }
 
-/** Reads a record from the host now, whatever the cache holds. It fails offline rather than wait. */
-export const readNow = <Data, Key extends QueryKey>(
+const NOT_SENT = 'The host didn’t answer, so nothing was saved. Save again to retry.';
+
+/**
+ * Reads a record from the host now, whatever the cache holds, before a write
+ * that depends on it. A read that fails stops the save, and `note` says so.
+ */
+export async function readFirst<Data, Key extends QueryKey>(
   qc: QueryClient,
   query: FetchQueryOptions<Data, Error, Data, Key>,
-): Promise<Data> => qc.fetchQuery({ ...query, networkMode: 'always', retry: false, staleTime: 0 });
+  note = NOT_SENT,
+): Promise<Data> {
+  try {
+    return await qc.fetchQuery({ ...query, networkMode: 'always', retry: false, staleTime: 0 });
+  } catch {
+    throw new SaveStoppedError(note);
+  }
+}
 
 export type ChangeSave = {
   /** `NEW_CHANGE`, or the open change's id. */
@@ -70,14 +86,17 @@ export type ChangeSave = {
   draft: GuidanceDraftInput | undefined;
   /** What a new change is called. */
   title: string;
-  reason: TypedReason | undefined;
+  reason: TypedReason;
 };
+
+const DRAFT_LEFT = 'The reason saved, but the draft didn’t. Save again to send it.';
 
 /**
  * The save. It answers with the change as it stands, or undefined when nothing
- * had to be written. A `conflict` rejects without a toast, for the sheet to say
- * what moved; every other refusal toasts its cause and rejects. `onDraft` hears
- * of a draft that landed before the reason is sent, which can still fail.
+ * had to be written. The reason goes first: sent again it is no edit, so a save
+ * pressed twice never drafts a rule twice. A `conflict` rejects without a
+ * toast, for the sheet to say what moved; every other refusal toasts its cause
+ * and rejects.
  */
 export function useSaveIntoChange(project: string) {
   const qc = useQueryClient();
@@ -85,32 +104,48 @@ export function useSaveIntoChange(project: string) {
   const open = useOpenChange(quiet);
   const saveDraft = useSaveDraft(quiet);
   const editChange = useEditChange(quiet);
-  return async (
-    { choice, draft, reason, title }: ChangeSave,
-    onDraft: (change: EngineChange) => void = () => undefined,
-  ): Promise<EngineChange | undefined> => {
+
+  /** Saves an edited reason; whether it had to be written. */
+  const saveReason = async (id: string, reason: TypedReason): Promise<boolean> => {
+    if (!reasonEdited(reason)) {
+      return false;
+    }
+    const typed = reason.text.trim();
+    const { reason: latest } = await readFirst(qc, guidanceChangeQuery(id));
+    if (latest.trim() === typed) {
+      return false;
+    }
+    // The contract gives a reason no guard of its own, so an edit made meanwhile is caught here.
+    if (latest.trim() !== reason.from.trim()) {
+      throw new ReasonMovedError(latest);
+    }
+    await editChange.mutateAsync({ id, reason: typed });
+    return true;
+  };
+
+  return async ({
+    choice,
+    draft,
+    reason,
+    title,
+  }: ChangeSave): Promise<EngineChange | undefined> => {
     if (choice === NEW_CHANGE) {
       return draft === undefined
         ? undefined
-        : open.mutateAsync({ drafts: [draft], project, reason: reason?.text.trim() ?? '', title });
+        : open.mutateAsync({ drafts: [draft], project, reason: reason.text.trim(), title });
     }
-    const saved =
-      draft === undefined ? undefined : await saveDraft.mutateAsync({ draft, id: choice });
-    if (saved !== undefined) {
-      onDraft(saved);
+    const reasonSaved = await saveReason(choice, reason);
+    if (draft === undefined) {
+      return undefined;
     }
-    if (!reasonEdited(reason)) {
-      return saved;
+    try {
+      return await saveDraft.mutateAsync({ draft, id: choice });
+    } catch (error) {
+      if (reasonSaved && refusedByHost(error) && !isConflict(error)) {
+        throw new SaveStoppedError(DRAFT_LEFT);
+      }
+      throw error;
     }
-    const change = saved ?? (await readNow(qc, guidanceChangeQuery(choice)));
-    if (change.reason.trim() === reason.text.trim()) {
-      return change;
-    }
-    // The contract gives a reason no guard of its own, so an edit made meanwhile is caught here.
-    if (change.reason.trim() !== reason.from.trim()) {
-      throw new ReasonMovedError(change.reason);
-    }
-    return editChange.mutateAsync({ id: choice, reason: reason.text.trim() });
   };
 }
 
