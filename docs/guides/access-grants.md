@@ -92,10 +92,11 @@ tools cover everything its level allows.
 | Action | `read` | `write` | `manage` |
 | --- | --- | --- | --- |
 | Projects it covers | The ones you name | The ones you name | Every project, now and later |
-| Read those projects: work, seeds, artifacts, deliveries, decisions, and scratchpads | Yes | Yes | Yes |
+| Read those projects: work, seeds, artifacts, deliveries, decisions, guidance, and scratchpads | Yes | Yes | Yes |
 | Change records in those projects, including a project's description and direction | No | Yes | Yes |
 | Create, archive, or restore a project, or change its name, remote, pin, or brief setting | No | No | Yes |
 | Read or change anything in another project, including filing a seed there | No | No | It covers them all |
+| Decline a guidance change | No | No | No |
 | Use the inbox and its marks, or read briefs | No | No | No |
 | Use the console's own views | No | No | No |
 

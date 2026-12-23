@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 20. Import
-  accepts versions 1 through 20.
+  independently of the database schema. Export writes version 21. Import
+  accepts versions 1 through 21.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -35,7 +35,7 @@ for commands.
 
 | Collection | Contents |
 | --- | --- |
-| `projects` | Active and archived projects, six counters per project, `pinned`, `briefed`, and `remote` |
+| `projects` | Active and archived projects, eight counters per project, `pinned`, `briefed`, and `remote` |
 | `nodes` | Initiatives, phases, and tasks |
 | `edges` | Dependency edges |
 | `tags` | Project and node tags. Artifact tags travel with the Artifact. |
@@ -48,6 +48,10 @@ for commands.
 | `delivery_findings` | Limitations and declined findings ordered by project, delivery sequence, then number |
 | `delivery_follow_ups` | Links ordered by project, delivery sequence, then row order |
 | `briefs` | Briefs with pieces and read marks ordered by project and brief sequence |
+| `guidance_rules` | Rules with their versions, tags, and sources ordered by project and rule sequence |
+| `guidance_changes` | Changes with their drafts, removed ones included, ordered by project and change sequence |
+| `guidance_relations` | Pairs of related rules, the lower sequence first |
+| `guidance_history` | Guidance history rows in insertion order |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
 | `bodySections` | Project and node descriptions and direction, including whether direction is present |
 | `transitions` | Transition log and session handles |
@@ -84,6 +88,24 @@ store runs on a write. Each list is numbered from 1 without gaps, a Journal
 entry carries a canonical UTC instant, no entry or item is blank, and a reason
 belongs to a superseded item, which must have one. The text itself can hold
 anything a write accepts, such as line breaks or an open code fence.
+
+Version 21 carries [guidance](guidance.md) and its two project counters. An older
+document imports with no guidance and zero counters. Import writes settled
+versions, retirements, and approved changes as the document states them, although
+no Engine method makes one yet. The check of history callers covers
+`guidance_history` too. Import refuses, and `mimir-host doctor` reports:
+
+- an ID that does not match its project and sequence, or a reference to a missing
+  record or one in another project;
+- versions that skip a number, a retired rule with no version, and a version whose
+  change is not approved;
+- a draft whose text or `base_version` disagrees with its `action`, a `held` draft
+  in a closed change, a `closed` draft in an open one, and two `held` drafts of one
+  rule;
+- an open change with no `held` draft, and an outcome reason that disagrees with
+  the lifecycle;
+- blank required text, an unordered or repeated related pair, a source that names
+  both a task and an artifact or neither, and an instant that is not canonical UTC.
 
 A brief needs a unique ID matching its project and sequence, an existing
 project, and a nonblank model. The page read, save, and optional read mark

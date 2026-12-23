@@ -19,6 +19,7 @@ Each supplies its own SQL statements and encodings.
 | [History and direction](schema/history.md) | Transitions, annotations, and direction text |
 | [Supporting records](schema/records.md) | Artifacts and links, Seeds and their history, Scratchpads, tags, briefs, inbox entries, inbox kind settings, and access grants |
 | [Deliveries and decisions](schema/deliveries.md) | Membership, answers, options, history, findings, follow-ups, and journals |
+| [Guidance](schema/guidance.md) | Rules, their settled versions, changes, drafts, links, and history |
 | [Closed vocabularies](#closed-vocabularies) | Allowed column values and derived statuses |
 | [Schema version and migrations](schema/migrations.md) | Database versions, upgrade order, constraints, and diagnostics |
 | [Transfer document](schema/transfer.md) | Portable JSON collections, defaults for older versions, and import checks |
@@ -38,11 +39,13 @@ Mimir uses the same record IDs in storage, the CLI, and the console.
   | delivery                          | `KEY-dN`  | `delivery`   |
   | decision                          | `KEY-qN`  | `decision`   |
   | brief                             | `KEY-bN`  | `brief`      |
+  | guidance rule                     | `KEY-gN`  | `guidance_rule` |
+  | guidance change                   | `KEY-cN`  | `guidance_change` |
   | scratchpad                        | UUID v4   | `scratchpad` |
 
-  `KEY` is two to four uppercase letters (`[A-Z]{2,4}`), immutable, and consumer-supplied. `seq`/`N` are per-project sequence integers, 1-based, with one sequence each for nodes, artifacts, seeds, deliveries, decisions, and briefs. A sequence component is never reused. Scratchpads are the deliberate exception to the sequenced identity grammar: their temporary identity is a cryptographically generated UUID v4.
+  `KEY` is two to four uppercase letters (`[A-Z]{2,4}`), immutable, and consumer-supplied. `seq`/`N` are per-project sequence integers, 1-based, with one sequence each for nodes, artifacts, seeds, deliveries, decisions, briefs, guidance rules, and guidance changes. A sequence component is never reused. Scratchpads are the deliberate exception to the sequenced identity grammar: their temporary identity is a cryptographically generated UUID v4.
 
-- **Sequences are counters on `project`.** `last_seq`, `last_artifact_seq`, `last_seed_seq`, `last_delivery_seq`, `last_decision_seq`, and `last_brief_seq` hold the highest sequence handed out per kind. Allocation increments the counter inside the writing transaction, so two writers never mint one identity twice. An import writes each counter to the highest imported sequence of its kind.
+- **Sequences are counters on `project`.** `last_seq`, `last_artifact_seq`, `last_seed_seq`, `last_delivery_seq`, `last_decision_seq`, `last_brief_seq`, `last_guidance_rule_seq`, and `last_guidance_change_seq` hold the highest sequence handed out per kind. Allocation increments the counter inside the writing transaction, so two writers never mint one identity twice. An import writes each counter to the highest imported sequence of its kind.
 
 - **Abandon, don't delete.** To retire a task, use its lifecycle (`mimir abandon`). The row and its `KEY-seq` stay, so every reference stays stable.
 
@@ -64,7 +67,7 @@ Mimir uses the same record IDs in storage, the CLI, and the console.
 
   SQLite tables are `STRICT`, so a column holds only its declared type, as PostgreSQL enforces. `AUTOINCREMENT` never reuses an id, so a log's id order stays its append order.
 
-- **Id order is append order for the five logs.** `annotation`, `transition_log`, `seed_history`, `delivery_history`, and `decision_history` carry a surrogate key (`id`), because their insertion order is the fact.
+- **Id order is append order for the six logs.** `annotation`, `transition_log`, `seed_history`, `delivery_history`, `decision_history`, and `guidance_history` carry a surrogate key (`id`), because their insertion order is the fact.
 
 ## Closed vocabularies
 
@@ -92,7 +95,12 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `inbox_entry.kind`                      | `blocked_holding`, `blocked`, `delivery_stopped`, `decisions_milestone`, `decisions`, `needs_answers`, `brief` |
 | `inbox_kind_setting.kind`               | the same seven kinds as `inbox_entry.kind`                 |
 | `access_grant.access`                   | `read`, `write`, `manage`                                  |
-| `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags)        |
+| `guidance_rule.kind`                    | `principle`, `architecture`, `product`, `branding`         |
+| `guidance_change.lifecycle`             | `open`, `approved`, `declined`, `withdrawn`                |
+| `guidance_draft.action`                 | `add`, `reword`, `retire`                                  |
+| `guidance_draft.state`                  | `held`, `removed`, `closed`                                |
+| `guidance_history.kind`                 | `lifecycle`, `member`, `draft`, `field`                    |
+| `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags; a guidance rule's are in `guidance_tag`) |
 | `project.key`                           | two to four uppercase letters                              |
 
 `node.open_ended` is a boolean, and the Agenda item state (`open`, `done`, `superseded`) lives inside the `agenda` JSON, so the application validates it rather than a `CHECK`.

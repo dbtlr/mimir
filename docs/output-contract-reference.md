@@ -28,6 +28,7 @@ options accepted by a particular command.
 | Change records | [Write results, task ownership, and reservations](output/writes.md) |
 | Track a phase | [Delivery records, members, and change feeds](output/deliveries.md) |
 | Look up related records | [Decisions, briefs, and checklist items](output/related.md) |
+| Read and draft guidance | [Rules and changes](output/guidance.md) |
 | Handle failures | [Doctor, exit codes, and error responses](output/diagnostics.md) |
 
 ## Record IDs
@@ -45,6 +46,8 @@ and initiative share the node sequence.
 | Delivery | `AUR-d1` | `mimir get AUR-d1` |
 | Decision | `AUR-q1` | `mimir get AUR-q1` |
 | Brief | `AUR-b1` | `mimir get AUR-b1` |
+| Guidance rule | `AUR-g1` | `mimir get AUR-g1` |
+| Guidance change | `AUR-c1` | `mimir get AUR-c1` |
 
 [Scratchpads](user/capturing-temporary-work.md) use UUIDs and `mimir scratch get`.
 Selector flags take the relevant ID type. For example, `--scope` takes a

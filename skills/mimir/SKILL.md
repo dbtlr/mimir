@@ -25,7 +25,7 @@ are listed, drive the board with the CLI: both reach the same board. When
 what to do about it.
 
 This skill's examples are CLI commands. Each board command is one call to one of
-19 tools, most of which take an `action`:
+20 tools, most of which take an `action`:
 
 | Tool | Its CLI commands |
 | --- | --- |

@@ -30,8 +30,8 @@ Indexes cover `(node_id, id)`, `(at, id)`, and `(project_key, id)`. Derived flip
 
 ## Callers
 
-Every history table (`transition_log`, `seed_history`, `decision_history`, and
-`delivery_history`) has a nullable `caller` column. The host sets it in the same
+Every history table (`transition_log`, `seed_history`, `decision_history`,
+`delivery_history`, and `guidance_history`) has a nullable `caller` column. The host sets it in the same
 insert as the row. No Engine input carries it.
 
 | Value           | Who wrote the change                                       |
