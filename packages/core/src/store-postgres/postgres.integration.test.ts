@@ -1166,7 +1166,7 @@ lane(
         await approved;
         const after = await second.getGuidanceChange({ id: change.id });
         expect(after).toMatchObject({ guidance_number: last + 1, state: 'approved' });
-        expect(await second.guidanceRules({ project: 'GDN' })).toHaveLength(2 * 10 + 2);
+        expect((await second.guidanceRules({ project: 'GDN' })).rules).toHaveLength(2 * 10 + 2);
       } finally {
         await Promise.all(handles.map((handle) => handle.close()));
       }

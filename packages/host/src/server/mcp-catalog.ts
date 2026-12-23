@@ -86,6 +86,8 @@ export type CatalogTool = {
   notes?: string;
   /** The field that picks the operation; absent when the other fields decide. */
   selector?: 'action' | 'kind' | 'type';
+  /** The operation a call without the selector asks for; without it the selector is required. */
+  fallback?: string;
   /** Pick the operation when there is no selector. */
   pick?: (input: Args) => string;
   /** Every field of the tool, in the order to list them. */
@@ -253,8 +255,8 @@ export function toolFor(tool: CatalogTool, access: AccessLevel): CatalogTool {
 
 /** The operation a call asks for, by the tool's selector or by what the call holds. */
 function chooseOperation(tool: CatalogTool, access: AccessLevel, input: Args): Operation {
-  const { name, operations, pick, selector } = tool;
-  const wanted = selector === undefined ? pick?.(input) : input[selector];
+  const { fallback, name, operations, pick, selector } = tool;
+  const wanted = selector === undefined ? pick?.(input) : (input[selector] ?? fallback);
   const chosen =
     typeof wanted === 'string' && Object.hasOwn(operations, wanted)
       ? operations[wanted]

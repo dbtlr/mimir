@@ -107,7 +107,8 @@ answer taken, and a class, and it links the tasks built on that answer. It is
 `provisional` until the operator confirms or overturns it, and an overturn
 annotates every linked task. A question that stops the
 work stays `needs_answers` or `block --on you`. In the console, the Needs you page (`/needs-you`)
-groups deliveries stopped on you, provisional decisions, and tasks waiting on the operator.
+groups deliveries stopped on you, provisional decisions, guidance changes awaiting a
+ruling, and tasks waiting on the operator.
 
 **Option detail**: An optional sentence or two of context an agent gives one
 option of a decision, for an answer its short text cannot carry alone. Most
@@ -125,6 +126,17 @@ _Avoid_: guideline, policy, ADR
 
 **Settled version**: The exact text of a rule that took effect, numbered from v1 and
 never rewritten. The newest is the one in force until the rule is retired.
+
+**In force**: What a rule's newest settled version is until the rule is retired. An
+ordinary read and search of rules returns only this.
+
+**Rule history**: The text of a project's rules that is not in force: replaced
+versions, retired rules, and drafts that never took effect. A read or search gives it
+only when asked, and labels each.
+
+**Lineage**: The retired rules that a rule took over from, followed back through each
+Replaces link.
+_Avoid_: ancestry, supersession chain
 
 **Change**: One or more rules to add, reword, or retire together, `KEY-cN`, with one
 reason. It is open until it is approved, declined, or withdrawn. The operator approves
@@ -153,7 +165,8 @@ It covers the whole change, and it names the revision that was shown. Only a dec
 can come before a check.
 
 **Guidance number**: How many changes a project has approved. Each approval moves it
-once, so it tells a reader whether the rules have changed since an earlier read.
+once, so it tells a reader whether a rule was settled or retired since an earlier
+read. A rule's kind, tags, and links can change without moving it.
 
 **Decisions walkthrough**: The console flow that takes the operator through a
 set of provisional decisions, a delivery's or a project's decisions without a

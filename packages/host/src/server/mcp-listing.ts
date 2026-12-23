@@ -20,6 +20,7 @@ export const MCP_INSTRUCTIONS = [
   'Mimir is a board of projects and the work in them.',
   'To begin: projects lists the projects you can reach, overview shows where one stands, next lists its ready tasks, and get reads a task.',
   'Then act: with write access, start a task with task_status before you change anything, and submit it or mark it done when that is true.',
+  'Before you plan work, search the project’s rules: search with kind rules.',
   'Call help with a tool, and an action if it has them, for its fields, rules, and an example.',
   'A refused call says what is wrong and writes nothing. Answers give each id in full; use them as they are.',
 ].join(' ');
@@ -77,7 +78,7 @@ function fieldSchema(tool: CatalogTool, field: string, doc: FieldDoc): JsonSchem
 
 /** A tool's input as one flat object: its selector, then every field any operation takes. */
 function inputOf(tool: CatalogTool): Tool['inputSchema'] {
-  const { fields, operations, selector } = tool;
+  const { fallback, fields, operations, selector } = tool;
   const every = Object.values(operations);
   const shown = Object.entries(fields)
     .filter(([field]) => field !== selector)
@@ -97,7 +98,10 @@ function inputOf(tool: CatalogTool): Tool['inputSchema'] {
         : { [selector]: { enum: Object.keys(operations), type: 'string' } }),
       ...Object.fromEntries(shown),
     },
-    required: [...(selector === undefined ? [] : [selector]), ...required],
+    required: [
+      ...(selector === undefined || fallback !== undefined ? [] : [selector]),
+      ...required,
+    ],
     type: 'object',
   };
 }

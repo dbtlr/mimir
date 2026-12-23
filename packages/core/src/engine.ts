@@ -59,6 +59,7 @@ import {
   readGuidanceChange,
   readGuidanceRule,
   removeGuidance,
+  searchGuidance,
 } from './guidance/intent';
 import {
   approveGuidance,
@@ -189,6 +190,11 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async guidanceRules(input: EngineInput<'guidanceRules'>) {
     const args = parseStoredInput(engineSchemas.guidanceRules.input, input);
     return guidanceIntentViews.rules.parse(await listGuidanceRules(this.store, args));
+  }
+
+  async guidanceSearch(input: EngineInput<'guidanceSearch'>) {
+    const args = parseStoredInput(engineSchemas.guidanceSearch.input, input);
+    return guidanceIntentViews.search.parse(await searchGuidance(this.store, args));
   }
 
   async guidanceChanges(input: EngineInput<'guidanceChanges'>) {

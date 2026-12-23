@@ -148,6 +148,10 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.guidanceChanges.query(input));
   }
 
+  guidanceSearch(input: EngineInput<'guidanceSearch'>) {
+    return domainResult(this.client.guidanceSearch.query(input));
+  }
+
   guidanceRules(input: EngineInput<'guidanceRules'>) {
     return domainResult(this.client.guidanceRules.query(input));
   }

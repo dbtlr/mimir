@@ -3,14 +3,16 @@ import type {
   GuidanceChangeRow,
   GuidanceChangeView,
   GuidanceDraftInput,
-  GuidanceRuleRow,
+  GuidanceRulesView,
   GuidanceRuleView,
+  GuidanceSearchView,
 } from '@mimir/contract';
 import { storedTags } from '@mimir/contract';
 
 import { requireText } from '../engine-input';
 import { notFound, projectNotFound, validation } from '../errors';
 import { parseIdentity } from '../ids';
+import { queryTerms, searchRequest, snippet } from '../search/intent';
 import type { Store } from '../store';
 import { now } from '../time';
 import { newRule, planDraft, requireTitle } from './drafts';
@@ -25,14 +27,12 @@ import {
   staysInForce,
   stillReplaced,
 } from './refusals';
-import { answer, changeRef, openChange, ruleRef, sessionOf } from './scope';
+import { answer, changeRef, openChange, requireRuleOf, ruleRef, sessionOf } from './scope';
 import type { GuidanceWriter, StoredChange, StoredDraft, StoredRule } from './store';
 
 /** A rule named inside a write on `project`'s board, which must be on it too. */
 async function ruleIn(w: GuidanceWriter, project: string, id: string): Promise<StoredRule> {
-  if (ruleRef(id).project !== project) {
-    throw validation(`${id} is not a rule of ${project}`, 'name a rule of the same project');
-  }
+  requireRuleOf(project, id);
   const rule = await w.loadRule(id);
   if (rule === undefined) {
     throw missing(id);
@@ -399,9 +399,38 @@ async function requireActiveProject(store: Store, key: string): Promise<void> {
 export async function listGuidanceRules(
   store: Store,
   input: EngineInput<'guidanceRules'>,
-): Promise<GuidanceRuleRow[]> {
+): Promise<GuidanceRulesView> {
   await requireActiveProject(store, input.project);
+  for (const id of [input.related, input.replaces]) {
+    if (id !== undefined) {
+      requireRuleOf(input.project, id);
+      await answer(store.guidance.readRule(id), id);
+    }
+  }
   return store.guidance.listRules(input);
+}
+
+/** Find rules in force by their text, or with `history`, the text that is not in force. */
+export async function searchGuidance(
+  store: Store,
+  input: EngineInput<'guidanceSearch'>,
+): Promise<GuidanceSearchView> {
+  const { limit, query } = searchRequest(input);
+  await requireActiveProject(store, input.project);
+  const { terms, words } = queryTerms(query);
+  const found = await store.guidance.searchRules({
+    history: input.history === true,
+    limit,
+    project: input.project,
+    terms,
+    words,
+  });
+  return {
+    ...found,
+    hits: found.hits.map(({ body, ...hit }) =>
+      hit.match === 'title' ? hit : Object.assign(hit, { snippet: snippet(body, words) }),
+    ),
+  };
 }
 
 export async function listGuidanceChanges(

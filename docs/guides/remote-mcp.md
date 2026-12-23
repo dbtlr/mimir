@@ -96,8 +96,13 @@ Every level of grant sees the tools that read:
 | `list` | Lists one `kind` of record: `tasks`, `seeds`, `artifacts`, `deliveries`, `decisions`, `rules`, `changes`, or `scratchpads`. |
 | `get` | Reads any record by its ID, a delivery's changes since an instant, or only a status. |
 | `tree` | Shows the work under a project, initiative, or phase. |
-| `search` | Finds records by words or ID. |
+| `search` | Finds records by words or ID, or with `kind` `rules` or `rule_history`, a project's [rules](../output/guidance.md#search-rules). |
 | `help` | Explains a tool or one of its actions, with an example. |
+
+An agent that plans work finds what the project has settled with `search` and
+`kind` `rules`, then reads each rule that applies with `get`. Ordinary reads carry
+no draft, replaced version, or retired rule. The agent asks for those with
+`rule_history`, or with `history` on `get`.
 
 A `write` or `manage` grant also sees the tools that write. Most take an `action`:
 

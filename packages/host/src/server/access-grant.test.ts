@@ -572,6 +572,7 @@ const queries = (): Partial<Record<Method, object>> => ({
   getSeed: { content: true, id: ids.asked },
   guidanceChanges: { lifecycle: 'all', project: 'ENG' },
   guidanceRules: { project: 'ENG', state: 'all' },
+  guidanceSearch: { history: true, project: 'ENG', query: 'text' },
   list: { facets: LIST_FACET_NAMES, project: 'ENG', status: 'all' },
   next: { delivery: ids.delivery, project: 'ENG', within: true },
   overview: { asOf: new Date(Date.now() + 400 * 24 * 60 * 60 * 1000), project: 'ENG' },

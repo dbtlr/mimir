@@ -16,6 +16,13 @@ export function ruleRef(id: string): Ref {
   return { id, project: ref.key };
 }
 
+/** A rule named beside `project`'s own records, which must be one of its rules. */
+export function requireRuleOf(project: string, id: string): void {
+  if (ruleRef(id).project !== project) {
+    throw validation(`${id} is not a rule of ${project}`, 'name a rule of the same project');
+  }
+}
+
 export function changeRef(id: string): Ref {
   const ref = parseChangeRef(id);
   if (ref === null) {

@@ -88,4 +88,6 @@ JSON contains `results`, `returned`, `starts_at`, and `total`. A hit has
 `kind`, `id`, `project`, `title`, `updated_at`, `lifecycle`, `finished`,
 and `match` (`id`, `title`, `description`, or `link`). Only relevant
 hits include `link` or `snippet`. ID totals include returned links.
-The `search` MCP tool takes `query`, `project`, and `limit`.
+The `search` MCP tool takes `query`, `project`, and `limit`. It searches these records
+unless its `kind` is `rules` or `rule_history`, which
+[search guidance](guidance.md#search-rules).

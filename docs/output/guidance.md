@@ -13,6 +13,7 @@ write takes and returns.
 | `getGuidanceRule` | `get` with a rule's ID | `mimir get KEY-gN` |
 | `getGuidanceChange` | `get` with a change's ID | `mimir get KEY-cN` |
 | `guidanceRules` | `list` with `kind` `rules` | None |
+| `guidanceSearch` | `search` with `kind` `rules`, or `rule_history` for text that is not in force | None |
 | `guidanceChanges` | `list` with `kind` `changes` | None |
 | `guidanceOpen` | `guidance` with `action` `open` | None |
 | `guidanceDraft` | `guidance` with `action` `draft` | None |
@@ -38,19 +39,29 @@ or one in an archived project, refuses as `not_found`.
 - `version`: a settled version's number. The answer labels it when it is not the
   current one.
 - `draft: true`: also return the draft an open change holds.
-- `history: true`: also return every version and the rule's history rows.
+- `history: true`: also return every version, the rules it took over from, and the
+  rule's history rows.
 
 The answer has these fields:
 
 | Field | Contents |
 | --- | --- |
 | `id`, `project_key`, `seq`, `kind`, `state`, `created_at`, `updated_at`, `retired_at` | The rule |
+| `guidance_number` | The project's [guidance number](../schema/guidance.md#the-guidance-number) at the read |
 | `current_version` | The highest version's number, or null for a proposed rule |
 | `version` | The version asked for, else the one in force: `version`, `title`, `wording`, `applies_to`, `why`, `replaces`, `change_id`, `settled_at`. Null for a proposed or retired rule read without a `version` |
 | `held_by` | The open change that holds the rule, or null |
 | `tags`, `related`, `sources` | Tags in text order, related rule IDs by sequence, then source tasks and artifacts by ID |
 | `draft` | Only with `draft`: the held draft, or null |
-| `versions`, `history` | Only with `history`: newest version first, and history in insertion order |
+| `versions` | Only with `history`: newest first. Each has the fields of `version`, and `reason`, the reason of the change that settled it |
+| `retired_by` | Only with `history`: for a retired rule, the `change` that retired it and its `reason`, or null when an import carried the retirement without one. Null for any other rule |
+| `lineage` | Only with `history`: the rules it took over from, as below |
+| `history` | Only with `history`: its rows in insertion order |
+
+`lineage` follows Replaces links back from every version of the rule, and from every
+version of each rule it reaches, nearest first and each rule once. Each entry has `id`,
+`title`, `state`, `replaced_by` (the rule that took over from it), `versions`, and
+`retired_by`, with the wording in `versions`.
 
 `held_by` says that a draft exists without quoting it. Text output labels anything
 not in force: `draft`, `replaced by v3` with the number of the current version, or
@@ -80,13 +91,17 @@ With `history`, the answer adds the change's rows as `history`, its removed draf
 
 Text output leads with the state in words, and says who checked which revision. A
 change in `needs_check` whose current check has finished lacks only answers, so its text
-reads "checked, with findings to answer", as does the refusal of a ruling on it. A list
+reads "checked, with findings to answer", as does the refusal of a ruling on it. Each
+draft of an approved change is labelled with what it became, `settled as v2` or
+`retired`, and any other draft `draft`. A list
 row has no checks to tell the two apart, so it reads "needs a check or an answer".
 
 ## List rules and changes
 
 `guidanceRules` takes `project` and optional `state` (`in_force` by default,
-`proposed`, `retired`, or `all`), `kind`, and `tag`. Each row has `id`, `kind`,
+`proposed`, `retired`, or `all`), `kind`, `tag`, `related` (a rule's ID: only the rules
+related to it), and `replaces` (a rule's ID: only the rules whose current version took
+over from it). It returns the project's `guidance_number` and `rules`. Each row has `id`, `kind`,
 `state`, `title`, `applies_to`, `current_version`, `settled_at`, `held_by`, and
 `tags`, without the wording. A proposed rule's `title` and `applies_to` come from
 its latest draft. On the `list` tool `kind` picks the list, so the filter is
@@ -96,6 +111,49 @@ then by sequence.
 `guidanceChanges` takes `project` and an optional `lifecycle` (`open` by default,
 any other, or `all`). Each row has `id`, `title`, `lifecycle`, `state`, `revision`,
 `rules` (their IDs), `created_at`, and `updated_at`, oldest first.
+
+## Search rules
+
+`guidanceSearch` takes `project`, `query`, and optional `history` and `limit` (1 to 100,
+20 by default). It returns the project's `guidance_number`, `hits`, `total`, which
+counts every hit and not only the ones returned, and `rules_in_force`, how many rules
+the project has in force.
+
+Without `history` it finds rules in force, and nothing else. With `history: true` it
+finds only text that is not in force: replaced versions, every version of a retired rule, and
+drafts that never took effect, whether their change is open, declined, or withdrawn, or
+let the rule go. No other read searches that text.
+
+A hit is one text of one rule:
+
+| Field | Contents |
+| --- | --- |
+| `rule`, `kind`, `title`, `applies_to` | The rule, with the title and Applies to of that text |
+| `version` | Its version, or null for a draft |
+| `current_version` | The rule's highest version, or null for a proposed rule |
+| `status` | `in_force`, `replaced`, `retired`, or `draft` |
+| `change` | The change that settled the version, or that holds or held the draft |
+| `match` | `title` or `text` |
+| `snippet` | For a `text` match, plain text around the first matched word, or from the start when the word stands only in markup, such as a code block. It is an excerpt of Applies to, the wording, and the reason for existing, run together |
+
+A text matches when its title contains every term of the query, or when its title,
+Applies to, wording, and reason for existing together hold every word whole. Title
+matches come first, then rules by kind and sequence, then the newest text of a rule. A
+query word with a letter outside ASCII, such as `naïve`, or with a typographic
+apostrophe is looked for only in titles, and on SQLite a title's own capital outside
+ASCII, such as `É`, matches no query. The `list` of rules shows them all.
+
+A snippet can hold all of a short rule, but it does not mark where the wording ends, so it
+is not the rule: read the rule for its wording, with its `version`, or with
+`draft` for the draft an open change holds. A draft that no open change holds is read
+in its `change`, with `history`.
+
+Text output gives the guidance number, names each hit with its version, such as
+`AUR-g7 v2`, and labels a hit that is not in force as every other read does. When nothing matches, it says how many rules
+are in force and names the reads that list them and the others.
+
+The [record search](selection.md#search-by-id-or-text) leaves guidance out, and so do the
+overview, the packed page, briefs, and every read of work.
 
 ## Write
 

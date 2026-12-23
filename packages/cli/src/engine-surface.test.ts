@@ -145,7 +145,7 @@ test('every claimed command is registered and runs through existing Engine metho
 // None has a command; `get KEY-bN` reads a brief.
 // `createOutline` is for an agent that reaches the host with MCP alone and cannot script its
 // creates; the CLI files one record at a time (MMR-1144).
-// Guidance is listed, drafted, and checked over MCP; the CLI reads one rule or change with `get`
+// Guidance is listed, searched, drafted, and checked over MCP; the CLI reads one rule or change with `get`
 // and carries the operator's rulings (MMR-1103, MMR-1104).
 const ENGINE_ONLY_METHODS = [
   'packedPage',
@@ -158,6 +158,7 @@ const ENGINE_ONLY_METHODS = [
   'guidanceOpen',
   'guidanceRemove',
   'guidanceRules',
+  'guidanceSearch',
   'guidanceStartCheck',
   'guidanceWithdraw',
   'latestBrief',

@@ -10,8 +10,10 @@ import type {
   GuidanceFindingAnswer,
   GuidanceHistory,
   GuidanceRuleKind,
-  GuidanceRuleRow,
+  GuidanceRulesView,
   GuidanceRuleView,
+  GuidanceSearchHit,
+  GuidanceSearchView,
   GuidanceSnapshot,
   GuidanceVersionView,
 } from '@mimir/contract';
@@ -71,6 +73,19 @@ export type RuleLinks = Pick<GuidanceRuleView, 'related' | 'sources' | 'tags'>;
 /** A history row as a write states it; the store adds the caller. */
 export type NewGuidanceHistory = Pick<GuidanceHistory, 'at' | 'kind'> &
   Partial<Omit<GuidanceHistory, 'at' | 'caller' | 'kind'>>;
+
+/** A search of one project's rules: the version in force of each, or only the text that is not. */
+export type RuleSearch = {
+  project: string;
+  history: boolean;
+  terms: string[];
+  words: string[];
+  limit: number;
+};
+/** Hits as the store finds them: `body` is the text a snippet is cut from. */
+export type FoundRules = Omit<GuidanceSearchView, 'hits'> & {
+  hits: (Omit<GuidanceSearchHit, 'snippet'> & { body: string })[];
+};
 
 export type RuleReadOptions = Omit<EngineInput<'getGuidanceRule'>, 'id'>;
 export type ChangeReadOptions = Omit<EngineInput<'getGuidanceChange'>, 'id'>;
@@ -186,7 +201,8 @@ export type GuidanceStore = {
   readRule: (id: string, options?: RuleReadOptions) => Promise<GuidanceRuleView | undefined>;
   /** Undefined when the change does not exist or its project is archived. */
   readChange: (id: string, options?: ChangeReadOptions) => Promise<GuidanceChangeView | undefined>;
-  listRules: (input: EngineInput<'guidanceRules'>) => Promise<GuidanceRuleRow[]>;
+  listRules: (input: EngineInput<'guidanceRules'>) => Promise<GuidanceRulesView>;
+  searchRules: (search: RuleSearch) => Promise<FoundRules>;
   listChanges: (input: EngineInput<'guidanceChanges'>) => Promise<GuidanceChangeRow[]>;
   /** The changes on every active board that await the operator's ruling. */
   listAwaiting: () => Promise<AwaitingGuidanceChange[]>;

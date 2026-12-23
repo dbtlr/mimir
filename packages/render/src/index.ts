@@ -28,6 +28,7 @@ import {
   renderGuidanceChanges as guidanceChanges,
   renderGuidanceRule as guidanceRule,
   renderGuidanceRules as guidanceRules,
+  renderGuidanceSearch as guidanceSearch,
 } from './guidance';
 import { renderInbox as inbox, renderMark as mark } from './inbox';
 import { renderRecords as records, renderTable as table } from './node';
@@ -75,6 +76,7 @@ export const renderGuidanceChange = visibly(guidanceChange);
 export const renderGuidanceChanges = visibly(guidanceChanges);
 export const renderGuidanceRule = visibly(guidanceRule);
 export const renderGuidanceRules = visibly(guidanceRules);
+export const renderGuidanceSearch = visibly(guidanceSearch);
 export const renderInbox = visibly(inbox);
 export const renderItemEcho = visibly(itemEcho);
 export const renderMark = visibly(mark);

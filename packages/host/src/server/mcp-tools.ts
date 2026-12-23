@@ -35,6 +35,7 @@ import {
   projectsText,
   projectWritten,
   promotedText,
+  ruleSearchText,
   rulesText,
   ruleText,
   scratchpadText,
@@ -53,6 +54,7 @@ import {
 } from './mcp-answers';
 import { operation } from './mcp-catalog';
 import type { Args, CatalogTool, FieldDoc } from './mcp-catalog';
+import type { JsonSchema } from './mcp-schema';
 
 /*
  * The remote catalog: 20 tools grouped by what an agent wants to do. `help` is
@@ -178,6 +180,8 @@ const LIST: CatalogTool = {
     priority: 'Only this priority.',
     project: PROJECT,
     q: 'Text in the title. For tasks, also an id.',
+    related: 'Only rules related to this one.',
+    replaces: 'Only rules that took over from this one.',
     requester: 'Only seeds this project asked for.',
     ruleKind: 'Only rules of this kind.',
     size: 'Only this size.',
@@ -367,18 +371,45 @@ const TREE: CatalogTool = {
   summary: 'Show the initiatives, phases, and tasks under a project, initiative, or phase.',
 };
 
+/** What \`search\` looks through, picked by the field that names it. */
+const searching = (kind: string): { kind: JsonSchema } => ({
+  kind: { enum: [kind], type: 'string' },
+});
+
 const SEARCH: CatalogTool = {
-  fields: { limit: '1 to 100.', project: PROJECT, query: 'Words, or an id.' },
+  fallback: 'records',
+  fields: {
+    limit: '1 to 100.',
+    project: PROJECT,
+    query: 'Words, or for records an id. Read a rule by its id with get.',
+  },
   name: 'search',
+  notes:
+    'kind defaults to records. Rules are never among the records: rules searches those in force, and rule_history only past versions, retired rules, and drafts.',
   operations: {
-    search: operation('search', {
+    records: operation('search', {
       example: { project: 'ENG', query: 'retry upload' },
+      picks: searching('records'),
       says: 'Find records by words or id. An id also finds the eight newest records that link to it.',
       text: searchText,
     }),
+    rule_history: operation('guidanceSearch', {
+      example: { project: 'ENG', query: 'trim cells' },
+      fixed: { history: true },
+      picks: searching('rule_history'),
+      says: 'Find text that is not in force. None of it is a rule to follow.',
+      text: ruleSearchText,
+    }),
+    rules: operation('guidanceSearch', {
+      example: { project: 'ENG', query: 'trim cells' },
+      fixed: { history: false },
+      picks: searching('rules'),
+      says: 'Find rules in force by words. Read the wording with get.',
+      text: ruleSearchText,
+    }),
   },
-  pick: () => 'search',
-  summary: "Find a project's tasks, containers, seeds, and artifacts by words or id.",
+  selector: 'kind',
+  summary: "Find a project's tasks, containers, seeds, and artifacts by words or id, or its rules.",
 };
 
 const CREATE: CatalogTool = {

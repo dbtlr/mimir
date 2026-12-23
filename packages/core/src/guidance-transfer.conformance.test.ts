@@ -41,7 +41,7 @@ const resume = { dryRun: false, mode: 'resume' } as const;
 /** What the Engine reads of the board's guidance, every rule and change whole. */
 async function reads({ store }: Instance) {
   const e = new LocalEngine(store);
-  const rules = await e.guidanceRules({ project: 'GDN', state: 'all' });
+  const { rules } = await e.guidanceRules({ project: 'GDN', state: 'all' });
   const changes = await e.guidanceChanges({ lifecycle: 'all', project: 'GDN' });
   const whole: unknown[] = [];
   for (const { id } of changes) {

@@ -276,11 +276,17 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     input: () => ({ lifecycle: 'all', project: 'OTH' }),
   },
   guidanceRules: {
-    check: (rows) => {
-      expect(rows[0]?.title).toBe('Read the same');
-      expect(rows[0]?.settled_at).toBeInstanceOf(Date);
+    check: ({ rules }) => {
+      expect(rules[0]?.title).toBe('Read the same');
+      expect(rules[0]?.settled_at).toBeInstanceOf(Date);
     },
     input: () => ({ project: 'OTH' }),
+  },
+  guidanceSearch: {
+    check: ({ hits }) => {
+      expect(hits.map(({ rule }) => rule)).toEqual(['OTH-g1']);
+    },
+    input: () => ({ project: 'OTH', query: 'same' }),
   },
   latestBrief: {
     check: (brief) => {

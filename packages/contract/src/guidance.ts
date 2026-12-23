@@ -48,6 +48,10 @@ export type GuidanceFindingAnswer = (typeof GUIDANCE_FINDING_ANSWER_VALUES)[numb
 export type GuidanceDraftAction = (typeof GUIDANCE_DRAFT_ACTION_VALUES)[number];
 export type GuidanceDraftState = (typeof GUIDANCE_DRAFT_STATE_VALUES)[number];
 
+/** What one searchable text of a rule is: the version in force, or one of the three that are not. */
+export const GUIDANCE_TEXT_STATUS_VALUES = ['in_force', 'replaced', 'retired', 'draft'] as const;
+export type GuidanceTextStatus = (typeof GUIDANCE_TEXT_STATUS_VALUES)[number];
+
 /** A sequence, a version, or an edit: positive, and within the stores' int32 columns. */
 const positiveInt32 = z.number().int().positive().max(2_147_483_647);
 /** A guidance number or a count of checks, either of which can be zero. */
@@ -143,10 +147,13 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
     snapshot: guidanceSnapshotSchema.optional(),
     started_at: instant,
   });
-  const kind = z.enum(GUIDANCE_RULE_KIND_VALUES);
   const state = z.enum(GUIDANCE_RULE_STATE_VALUES);
   const changeState = z.enum(GUIDANCE_CHANGE_STATE_VALUES);
   const lifecycle = z.enum(GUIDANCE_CHANGE_LIFECYCLE_VALUES);
+  const kind = z.enum(GUIDANCE_RULE_KIND_VALUES);
+  const settledVersion = version.extend({ reason: z.string() });
+  /** The change that retired a rule, and why. */
+  const retiredBy = z.strictObject({ change: z.string(), reason: z.string() }).nullable();
   return {
     change: z.strictObject({
       /** The changes approved since its latest finished check started, oldest first. */
@@ -178,7 +185,7 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
         .nullable(),
       seq: positiveInt32,
       sessions: z.array(z.string()),
-      /** How many of its checks have finished, which an approval names. */
+      /** How many of its checks are finished with an answer to every finding. An approval names it. */
       settled_checks: countInt32,
       state: changeState,
       title: z.string(),
@@ -201,34 +208,77 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
       created_at: instant,
       current_version: positiveInt32.nullable(),
       draft: draft.nullable().optional(),
+      /** The project's approvals so far, at the read. */
+      guidance_number: countInt32,
       held_by: z.string().nullable(),
       history: z.array(history).optional(),
       id: z.string(),
       kind,
+      /** The rules it took over from, nearest first, only with `history`. */
+      lineage: z
+        .array(
+          z.strictObject({
+            id: z.string(),
+            replaced_by: z.string(),
+            retired_by: retiredBy,
+            state,
+            title: z.string(),
+            versions: z.array(settledVersion),
+          }),
+        )
+        .optional(),
       project_key: z.string(),
       related: z.array(z.string()),
       retired_at: instant.nullable(),
+      /** Only with `history`; null for a rule that is not retired. */
+      retired_by: retiredBy.optional(),
       seq: positiveInt32,
       sources: z.array(z.string()),
       state,
       tags: z.array(z.string()),
       updated_at: instant,
       version: version.nullable(),
-      versions: z.array(version).optional(),
+      versions: z.array(settledVersion).optional(),
     }),
-    rules: z.array(
-      z.strictObject({
-        applies_to: z.string(),
-        current_version: positiveInt32.nullable(),
-        held_by: z.string().nullable(),
-        id: z.string(),
-        kind,
-        settled_at: instant.nullable(),
-        state,
-        tags: z.array(z.string()),
-        title: z.string(),
-      }),
-    ),
+    rules: z.strictObject({
+      guidance_number: countInt32,
+      rules: z.array(
+        z.strictObject({
+          applies_to: z.string(),
+          current_version: positiveInt32.nullable(),
+          held_by: z.string().nullable(),
+          id: z.string(),
+          kind,
+          settled_at: instant.nullable(),
+          state,
+          tags: z.array(z.string()),
+          title: z.string(),
+        }),
+      ),
+    }),
+    search: z.strictObject({
+      guidance_number: countInt32,
+      /** One text of one rule each, without its full wording. */
+      hits: z.array(
+        z.strictObject({
+          applies_to: z.string(),
+          /** The change that settled the version, or that holds or held the draft. */
+          change: z.string(),
+          current_version: positiveInt32.nullable(),
+          kind,
+          match: z.enum(['title', 'text']),
+          rule: z.string(),
+          snippet: z.string().optional(),
+          status: z.enum(GUIDANCE_TEXT_STATUS_VALUES),
+          title: z.string(),
+          /** Null for a draft. */
+          version: positiveInt32.nullable(),
+        }),
+      ),
+      rules_in_force: countInt32,
+      /** Every hit, not only the ones returned. */
+      total: countInt32,
+    }),
   };
 }
 
@@ -245,13 +295,18 @@ export const guidanceEncoders = guidanceViews(z.date().transform((value) => valu
 
 type Views = typeof guidanceIntentViews;
 export type GuidanceRuleView = z.input<Views['rule']>;
-export type GuidanceRuleRow = z.input<Views['rules']>[number];
+export type GuidanceRulesView = z.input<Views['rules']>;
+export type GuidanceRuleRow = GuidanceRulesView['rules'][number];
+export type GuidanceSearchView = z.input<Views['search']>;
+export type GuidanceSearchHit = GuidanceSearchView['hits'][number];
 export type GuidanceChangeView = z.input<Views['change']>;
 export type GuidanceChangeRow = z.input<Views['changes']>[number];
 export type GuidanceCheckView = GuidanceChangeView['checks'][number];
 export type GuidanceFindingView = GuidanceCheckView['findings'][number];
 export type GuidanceDraftView = GuidanceChangeView['drafts'][number];
 export type GuidanceVersionView = NonNullable<GuidanceRuleView['version']>;
+export type GuidanceSettledVersion = NonNullable<GuidanceRuleView['versions']>[number];
+export type GuidanceLineageRule = NonNullable<GuidanceRuleView['lineage']>[number];
 export type GuidanceHistory = NonNullable<GuidanceChangeView['history']>[number];
 
 /**
@@ -285,7 +340,7 @@ export type GuidanceDraftInput = z.output<typeof draftInput>;
  */
 export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
   const session = z.string().optional();
-  const { change, changes, rule, rules } = guidanceEngineViews;
+  const { change, changes, rule, rules, search } = guidanceEngineViews;
   return {
     getGuidanceChange: {
       input: z.strictObject({ history: z.boolean().optional(), id: z.string() }),
@@ -397,11 +452,26 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       input: z.strictObject({
         kind: z.enum(GUIDANCE_RULE_KIND_VALUES).optional(),
         project,
+        /** Only the rules related to this one. */
+        related: z.string().optional(),
+        /** Only the rules whose current version took over from this one. */
+        replaces: z.string().optional(),
         state: z.enum([...GUIDANCE_RULE_STATE_VALUES, 'all']).optional(),
         tag: z.string().optional(),
       }),
       kind: 'query',
       output: rules,
+    },
+    guidanceSearch: {
+      input: z.strictObject({
+        /** Search only the text that is not in force. */
+        history: z.boolean().optional(),
+        limit: z.number().int().optional(),
+        project,
+        query: z.string(),
+      }),
+      kind: 'query',
+      output: search,
     },
     guidanceSendBack: {
       input: z.strictObject({ id: z.string(), reason: z.string(), revision: positiveInt32 }),
