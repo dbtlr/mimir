@@ -170,7 +170,7 @@ describe.each(backends)('an approval ($name)', ({ make, name }) => {
       .execute();
     expect((await approve()).guidance_number).toBe(2);
     expect(
-      (await e.guidanceRules({ project: 'GDN' })).map(({ current_version, id }) => [
+      (await e.guidanceRules({ project: 'GDN' })).rules.map(({ current_version, id }) => [
         id,
         current_version,
       ]),
@@ -230,7 +230,9 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
   });
 
   const seqs = async (fields: Omit<EngineInput<'guidanceRules'>, 'project'> = {}) =>
-    (await e.guidanceRules({ ...fields, project: 'GDN' })).map(({ id }) => Number(id.slice(5)));
+    (await e.guidanceRules({ ...fields, project: 'GDN' })).rules.map(({ id }) =>
+      Number(id.slice(5)),
+    );
 
   const listed = async (lifecycle?: EngineInput<'guidanceChanges'>['lifecycle']) =>
     (await e.guidanceChanges({ lifecycle, project: 'GDN' })).map(({ id, rules }) => [id, rules]);
@@ -241,7 +243,7 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
     expect(await seqs({ state: 'retired' })).toEqual([1]);
     expect(await seqs({ state: 'proposed' })).toEqual([11, 12, 13]);
     expect(await seqs({ state: 'all' })).toEqual([4, 8, 11, 12, 13, 3, 7, 2, 6, 10, 1, 5, 9]);
-    expect(await e.guidanceRules({ project: 'OTH', state: 'all' })).toEqual([]);
+    expect((await e.guidanceRules({ project: 'OTH', state: 'all' })).rules).toEqual([]);
   });
 
   test('rules filter by kind and by exact tag, together', async () => {
@@ -253,7 +255,7 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
 
   test('a rule row carries its version in force, or a proposed one its latest draft', async () => {
     const rows = new Map(
-      (await e.guidanceRules({ project: 'GDN', state: 'all' })).map((row) => [row.id, row]),
+      (await e.guidanceRules({ project: 'GDN', state: 'all' })).rules.map((row) => [row.id, row]),
     );
     expect(rows.get('GDN-g2')).toEqual({
       applies_to: 'Work on rule 2',
@@ -293,5 +295,120 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
 
   test("a change's sessions are listed once each, by first edit", async () => {
     expect((await e.getGuidanceChange({ id: 'GDN-c5' })).sessions).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe.each(backends)('the guidance search ($name)', ({ make }) => {
+  let f: Instance;
+  let e: LocalEngine;
+
+  // g1 is a principle whose title and text differ; g2 a branding rule with the words in
+  // its title; g3, g4 and g5 spread the words over the fields. g6 took over from g5, then
+  // g7 from g6 and g8 from nothing; g7's v2 takes over from g5 again.
+  beforeAll(async () => {
+    f = await make();
+    e = new LocalEngine(f.store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    await opening(e, [
+      adding('Cells', { wording: 'Never trim a stored value.' }),
+      adding('Trim nothing', { kind: 'branding' }),
+      adding('Values', { applies_to: 'Where we trim', why: 'A stored value is evidence.' }),
+      adding('Partial', { wording: 'Trimmed and restored.' }),
+      adding('Oldest'),
+    ]);
+    await approveGuidanceChange(f, 'GDN-c1');
+    const takingOver = async (change: string, from: string, title: string) => {
+      await e.guidanceOpen({
+        drafts: [{ action: 'retire', rule: from }, adding(title, { replaces: from })],
+        project: 'GDN',
+        reason: `Why ${title}`,
+        session,
+        title: 't',
+      });
+      await approveGuidanceChange(f, change);
+    };
+    await takingOver('GDN-c2', 'GDN-g5', 'Middle');
+    await takingOver('GDN-c3', 'GDN-g6', 'Newest');
+    await e.guidanceOpen({
+      drafts: [{ action: 'reword', replaces: 'GDN-g5', rule: 'GDN-g7', wording: 'Twice.' }],
+      project: 'GDN',
+      reason: 'Why again',
+      session,
+      title: 't',
+    });
+    await approveGuidanceChange(f, 'GDN-c4');
+  });
+  afterAll(async () => {
+    await f.close();
+  });
+
+  const hits = async (query: string, more: { history?: boolean; limit?: number } = {}) =>
+    (await e.guidanceSearch({ ...more, project: 'GDN', query })).hits.map(
+      ({ match, rule, version }) => [rule, version, match],
+    );
+
+  test('words match whole, in any case, across the fields, and title matches come first', async () => {
+    expect(await hits('TRIM stored')).toEqual([
+      ['GDN-g1', 1, 'text'],
+      ['GDN-g3', 1, 'text'],
+    ]);
+    // A title holds a term as it stands, so `trim` also matches inside a longer word there.
+    expect(await hits('trim')).toEqual([
+      ['GDN-g2', 1, 'title'],
+      ['GDN-g1', 1, 'text'],
+      ['GDN-g3', 1, 'text'],
+    ]);
+    expect(await hits('stor')).toEqual([]);
+  });
+
+  test('a limit cuts the hits and not the total', async () => {
+    const found = await e.guidanceSearch({ limit: 1, project: 'GDN', query: 'trim' });
+    expect({ rules: found.hits.map(({ rule }) => rule), total: found.total }).toEqual({
+      rules: ['GDN-g2'],
+      total: 3,
+    });
+  });
+
+  test("a history lists a rule's newest text first, drafts among versions", async () => {
+    expect(await hits('work', { history: true })).toEqual([
+      ['GDN-g5', 1, 'text'],
+      ['GDN-g6', 1, 'text'],
+      ['GDN-g7', 1, 'text'],
+    ]);
+    await e.guidanceOpen({
+      drafts: [{ action: 'reword', rule: 'GDN-g7', wording: 'Work once more.' }],
+      project: 'GDN',
+      reason: 'r',
+      session,
+      title: 't',
+    });
+    expect((await hits('work', { history: true })).slice(2)).toEqual([
+      ['GDN-g7', null, 'text'],
+      ['GDN-g7', 1, 'text'],
+    ]);
+  });
+
+  test('a history follows Replaces links back, nearest first, each rule once, with reasons', async () => {
+    const rule = await e.getGuidanceRule({ history: true, id: 'GDN-g7' });
+    expect(rule.versions?.map(({ reason, version }) => [version, reason])).toEqual([
+      [2, 'Why again'],
+      [1, 'Why Newest'],
+    ]);
+    expect(rule.retired_by).toBeNull();
+    expect(
+      rule.lineage?.map(({ id, replaced_by, retired_by, versions }) => [
+        id,
+        replaced_by,
+        retired_by,
+        versions.map(({ reason }) => reason),
+      ]),
+    ).toEqual([
+      // g7's newest version names g5 itself, so g5 is as near as g6 is.
+      ['GDN-g5', 'GDN-g7', { change: 'GDN-c2', reason: 'Why Middle' }, ['r']],
+      ['GDN-g6', 'GDN-g7', { change: 'GDN-c3', reason: 'Why Newest' }, ['Why Middle']],
+    ]);
+    const middle = await e.getGuidanceRule({ history: true, id: 'GDN-g6' });
+    expect(middle.retired_by).toEqual({ change: 'GDN-c3', reason: 'Why Newest' });
+    expect(middle.lineage?.map(({ id }) => id)).toEqual(['GDN-g5']);
   });
 });

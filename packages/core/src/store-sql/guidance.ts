@@ -1,3 +1,5 @@
+// Kysely's CASE builder names its branch `.then`; nothing here is a promise chain.
+/* oxlint-disable promise/prefer-await-to-then */
 import { GUIDANCE_RULE_KIND_VALUES } from '@mimir/contract';
 import type {
   Caller,
@@ -6,13 +8,16 @@ import type {
   GuidanceChangeView,
   GuidanceDraftView,
   GuidanceHistory,
-  GuidanceRuleRow,
+  GuidanceLineageRule,
+  GuidanceRulesView,
   GuidanceRuleState,
   GuidanceRuleView,
+  GuidanceSettledVersion,
+  GuidanceTextStatus,
   GuidanceVersionView,
 } from '@mimir/contract';
 import { sql } from 'kysely';
-import type { Kysely, Selectable, Transaction } from 'kysely';
+import type { Kysely, Selectable, SqlBool, Transaction } from 'kysely';
 
 import { invariant, MimirError } from '../errors';
 import { canonicalSetOrder } from '../export';
@@ -29,10 +34,12 @@ import { missing } from '../guidance/refusals';
 import { stateOfChange } from '../guidance/state';
 import type {
   ChangeReadOptions,
+  FoundRules,
   GuidanceStore,
   GuidanceWriter,
   RuleLinks,
   RuleReadOptions,
+  RuleSearch,
   StoredDraft,
 } from '../guidance/store';
 import { parseIdentity, renderChangeRef, renderRuleRef } from '../ids';
@@ -52,6 +59,7 @@ import {
 import { nextSeq } from './next-seq';
 import type { DB, Executor, GuidanceDraftTable } from './schema';
 import { toRowId } from './schema';
+import { titleHolds } from './search';
 
 type DraftRow = Selectable<GuidanceDraftTable>;
 
@@ -154,6 +162,102 @@ async function linksOf(ex: Executor, rule: string): Promise<RuleLinks> {
   });
 }
 
+/** Every settled version of a rule, newest first, each with why it was settled. */
+const settledVersions = (ex: Executor, rule: string): Promise<GuidanceSettledVersion[]> =>
+  ex
+    .selectFrom('guidance_version as version')
+    .innerJoin('guidance_change as change', 'change.id', 'version.change_id')
+    .select([
+      'version.version',
+      'version.title',
+      'version.wording',
+      'version.applies_to',
+      'version.why',
+      'version.replaces',
+      'version.change_id',
+      'version.settled_at',
+      'change.reason',
+    ])
+    .where('version.rule_id', '=', rule)
+    .orderBy('version.version', 'desc')
+    .execute();
+
+/** The approved change that retired a rule, or null when the rows hold none. */
+async function retirementOf(ex: Executor, rule: string) {
+  const row = await ex
+    .selectFrom('guidance_draft as draft')
+    .innerJoin('guidance_change as change', 'change.id', 'draft.change_id')
+    .select(['change.id as change', 'change.reason'])
+    .where('draft.rule_id', '=', rule)
+    .where('draft.action', '=', 'retire')
+    .where('draft.state', '=', 'closed')
+    .where('change.lifecycle', '=', 'approved')
+    .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * The rules that `rule` took over from, and the ones those took over from: each
+ * Replaces link of each version, a level at a time, so the nearest come first.
+ * A rule reached twice is listed once, and only rules of the project are followed.
+ */
+async function lineageOf(
+  ex: Executor,
+  rule: { id: string; project_key: string },
+  versions: GuidanceSettledVersion[],
+): Promise<GuidanceLineageRule[]> {
+  const reached = new Set([rule.id]);
+  const lineage: GuidanceLineageRule[] = [];
+  let level = [{ id: rule.id, versions }];
+  while (level.length > 0) {
+    const next: GuidanceLineageRule[] = [];
+    for (const taker of level) {
+      for (const { replaces } of taker.versions) {
+        if (replaces === null || reached.has(replaces)) {
+          continue;
+        }
+        reached.add(replaces);
+        const replaced = await ex
+          .selectFrom('guidance_rule')
+          .select('retired_at')
+          .where('id', '=', replaces)
+          .where('project_key', '=', rule.project_key)
+          .executeTakeFirst();
+        const settled = replaced === undefined ? [] : await settledVersions(ex, replaces);
+        const [current] = settled;
+        if (replaced === undefined || current === undefined) {
+          continue;
+        }
+        next.push({
+          id: replaces,
+          replaced_by: taker.id,
+          retired_by: replaced.retired_at === null ? null : await retirementOf(ex, replaces),
+          state: stateOf({ retired_at: replaced.retired_at, version: current.version }),
+          title: current.title,
+          versions: settled,
+        });
+      }
+    }
+    lineage.push(...next);
+    level = next;
+  }
+  return lineage;
+}
+
+/** What a read of a rule's history adds to the rule. */
+async function ruleHistory(
+  ex: Executor,
+  rule: { id: string; project_key: string; retired_at: string | null },
+) {
+  const versions = await settledVersions(ex, rule.id);
+  return {
+    history: await historyOf(ex, 'rule_id', rule.id),
+    lineage: await lineageOf(ex, rule, versions),
+    retired_by: rule.retired_at === null ? null : await retirementOf(ex, rule.id),
+    versions,
+  };
+}
+
 async function readRule(
   ex: Executor,
   id: string,
@@ -163,6 +267,7 @@ async function readRule(
     .selectFrom('guidance_rule')
     .innerJoin('project', 'project.key', 'guidance_rule.project_key')
     .selectAll('guidance_rule')
+    .select('project.guidance_number')
     .where('guidance_rule.id', '=', id)
     .where('project.archived_at', 'is', null)
     .executeTakeFirst();
@@ -190,12 +295,7 @@ async function readRule(
     state,
     version: (options.version === undefined ? inForce : asked) ?? null,
     ...(options.draft === true ? { draft: held === undefined ? null : draftView(held) } : {}),
-    ...(options.history === true
-      ? {
-          history: await historyOf(ex, 'rule_id', id),
-          versions: await versionsOf(ex, id).orderBy('version', 'desc').execute(),
-        }
-      : {}),
+    ...(options.history === true ? await ruleHistory(ex, row) : {}),
   };
 }
 
@@ -258,16 +358,28 @@ async function readChange(
 }
 
 /** A kind's place in a list of rules: its place in the vocabulary. */
-const kindOrder = sql<number>`case ${sql.ref('rule.kind')} ${sql.join(
-  GUIDANCE_RULE_KIND_VALUES.map((kind, place) => sql`when ${sql.lit(kind)} then ${sql.lit(place)}`),
-  sql` `,
-)} end`;
+const kindOrder = (column: string) =>
+  sql<number>`case ${sql.ref(column)} ${sql.join(
+    GUIDANCE_RULE_KIND_VALUES.map(
+      (kind, place) => sql`when ${sql.lit(kind)} then ${sql.lit(place)}`,
+    ),
+    sql` `,
+  )} end`;
+
+const guidanceNumberOf = async (ex: Executor, project: string): Promise<number> => {
+  const row = await ex
+    .selectFrom('project')
+    .select('guidance_number')
+    .where('key', '=', project)
+    .executeTakeFirstOrThrow();
+  return row.guidance_number;
+};
 
 async function listRules(
   ex: Executor,
   dialect: StoreDialect,
-  { kind, project, state = 'in_force', tag }: EngineInput<'guidanceRules'>,
-): Promise<GuidanceRuleRow[]> {
+  { kind, project, related, replaces, state = 'in_force', tag }: EngineInput<'guidanceRules'>,
+): Promise<GuidanceRulesView> {
   let query = ex
     .selectFrom('guidance_rule as rule')
     .leftJoin('guidance_version as version', (on) =>
@@ -321,7 +433,31 @@ async function listRules(
       ),
     );
   }
-  const rows = await query.orderBy(kindOrder).orderBy('rule.seq').execute();
+  if (replaces !== undefined) {
+    query = query.where('version.replaces', '=', replaces);
+  }
+  if (related !== undefined) {
+    query = query.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('guidance_relation as relation')
+          .select('relation.rule_id')
+          .where((pair) =>
+            pair.or([
+              pair.and([
+                pair('relation.rule_id', '=', related),
+                pair('relation.related_id', '=', pair.ref('rule.id')),
+              ]),
+              pair.and([
+                pair('relation.related_id', '=', related),
+                pair('relation.rule_id', '=', pair.ref('rule.id')),
+              ]),
+            ]),
+          ),
+      ),
+    );
+  }
+  const rows = await query.orderBy(kindOrder('rule.kind')).orderBy('rule.seq').execute();
   const tags = new Map<string, string[]>();
   for (const chunk of inLists(
     rows.map((row) => row.id),
@@ -335,7 +471,7 @@ async function listRules(
       tags.set(row.rule_id, [...(tags.get(row.rule_id) ?? []), row.tag]);
     }
   }
-  return rows.map((row) => {
+  const listed = rows.map((row) => {
     const { applies_to, change_id, draft_state, id, settled_at, title, version } = row;
     if (title === null || applies_to === null) {
       throw invariant(
@@ -355,6 +491,172 @@ async function listRules(
       title,
     };
   });
+  return { guidance_number: await guidanceNumberOf(ex, project), rules: listed };
+}
+
+/** Each rule of the project that has a version, with the number of its current one. */
+const latestVersions = (ex: Executor, project: string) =>
+  ex
+    .selectFrom('guidance_version as each')
+    .innerJoin('guidance_rule as owner', 'owner.id', 'each.rule_id')
+    .where('owner.project_key', '=', project)
+    .groupBy('each.rule_id')
+    .select((eb) => ['each.rule_id', eb.fn.max('each.version').as('current_version')])
+    .as('latest');
+
+/** The settled versions of a project's rules, in the columns every searched text has. */
+const versionTexts = (ex: Executor, project: string) =>
+  ex
+    .selectFrom('guidance_version as version')
+    .innerJoin('guidance_rule as rule', 'rule.id', 'version.rule_id')
+    .innerJoin(latestVersions(ex, project), 'latest.rule_id', 'rule.id')
+    .where('rule.project_key', '=', project)
+    .select([
+      'rule.id as rule',
+      'rule.kind',
+      'rule.seq',
+      'version.version',
+      // A draft of a proposed rule has none, so both halves of the history read allow null.
+      sql<number | null>`${sql.ref('latest.current_version')}`.as('current_version'),
+      'version.title',
+      'version.applies_to',
+      'version.wording',
+      'version.why',
+      'version.change_id as change',
+      'version.settled_at as at',
+    ])
+    .select((eb) => eb.lit(0).$castTo<number>().as('draft_row'));
+
+/** The version in force of each rule that has one, and no other text. */
+const textsInForce = (ex: Executor, project: string) =>
+  versionTexts(ex, project)
+    .select(sql.lit('in_force').$castTo<GuidanceTextStatus>().as('status'))
+    .where('rule.retired_at', 'is', null)
+    .whereRef('version.version', '=', 'latest.current_version');
+
+/**
+ * Every text that is not in force: a version below its rule's current one, a
+ * version of a retired rule, and a draft with text that never took effect. A
+ * draft that an approval settled is a version, so it is not read twice.
+ */
+const textsNotInForce = (ex: Executor, project: string) =>
+  versionTexts(ex, project)
+    .select(
+      sql<GuidanceTextStatus>`case when ${sql.ref('rule.retired_at')} is null then 'replaced' else 'retired' end`.as(
+        'status',
+      ),
+    )
+    .where((eb) =>
+      eb.or([
+        eb('rule.retired_at', 'is not', null),
+        eb('version.version', '<', eb.ref('latest.current_version')),
+      ]),
+    )
+    .unionAll(
+      ex
+        .selectFrom('guidance_draft as draft')
+        .innerJoin('guidance_rule as rule', 'rule.id', 'draft.rule_id')
+        .innerJoin('guidance_change as change', 'change.id', 'draft.change_id')
+        .leftJoin(latestVersions(ex, project), 'latest.rule_id', 'rule.id')
+        .where('rule.project_key', '=', project)
+        .where('draft.title', 'is not', null)
+        .where((eb) =>
+          eb.or([
+            eb('draft.state', 'in', ['held', 'removed']),
+            eb('change.lifecycle', '<>', 'approved'),
+          ]),
+        )
+        .select((eb) => [
+          'rule.id as rule',
+          'rule.kind',
+          'rule.seq',
+          sql<number>`null`.as('version'),
+          sql<number | null>`${sql.ref('latest.current_version')}`.as('current_version'),
+          eb.ref('draft.title').$notNull().as('title'),
+          eb.ref('draft.applies_to').$notNull().as('applies_to'),
+          eb.ref('draft.wording').$notNull().as('wording'),
+          eb.ref('draft.why').$notNull().as('why'),
+          'draft.change_id as change',
+          'draft.updated_at as at',
+          eb.ref('draft.id').$castTo<number>().as('draft_row'),
+          sql<GuidanceTextStatus>`'draft'`.as('status'),
+        ]),
+    );
+
+/**
+ * Rank the matching texts in the database: a title that holds every term, then a
+ * text that holds every word whole across its four fields. Title matches come
+ * first, then rules by kind and sequence, then the newest text of a rule.
+ */
+async function searchRules(
+  ex: Executor,
+  dialect: StoreDialect,
+  { history, limit, project, terms, words }: RuleSearch,
+): Promise<FoundRules> {
+  const texts = history ? textsNotInForce(ex, project) : textsInForce(ex, project);
+  const ranked = ex
+    .selectFrom(texts.as('text'))
+    .selectAll('text')
+    .select((eb) => {
+      const title = eb
+        .case()
+        .when(eb.and(terms.map((term) => titleHolds(eb.ref('text.title'), term))))
+        .then(eb.lit(1));
+      const whole = sql<string>`${eb.ref('text.title')} || ' ' || ${eb.ref('text.applies_to')} || ' ' || ${eb.ref('text.wording')} || ' ' || ${eb.ref('text.why')}`;
+      return (
+        words.length === 0
+          ? title.end()
+          : title
+              .when(eb.and(words.map((word) => dialect.wholeWord(whole, word))))
+              .then(eb.lit(2))
+              .end()
+      ).as('tier');
+    })
+    .as('ranked');
+  const rows = await ex
+    .selectFrom(ranked)
+    .selectAll('ranked')
+    .select((eb) => eb.fn.countAll().over().as('total'))
+    .where(sql<SqlBool>`${sql.ref('ranked.tier')} is not null`)
+    .orderBy('tier')
+    .orderBy(kindOrder('ranked.kind'))
+    .orderBy('seq')
+    .orderBy((eb) => sql`coalesce(${dialect.instant(eb.ref('ranked.at'))}, '')`, 'desc')
+    .orderBy('draft_row', 'desc')
+    .orderBy('version', 'desc')
+    .limit(limit)
+    .execute();
+  const inForce = await ex
+    .selectFrom('guidance_rule as rule')
+    .where('rule.project_key', '=', project)
+    .where('rule.retired_at', 'is', null)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('guidance_version as version')
+          .select('version.version')
+          .whereRef('version.rule_id', '=', 'rule.id'),
+      ),
+    )
+    .select((eb) => eb.fn.countAll().as('count'))
+    .executeTakeFirstOrThrow();
+  return {
+    guidance_number: await guidanceNumberOf(ex, project),
+    hits: rows.map((row) => ({
+      applies_to: row.applies_to,
+      body: [row.applies_to, row.wording, row.why].join('\n\n'),
+      change: row.change,
+      current_version: row.current_version,
+      kind: row.kind,
+      match: Number(row.tier) === 1 ? 'title' : 'text',
+      rule: row.rule,
+      status: row.status,
+      title: row.title,
+      version: row.version,
+    })),
+    rules_in_force: Number(inForce.count),
+    total: Number(rows[0]?.total ?? 0),
+  };
 }
 
 async function listChanges(
@@ -682,6 +984,7 @@ export function createSqlGuidanceStore(
       ),
     readChange: (id, options) => dialect.snapshot(db, (tx) => readChange(tx, dialect, id, options)),
     readRule: (id, options) => dialect.snapshot(db, (tx) => readRule(tx, id, options)),
+    searchRules: (search) => dialect.snapshot(db, (tx) => searchRules(tx, dialect, search)),
     write: ({ id, project }, fn) =>
       replayingLostClaims(dialect, () =>
         dialect.write(db, async (tx) => {

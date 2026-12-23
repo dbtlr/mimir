@@ -38,7 +38,7 @@ await engine.getGuidanceChange({ id: change.id });
 
 1. Export the store with the version you run now, and keep the export. Migration 0039 adds the guidance tables, and a 0.34 host then refuses the database. Mimir never downgrades one.
 2. Update the host before its clients: an older host has no guidance methods. The change is additive, so older clients keep working and the minimum client version stays.
-3. Add the guidance methods to each implementation of the Engine interface. `getGuidanceRule`, `getGuidanceChange`, `guidanceRules`, and `guidanceChanges` are reads, and the others are writes.
+3. Add the guidance methods to each implementation of the Engine interface. `getGuidanceRule`, `getGuidanceChange`, `guidanceRules`, and `guidanceChanges` are reads, and the others this entry adds are writes.
 4. Upgrade the destination before you import an export that carries guidance. A 0.34 export cannot carry guidance, so going back to that version loses the rules and changes made since.
 
 **Validation.** With a write grant or a paired device, call `guidance` with `action` `open`, then run `mimir get` on the change it returns and check that it shows your draft.

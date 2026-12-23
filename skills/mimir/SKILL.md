@@ -29,7 +29,8 @@ This skill's examples are CLI commands. Each board command is one call to one of
 
 | Tool | Its CLI commands |
 | --- | --- |
-| `projects`, `overview`, `next`, `tree`, `search` | The same names. |
+| `projects`, `overview`, `next`, `tree` | The same names. |
+| `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
 | `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), and, with no CLI command, `rules` and `changes`. |
 | `get` | `get`, `scratch get`, and, with `view` `status`, `status`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
@@ -255,9 +256,17 @@ rules (`KEY-gN`). A rule in force governs the work it applies to. It changes onl
 change, which puts every rule the change holds in force at once. A draft, a replaced
 version, or a retired rule does not, and every answer labels it as such.
 
-- **Read it.** The `list` tool with `kind` `rules` shows the rules in force, and
-  `get` reads one in full. A `state`, or `version`, `draft`, or `history` on
-  `get`, asks for the rest. The CLI has only `mimir get KEY-gN` and `mimir get KEY-cN`.
+- **Find the rules before you plan.** Call `search` with `kind` `rules` and words
+  from the work, or `list` with `kind` `rules` for all of them, and filter it with
+  `ruleKind`, `tag`, `related`, or `replaces`. A search hit shows at most an
+  excerpt: `get` each rule that applies and follow what it says. `mimir search` never finds a rule.
+- **Ask for history by name.** `search` with `kind` `rule_history` finds only replaced
+  versions, retired rules, and drafts, and labels each. `get` with `history` gives a
+  rule's versions with the reason for each, and the rules it took over from. Follow
+  only text labelled `in force`. When you have not read the history, do not guess at a reason.
+- **Read the rest.** A `state` on `list`, or `version`, `draft`, or `history` on
+  `get`, asks for what is not in force. The CLI has only `mimir get KEY-gN` and
+  `mimir get KEY-cN`.
 - **Propose an edit.** Rules change through a **change** (`KEY-cN`), which holds a
   draft for each rule it touches. Call the `guidance` tool with `open`, a title,
   a reason, the `drafts`, and your `session` id. One open change holds a rule at

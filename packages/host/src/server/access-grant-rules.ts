@@ -268,7 +268,11 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
     redact: unchanged,
   },
   guidanceRemove: { names: (input) => [input.id, input.rule], redact: unchanged },
-  guidanceRules: { names: byProject, redact: unchanged },
+  guidanceRules: {
+    names: (input) => [input.project, input.related, input.replaces],
+    redact: unchanged,
+  },
+  guidanceSearch: { names: byProject, redact: unchanged },
   guidanceSendBack: OPERATORS_RULING,
   guidanceStartCheck: onRecord,
   guidanceWithdraw: onRecord,

@@ -348,4 +348,9 @@ name, and the answer labels it.
   state and how to read the rest, without its text.
 - Reading a change returns its drafts and checks, because the change is what was asked
   for.
-- Search, the overview, the packed page, and briefs leave guidance out.
+- A search of rules finds those in force. A search of their history finds only the text
+  that is not, and labels each hit.
+- A rule's history follows its Replaces links back to the rules it took over from, with
+  the reason for each change.
+- The search of other records, the overview, the packed page, and briefs leave guidance
+  out. A task, an artifact, or a decision that quotes a retired rule is still found.

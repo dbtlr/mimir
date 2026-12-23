@@ -32,6 +32,7 @@ import {
   renderGuidanceChanges,
   renderGuidanceRule,
   renderGuidanceRules,
+  renderGuidanceSearch,
   renderItemEcho,
   renderNodeSetRecords,
   renderNodeSetTable,
@@ -155,6 +156,15 @@ export const decisionsText: Text<EngineDecision[]> = (output, { presentation }) 
 
 export const rulesText: Text<EngineOutput<'guidanceRules'>> = (output, { presentation }) =>
   renderGuidanceRules(guidanceEncoders.rules.parse(output), presentation);
+
+export const ruleSearchText: Text<EngineOutput<'guidanceSearch'>> = (output) => {
+  const result = guidanceEncoders.search.parse(output);
+  const { hits, total } = result;
+  return paragraphs(
+    renderGuidanceSearch(result),
+    restOf({ returned: hits.length, startsAt: 0, total }, 'limit'),
+  );
+};
 
 export const changesText: Text<EngineOutput<'guidanceChanges'>> = (output, { presentation }) =>
   renderGuidanceChanges(guidanceEncoders.changes.parse(output), presentation);

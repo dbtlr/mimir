@@ -15,6 +15,7 @@ import {
   renderGuidanceChanges,
   renderGuidanceRule,
   renderGuidanceRules,
+  renderGuidanceSearch,
 } from './index';
 
 /** A terminal reader has the `mimir` command; an agent over MCP does not. */
@@ -46,6 +47,7 @@ const v2: GuidanceVersionView = {
 const rule: GuidanceRuleView = {
   created_at: FIRST,
   current_version: 2,
+  guidance_number: 2,
   held_by: 'ENG-c4',
   id: 'ENG-g1',
   kind: 'principle',
@@ -201,6 +203,7 @@ describe('a rule', () => {
         'sources: ENG-12, ENG-a1',
         'created_at: 2026-01-01 00:00 UTC',
         'updated_at: 2026-02-01 00:00 UTC',
+        'guidance_number: 2',
       ),
     );
   });
@@ -269,11 +272,23 @@ describe('a rule', () => {
       session: null,
       to_value: '{"kind":"principle"}',
     };
-    const text = renderGuidanceRule({ ...rule, history: [row, edited], versions: [v2, v1] }, mcp);
+    const text = renderGuidanceRule(
+      {
+        ...rule,
+        history: [row, edited],
+        versions: [
+          { ...v2, reason: 'Parsers trimmed' },
+          { ...v1, reason: 'Settle it' },
+        ],
+      },
+      mcp,
+    );
     expect(text.match(/^ENG-g1 v\d.*$/gm)).toEqual([
       'ENG-g1 v2 · in force · principle',
       'ENG-g1 v1 · replaced by v2',
     ]);
+    expect(text).toContain('\nreason: Parsers trimmed\n');
+    expect(text).toContain('\nreason: Settle it\n');
     expect(text).toEndWith(
       lines(
         'History',
@@ -285,6 +300,25 @@ describe('a rule', () => {
 });
 
 describe('a change', () => {
+  test('that was approved says what each rule became, and calls none of them a draft', () => {
+    const text = renderGuidanceChange(
+      {
+        ...change,
+        drafts: [
+          { ...reword, state: 'closed' },
+          { ...retire, state: 'closed' },
+        ],
+        guidance_number: 1,
+        lifecycle: 'approved',
+        state: 'approved',
+      },
+      mcp,
+    );
+    expect(text).toContain('\nENG-g1 · settled as v3 · reword of v2 · edit 3\n');
+    expect(text).toContain('\nENG-g2 · retired · retire v1 · edit 1\n');
+    expect(text).not.toContain('· draft');
+  });
+
   test('gives its revision, and each draft with the edit the next save names', () => {
     expect<string>(renderGuidanceChange(change, mcp)).toBe(
       lines(
@@ -445,9 +479,11 @@ describe('a list', () => {
       state: 'proposed' as const,
       tags: [],
     };
-    expect<string>(renderGuidanceRules([listed, unsettled], mcp)).toBe(
+    expect<string>(
+      renderGuidanceRules({ guidance_number: 2, rules: [listed, unsettled] }, mcp),
+    ).toBe(
       lines(
-        '2 rules',
+        '2 rules · guidance number 2',
         '',
         'ENG-g1 v2 · in force · principle · Print stored text exactly',
         '  applies_to: Every answer',
@@ -458,7 +494,73 @@ describe('a list', () => {
         '  applies_to: Every answer',
       ),
     );
-    expect<string>(renderGuidanceRules([], mcp)).toBe('0 rules');
+    expect<string>(renderGuidanceRules({ guidance_number: 0, rules: [] }, mcp)).toBe(
+      '0 rules · guidance number 0',
+    );
+  });
+
+  test('of search hits names each version and labels what is not in force', () => {
+    const hit = {
+      applies_to: 'Every answer',
+      change: 'ENG-c2',
+      current_version: 2,
+      kind: 'principle' as const,
+      match: 'title' as const,
+      rule: 'ENG-g1',
+      status: 'in_force' as const,
+      title: 'Print stored text exactly',
+      version: 2,
+    };
+    const hits = [
+      hit,
+      {
+        ...hit,
+        match: 'text' as const,
+        snippet: 'Trim it.',
+        status: 'replaced' as const,
+        version: 1,
+      },
+      { ...hit, rule: 'ENG-g2', status: 'retired' as const, version: 1 },
+      { ...hit, status: 'draft' as const, version: null },
+    ];
+    const text = renderGuidanceSearch({ guidance_number: 3, hits, rules_in_force: 1, total: 4 });
+    expect<string>(text).toStartWith('4 hits · guidance number 3\n\n');
+    expect(text.match(/^ENG-g.*$/gm)).toEqual([
+      'ENG-g1 v2 · in force · principle · Print stored text exactly',
+      'ENG-g1 v1 · replaced by v2 · principle · Print stored text exactly',
+      'ENG-g2 v1 · retired · principle · Print stored text exactly',
+      'ENG-g1 · draft · principle · Print stored text exactly',
+    ]);
+    expect(text).toContain('\n  change: ENG-c2\n  matched: text\n  snippet: Trim it.\n');
+    expect<string>(
+      renderGuidanceSearch({ guidance_number: 3, hits: [], rules_in_force: 5, total: 0 }),
+    ).toBe(
+      lines(
+        '0 hits · guidance number 3',
+        'nothing matched; 5 rules are in force: list with kind rules names them, and with state all the others too',
+      ),
+    );
+  });
+
+  test('of a history gives each rule it took over from, with why it changed', () => {
+    const replaced = {
+      id: 'ENG-g2',
+      replaced_by: 'ENG-g1',
+      retired_by: { change: 'ENG-c2', reason: 'One rule says it better' },
+      state: 'retired' as const,
+      title: 'Trim nothing',
+      versions: [{ ...v1, reason: 'Settle it' }],
+    };
+    const text = renderGuidanceRule({ ...rule, history: [], lineage: [replaced] }, mcp);
+    expect(text).toContain(
+      lines(
+        'ENG-g2 · retired · replaced by ENG-g1 · Trim nothing',
+        'retired_by: ENG-c2: One rule says it better',
+        '',
+        'ENG-g2 v1 · retired',
+      ),
+    );
+    expect(text).toContain('\nreason: Settle it');
   });
 
   test('of changes gives each its state, its revision, and its rules', () => {

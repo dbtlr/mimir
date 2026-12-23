@@ -1,7 +1,7 @@
 // Kysely's CASE builder names its branch `.then`; nothing here is a promise chain.
 /* oxlint-disable promise/prefer-await-to-then */
 import type { Lifecycle, SearchKind, SearchLink, SeedLifecycle } from '@mimir/contract';
-import type { ExpressionBuilder, SqlBool } from 'kysely';
+import type { Expression, ExpressionBuilder, SqlBool } from 'kysely';
 import { sql } from 'kysely';
 
 import { parseIdentity } from '../ids';
@@ -242,9 +242,13 @@ type CatalogBuilder = ExpressionBuilder<
   'catalog'
 >;
 
-function titleLike(eb: CatalogBuilder, pattern: string) {
-  return sql<SqlBool>`lower(${eb.ref('title')}) like ${pattern} escape '!'`;
+function titleLike(title: Expression<string | null>, pattern: string) {
+  return sql<SqlBool>`lower(${title}) like ${pattern} escape '!'`;
 }
+
+/** Does a title hold `term`, in any case? */
+export const titleHolds = (title: Expression<string | null>, term: string) =>
+  titleLike(title, `%${escapeLike(term)}%`);
 
 /**
  * The two passes of a text search. The precise pass finds titles holding every
@@ -259,13 +263,13 @@ function tierOf(eb: CatalogBuilder, query: TextSearch, dialect: StoreDialect, pa
   if (pass === 'fuzzy') {
     return eb
       .case()
-      .when(eb.and(query.terms.map((term) => titleLike(eb, subsequencePattern(term)))))
+      .when(eb.and(query.terms.map((term) => titleLike(eb.ref('title'), subsequencePattern(term)))))
       .then(eb.lit<MatchTier>(2))
       .end();
   }
   const tier = eb
     .case()
-    .when(eb.and(query.terms.map((term) => titleLike(eb, `%${escapeLike(term)}%`))))
+    .when(eb.and(query.terms.map((term) => titleHolds(eb.ref('title'), term))))
     .then(eb.lit<MatchTier>(1));
   if (query.words.length === 0) {
     return tier.end();

@@ -170,8 +170,12 @@ test('a rule in force is read and listed without the draft a change holds', asyn
   expect(read).toStartWith(`${rule} v1 · in force · principle\n`);
   expect(read).not.toContain('Not yet.');
   const inForce = { kind: 'rules', project: 'ENG' };
-  expect(await call(reader, 'list', { ...inForce, ruleKind: 'principle' })).toStartWith('1 rule\n');
-  expect(await call(reader, 'list', { ...inForce, ruleKind: 'branding' })).toBe('0 rules');
+  expect(await call(reader, 'list', { ...inForce, ruleKind: 'principle' })).toStartWith(
+    '1 rule · guidance number 1\n',
+  );
+  expect(await call(reader, 'list', { ...inForce, ruleKind: 'branding' })).toBe(
+    '0 rules · guidance number 1',
+  );
 });
 
 test('a second session checks a change, its finding is answered, and it then awaits the operator', async () => {
@@ -227,4 +231,30 @@ test('no grant and no paired device can rule on a change, and each that writes c
       `${change} · withdrawn · `,
     );
   }
+});
+
+test('a read grant finds a rule in force by search, and its old wording only in rule_history', async () => {
+  const { change, rule } = await openChange();
+  await approveGuidanceChange(fixture, change);
+  const reword = await call(writer, 'guidance', {
+    action: 'open',
+    drafts: [{ action: 'reword', rule, wording: 'Keep the quetzal.' }],
+    project: 'ENG',
+    reason: 'r',
+    session: 's-1',
+    title: 't',
+  });
+  const next = /^(ENG-c\d+) · /m.exec(reword)?.[1] ?? '';
+  const asked = { project: 'ENG', query: 'quetzal' };
+  expect(await call(reader, 'search', { ...asked, kind: 'rules' })).toContain(
+    '\nnothing matched; ',
+  );
+  expect(await call(reader, 'search', { ...asked, kind: 'rule_history' })).toContain(
+    `\n${rule} · draft · principle · Keep cells whole`,
+  );
+  await approveGuidanceChange(fixture, next);
+  expect(await call(reader, 'search', { ...asked, kind: 'rules' })).toContain(
+    `\n${rule} v2 · in force · principle · Keep cells whole`,
+  );
+  expect(await call(reader, 'search', asked)).not.toContain(rule);
 });

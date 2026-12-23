@@ -11,9 +11,12 @@ import type {
   GuidanceDraftView,
   GuidanceFindingView,
   GuidanceHistory,
-  GuidanceRuleRow,
+  GuidanceLineageRule,
+  GuidanceRulesView,
   GuidanceRuleState,
   GuidanceRuleView,
+  GuidanceSearchHit,
+  GuidanceSearchView,
   GuidanceSnapshot,
   GuidanceVersionView,
 } from '@mimir/contract';
@@ -59,11 +62,22 @@ const heldBy = (change: string | null): string | null =>
   change === null ? null : `${change} (its draft is not in force)`;
 
 /** Whether a version is in force, or what stands in its place now. */
-function versionLabel(rule: GuidanceRuleView, version: number): string {
+function versionLabel(
+  rule: { current_version: number | null; state: GuidanceRuleState },
+  version: number,
+): string {
   return rule.state === 'in_force' && version !== rule.current_version
     ? `replaced by v${String(rule.current_version)}`
     : STATE_WORDS[rule.state];
 }
+
+/** The change that retired a rule, and why. An import can carry a retirement without one. */
+const retirement = (retired_by: GuidanceRuleView['retired_by']): string | null => {
+  if (retired_by === undefined) {
+    return null;
+  }
+  return retired_by === null ? null : `${retired_by.change}: ${retired_by.reason}`;
+};
 
 const versionFields = (version: GuidanceVersionView, p: Presentation): Field[] => [
   ['title', version.title],
@@ -91,9 +105,30 @@ const draftFields = (draft: Omit<GuidanceSnapshot['drafts'][number], 'action'>):
   ['replaces', draft.replaces],
 ];
 
-/** A draft with the `edit` its next save names. It is never in force, so its first line says draft. */
-function draftText(draft: GuidanceDraftView, p: Presentation): string {
-  const label = draft.state === 'removed' ? 'removed draft' : 'draft';
+/**
+ * What became of a draft. An approval settled each one its change closed with: a later
+ * change can replace that version, so the label gives its number and not that it is in force.
+ */
+function draftLabel(
+  { action, base_version, state }: GuidanceDraftView,
+  lifecycle?: GuidanceChangeView['lifecycle'],
+): string {
+  if (state === 'removed') {
+    return 'removed draft';
+  }
+  if (lifecycle !== 'approved') {
+    return 'draft';
+  }
+  return action === 'retire' ? 'retired' : `settled as v${String((base_version ?? 0) + 1)}`;
+}
+
+/** A draft with the `edit` its next save names. Its first line says whether it took effect. */
+function draftText(
+  draft: GuidanceDraftView,
+  p: Presentation,
+  lifecycle?: GuidanceChangeView['lifecycle'],
+): string {
+  const label = draftLabel(draft, lifecycle);
   return [
     bold(clauses(draft.rule, label, draftAction(draft), `edit ${String(draft.edit)}`), p.plain),
     ...fieldLines([
@@ -151,9 +186,37 @@ function whereToRead({ current_version, held_by }: GuidanceRuleView, p: Presenta
     : `not in force, and no open change drafts it ${dash} the MCP get tool shows which changes did, with history true`;
 }
 
+/** One rule an earlier one took over from, with each of its versions and why it changed. */
+function lineageText(entry: GuidanceLineageRule, p: Presentation): string {
+  const current = entry.versions[0]?.version ?? null;
+  const head = [
+    bold(
+      clauses(
+        entry.id,
+        STATE_WORDS[entry.state],
+        `replaced by ${entry.replaced_by}`,
+        oneLine(entry.title),
+      ),
+      p.plain,
+    ),
+    ...fieldLines([['retired_by', retirement(entry.retired_by)]]),
+  ].join('\n');
+  const versions = entry.versions.map((version) =>
+    [
+      clauses(
+        versioned(entry.id, version.version),
+        versionLabel({ current_version: current, state: entry.state }, version.version),
+      ),
+      ...fieldLines([...versionFields(version, p), ['reason', version.reason]]),
+    ].join('\n'),
+  );
+  return [head, ...versions].join('\n\n');
+}
+
 /** A rule: the version that was read, then the draft and the history when they were asked for. */
 export function renderGuidanceRule(rule: GuidanceRuleView, p: Presentation): string {
-  const { draft, history, version, versions = [] } = rule;
+  const { draft, history, lineage = [], version, versions = [] } = rule;
+  const shownReason = versions.find((other) => other.version === version?.version)?.reason;
   const label = version === null ? STATE_WORDS[rule.state] : versionLabel(rule, version.version);
   // A history answers for a rule that no change drafts, even when it has no version to show.
   const answered =
@@ -163,13 +226,16 @@ export function renderGuidanceRule(rule: GuidanceRuleView, p: Presentation): str
     ...(version === null && !answered ? [whereToRead(rule, p)] : []),
     ...fieldLines([
       ...(version === null ? [] : versionFields(version, p)),
+      ['reason', shownReason],
       ['held_by', heldBy(rule.held_by)],
       ['tags', rule.tags],
       ['related', rule.related],
       ['sources', rule.sources],
       ['retired_at', rule.retired_at === null ? null : formatInstant(rule.retired_at, p.zone)],
+      ['retired_by', retirement(rule.retired_by)],
       ['created_at', formatInstant(rule.created_at, p.zone)],
       ['updated_at', formatInstant(rule.updated_at, p.zone)],
+      ['guidance_number', String(rule.guidance_number)],
     ]),
   ].join('\n');
   const others = versions
@@ -180,13 +246,14 @@ export function renderGuidanceRule(rule: GuidanceRuleView, p: Presentation): str
           clauses(versioned(rule.id, other.version), versionLabel(rule, other.version)),
           p.plain,
         ),
-        ...fieldLines(versionFields(other, p)),
+        ...fieldLines([...versionFields(other, p), ['reason', other.reason]]),
       ].join('\n'),
     );
   return [
     record,
     ...(draft === undefined ? [] : [draft === null ? 'draft: none' : draftText(draft, p)]),
     ...others,
+    ...lineage.map((entry) => lineageText(entry, p)),
     ...(history === undefined ? [] : [historyText(history, inChange, p)]),
   ].join('\n\n');
 }
@@ -300,7 +367,7 @@ export function renderGuidanceChange(change: GuidanceChangeView, p: Presentation
   ].join('\n');
   return [
     record,
-    ...drafts.map((draft) => draftText(draft, p)),
+    ...drafts.map((draft) => draftText(draft, p, change.lifecycle)),
     ...change.checks.map((check) => checkText(check, p)),
     ...removed_drafts.map((draft) => draftText(draft, p)),
     ...(history === undefined ? [] : [historyText(history, onRule, p)]),
@@ -308,8 +375,12 @@ export function renderGuidanceChange(change: GuidanceChangeView, p: Presentation
 }
 
 /** A count, then each row's first line with its fields under it. */
-function listText(unit: string, rows: readonly { fields: Field[]; head: string }[]): string {
-  const count = countLine(rows.length, unit);
+function listText(
+  unit: string,
+  rows: readonly { fields: Field[]; head: string }[],
+  beside?: string,
+): string {
+  const count = clauses(countLine(rows.length, unit), beside);
   if (rows.length === 0) {
     return count;
   }
@@ -320,8 +391,13 @@ function listText(unit: string, rows: readonly { fields: Field[]; head: string }
   return [count, '', ...lines].join('\n');
 }
 
+const numbered = (guidance_number: number): string => `guidance number ${String(guidance_number)}`;
+
 /** Rules as a list: what each is and whether it is in force, without its wording. */
-export const renderGuidanceRules = (rules: readonly GuidanceRuleRow[], p: Presentation): string =>
+export const renderGuidanceRules = (
+  { guidance_number, rules }: GuidanceRulesView,
+  p: Presentation,
+): string =>
   listText(
     'rule',
     rules.map((rule) => ({
@@ -338,7 +414,43 @@ export const renderGuidanceRules = (rules: readonly GuidanceRuleRow[], p: Presen
         oneLine(rule.title),
       ),
     })),
+    numbered(guidance_number),
   );
+
+/** What a hit is, in the words every other read labels it with. */
+function hitLabel({ current_version, status }: GuidanceSearchHit): string {
+  if (status === 'draft') {
+    return 'draft';
+  }
+  if (status === 'replaced') {
+    return `replaced by v${String(current_version)}`;
+  }
+  return STATE_WORDS[status];
+}
+
+/** The hits of a search of rules, each with its exact version, without its full wording. */
+export function renderGuidanceSearch({
+  guidance_number,
+  hits,
+  rules_in_force,
+  total,
+}: GuidanceSearchView): string {
+  const count = clauses(countLine(total, 'hit'), numbered(guidance_number));
+  if (total === 0) {
+    const are = rules_in_force === 1 ? 'rule is' : 'rules are';
+    return `${count}\nnothing matched; ${String(rules_in_force)} ${are} in force: list with kind rules names them, and with state all the others too`;
+  }
+  const lines = hits.flatMap((hit) => [
+    clauses(versioned(hit.rule, hit.version), hitLabel(hit), hit.kind, oneLine(hit.title)),
+    ...fieldLines([
+      ['  applies_to', hit.applies_to],
+      ['  change', hit.change],
+      ['  matched', hit.match],
+      ['  snippet', hit.snippet],
+    ]),
+  ]);
+  return [count, '', ...lines].join('\n');
+}
 
 /** Where a row says its change stands. A row has no checks to tell the two needs apart. */
 const rowStanding = (state: GuidanceChangeRow['state']): string =>

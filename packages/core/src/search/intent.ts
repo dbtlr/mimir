@@ -47,14 +47,7 @@ export async function searchRecords(
   store: Store,
   opts: SearchOptions,
 ): Promise<SetResult<SearchHit>> {
-  const query = opts.query.trim();
-  if (query === '') {
-    throw validation('search needs a query');
-  }
-  const limit = opts.limit ?? DEFAULT_SEARCH_LIMIT;
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_SEARCH_LIMIT) {
-    throw validation(`limit must be a whole number from 1 to ${String(MAX_SEARCH_LIMIT)}`);
-  }
+  const { limit, query } = searchRequest(opts);
   if (opts.projectOnly === true && opts.project === undefined) {
     throw validation('a project-only search needs a project');
   }
@@ -70,6 +63,35 @@ export async function searchRecords(
     return { items, returned: items.length, startsAt: 0, total: byId.length };
   }
   return textHits(store.search, query, opts.project, opts.projectOnly === true, limit);
+}
+
+/** A search's query, trimmed, and the most hits it answers with; a bad one is refused. */
+export function searchRequest({ limit = DEFAULT_SEARCH_LIMIT, query }: SearchOptions): {
+  limit: number;
+  query: string;
+} {
+  const trimmed = query.trim();
+  if (trimmed === '') {
+    throw validation('search needs a query');
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_SEARCH_LIMIT) {
+    throw validation(`limit must be a whole number from 1 to ${String(MAX_SEARCH_LIMIT)}`);
+  }
+  return { limit, query: trimmed };
+}
+
+/** The terms a title is matched against, and the words a longer text must hold whole. */
+export function queryTerms(query: string): { terms: string[]; words: string[] } {
+  const terms = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((term) => term !== '');
+  // Words are ASCII alphanumeric runs. A term holding any other letter is left
+  // out whole: `résumé` split into `r` and `sum` would find text it never named.
+  const words = terms
+    .filter((term) => /^[ -~]+$/.test(term))
+    .flatMap((term) => term.match(/[a-z0-9]+/g) ?? []);
+  return { terms, words };
 }
 
 /** The hits an ID-like query names, or `undefined` when it names nothing. */
@@ -141,16 +163,7 @@ async function textHits(
   projectOnly: boolean,
   limit: number,
 ): Promise<SetResult<SearchHit>> {
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((term) => term !== '');
-  // Description words are ASCII alphanumeric runs. A term holding any other
-  // letter is left out whole: `résumé` split into `r` and `sum` would find
-  // descriptions it never named.
-  const words = terms
-    .filter((term) => /^[ -~]+$/.test(term))
-    .flatMap((term) => term.match(/[a-z0-9]+/g) ?? []);
+  const { terms, words } = queryTerms(query);
   const result = await search.text({
     limit,
     terms,

@@ -428,6 +428,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceRules.input, value))
       .output(engineSchemas.guidanceRules.output)
       .query(({ input }) => engine.guidanceRules(input)),
+    guidanceSearch: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceSearch.input, value))
+      .output(engineSchemas.guidanceSearch.output)
+      .query(({ input }) => engine.guidanceSearch(input)),
     guidanceSendBack: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.guidanceSendBack.input, value))
       .output(engineSchemas.guidanceSendBack.output)

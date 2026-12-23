@@ -407,7 +407,7 @@ describe('approving', () => {
       state: 'in_force',
       version: { ...settled, replaces: 'GDN-g2', version: 1 },
     });
-    expect((await agent.guidanceRules({ project: 'GDN' })).map(({ id }) => id)).toEqual([
+    expect((await agent.guidanceRules({ project: 'GDN' })).rules.map(({ id }) => id)).toEqual([
       'GDN-g1',
       'GDN-g3',
       'GDN-g4',

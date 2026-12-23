@@ -15,6 +15,7 @@ export {
   renderGuidanceChanges,
   renderGuidanceRule,
   renderGuidanceRules,
+  renderGuidanceSearch,
 } from './guidance';
 export { renderInbox, renderMark } from './inbox';
 export { renderRecords, renderTable } from './node';
