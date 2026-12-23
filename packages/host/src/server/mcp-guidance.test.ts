@@ -221,7 +221,7 @@ test('no grant and no paired device can rule on a change, and each that writes c
       expect(await refusal(client, 'guidance', { action, revision: 1, ...closing })).toEqual({
         code: 'validation',
         hints: [
-          'action is one of: answer, draft, edit_change, edit_rule, finish_check, open, remove, start_check, withdraw',
+          'action is one of: answer, draft, edit_change, edit_rule, finish_check, follow_ups, open, remove, start_check, withdraw',
         ],
         message: `guidance has no action "${action}"`,
       });
@@ -231,6 +231,27 @@ test('no grant and no paired device can rule on a change, and each that writes c
       `${change} · withdrawn · `,
     );
   }
+});
+
+test('a check says where it runs, and the work a closed change calls for is linked and unlinked', async () => {
+  const { change } = await openChange();
+  const started = await call(writer, 'guidance', {
+    action: 'start_check',
+    harness: 't3',
+    host: 'env-1',
+    id: change,
+    session: 's-2',
+  });
+  expect(started).toContain('session s-2\nharness: t3\nhost: env-1\n');
+  await call(writer, 'guidance', { action: 'withdraw', id: change, reason: 'Not yet' });
+  const seed = await engine.seedCreate({ kind: 'idea', project: 'ENG', title: 'Fix the parser' });
+  const linking = { action: 'follow_ups', id: change };
+  const line = `\nfollow-up: ${seed.id} new Fix the parser\n`;
+  expect(await call(writer, 'guidance', { ...linking, follow_ups: [seed.id] })).toContain(line);
+  expect(await call(reader, 'get', { id: change })).toContain(line);
+  expect(await call(writer, 'guidance', { ...linking, unfollow_ups: [seed.id] })).not.toContain(
+    'follow-up:',
+  );
 });
 
 test('a read grant finds a rule in force by search, and its old wording only in rule_history', async () => {

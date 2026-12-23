@@ -885,6 +885,10 @@ const GUIDANCE: CatalogTool = {
     },
     finding: 'Number of the finding in that check.',
     findings: 'Each problem you found, as text; an empty list for none.',
+    follow_ups:
+      'Tasks of the project, or seeds on any board, to link as work the change calls for.',
+    harness: 'Your agent program, such as claude-code; t3 from a T3 thread.',
+    host: 'Machine you run on; from a T3 thread, its T3CODE_ENVIRONMENT_ID.',
     id: 'Change, such as ENG-c1; for edit_rule, a rule, such as ENG-g1.',
     kind: 'What the rule is about.',
     project: PROJECT,
@@ -892,10 +896,11 @@ const GUIDANCE: CatalogTool = {
     relate: 'Rules to link as related.',
     rule: 'Rule to take out.',
     session:
-      'Required: your session id. A session that edited a change cannot check it, and only the one that started a check finishes it.',
+      'Required: your session id; from a T3 thread, its T3CODE_THREAD_ID. A session that edited a change cannot check it, and only the one that started a check finishes it.',
     source: 'Tasks and artifacts to add as where it came from.',
     tag: 'Tags to add.',
     title: 'One line.',
+    unfollow_ups: 'Follow-up links to remove.',
     unrelate: 'Related rules to unlink.',
     unsource: 'Sources to remove.',
     untag: 'Tags to remove.',
@@ -948,6 +953,11 @@ const GUIDANCE: CatalogTool = {
       says: 'Record what your check tried and found. It cannot be changed after.',
       text: changeText,
     }),
+    follow_ups: operation('guidanceFollowUps', {
+      example: { follow_ups: ['ENG-12'], id: 'ENG-c1' },
+      says: 'Link or unlink the work a change calls for, open or closed. It gates nothing and needs no new check.',
+      text: changeText,
+    }),
     open: operation('guidanceOpen', {
       example: {
         drafts: [
@@ -974,7 +984,7 @@ const GUIDANCE: CatalogTool = {
       text: changeText,
     }),
     start_check: operation('guidanceStartCheck', {
-      example: { id: 'ENG-c1', session: 's-92' },
+      example: { harness: 'codex', host: 'build-1', id: 'ENG-c1', session: 's-92' },
       says: 'Start a check of the change as it stands, from a session that did not edit it. Then try each draft on cases, beside the rules in force it touches, and finish_check with the number it gives.',
       text: changeText,
     }),

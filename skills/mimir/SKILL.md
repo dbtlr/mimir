@@ -43,7 +43,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
-| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`, and checks them with `start_check`, `finish_check`, `answer`. |
+| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `follow_ups`, `withdraw`, and checks them with `start_check`, `finish_check`, `answer`. |
 | `artifact` | `attach`, `update`. |
 | `scratchpad` | Under `scratch`: `create`, `update`, `checkpoint`, `agenda_add` (`agenda add`), `agenda_complete` (`agenda complete`), `agenda_supersede` (`agenda supersede`), `freeze`, `discard`. |
 
@@ -281,7 +281,8 @@ version, or a retired rule does not, and every answer labels it as such.
   check of its exact text. The session that edited a change cannot check it, so hand the
   check to another one, and never pass another session's id as your own: Mimir cannot
   prove the id, so a false one leaves the operator trusting a check nobody made.
-  1. `start_check` answers with the change and the check's number.
+  1. `start_check` answers with the change and the check's number. From a T3 thread, pass
+     `T3CODE_THREAD_ID` as `session`, `t3` as `harness`, and `T3CODE_ENVIRONMENT_ID` as `host`.
   2. Try each draft on real cases, hard ones included. Read the rules in force it touches.
   3. `finish_check` records each case, how the wording read there, whether that is what
      the change intends, and each finding. An empty list of findings says there were none.
@@ -289,6 +290,9 @@ version, or a retired rule does not, and every answer labels it as such.
   `left_open` with the reason the wording stays. Either session can answer. An edit to a
   draft, the set of rules, or the change's title or reason needs a new check. An edit to a
   rule's tags or links does not.
+- **Link the work a change calls for** with `follow_ups`: a task in the project, or a seed
+  on any board, such as one that brings the code into line. It takes no `session`, works on
+  a closed change too, and needs no new check. `unfollow_ups` removes a link.
 - **Leave the ruling to the operator.** Approving a change, sending it back, and declining
   it are the operator's. Never run `mimir approve`, or `mimir return` or `mimir decline`
   on a `KEY-cN`, unless the operator asks for that ruling on that change. The CLI cannot
