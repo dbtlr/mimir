@@ -202,6 +202,25 @@ describe('both texts in one', () => {
     );
   });
 
+  test('blocks removed together keep their order', () => {
+    expect(both('First.\n\nOne.\n\nTwo.\n\nLast.', 'First.\n\nLast.')).toBe(
+      'First.\n{-One.-}\n{-Two.-}\nLast.',
+    );
+    expect(both('First.\n\nOne.\n\nTwo.', 'First.')).toBe('First.\n{-One.-}\n{-Two.-}');
+    expect(both('One.\n\nTwo.', '')).toBe('{-One.-}\n{-Two.-}');
+    expect(shown('- A\n- D', '- A\n- B\n- C\n- D')).toMatch(/A.*\{-B-\}.*\{-C-\}.*D/su);
+  });
+
+  test('a reference to another footnote is a change, and shows both notes', () => {
+    const NOTES = 'Now.[^c]\n\n[^a]: Only today.\n\n[^b]: Every week.\n\n[^c]: Or later.';
+    const [first, second] = [`Do it.[^a] ${NOTES}`, `Do it.[^b] ${NOTES}`];
+    expect(wordingChange(first, second)).toEqual({ added: 1, removed: 1 });
+    const markup = shown(second, first);
+    expect(markup).toMatch(/Do it\..*\{-<sup>.*<\/sup>-\}.*\{\+<sup>.*<\/sup>\+\} Now\./su);
+    expect(markup).toContain('Only today.');
+    expect(markup).toContain('Every week.');
+  });
+
   test('a footnote written anew shows what it said and what it says', () => {
     expect(both('Do it.[^a]\n\n[^a]: Only today.', 'Do it.[^a]\n\n[^a]: Every week.')).toContain(
       '{-Only today.-}\n{+Every week.+}',

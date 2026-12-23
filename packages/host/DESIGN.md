@@ -667,8 +667,8 @@ and `MarkKey` the key.
 - **A passage reads as one change.** Fewer unchanged words between two changes
   than either change holds join them. A whole unchanged sentence never does.
 - **The words are compared as they render.** A word whose emphasis, heading
-  level, or link address changed counts as changed, and a mark sits inside
-  the formatting, never across it.
+  level, or link address changed counts as changed, as does a reference to
+  another footnote, and a mark sits inside the formatting, never across it.
 - **Both texts in one** strikes the removed words before the ones that took
   their place. A paragraph or list item that went stays a struck block of its own.
   A removed link is plain words, followed by its old address when the text no

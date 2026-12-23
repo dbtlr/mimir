@@ -66,10 +66,10 @@ const WHOLE = new Set(['code', 'table']);
 /** Inline nodes whose kind is part of a word. */
 const INLINE = new Set(['strong', 'emphasis', 'delete', 'link']);
 /** Leaves that are one word however long their text is. */
-const ATOMS = new Set(['image']);
+const ATOMS = new Set(['footnoteReference', 'image']);
 const TEXTS = new Set(['text', 'inlineCode', 'code', 'html']);
 
-/** A word as it reads; an image reads as its alternative text. */
+/** A word as it reads; an image reads as its alternative text, and a footnote's number has none. */
 const textOf = ({ from, leaf, to }: Word): string =>
   ATOMS.has(leaf.type) ? (leaf.alt ?? '') : (leaf.value ?? '').slice(from, to);
 
@@ -118,8 +118,14 @@ function wordsOf(root: MdNode): Word[] {
   const visit = (node: MdNode, path: readonly MdNode[], block: MdNode, format: string) => {
     const inner = BLOCKS.has(node.type) ? node : block;
     if (ATOMS.has(node.type)) {
-      const key = `${format}\u0000${node.type}\u0000${node.url ?? ''}\u0000${node.alt ?? ''}`;
-      words.push({ block, ends: false, from: 0, key, leaf: node, path, to: 0 });
+      const key = `${format}\u0000${node.type}\u0000${node.url ?? node.identifier ?? ''}\u0000${node.alt ?? ''}`;
+      // A footnote's number closes the sentence it follows.
+      const last = words.at(-1);
+      const ends = node.type === 'footnoteReference' && last?.block === block && last.ends;
+      if (ends) {
+        last.ends = false;
+      }
+      words.push({ block, ends, from: 0, key, leaf: node, path, to: 0 });
       return;
     }
     let kind = format;
@@ -674,6 +680,20 @@ function weaveRemoved(
   const removed = new Set(
     spans.flatMap((span) => (span.kept ? [] : before.slice(span.before.from, span.before.to))),
   );
+  // A number whose note is gone would lead nowhere, so it reads as it was written.
+  const notes = new Set(
+    after.flatMap(({ path }) =>
+      path.flatMap((node) => (node.type === 'footnoteDefinition' ? [node.identifier] : [])),
+    ),
+  );
+  for (const word of removed) {
+    const { leaf } = word;
+    if (leaf.type === 'footnoteReference' && !notes.has(leaf.identifier)) {
+      leaf.type = 'text';
+      leaf.value = `[^${leaf.identifier ?? ''}]`;
+      word.to = leaf.value.length;
+    }
+  }
   const survivors = new Set<MdNode>(
     before.flatMap((word) => (removed.has(word) ? [] : [...word.path, word.leaf])),
   );
@@ -691,7 +711,8 @@ function weaveRemoved(
     const at = span.after.from;
     const opens = breakBefore(after, at);
     const adds = span.after.to > at;
-    const placed = new Set<MdNode>();
+    const ahead = at < after.length && opens === 2;
+    const whole = new Map<MdNode, MdNode | undefined>();
     const blocks = gone.filter((word, index) => gone[index - 1]?.block !== word.block);
     for (const first of blocks.toReversed()) {
       const { block, path } = first;
@@ -701,18 +722,9 @@ function weaveRemoved(
       const highest = ancestry.findIndex(
         (node, index) => index > 0 && node.type !== 'footnoteDefinition' && !survivors.has(node),
       );
-      const whole = highest === -1 ? undefined : ancestry[highest];
-      if (whole !== undefined && ancestry.indexOf(block) >= highest && whole.type !== 'tableCell') {
-        if (!placed.has(whole)) {
-          placed.add(whole);
-          const ahead = at < after.length && opens === 2;
-          placeBlock(
-            root,
-            { node: whole, parent: ancestry[highest - 1] },
-            ahead ? { where: 'before', word: after[at] } : { where: 'after', word: after[at - 1] },
-            strike.redraw(whole),
-          );
-        }
+      const top = highest === -1 ? undefined : ancestry[highest];
+      if (top !== undefined && ancestry.indexOf(block) >= highest && top.type !== 'tableCell') {
+        whole.set(top, ancestry[highest - 1]);
         continue;
       }
       const from = before.indexOf(first);
@@ -730,6 +742,16 @@ function weaveRemoved(
       } else if (previous !== undefined) {
         previous.behind = [gap(from), copy, ...(previous.behind ?? [])];
       }
+    }
+    // Each goes next to the same word, so the ones after it go in last to first, and the rest in order.
+    const beside = ahead
+      ? ({ where: 'before', word: after[at] } as const)
+      : ({ where: 'after', word: after[at - 1] } as const);
+    const lastFirst = [...whole];
+    for (const [node, parent] of !ahead && beside.word !== undefined
+      ? lastFirst
+      : lastFirst.toReversed()) {
+      placeBlock(root, { node, parent }, beside, strike.redraw(node));
     }
   }
 }
