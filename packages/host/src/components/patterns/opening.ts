@@ -30,12 +30,23 @@ function createOpening(id: number): Opening {
   return { gate: createCommitGate(), id };
 }
 
+/**
+ * Gives a commit back the focus it lost when it disabled. A modal dialog keeps
+ * focus inside itself, so there it falls to the dialog, not the page's body.
+ * Focus on any other control is the operator's own move, and stays.
+ */
 function restoreCommitFocus(button: HTMLButtonElement | null) {
   if (button?.isConnected !== true) {
     return;
   }
   const { activeElement, body } = button.ownerDocument;
-  if (activeElement === null || activeElement === body || activeElement === button) {
+  const dialog = button.closest('[role="dialog"], [role="alertdialog"]');
+  if (
+    activeElement === null ||
+    activeElement === body ||
+    activeElement === button ||
+    activeElement === dialog
+  ) {
     button.focus();
   }
 }

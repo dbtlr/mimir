@@ -391,6 +391,8 @@ test('a write the connection drops changes nothing and says so, and the second t
   expect(dropped()).toBe(1);
   await expect(dialog.getByRole('textbox')).toHaveValue('Split it by channel first');
   await expect(confirm).toBeEnabled();
+  // Disabling Confirm for the write dropped its focus on the dialog; the refusal gives it back.
+  await expect(confirm).toBeFocused();
   expect(await fixture.status(done)).toBe('under_review');
   await dismissNotice();
   await confirm.click();
