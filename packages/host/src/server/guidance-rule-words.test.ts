@@ -26,7 +26,7 @@ describe('when a change came to stand where it does', () => {
     [
       'edited after its check, some days ago',
       {
-        checks: [check()],
+        checks: [check({ started_at: new Date('2026-12-18T08:00:00.000Z') })],
         drafts: [draft({ updated_at: OLD })],
         revision: 2,
         state: 'changed_since_check',

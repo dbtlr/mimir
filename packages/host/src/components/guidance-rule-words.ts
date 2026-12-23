@@ -16,6 +16,7 @@ import {
 } from '../lib/guidance-change';
 import { guidanceKinds } from '../lib/guidance-list';
 import type { GuidanceListSearch } from '../lib/guidance-list';
+import { editedAt } from '../lib/guidance-review';
 import type { ChangeStanding } from '../lib/state-marks';
 import { dayOf, shippedTime } from '../lib/work-page';
 
@@ -49,12 +50,6 @@ export function heldFrom(from: Date, until: Date | undefined, clock: Clock): str
   return `${start} to ${isToday(until, clock) ? 'today' : dayName(until, clock.zone, clock.now)}`;
 }
 
-const lastEdit = ({ drafts, updated_at }: EngineChange): Date =>
-  drafts.reduce(
-    (last, draft) => (draft.updated_at > last ? draft.updated_at : last),
-    drafts[0]?.updated_at ?? updated_at,
-  );
-
 /** When an open change came to stand where it does: "Checked 14:20", "Edited 18 December". */
 export function changeMoment(change: EngineChange, clock: Clock): string | undefined {
   const standing: ChangeStanding = changeStanding(change);
@@ -69,12 +64,15 @@ export function changeMoment(change: EngineChange, clock: Clock): string | undef
       return at === undefined ? undefined : `Started ${moment(at, clock)}`;
     }
     case 'changed_since_check': {
-      return `Edited ${moment(lastEdit(change), clock)}`;
+      const at = editedAt(change);
+      return at === undefined ? undefined : `Edited ${moment(at, clock)}`;
     }
     case 'needs_check': {
-      return change.sent_back !== null && !revisedSinceSentBack(change)
-        ? `Sent back ${moment(change.sent_back.at, clock)}`
-        : `Saved ${moment(lastEdit(change), clock)}`;
+      if (change.sent_back !== null && !revisedSinceSentBack(change)) {
+        return `Sent back ${moment(change.sent_back.at, clock)}`;
+      }
+      const at = editedAt(change);
+      return at === undefined ? undefined : `Saved ${moment(at, clock)}`;
     }
     case 'approved':
     case 'declined':

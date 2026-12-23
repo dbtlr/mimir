@@ -169,6 +169,11 @@ describe('an edit after the check', () => {
     const at = new Date('2026-12-23T15:02:00Z');
     expect(editedAt(change({ drafts: [draft(), draft({ updated_at: at })] }))).toEqual(at);
   });
+
+  test('has no date when no draft moved after the check that read an earlier revision', () => {
+    expect(editedAt(change({ checks: [check()], revision: 2 }))).toBeUndefined();
+    expect(editedAt(change({ checks: [check()] }))).toEqual(draft().updated_at);
+  });
 });
 
 describe('a check that has not come back', () => {

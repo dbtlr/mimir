@@ -76,9 +76,26 @@ export function ruleEffect(draft: EngineDraft, base: Base | null | undefined): s
     : lines.map((line) => `${line.slice(0, 1).toUpperCase()}${line.slice(1)}.`).join(' ');
 }
 
-/** When the drafts last moved, as far as the change's own read can say. */
-export const editedAt = ({ drafts }: Pick<EngineChange, 'drafts'>): Date | undefined =>
-  drafts.map((draft) => draft.updated_at).toSorted((a, b) => b.getTime() - a.getTime())[0];
+/**
+ * When the change was last edited, as far as its own read can say. A check that
+ * read an earlier revision started before that edit, so when no draft has moved
+ * since, the edit was to the title, the reason, or the set of rules, and the
+ * read does not hold its time.
+ */
+export function editedAt({
+  checks,
+  drafts,
+  revision,
+}: Pick<EngineChange, 'checks' | 'drafts' | 'revision'>): Date | undefined {
+  const last = drafts
+    .map((draft) => draft.updated_at)
+    .toSorted((a, b) => b.getTime() - a.getTime())[0];
+  return checks.some(
+    (check) => check.revision < revision && last !== undefined && check.started_at >= last,
+  )
+    ? undefined
+    : last;
+}
 
 /** A quotation closed as a sentence: its own full stop stays inside the marks. */
 const quoted = (text: string) => (/[.!?]$/u.test(text) ? `“${text}”` : `“${text}”.`);
