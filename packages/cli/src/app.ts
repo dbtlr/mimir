@@ -119,6 +119,7 @@ import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
 import { failures, MimirUsageError } from './failures';
+import { LAST_LOCAL_VERSION } from './last-local-version';
 import type { Diagnosis, Machine } from './machine';
 import { LostAnswerError, mcpBridge } from './mcp-bridge';
 import type { McpSend } from './mcp-bridge';
@@ -183,9 +184,6 @@ export type PairSource = {
 const refuse = (what: string) => (): never => {
   throw new MimirUsageError(`${what} is unavailable in this context`);
 };
-
-/** The last version whose CLI opens a local store, so the one that can export an old board. */
-const LAST_LOCAL_VERSION = '0.34.0-next.32';
 
 /** How to carry a board an earlier version kept locally onto a host. */
 const MOVE_BOARD = `export the board with the last version that can (mimir self-update ${LAST_LOCAL_VERSION}, then mimir store export board.json) and import it on a host, as docs/guides/move-to-a-host.md describes`;

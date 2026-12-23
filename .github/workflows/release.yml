@@ -352,6 +352,10 @@ jobs:
       # never fails a real release. Enumerates via `gh` because the binaries
       # live on the Releases.
       #
+      # One prerelease is never pruned: the last version that can export a
+      # local board, which the CLI tells an operator to install (MMR-1146).
+      # When the step cannot read that version, it fails before it deletes.
+      #
       # LIVE: deletes the prerelease Release + its tag. The dry-run was
       # validated at the v0.7.0 cut (lag-by-one correct, 0 deletions, no
       # cycles < the previous official yet) before enabling here (MMR-58).
@@ -363,6 +367,8 @@ jobs:
         run: |
           set -euo pipefail
           cut="${GITHUB_REF_NAME#v}"   # X.Y.Z being cut (official)
+          keep=$(bun -e 'import { LAST_LOCAL_VERSION } from "./packages/cli/src/last-local-version.ts"; console.log(LAST_LOCAL_VERSION)')
+          test -n "$keep"
 
           # Previous official = highest non-prerelease version strictly < cut.
           prev=""
@@ -384,7 +390,9 @@ jobs:
           | while read -r tag; do
               base="${tag#v}"; base="${base%%-next.*}"   # cycle A.B.C
               lowest="$(printf '%s\n%s\n' "$base" "$prev" | sort -V | head -1)"
-              if [ "$base" != "$prev" ] && [ "$lowest" = "$base" ]; then
+              if [ "$tag" = "v$keep" ]; then
+                echo "keep $tag (the last version that exports a local board)"
+              elif [ "$base" != "$prev" ] && [ "$lowest" = "$base" ]; then
                 echo "deleting prerelease $tag (cycle $base < $prev)"
                 gh release delete "$tag" --yes --cleanup-tag
               else
