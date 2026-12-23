@@ -6,7 +6,6 @@ import { nodeQuery } from '../api/node-queries';
 import { reviewQuery } from '../api/view-queries';
 import { deliveryLink, nodeLink } from '../lib/record-url';
 import { hasUnsentReply, keptReply } from '../lib/reply-drafts';
-import type { ReplyDraft } from '../lib/reply-drafts';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { StateMark as StateMarkValue } from '../lib/state-marks';
 import { relativeTime } from '../lib/time';
@@ -161,7 +160,7 @@ export function blockedReason({ reason }: Pick<ReplyTask, 'reason'>, waits = tru
 }
 
 /** A task's reply for its preview, which stays open while it holds words nobody has sent. */
-function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'> {
+export function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'> {
   return {
     reply: {
       button: (
@@ -176,8 +175,20 @@ function previewReply(shown: ShownReply): Pick<Preview, 'reply' | 'stays'> {
   };
 }
 
-/** The preview of a task that holds words for a request cleared without them. */
-function keptReplyPreview(id: string, kept: ReplyDraft, hides: boolean): Omit<Preview, 'action'> {
+/**
+ * The preview of a task that holds words for a request it no longer waits
+ * with, or nothing. `waits` is the reason it is blocked with now, if it is, and
+ * `hides` whether something else it waits on stands behind.
+ */
+export function keptPreview(
+  id: string,
+  waits: string | undefined,
+  hides = true,
+): Omit<Preview, 'action'> | undefined {
+  const kept = keptReply(id, waits);
+  if (kept === undefined) {
+    return undefined;
+  }
   const task = { ...kept, id };
   return {
     id,
@@ -202,12 +213,13 @@ export function shownPreview(
   // A stand-in card says nothing of the request, so it cannot tell a kept reply from a current one.
   const kept =
     card?.unread === undefined
-      ? keptReply(key, card?.action?.kind === 'reply' ? card.action.task.reason : undefined)
+      ? keptPreview(
+          key,
+          card?.action?.kind === 'reply' ? card.action.task.reason : undefined,
+          card !== undefined,
+        )
       : undefined;
-  if (kept !== undefined) {
-    return keptReplyPreview(key, kept, card !== undefined);
-  }
-  return card === undefined ? undefined : needsYouPreview(card);
+  return kept ?? (card === undefined ? undefined : needsYouPreview(card));
 }
 
 /** A card's preview, less the action the surface's card-action hook adds. */

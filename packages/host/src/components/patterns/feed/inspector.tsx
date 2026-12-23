@@ -239,7 +239,8 @@ export function useFeedInspection(
     const sending: Landing = {
       acted: key,
       freshAt: null,
-      order: latest.current.keys,
+      // A copy of its own, by which its settling is told from another's.
+      order: [...latest.current.keys],
       scope: latest.current.options.scope,
     };
     setLanding(sending);

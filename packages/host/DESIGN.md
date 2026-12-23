@@ -1249,7 +1249,8 @@ Rules:
   write does.
 - **More's _Unblock…_ asks through Reason,** with the reply optional. It is
   the way to clear a block on others, and one on you from a tab without the
-  banner.
+  banner. While it is open the inspector keeps the task, as for a write being
+  sent, so words typed in it outlive the task's place in the list.
 
 #### Needs you page
 

@@ -6,7 +6,7 @@ import { useBrowserOnline } from '../lib/connectivity';
 import type { InboxWords } from '../lib/inbox-words';
 import { hasUnsentReply, useUnsentReplies } from '../lib/reply-drafts';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
-import { needsYouPreview, shownPreview } from './needs-you-cards';
+import { keptPreview, needsYouPreview, previewReply, shownPreview } from './needs-you-cards';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import type { Preview, PreviewRecord } from './patterns/feed/preview-panel';
 
@@ -44,9 +44,8 @@ function unreadPreview(card: NeedsYouCard, review: PreviewRecord): Omit<Preview,
 
 /**
  * The preview each listed entry opens, by its key: its needs-you card's, or
- * until the review read brings that card, what the entry's row can say. Words
- * typed for a block that read no longer holds stay in view, though the row is
- * still listed. A brief has none, since it opens its own page.
+ * until the review read brings that card, what the entry's row can say, with
+ * any words typed for its task. A brief has none, since it opens its own page.
  */
 export function useEntryPreviews({
   rows,
@@ -71,10 +70,17 @@ export function useEntryPreviews({
     }
     const row = listed.get(key);
     const unread = row === undefined ? undefined : unreadEntryCard(row);
-    // A review read that has answered without the task is ahead of its row: the block is gone.
-    const cleared = review.data !== undefined && hasUnsentReply(key);
-    return unread === undefined || cleared
-      ? shownPreview(key, undefined)
+    if (row === undefined || unread === undefined) {
+      return shownPreview(key, undefined);
+    }
+    // Either read can be the older one, so while the row says the task is blocked its words can
+    // be sent: the host refuses them once the block is gone, and they stay.
+    const task = { id: row.subject, reason: row.reason?.trim() ?? '', title: unread.title };
+    return unread.lead.kind === 'status' && hasUnsentReply(key)
+      ? (keptPreview(key, task.reason) ?? {
+          ...unreadPreview(unread, read),
+          ...previewReply({ answers: true, task }),
+        })
       : unreadPreview(unread, read);
   };
 }

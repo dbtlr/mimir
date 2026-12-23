@@ -1,6 +1,6 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 import { taskWrites, useTransition } from '../api/node-mutations';
@@ -181,6 +181,19 @@ function useTaskActions({
   ]);
 
   const asking = reason?.id === id && reason.open ? reason : undefined;
+  // A reply being typed holds its task in the inspector as a sent write does, since a block
+  // cleared elsewhere can take the task off the list, and the words with it. Confirm's own
+  // write takes the hold over, and a refusal, which keeps the dialog, takes it back.
+  const [refusals, setRefusals] = useState(0);
+  const replying = asking?.verb.verb === 'unblock';
+  useEffect(() => {
+    const settle = replying ? sent?.(id) : undefined;
+    return () => {
+      settle?.(false);
+    };
+    // A refusal is what the hold is taken again after.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [id, refusals, replying, sent]);
   const overlays = (
     <>
       <Reason
@@ -203,11 +216,16 @@ function useTaskActions({
                 return;
               }
               const { verb } = asking.verb;
-              await send({
-                verb,
-                ...(text === '' ? {} : { reason: text }),
-                ...(verb === 'unblock' ? { request: asking.request } : {}),
-              });
+              try {
+                await send({
+                  verb,
+                  ...(text === '' ? {} : { reason: text }),
+                  ...(verb === 'unblock' ? { request: asking.request } : {}),
+                });
+              } catch (error) {
+                setRefusals((seen) => seen + 1);
+                throw error;
+              }
             },
           },
         ]}
