@@ -12,7 +12,8 @@ runs the board: it covers every project, and can create, archive, and set up
 projects. Use one grant per agent, so
 history shows which agent changed the state, parent, or dependencies of a record, and
 you can revoke one without stopping the others. Other edits, such as to a title,
-a description, tags, or notes, leave no row that names the grant.
+a description, tags, or notes, leave no row that names the grant. Every edit to
+[guidance](../schema/guidance.md#guidance_history) leaves one.
 
 A paired device is different: it reaches the whole board, with your inbox and
 briefs. [Pair a device](pairing.md) for your own CLI, and grant access to an agent

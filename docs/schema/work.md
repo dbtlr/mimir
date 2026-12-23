@@ -20,6 +20,8 @@ to group projects.
 | `last_delivery_seq` | integer | required | delivery sequence counter, default 0                                                      |
 | `last_decision_seq` | integer | required | decision sequence counter, default 0                                                      |
 | `last_brief_seq`    | integer | required | brief sequence counter, default 0                                                         |
+| `last_guidance_rule_seq` | integer | required | guidance rule sequence counter, default 0 |
+| `last_guidance_change_seq` | integer | required | guidance change sequence counter, default 0 |
 | `next_present`      | boolean | required | whether the `## Next` narrative is set, default false                                     |
 | `next_text`         | text    | optional | the narrative prose                                                                       |
 | `pinned`            | boolean | required | the operator's "keep at hand" mark, default false; the console lists pinned projects first |

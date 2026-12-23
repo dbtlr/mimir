@@ -95,7 +95,8 @@ the change closes.
 A partial unique index on `rule_id` where `state` is `held` lets one open change
 hold a rule. `removed` marks a rule taken out of its change. `closed` marks a
 rule that was in the change when it closed. Both free the rule, and it can be
-drafted again.
+drafted again. A rule that is still proposed is drafted again as an `add` that
+names it, and keeps its number.
 
 - A second change that drafts a held rule is refused as a `conflict`. The refusal
   names the holding change and how long it has been open.
@@ -103,7 +104,11 @@ drafted again.
   is refused as a `conflict` that carries the newer text and its `edit`.
 - A save that changes nothing is accepted and writes nothing.
 - `replaces` names another rule in the project that is retired, or that the same
-  change retires.
+  change retires. While a held draft names a rule the change retires, that rule
+  can neither leave the change nor stop being retired by it.
+- A save can switch a held draft between `reword` and `retire`. Switching to
+  `retire` clears the text and `replaces`. Switching to `reword` starts from the
+  version in force. No save switches to or from `add`.
 - A change always holds at least one rule. Removing its only one is refused.
 
 ### Revision
@@ -114,8 +119,8 @@ A change's `revision` identifies the exact text and set of rules a reader saw.
 | ------------------------------------------------------------------------------------ | -------- |
 | A draft's `action`, `title`, `wording`, `applies_to`, `why`, or `replaces`           | goes up  |
 | A rule joins the change or leaves it                                                 | goes up  |
+| The change's own `title` or `reason`                                                 | goes up  |
 | A rule's `kind`, tags, related rules, or sources                                     | the same |
-| The change's own `title` or `reason`                                                 | the same |
 
 It never goes down or returns to an earlier value, so restoring earlier wording
 gives a new revision.
@@ -131,7 +136,8 @@ belong to the rule, not to a version or a draft.
   the lower sequence in `rule_id` and the higher in `related_id`. Both rules show
   the link. A rule is never related to itself.
 - `guidance_source` holds the tasks and artifacts a rule came from: `rule_id` and
-  exactly one of `task` and `artifact`, in the rule's project.
+  exactly one of `task` and `artifact`, in the rule's project. Each
+  `(rule_id, task)` and `(rule_id, artifact)` pair is unique.
 
 ## `guidance_history`
 

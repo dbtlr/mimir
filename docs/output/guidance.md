@@ -93,12 +93,17 @@ A `draft` is one of these:
 - **Add a rule:** `action: "add"`, `kind`, `title`, `wording`, `applies_to`, `why`, and
   optional `replaces`, `tags`, `related`, and `sources`. The answer has the new
   rule's ID.
+- **Draft a proposed rule again:** `action: "add"`, `rule`, and the fields that
+  change, once no open change holds it. The rest start from its latest draft. Its
+  kind, tags, and links stay as they are; `guidanceEditRule` changes them.
 - **Reword a rule:** `action: "reword"`, `rule`, and the fields that change. The rest
   start from the version in force.
 - **Retire a rule:** `action: "retire"` and `rule`.
 - **Save over a draft:** `rule`, `edit`, and the fields that change. `edit` is the
   number of the draft that was read, and it is required once the change holds the
-  rule. `replaces: null` clears it.
+  rule. `replaces: null` clears it. An `action` of `retire` or `reword` switches the
+  draft: `retire` takes no other field and clears the text, and `reword` starts the
+  fields it omits from the version in force.
 
 `guidanceOpen` writes the change and all its drafts, or nothing. `session` is
 required except from the console, which must leave it out
@@ -116,4 +121,5 @@ required except from the console, which must leave it out
 | No `session`, or one from the console | `validation` | Which of the two it was |
 | A retired rule is reworded or retired | `validation` | Its hint is to add a rule that replaces it |
 | `replaces` names a rule that stays in force | `validation` | Its hint is to retire that rule in the same change |
-| A rule is removed while a draft beside it replaces it | `validation` | Which draft names it |
+| A proposed rule is reworded or retired | `validation` | Its hint is to draft it with `add` |
+| A rule is removed, or switched from `retire` to `reword`, while a draft beside it replaces it | `validation` | Which draft names it |

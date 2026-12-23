@@ -167,7 +167,7 @@ opens no event stream. With a token the path admits, any other method returns `4
 body over 1 MiB returns `413`. Responses set `Cache-Control: no-store`.
 
 `tools/list` returns the [tools](remote-mcp.md#what-the-agent-can-do) the grant's
-level can use: 8 for `read`, 19 for `write` and `manage`. For `manage`, three of them
+level can use: 8 for `read`, 20 for `write` and `manage`. For `manage`, three of them
 list more fields and actions. A tool that covers several operations
 takes the operation's name in `action`, or in `kind` for `list` and `type` for
 `create`. `get`, `projects`, and `edit` choose the operation from the other

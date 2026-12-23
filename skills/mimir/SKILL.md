@@ -30,7 +30,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | Tool | Its CLI commands |
 | --- | --- |
 | `projects`, `overview`, `next`, `tree`, `search` | The same names. |
-| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`). |
+| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), and, with no CLI command, `rules` and `changes`. |
 | `get` | `get`, `scratch get`, and, with `view` `status`, `status`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
@@ -42,6 +42,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
+| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`. |
 | `artifact` | `attach`, `update`. |
 | `scratchpad` | Under `scratch`: `create`, `update`, `checkpoint`, `agenda_add` (`agenda add`), `agenda_complete` (`agenda complete`), `agenda_supersede` (`agenda supersede`), `freeze`, `discard`. |
 
@@ -278,7 +279,8 @@ boundary that produced none skips it rather than inventing one.
 
 - Ids share one grammar: a project is `KEY` (`MMR`); a task, phase, or
   initiative is `KEY-seq` (`MMR-16`); an artifact is `KEY-a3`; a seed is
-  `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a daily brief is
+  `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a guidance rule is `KEY-g1` and a
+  guidance change `KEY-c1`; a daily brief is
   `KEY-b1`, read with `mimir get KEY-b1`, marked with `read` and `dismiss`, and refused by every other verb. A Scratchpad is a UUID that only the
   `scratch` subcommands and the `get` and `scratchpad` tools take.
 - Work-state verbs are flat (`mimir done MMR-16`, `mimir resolve MMR-s3 <reason>`).

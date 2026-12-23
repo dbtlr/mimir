@@ -128,7 +128,7 @@ never rewritten. The newest is the one in force until the rule is retired.
 
 **Change**: One or more rules to add, reword, or retire together, `KEY-cN`, with one
 reason. It is open until it is approved, declined, or withdrawn. The operator declines
-a change. An agent withdraws one, which says nothing about the operator's view.
+a change. An agent, or the console, withdraws one, which is not a ruling.
 _Avoid_: proposal, change set
 
 **Draft**: The proposed text of one rule in an open change. The change holds the rule

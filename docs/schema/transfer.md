@@ -102,6 +102,12 @@ no Engine method makes one yet. The check of history callers covers
 - a draft whose text or `base_version` disagrees with its `action`, a `held` draft
   in a closed change, a `closed` draft in an open one, and two `held` drafts of one
   rule;
+- a proposed rule with no draft;
+- a `held` draft whose `base_version` is not its rule's current version, a `held`
+  draft of a retired rule, and a `held` `add` draft of a rule that has a version;
+- a `replaces` that names its own rule, a settled version that replaces a rule that
+  is not retired, and a `held` draft that replaces a rule neither retired nor
+  retired by the same change;
 - an open change with no `held` draft, and an outcome reason that disagrees with
   the lifecycle;
 - blank required text, an unordered or repeated related pair, a source that names
