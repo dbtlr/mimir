@@ -139,7 +139,8 @@ reporting it complete), so the board is never behind the report.
   that gates completion, for example on merge, holds the task in
   `under_review` until the gate clears.
 - `block <id> "reason"` records an external obstruction and `park <id>
-  "reason"` a deliberate deferral; `unblock` and `unpark` lift them. The reason
+  "reason"` a deliberate deferral; `unblock` and `unpark` lift them. `unblock <id>
+  "reply"` records what answered the block. The reason
   is the next reader's context. `block --on you|others` names who can clear
   it: `you` when the operator must act, `others` when someone outside the
   board must. Without `--on`, a task with an `upstream` seed is `others` and

@@ -65,6 +65,12 @@ mimir block KEY-9 "waiting on the vendor's fix"                    # no --on: th
 - **Changing an owner is `unblock`, then `block`.** `block` still refuses a task
   that is already held, and `unblock` clears the owner. `get` shows a `block owner`
   line while a task is blocked; `--eq block_owner:you` filters.
+- **`unblock` takes the reply.** `mimir unblock KEY-9 "retry three times"` clears the
+  block and records the answer, or what was done, in one write. The operator's
+  reply from the console lands in the same place. After a block of yours is
+  cleared, read `mimir get KEY-9 --col history`: the last entry that leaves
+  `blocked` carries the reply as its `reason`. With no reason, the block was
+  cleared without words; block again if you still need an answer.
 - **Hygiene is unchanged.** `stale` chases blocks of either owner: an old `others`
   block is the nudge to chase the other party. In the console, blocks owned by `you` and
   unheld `todo` tasks with `needs_answers` count as needing the operator; blocks

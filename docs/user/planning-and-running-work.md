@@ -117,13 +117,16 @@ terminal decision was wrong, not when new follow-up work appears.
 
 ```sh
 mimir block AUR-8 --on others "waiting for vendor credentials"
-mimir unblock AUR-8
+mimir unblock AUR-8 "credentials arrived, stored in the team vault"
 mimir park AUR-9 "deferred until the next release"
 mimir unpark AUR-9
 ```
 
 Block for an external obstruction. Park for a deliberate deferral. Both keep
 the underlying lifecycle intact.
+
+The words after `unblock` are an optional reply to the block. The task's history
+keeps them beside the reason it was blocked.
 
 A block records who can clear it. `--on you` means you must answer or act.
 `--on others` means someone outside the board must, such as another team, another

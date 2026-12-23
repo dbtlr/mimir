@@ -16,7 +16,7 @@ Every value is marked:
   MMR-731 the task edit sheet, MMR-869 the inbox, MMR-868 the brief on a
   project page, MMR-870 a brief piece's action and its drawer, MMR-871
   Refresh on the Brief tab, MMR-1124 the inbox entry's card and row,
-  MMR-1125 the inbox page, MMR-1127 Home's Inbox, the alert, and the sidebar's
+  MMR-1125 the inbox page, MMR-959 the reply to a block, MMR-1127 Home's Inbox, the alert, and the sidebar's
   counts, MMR-1131 Settings › Access grants). The reason
   given beside one says what the code did before.
 - **approved (MMR-…)**: ruled with that task's mock but not built yet. The
@@ -39,6 +39,7 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Pick fixed values or search records | Choice or Record picker |
 | Create or edit several fields | Form sheet |
 | Add text in place or ask for a reason | Composer or Reason |
+| Answer a task that is blocked on you | Reply |
 | Read details or change settings that apply immediately | Content sheet |
 | Inspect a feed card or a desktop table row | Modal Preview panel or non-modal Inspector |
 | Offer actions or guide a series of answers | Action menu or Walkthrough |
@@ -1017,7 +1018,7 @@ other lists keep this panel.
 | Title | `text-dossier`, 17 / 24, 600, `ink-bright`; it wraps, a long word breaks, and it is never clamped. It takes focus on open (`tabindex="-1"`); on `:focus-visible` only, the 2px `accent` outline at 2px offset that a button takes, with a 4 radius | same | **adopted (MMR-720)**: a Content sheet's title is 14px |
 | Close | a 44 hit area, 20 glyph, `ink-dim`, centred on the status line, 8 from the right edge; named "Close preview" | a 36 hit area, 18 glyph, centred on the status line, 22 from the right edge | **adopted (MMR-720)** |
 | Body | 24 top, 32 bottom, 20 sides | 32 top, 40 bottom, 32 sides | **adopted (MMR-720)**, the Form sheet's |
-| Blocks | a task's body, top to bottom, each block left out when it is empty: the reason, which only a card in the needs-you set has (every other task card's preview, in Now, Up next, and the Tasks list, has no reason and no text after it, so `reason` is optional in `Preview`); the newest note, when no reason leads; Earlier updates; About this task; the facts. When the card has no reason and the task has no note, About leads without its heading, then the updates, then the facts. A `line` hairline between blocks, 20 above and 20 below it; the first block at the body's top padding. A seed's, a bundle's, and a stopped delivery's previews keep the reason, the text after it, and the facts. A preview with no block at all (a brief's cited artifact, phase, or decision) leaves the body out: the header, without its hairline, then the footer | same | **adopted (MMR-873)**: a task's body was the reason and the facts |
+| Blocks | a task's body, top to bottom, each block left out when it is empty: the reason, which only a card in the needs-you set has (every other task card's preview, in Now, Up next, and the Tasks list, has no reason and no text after it, so `reason` is optional in `Preview`; the Tasks inspector on a task blocked on you leads with the block's reason, **adopted (MMR-959)**); the newest note, when no reason leads; Earlier updates; About this task; the facts. When the card has no reason and the task has no note, About leads without its heading, then the updates, then the facts. A `line` hairline between blocks, 20 above and 20 below it; the first block at the body's top padding. A seed's, a bundle's, and a stopped delivery's previews keep the reason, the text after it, and the facts. A preview with no block at all (a brief's cited artifact, phase, or decision) leaves the body out: the header, without its hairline, then the footer | same | **adopted (MMR-873)**: a task's body was the reason and the facts |
 | Reason | 16 / 25, 400, `ink-bright`, `text-wrap: pretty`, complete sentences; a task's opening sentence, which names its state ("Needs an answer before it can start."), sets in 600 | same | **adopted (MMR-720)** |
 | Text after the reason | `text-body` (14 / 23) `ink`, 12 below the reason, `text-wrap: pretty`; the Engine's lede, shown as given: cut at the end of a sentence with no ellipsis when that keeps at least 120 of its 240 characters, and otherwise at a word with "…" | same | **adopted (MMR-720; the cut MMR-935)** |
 | Leading note | when the card has no reason and the task has a note: a label line, "Note" as a Preview block heading (Type) and the note's age ("9m ago", 13 / 20 `ink-dim`), 8 apart; 8 below it the note's text, 16 / 25 `ink-bright`, rendered as the record timeline renders a note, in full and never cut | same | **adopted (MMR-873)** |
@@ -1183,6 +1184,44 @@ preview panel uses.
 | One card | fills the width between the gutters; no peek, no pager | one page: no range or arrows (likewise for four or fewer) | **adopted (MMR-721)** |
 | No cards | the quiet line "Nothing needs you." in the section's place, with no head (Quiet line), and under it a quiet door when the caller gives one | same | **adopted (MMR-721)**; the door **adopted (MMR-1127)** |
 | Turn | slides to rest with no overshoot, and after a card leaves the successor slides into its place as a turn does; at once under `prefers-reduced-motion`, where a swipe may track the finger but its settle and the reflow after a card leaves happen at once. The deck moves by `SwipeTrack`, a transform over UI SDK's `bindDrag` with its transitions off under reduced motion, since a scroll-snap settle slides even then | at once, no slide: a page turn, and a page refilling after a card leaves | **adopted (MMR-721)** |
+
+#### Reply
+
+**Adopted (MMR-959).** The answer to a task blocked on you, beside the reason
+it answers. The same block, in this order, sits in four places: the preview,
+the task page's Blocked on you banner, the focus queue and the Tasks
+inspector. A Needs you card offers _Reply…_, the Card button outline, which
+opens the preview.
+
+| Part | Phone (< 768) | Desktop (≥ 768) |
+| --- | --- | --- |
+| Label | "Your reply" as a Field label, "optional" 8 after it (A form) | same |
+| Box | Textarea `grow`: 44 at one line, 110 at four, then it scrolls. No placeholder | same |
+| Help | 8 under the box. Empty: "Clears the block and tells the agent’s T3 thread." With text: "Saves your reply and tells the agent’s T3 thread." With no T3 thread to tell: "Clears the block." and "Saves your reply and clears the block." | same |
+| Button | 16 under the help, the surface's one solid: _Unblock_ with an empty box, _Reply and unblock_ with text. 44 tall; its label wraps inside it | the height of its surface's buttons. It reserves the longer label's width, so typing moves no button beside it |
+| In the preview | pinned in the footer above Open and the button, which keep their two equal tracks, 16 under the help | the same, the buttons right-aligned at content width |
+| In the preview, crowded | while the phone keyboard is open on the box, or when the pinned field would leave the body less than its least view (Preview panel, Height), the field sits in the scrolling body, 16 under the reason and above the blocks that follow it, and the buttons stay pinned | the least-view rule alone; the inspector follows it too |
+| In the banner | 16 under the reason; the button fills the card | 16 under the reason; the button at content width |
+| In the focus queue | the title, the trail, the reason under "Blocked on you", the field 16 under it, then the button on a row of its own over _Skip_ and _Open task page_ in two equal columns, 12 apart both ways. A `line` hairline, 20 above and below, then the description | the three buttons on one row, 12 apart |
+
+Rules:
+
+- **One write clears the block and saves the reply.** While it runs the box is
+  read-only and the button is held. A refusal keeps the text, says why in a
+  Notice, and returns focus to the button.
+- **An unsent reply stays with its task** when the preview closes, on Skip,
+  and when another row is picked. It never shows on another task. It lasts
+  until it is sent or the page reloads.
+- **Offline holds the button,** `aria-disabled` as every held write, and
+  leaves the box open to type in.
+- **After it lands** the card leaves as a settled card does (Focus and
+  motion), and a Notice says "`AUR-15` is unblocked.", or "`AUR-15` is
+  unblocked, and its agent was told." once T3 took the message. When T3 did
+  not, the Notice says the reply was saved and the thread was not told, and
+  offers what the failure allows, as a delivery's write does.
+- **More's _Unblock…_ asks through Reason,** with the reply optional. It is
+  the way to clear a block on others, and one on you from a tab without the
+  banner.
 
 #### Needs you page
 
@@ -1374,6 +1413,11 @@ and **More** in reading order. Only Stage takes the solid action fill.
   keeping both buttons in a row equally tall. Use the form outline on
   this surface. More shows the 18px ellipsis and the word More. Both
   views name the menu trigger “More actions for `<ID>`”.
+- On a task blocked on you the Reply takes the inspector's footer: its
+  field, then its button beside More, which keeps its own width so the
+  button's label stays on one line (**adopted (MMR-959)**). The record
+  puts the Reply in the Blocked on you banner, and its header keeps
+  only More.
 - Keep the footer visible as content scrolls. When the header would crowd
   the body by the Preview panel's rule, a pinned bar keeps the ID, Open
   task and Close, and the rest of the header scrolls with the body
@@ -1443,7 +1487,7 @@ State banner when a brief run did not finish.
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
 | State banner | on a task, Work's first block, 24 above the description, one at most; on every page that shows it, the Card block's surface (`well-850`, 1px `line` edge, 10 radius, `shadow-card` in light), 12 top, 16 sides and bottom. Its head: the state's 10 mark, 8 to the title (15 / 22, 600, `ink-bright`), its age `text-meta` `ink-dim` at the right. Prose 14 / 23 ink, 8 below the head; a label over it ("Latest note") `text-meta` `ink-dim`, 12 below the head and 2 above its text. Facts 16 below the prose under a `line` hairline, the first fact 16 under it; a button 16 below them | same | **adopted (MMR-728)** |
-| Banner states | Agent at work, only while a run is live (in progress with a session): the latest note, clamped to 3 whole lines with no fade, its links out of the tab order and its code blocks and tables clipped rather than scrolled, so nothing below the clamp takes focus (the Timeline holds the note whole), its age, Harness, Worker (its harness and session), and Branch as Details › Run labels them, then Open in T3, an outline with an `ink-faint` edge (on the card). Submitted for review: the summary written since the submit, its age, and the external ref as a link fact ("Pull request", "PR #653"); with no external ref, no facts. A hold: Blocked on you takes Blocked's red diamond, since a lifecycle state keeps its hue, and the card's edge in `attention` at 35%, which carries the ask; Blocked on others and Parked keep the neutral card with the state mark. A park with no reason has no banner. A task that needs answers: "Question" after the violet Needs you mark, on the same attention edge, over the note that asks it, whole, with its age, and _Answer…_ 16 below it, the walkthrough's door, an outline with an `ink-faint` edge (on the card); the Groom with agent card, where there is one, follows it. An ungroomed task's Groom with agent card takes the banner's place | same; from 1024, beside the record margin, Agent at work keeps its head and the latest note, its Harness, Worker, Branch and Open in T3 being the margin's Run group's, and Submitted for review leaves out a summary that only repeats the header's (compared with white space folded), keeping its head and the pull request | **adopted (MMR-728)**; from 1024 **adopted (MMR-980)**; Question **adopted (MMR-1126)** |
+| Banner states | Agent at work, only while a run is live (in progress with a session): the latest note, clamped to 3 whole lines with no fade, its links out of the tab order and its code blocks and tables clipped rather than scrolled, so nothing below the clamp takes focus (the Timeline holds the note whole), its age, Harness, Worker (its harness and session), and Branch as Details › Run labels them, then Open in T3, an outline with an `ink-faint` edge (on the card). Submitted for review: the summary written since the submit, its age, and the external ref as a link fact ("Pull request", "PR #653"); with no external ref, no facts. A hold: Blocked on you takes Blocked's red diamond, since a lifecycle state keeps its hue, and the card's edge in `attention` at 35%, which carries the ask, and holds the Reply under its reason (**adopted (MMR-959)**: the header's Unblock took no words); Blocked on others and Parked keep the neutral card with the state mark. A park with no reason has no banner. A task that needs answers: "Question" after the violet Needs you mark, on the same attention edge, over the note that asks it, whole, with its age, and _Answer…_ 16 below it, the walkthrough's door, an outline with an `ink-faint` edge (on the card); the Groom with agent card, where there is one, follows it. An ungroomed task's Groom with agent card takes the banner's place | same; from 1024, beside the record margin, Agent at work keeps its head and the latest note, its Harness, Worker, Branch and Open in T3 being the margin's Run group's, and Submitted for review leaves out a summary that only repeats the header's (compared with white space folded), keeping its head and the pull request | **adopted (MMR-728)**; from 1024 **adopted (MMR-980)**; Question **adopted (MMR-1126)** |
 | Description (Work) | the task's description as `text-body` prose, 70ch at most; with none, "No description." in `text-body` ink | same | **adopted (MMR-728)** |
 | Depends on, Blocks (Work) | a `line` hairline 24 under the description, then the Details section head 24 under it; 28 between the two sections. Each a relation row in its stacked form: the state mark centred in a 16 column, 8 to the title (`text-title`, 500, `ink-bright`, two lines at most on a phone), then 2 below it the ID in 13 mono and the status word, 8 apart around a "·", `text-meta` `ink-dim` with the word in `ink-bright` 600; at least 44 tall, a `line` hairline above | the title one line; at least 36 tall | **adopted (MMR-728)**: the Relation row's stacked form (Record header) |
 | Details sections | Status (the status, size in words, priority in mono, grooming before the task starts as a plain value ("Groomed", "Not groomed", "Needs answers"), tags, other signals), Record (the parent as a link fact, created, updated, completed with "Not yet" in `ink-dim`, target, external ref), each date in the timeline's voice ("Today, 14:52", "23 November, 09:14"; Today and Yesterday need no year, and any other date adds it when it is not this one) with the full zoned time as its title, and Run (harness, main session, worker, branch, host, scratchpads, then Open in T3 20 below, a `pageOutline`). Run shows whenever any run fact is set and hides for a task that never ran; an external ref alone is not a run. A done or abandoned task's run facts are its last run's, which the task read carries since done and abandon clear the live handles (MMR-945) | same; from 1024 the record margin's groups, each fact once: Status leaves out the status and grooming (the status line and the chip show them) and goes when nothing else is set; Record leaves out the external ref while the review banner shows it; Run's Open in T3 is 20 under its facts, and a long unbroken value (a branch, a worker) wraps inside the margin | **adopted (MMR-728)**; the margin **adopted (MMR-980)** |
@@ -1506,7 +1550,7 @@ record's Artifacts tab lists its other artifacts.
 | Input, Select trigger, Combobox | 44 tall | 44 tall | existing for Input (`h-11`); **adopted (MMR-743)** for Select (`min-h-9`, 36) so a form's controls share one height |
 | Segmented track | 50: a 3px inset (the 1px edge, then 2 clear) leaves each segment a 44 tap target; segments share the width, or with `fit` each is sized to its label and at least 44 wide, a label wrapping to two lines rather than clipping, and the track onto more rows when the labels still overrun it | 44, segments 38, full field width, segments share it, so every control in a form ends on one right edge | **adopted (MMR-743)**: today about 28 |
 | Textarea | 3 lines: 88 (22 × 3 + 22 padding); grows by line | same | existing line height; height **adopted (MMR-743)** |
-| Textarea `grow` (Composer, Walkthrough note) | 1 line: 44; grows to 4 lines, 110 (22 × 4 + 22), then scrolls. Both are border-box heights: the 22 is 20 of padding and the 1px top and bottom borders, so `clientHeight` reads 108 at the cap | same | **adopted (MMR-744)**: `max-h-[110px]` |
+| Textarea `grow` (Composer, Walkthrough note, Reply) | 1 line: 44; grows to 4 lines, 110 (22 × 4 + 22), then scrolls. Both are border-box heights: the 22 is 20 of padding and the 1px top and bottom borders, so `clientHeight` reads 108 at the cap | same | **adopted (MMR-744)**: `max-h-[110px]` |
 | Textarea `grow` in a form (`FormGrowTextArea`) | a task's Summary: 1 line, 44, growing to 3 lines, 88, then scrolling; with no line cap (the Description editor, `FormProseEditor`, which composes it), it starts at 3 lines, 88, and grows with its text, never scrolling inside itself | same | **adopted (MMR-731)** |
 | Joined tabs (`TabsList joined`: Write and Preview on the Description editor) | a row on the editor's top edge: the control's 1px `ink-faint` edge on three sides, 6 top radius, `well-850`, 4 inside its sides, no hairline of its own; each tab 44 tall, its label 12 inside each side, 14 / 20 500 `ink-dim`, selected 600 `ink-bright` over a 2px `accent` underline. The editor under it has square top corners. Preview takes the editor's place: `well-850`, a 1px `line-bright` edge (`state-red` while the field is invalid), square top corners, 12 top and bottom, 16 sides, the prose `text-body`, at least 88 tall | each tab 36 tall | **adopted (MMR-731)** |
 | Token Input field (`FormTokenInput`, a form's tags) | the text field's edge and ground; chips 32 tall, full radius, `well-800` with a 1px `line-bright` inset ring, 12 left padding, 14 / 20 `ink-bright`; each chip's remove a 32 square with a 14 glyph in `ink-dim`, taking a 44 tap area; rows at least 44 apart (45 in Chromium, where the chip's middle alignment adds a pixel), so wrapped rows' tap areas never overlap, which makes the field about 47 tall with one row of chips | rows 38 apart, the field 44 with one row; the remove its 32 square | **adopted (MMR-731)** |
@@ -1547,7 +1591,8 @@ paragraph, list item, or table cell is not inline, and the 44 rule covers
 it. Rendered prose is a Markdown body (a description, a direction, a note,
 an artifact's body) and a reason whose bare URLs draw as links
 (`LinkifiedText`: a hold's reason on a task's or a delivery's State banner,
-a transition's reason on a timeline, the focus queue's Waiting on). Every
+a task blocked on you in its preview, a transition's reason on a timeline, the
+focus queue's Blocked on you). Every
 other tap target keeps the 44 rule.
 
 ## Radii, borders, hairlines
