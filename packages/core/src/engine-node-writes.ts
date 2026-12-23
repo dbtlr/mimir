@@ -43,7 +43,7 @@ import {
 import type { HandleFields } from './mutations';
 import { OPS, parseOpChoice, seedOpFor } from './ops';
 import { fileOutline } from './outline';
-import { refuseDecisionOrBriefInput } from './record-refusal';
+import { refuseDecisionOrBriefInput, refuseGuidanceInput } from './record-refusal';
 import { resolveEntityTokenInSet } from './resolve-set';
 import type { Store } from './store';
 
@@ -127,6 +127,7 @@ export async function attachEngine(
   store: Store,
   input: EngineInput<'attach'>,
 ): Promise<EngineOutput<'attach'>> {
+  refuseGuidanceInput(input);
   const {
     content,
     links = [],
@@ -156,6 +157,7 @@ export async function updateArtifactEngine(
   store: Store,
   input: EngineInput<'updateArtifact'>,
 ): Promise<EngineOutput<'updateArtifact'>> {
+  refuseGuidanceInput(input);
   const { id, ...fields } = parseStoredInput(engineSchemas.updateArtifact.input, input);
   const identity = parseIdentity(id);
   if (identity?.kind !== 'artifact') {

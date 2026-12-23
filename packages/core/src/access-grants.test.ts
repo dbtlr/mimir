@@ -9,6 +9,7 @@ import { archiveProject } from './mutations';
 import { sqliteDialect } from './store-sqlite/dialect';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { errorOf } from './testing/conformance';
+import { addingRule } from './testing/guidance-board';
 import { documentSource } from './transfer-source';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -124,6 +125,13 @@ describe('access grants', () => {
     await from.grants.create({ ...reviewer, access: 'write', name: 'mover' });
     await createProject(from.store, { key: 'OLD', name: 'Shelved' });
     await archiveProject(from.store.withCaller('grant:mover'), 'OLD');
+    await new LocalEngine(from.store.withCaller('grant:guide')).guidanceOpen({
+      drafts: [addingRule('one')],
+      project: 'ENG',
+      reason: 'r',
+      session: 's',
+      title: 't',
+    });
     const to = await createSqliteTestStore();
     closes.push(to.close);
     await to.store.import(documentSource(await from.store.export()), {
@@ -132,17 +140,19 @@ describe('access grants', () => {
     });
     const grants = createAccessGrantStore({ db: to.db, dialect: sqliteDialect });
     expect(await grants.list({ all: true })).toEqual([]);
-    expect(await errorOf(grants.create({ ...reviewer, name: 'mover' }))).toMatchObject({
-      code: 'conflict',
-      message: 'the name mover is already taken',
-    });
+    for (const name of ['mover', 'guide']) {
+      expect(await errorOf(grants.create({ ...reviewer, name }))).toMatchObject({
+        code: 'conflict',
+        message: `the name ${name} is already taken`,
+      });
+    }
     expect((await grants.create({ ...reviewer, name: 'mover2' })).grant.name).toBe('mover2');
   });
 
   test('a fresh import is refused when its history names a grant the target holds, revoked or not', async () => {
     const from = await fixture();
     // One grant for each kind of history row.
-    const names = ['ci:deploy', 'decider', 'judge', 'seeder'];
+    const names = ['ci:deploy', 'decider', 'guide', 'judge', 'seeder'];
     for (const name of names) {
       await from.grants.create({ ...reviewer, access: 'write', name });
     }
@@ -161,6 +171,13 @@ describe('access grants', () => {
       recommended: 1,
       tasks: ['ENG-3'],
     });
+    await as('guide').guidanceOpen({
+      drafts: [addingRule('one')],
+      project: 'ENG',
+      reason: 'r',
+      session: 's',
+      title: 't',
+    });
     await as('judge').start({ id: 'ENG-3' });
     const document = await from.store.export();
 
@@ -178,7 +195,7 @@ describe('access grants', () => {
       ).toMatchObject({
         code: 'validation',
         message:
-          'the document has history written by a grant whose name this host already holds: ci:deploy, decider, judge, seeder',
+          'the document has history written by a grant whose name this host already holds: ci:deploy, decider, guide, judge, seeder',
       });
     }
     expect((await to.store.export()).projects.map(({ key }) => key)).toEqual(['BBB']);

@@ -6,6 +6,7 @@ import {
   decodeDeliverySince,
   decodeDecision,
   engineSchemas,
+  guidanceIntentViews,
   intentViews,
   parseEngineInput,
   storedTags,
@@ -47,6 +48,18 @@ import {
 } from './engine-node-writes';
 import { notFound, projectNotFound } from './errors';
 import { compareScratchpadRows } from './format';
+import {
+  closeGuidance,
+  draftGuidance,
+  editGuidanceChange,
+  editGuidanceRule,
+  listGuidanceChanges,
+  listGuidanceRules,
+  openGuidance,
+  readGuidanceChange,
+  readGuidanceRule,
+  removeGuidance,
+} from './guidance/intent';
 import {
   buildArtifactDetail,
   getArtifact,
@@ -154,6 +167,62 @@ export class LocalEngine extends UniformEngineBase implements Engine {
         parseStoredInput(engineSchemas.overturn.input, input),
       ),
     );
+  }
+
+  // Guidance (MMR-1103): a rule and a change are read and written only here.
+  async getGuidanceRule(input: EngineInput<'getGuidanceRule'>) {
+    const args = parseStoredInput(engineSchemas.getGuidanceRule.input, input);
+    return guidanceIntentViews.rule.parse(await readGuidanceRule(this.store, args));
+  }
+
+  async getGuidanceChange(input: EngineInput<'getGuidanceChange'>) {
+    const args = parseStoredInput(engineSchemas.getGuidanceChange.input, input);
+    return guidanceIntentViews.change.parse(await readGuidanceChange(this.store, args));
+  }
+
+  async guidanceRules(input: EngineInput<'guidanceRules'>) {
+    const args = parseStoredInput(engineSchemas.guidanceRules.input, input);
+    return guidanceIntentViews.rules.parse(await listGuidanceRules(this.store, args));
+  }
+
+  async guidanceChanges(input: EngineInput<'guidanceChanges'>) {
+    const args = parseStoredInput(engineSchemas.guidanceChanges.input, input);
+    return guidanceIntentViews.changes.parse(await listGuidanceChanges(this.store, args));
+  }
+
+  async guidanceOpen(input: EngineInput<'guidanceOpen'>) {
+    const args = parseStoredInput(engineSchemas.guidanceOpen.input, input);
+    return guidanceIntentViews.change.parse(await openGuidance(this.store, args));
+  }
+
+  async guidanceDraft(input: EngineInput<'guidanceDraft'>) {
+    const args = parseStoredInput(engineSchemas.guidanceDraft.input, input);
+    return guidanceIntentViews.change.parse(await draftGuidance(this.store, args));
+  }
+
+  async guidanceRemove(input: EngineInput<'guidanceRemove'>) {
+    const args = parseStoredInput(engineSchemas.guidanceRemove.input, input);
+    return guidanceIntentViews.change.parse(await removeGuidance(this.store, args));
+  }
+
+  async guidanceEditRule(input: EngineInput<'guidanceEditRule'>) {
+    const args = parseStoredInput(engineSchemas.guidanceEditRule.input, input);
+    return guidanceIntentViews.rule.parse(await editGuidanceRule(this.store, args));
+  }
+
+  async guidanceEditChange(input: EngineInput<'guidanceEditChange'>) {
+    const args = parseStoredInput(engineSchemas.guidanceEditChange.input, input);
+    return guidanceIntentViews.change.parse(await editGuidanceChange(this.store, args));
+  }
+
+  async guidanceWithdraw(input: EngineInput<'guidanceWithdraw'>) {
+    const args = parseStoredInput(engineSchemas.guidanceWithdraw.input, input);
+    return guidanceIntentViews.change.parse(await closeGuidance(this.store, 'withdrawn', args));
+  }
+
+  async guidanceDecline(input: EngineInput<'guidanceDecline'>) {
+    const args = parseStoredInput(engineSchemas.guidanceDecline.input, input);
+    return guidanceIntentViews.change.parse(await closeGuidance(this.store, 'declined', args));
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {

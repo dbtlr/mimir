@@ -11,6 +11,11 @@ import {
   LIFECYCLE_VALUES,
   NODE_TYPE_VALUES,
   PRIORITY_VALUES,
+  GUIDANCE_CHANGE_LIFECYCLE_VALUES,
+  GUIDANCE_DRAFT_ACTION_VALUES,
+  GUIDANCE_DRAFT_STATE_VALUES,
+  GUIDANCE_HISTORY_KIND_VALUES,
+  GUIDANCE_RULE_KIND_VALUES,
   SEED_KIND_VALUES,
   SEED_LIFECYCLE_VALUES,
   SIZE_VALUES,
@@ -46,11 +51,11 @@ const handles = z.object({
   worker_harness: text.optional(),
   worker_session: text.optional(),
 });
-// Absent before version 19, on every history row.
-const caller = text
+const requiredCaller = text
   .refine((value) => parseCaller(value) !== null, 'expected a caller')
-  .nullable()
-  .default(null);
+  .nullable();
+// Absent before version 19, on every history row.
+const caller = requiredCaller.default(null);
 const deliveryHistory = deliveryHistorySchema.extend({ caller });
 const history = z.object({
   at: text,
@@ -62,7 +67,6 @@ const history = z.object({
   to: nullableText,
 });
 
-/** Shape and vocabulary at the import boundary, checked against the Store record type. */
 /**
  * What an import releases on a terminal task (MMR-616): the whole hold when it
  * is `blocked` or `parked`, only a stray reason when it is `none`, and nothing
@@ -77,6 +81,59 @@ function terminalRelease(
   return hold === 'none' ? { hold_reason: null } : undefined;
 }
 
+const positive = integer.positive();
+const guidanceVersion = z.object({
+  applies_to: text,
+  change_id: text,
+  replaces: nullableText,
+  settled_at: text,
+  title: text,
+  version: positive,
+  why: text,
+  wording: text,
+});
+const guidanceDraft = z.object({
+  action: z.enum(GUIDANCE_DRAFT_ACTION_VALUES),
+  applies_to: nullableText,
+  base_version: positive.nullable(),
+  created_at: text,
+  edit: positive,
+  replaces: nullableText,
+  rule: text,
+  state: z.enum(GUIDANCE_DRAFT_STATE_VALUES),
+  title: nullableText,
+  updated_at: text,
+  why: nullableText,
+  wording: nullableText,
+});
+
+const counters = z.object({
+  artifact: integer,
+  brief: integer.nonnegative().default(0),
+  decision: integer.nonnegative().default(0),
+  delivery: integer.nonnegative().default(0),
+  guidance_change: integer.nonnegative(),
+  guidance_rule: integer.nonnegative(),
+  node: integer,
+  seed: integer,
+});
+const project = z.object({
+  archived_at: nullableText,
+  // Absent before version 16 (MMR-863), and then off.
+  briefed: z.boolean().default(false),
+  counters,
+  created_at: text,
+  description: nullableText,
+  key,
+  name: text,
+  // Absent in a document written before the field existed (MMR-493), and then unpinned.
+  pinned: z.boolean().default(false),
+  // Absent before version 5 (MMR-543), and then none.
+  remote: nullableText.default(null),
+  updated_at: text,
+});
+
+/** Shape and vocabulary at the import boundary, checked against the Store record type. */
 export const transferSchema = z.object({
   annotations: z.array(z.object({ content: text, created_at: text, node_id: text })),
   artifacts: z.array(
@@ -120,6 +177,49 @@ export const transferSchema = z.object({
   delivery_follow_ups: z.array(deliveryFollowUpRecordSchema).default([]),
   edges: z.array(z.object({ depends_on_node_id: text, node_id: text })),
   exported_at: text,
+  guidance_changes: z.array(
+    z.object({
+      created_at: text,
+      drafts: z.array(guidanceDraft),
+      id: text,
+      lifecycle: z.enum(GUIDANCE_CHANGE_LIFECYCLE_VALUES),
+      outcome_reason: nullableText,
+      project_key: key,
+      reason: text,
+      revision: positive,
+      seq: positive,
+      title: text,
+      updated_at: text,
+    }),
+  ),
+  guidance_history: z.array(
+    z.object({
+      at: text,
+      caller: requiredCaller,
+      change_id: nullableText,
+      from_value: nullableText,
+      kind: z.enum(GUIDANCE_HISTORY_KIND_VALUES),
+      reason: nullableText,
+      rule_id: nullableText,
+      session: nullableText,
+      to_value: nullableText,
+    }),
+  ),
+  guidance_relations: z.array(z.object({ related_id: text, rule_id: text })),
+  guidance_rules: z.array(
+    z.object({
+      created_at: text,
+      id: text,
+      kind: z.enum(GUIDANCE_RULE_KIND_VALUES),
+      project_key: key,
+      retired_at: nullableText,
+      seq: positive,
+      sources: z.array(z.object({ artifact: nullableText, task: nullableText })),
+      tags: z.array(text),
+      updated_at: text,
+      versions: z.array(guidanceVersion),
+    }),
+  ),
   nodes: z.array(
     z
       .object({
@@ -188,41 +288,9 @@ export const transferSchema = z.object({
         };
       }),
   ),
-  projects: z.array(
-    z
-      .object({
-        archived_at: nullableText,
-        // Absent before version 16 (MMR-863); the transform defaults it to off.
-        briefed: z.boolean().optional(),
-        counters: z.object({
-          artifact: integer,
-          brief: integer.nonnegative().default(0),
-          decision: integer.nonnegative().default(0),
-          delivery: integer.nonnegative().default(0),
-          node: integer,
-          seed: integer,
-        }),
-        created_at: text,
-        description: nullableText,
-        key,
-        name: text,
-        // Absent in a document written before the field existed (MMR-493); the
-        // transform below defaults it to unpinned.
-        pinned: z.boolean().optional(),
-        // Absent before version 5 (MMR-543); the transform defaults it to none.
-        remote: nullableText.optional(),
-        updated_at: text,
-      })
-      .transform((project) => ({
-        ...project,
-        briefed: project.briefed ?? false,
-        pinned: project.pinned ?? false,
-        remote: project.remote ?? null,
-      })),
-  ),
-  // A version-1 to -5 document parses into the current shape: its nodes'
-  // missing `grooming` and `block_owner` and its projects' missing `pinned` and `remote` are
-  // defaulted above, so the version normalizes too.
+  projects: z.array(project),
+  // An older document parses into the current shape, with what it lacks
+  // defaulted, so the version normalizes too.
   schema_version: z
     .union([
       z.literal(1),
@@ -244,6 +312,7 @@ export const transferSchema = z.object({
       z.literal(17),
       z.literal(18),
       z.literal(19),
+      z.literal(20),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -324,6 +393,31 @@ const legacyDelivery = deliveryRecordSchema
     const { block_owner = row.hold === 'stopped' ? 'you' : null } = row;
     return { ...row, block_owner };
   });
-export const legacyTransferSchema = transferSchema.extend({
+
+/** What a key reads as in a version that did not have it, whatever the document holds there. */
+const before = <T>(value: () => T) =>
+  z
+    .unknown()
+    .optional()
+    .transform((): T => value());
+
+/** Versions 1 to 20, written before guidance (MMR-1103). */
+export const transferSchemaBeforeGuidance = transferSchema.extend({
+  guidance_changes: before((): StoreExport['guidance_changes'] => []),
+  guidance_history: before((): StoreExport['guidance_history'] => []),
+  guidance_relations: before((): StoreExport['guidance_relations'] => []),
+  guidance_rules: before((): StoreExport['guidance_rules'] => []),
+  projects: z.array(
+    project.extend({
+      counters: counters.extend({
+        guidance_change: before(() => 0),
+        guidance_rule: before(() => 0),
+      }),
+    }),
+  ),
+}) satisfies z.ZodType<StoreExport>;
+
+/** Versions 1 to 17, written before a stopped delivery named who holds it. */
+export const legacyTransferSchema = transferSchemaBeforeGuidance.extend({
   deliveries: z.array(legacyDelivery).default([]),
 }) satisfies z.ZodType<StoreExport>;

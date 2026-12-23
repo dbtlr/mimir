@@ -25,12 +25,12 @@ are listed, drive the board with the CLI: both reach the same board. When
 what to do about it.
 
 This skill's examples are CLI commands. Each board command is one call to one of
-19 tools, most of which take an `action`:
+20 tools, most of which take an `action`:
 
 | Tool | Its CLI commands |
 | --- | --- |
 | `projects`, `overview`, `next`, `tree`, `search` | The same names. |
-| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`). |
+| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), and, with no CLI command, `rules` and `changes`. |
 | `get` | `get`, `scratch get`, and, with `view` `status`, `status`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
@@ -42,6 +42,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
+| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`. |
 | `artifact` | `attach`, `update`. |
 | `scratchpad` | Under `scratch`: `create`, `update`, `checkpoint`, `agenda_add` (`agenda add`), `agenda_complete` (`agenda complete`), `agenda_supersede` (`agenda supersede`), `freeze`, `discard`. |
 
@@ -246,6 +247,28 @@ only when you pass your own board as `requester`. When a task waits on that seed
 defaults to `others`. Triage annotates the task when the seed settles.
 `references/seeds.md` covers filing, triage, and `upstream`.
 
+## Guidance
+
+A project's **guidance** is what it has settled for all of its work, kept as
+rules (`KEY-gN`). A rule in force governs the work it applies to. A draft, a replaced
+version, or a retired rule does not, and every answer labels it as such.
+
+- **Read it.** The `list` tool with `kind` `rules` shows the rules in force, and
+  `get` reads one in full. A `state`, or `version`, `draft`, or `history` on
+  `get`, asks for the rest. The CLI has only `mimir get KEY-gN` and `mimir get KEY-cN`.
+- **Propose an edit.** Rules change through a **change** (`KEY-cN`), which holds a
+  draft for each rule it touches. Call the `guidance` tool with `open`, a title,
+  a reason, the `drafts`, and your `session` id. One open change holds a rule at
+  a time: when another holds it, the refusal names that change, so add your edit
+  there or wait.
+- **Save over a draft.** Read the change, then call `draft` with your `session`
+  and a `draft` that has the `rule`, the `edit` number you read, and the fields
+  that change. When the draft has moved on, the refusal gives the newer text:
+  work your edit into it and save over its `edit`.
+- **Close a change opened by mistake** with `withdraw` and a reason. Declining one
+  is the operator's, and no tool does it. No tool puts a draft in force yet, so a
+  rule you draft stays proposed.
+
 ## Scratchpad writes
 
 Every write to an existing Scratchpad requires its latest `updated_at`,
@@ -278,7 +301,8 @@ boundary that produced none skips it rather than inventing one.
 
 - Ids share one grammar: a project is `KEY` (`MMR`); a task, phase, or
   initiative is `KEY-seq` (`MMR-16`); an artifact is `KEY-a3`; a seed is
-  `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a daily brief is
+  `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a guidance rule is `KEY-g1` and a
+  guidance change `KEY-c1`; a daily brief is
   `KEY-b1`, read with `mimir get KEY-b1`, marked with `read` and `dismiss`, and refused by every other verb. A Scratchpad is a UUID that only the
   `scratch` subcommands and the `get` and `scratchpad` tools take.
 - Work-state verbs are flat (`mimir done MMR-16`, `mimir resolve MMR-s3 <reason>`).

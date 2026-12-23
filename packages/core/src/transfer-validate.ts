@@ -21,6 +21,7 @@ import { deliveryFindingFaults, journalFaults } from './deliveries/validate';
 import { validation } from './errors';
 import type { StoreExport } from './export';
 import { READABLE_STORE_EXPORT_SCHEMA_VERSIONS, canonicalSetOrder } from './export';
+import { guidanceFaults } from './guidance/validate';
 import {
   isSeedRef,
   parseId,
@@ -33,7 +34,12 @@ import { findNul } from './mutations/stored-text';
 import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import { lintScratchpadValue } from './scratchpads/codec';
 import { isCanonicalInstant } from './time';
-import { legacyTransferSchema, recordsStop, transferSchema } from './transfer-schema';
+import {
+  legacyTransferSchema,
+  recordsStop,
+  transferSchema,
+  transferSchemaBeforeGuidance,
+} from './transfer-schema';
 
 /**
  * Transfer-document validation shared by every backend's import. The document is
@@ -151,6 +157,9 @@ export function assertSingleValuedIdentities(document: StoreExport): void {
   for (const row of document.deliveries) {
     claim(`delivery ${row.id}`);
   }
+  for (const row of [...document.guidance_rules, ...document.guidance_changes]) {
+    claim(`guidance ${row.id}`);
+  }
   for (const pad of document.scratchpads) {
     claim(`scratchpad ${pad.id}`);
   }
@@ -162,9 +171,17 @@ export function assertSingleValuedIdentities(document: StoreExport): void {
   }
 }
 
+/** The shape a document of `version` is read by. */
+function schemaOf(version: number) {
+  if (version < 18) {
+    return legacyTransferSchema;
+  }
+  return version < 21 ? transferSchemaBeforeGuidance : transferSchema;
+}
+
 /** Parse once at each Store import boundary, before target access or writes. */
 export function parseTransferDocument(input: unknown): StoreExport {
-  let legacy = false;
+  let schema: ReturnType<typeof schemaOf> = transferSchema;
   if (typeof input === 'object' && input !== null && 'schema_version' in input) {
     const version = input.schema_version;
     if (!READABLE_STORE_EXPORT_SCHEMA_VERSIONS.some((v) => v === version)) {
@@ -173,9 +190,9 @@ export function parseTransferDocument(input: unknown): StoreExport {
         `this binary reads schema versions ${READABLE_STORE_EXPORT_SCHEMA_VERSIONS.join(', ')}`,
       );
     }
-    legacy = typeof version === 'number' && version < 18;
+    schema = schemaOf(Number(version));
   }
-  const parsed = (legacy ? legacyTransferSchema : transferSchema).safeParse(input);
+  const parsed = schema.safeParse(input);
   if (!parsed.success) {
     throw validation(
       `invalid transfer document: ${namedSample(parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`))}`,
@@ -249,8 +266,8 @@ function recordNameOf(table: string, row: unknown, index: number): string {
 /**
  * Every tag as a write stores it (MMR-995): trimmed, and spellings on one
  * record that trim to one tag kept once, so a backup an earlier release wrote
- * with padded tags restores as the tags the `in` filter matches. An artifact's
- * tags are a set, read back in canonical order, so a resume compares them so.
+ * with padded tags restores as the tags the `in` filter matches. The tags of an
+ * artifact or a guidance rule are a set, read back in canonical order, so a resume compares them so.
  */
 function withStoredTags(document: StoreExport): StoreExport {
   const seen = new Set<string>();
@@ -267,7 +284,11 @@ function withStoredTags(document: StoreExport): StoreExport {
     ...artifact,
     tags: canonicalSetOrder(storedTags(artifact.tags)),
   }));
-  return { ...document, artifacts, tags };
+  const guidance_rules = document.guidance_rules.map((rule) => ({
+    ...rule,
+    tags: canonicalSetOrder(storedTags(rule.tags)),
+  }));
+  return { ...document, artifacts, guidance_rules, tags };
 }
 
 /**
@@ -343,6 +364,13 @@ function assertReferences(document: StoreExport): void {
   const faults: string[] = [
     ...briefFaults(document),
     ...decisionFaults(document),
+    ...guidanceFaults({
+      ...document,
+      artifacts: document.artifacts.map((artifact) => ({
+        id: renderArtifactRef(artifact),
+        project_key: artifact.key,
+      })),
+    }),
     ...followUpFaults(
       document.delivery_follow_ups,
       deliveryProjects,

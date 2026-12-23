@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 
+import type { EngineInput } from '@mimir/contract';
 import { sql } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
@@ -9,6 +10,7 @@ import { createRunStore } from '../runs';
 import { sandboxPostgresUrlFromEnvironment } from '../sandbox-authority';
 import type { StoreDialect } from '../store-sql/dialect';
 import { errorOf, observe, seedWorkingSet, withoutStamp } from '../testing/conformance';
+import { settleGuidanceChange } from '../testing/guidance';
 import { nodeIdOf, pairTestDevice, projectIdOf } from '../testing/store';
 import { createTokenStore } from '../tokens';
 import { documentSource } from '../transfer-source';
@@ -100,6 +102,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0036_access_grant',
           '0037_discarded_scratchpad',
           '0038_manage_grant',
+          '0039_guidance',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -1035,4 +1038,58 @@ lane(
     });
   },
   30_000,
+);
+
+/** Open a guidance change through `engine`, as an agent session does. */
+const openGuidance = (engine: LocalEngine, drafts: EngineInput<'guidanceOpen'>['drafts']) =>
+  engine.guidanceOpen({ drafts, project: 'GDN', reason: 'r', session: 's', title: 't' });
+
+lane(
+  'two guidance writes racing for one rule leave one holder and one documented refusal',
+  async () => {
+    await onFreshSchema(async (url) => {
+      const handles = [openPostgres(url), openPostgres(url)] as const;
+      try {
+        await upgradeSchema(handles[0].db);
+        const [first, second] = handles.map((h) => new LocalEngine(createPostgresStore(h.db)));
+        if (first === undefined || second === undefined) {
+          throw new Error('missing fixture');
+        }
+        await first.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+        const text = { applies_to: 'All', title: 'One', why: 'It matters', wording: 'Do it.' };
+        await openGuidance(first, [{ ...text, action: 'add', kind: 'principle' }]);
+        await settleGuidanceChange(handles[0], 'GDN-c1');
+        // Both changes are open already, so the two drafts share no row but the rule's.
+        const other = { ...text, action: 'add', kind: 'product' } as const;
+        const changes = [
+          await openGuidance(first, [other]),
+          await openGuidance(first, [other]),
+        ] as const;
+        for (let round = 0; round < 10; round += 1) {
+          const draft = { action: 'reword', rule: 'GDN-g1' } as const;
+          const settled = await Promise.allSettled([
+            first.guidanceDraft({ draft, id: changes[0].id, session: 's' }),
+            second.guidanceDraft({ draft, id: changes[1].id, session: 's' }),
+          ]);
+          const won = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value.id] : []));
+          const lost = settled.flatMap((r): unknown[] =>
+            r.status === 'rejected' ? [r.reason] : [],
+          );
+          expect(won).toHaveLength(1);
+          expect(lost).toMatchObject([
+            { code: 'conflict', message: `GDN-g1 is held by ${won[0] ?? ''}, opened just now` },
+          ]);
+          await first.guidanceRemove({ id: won[0] ?? '', rule: 'GDN-g1', session: 's' });
+        }
+        // Each side of one pair links it at once: the pair is one row, and neither write fails.
+        await Promise.all([
+          first.guidanceEditRule({ id: 'GDN-g1', relate: ['GDN-g2'] }),
+          second.guidanceEditRule({ id: 'GDN-g2', relate: ['GDN-g1'] }),
+        ]);
+        expect((await first.getGuidanceRule({ id: 'GDN-g1' })).related).toEqual(['GDN-g2']);
+      } finally {
+        await Promise.all(handles.map((handle) => handle.close()));
+      }
+    });
+  },
 );

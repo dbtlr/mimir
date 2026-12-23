@@ -20,6 +20,8 @@ to group projects.
 | `last_delivery_seq` | integer | required | delivery sequence counter, default 0                                                      |
 | `last_decision_seq` | integer | required | decision sequence counter, default 0                                                      |
 | `last_brief_seq`    | integer | required | brief sequence counter, default 0                                                         |
+| `last_guidance_rule_seq` | integer | required | guidance rule sequence counter, default 0 |
+| `last_guidance_change_seq` | integer | required | guidance change sequence counter, default 0 |
 | `next_present`      | boolean | required | whether the `## Next` narrative is set, default false                                     |
 | `next_text`         | text    | optional | the narrative prose                                                                       |
 | `pinned`            | boolean | required | the operator's "keep at hand" mark, default false; the console lists pinned projects first |
@@ -108,6 +110,7 @@ description checks the limits before saving. This covers project and node
 creation and edits, seed filing and edits, and promotion into a new task.
 Promotion checks the supplied description or, when omitted, the description
 inherited from the seed.
+A guidance draft's `wording` is held to the same limits.
 
 - **Nesting:** at most 32 levels of quotes, list items, and footnote
   definitions on any line, whether marked on the line or continued by
@@ -115,8 +118,8 @@ inherited from the seed.
 - **Definitions:** at most 1,000 link-reference and footnote definitions in
   one description.
 
-The check scans the trimmed description without parsing it. It does not cap
-the length of ordinary text. Imports preserve existing descriptions. If a
+The check scans the text as it is stored, a description trimmed and a `wording` as
+sent, without parsing it. It does not cap the length of ordinary text. Imports preserve existing descriptions. If a
 stored description exceeds either limit, the console shows its source as
 plain text and explains why. Seed ledes and search excerpts use the source
 text too.

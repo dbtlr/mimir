@@ -10,6 +10,7 @@ import type { EngineMethod } from './access-grant-rules';
 import { isReadTool, toolFor } from './mcp-catalog';
 import type { Args } from './mcp-catalog';
 import { findTool, listTools } from './mcp-listing';
+import type { JsonSchema } from './mcp-schema';
 import { CATALOG } from './mcp-tools';
 
 /*
@@ -83,7 +84,7 @@ describe('the inventory', () => {
     },
   );
 
-  test('only a manage grant is shown what manages a project, in the same nineteen tools', async () => {
+  test('only a manage grant is shown what manages a project, in the same twenty tools', async () => {
     expect(listTools('manage').map(({ name }) => name)).toEqual(
       listTools('write').map(({ name }) => name),
     );
@@ -137,9 +138,9 @@ describe('the inventory', () => {
     expect(writes.filter(({ tool }) => reads.includes(tool.name))).toEqual([]);
   });
 
-  test('a write grant is listed all nineteen, and each says whether it writes', () => {
+  test('a write grant is listed all twenty, and each says whether it writes', () => {
     const tools = listTools('write');
-    expect(tools).toHaveLength(19);
+    expect(tools).toHaveLength(20);
     for (const { annotations, name } of tools) {
       const tool = CATALOG.find((entry) => entry.name === name);
       expect(annotations).toEqual({
@@ -210,6 +211,19 @@ describe('a listed schema', () => {
   });
 });
 
+describe('the guidance tool', () => {
+  test('says when a session and an edit are needed, and describes each field of a draft', () => {
+    const fields = listedFields('write', 'guidance') as Record<string, JsonSchema>;
+    expect(fields.session?.description).toMatch(/Required.*\[draft, open, remove\]$/);
+    for (const draft of [fields.draft, fields.drafts?.items]) {
+      const inside = Object.entries(draft?.properties ?? {});
+      expect(inside.map(([name]) => name)).toContain('applies_to');
+      expect(inside.filter(([, { description }]) => description === undefined)).toEqual([]);
+    }
+    expect(fields.draft?.properties?.edit?.description).toContain('Required once');
+  });
+});
+
 describe('a call', () => {
   test('passes the Engine the fields as sent, with instants read and the action gone', async () => {
     const { calls, engine } = recordingEngine();
@@ -231,6 +245,9 @@ describe('a call', () => {
     await run('list', { kind: 'decisions', project: 'ENG', timeZone: 'Europe/Oslo' }, engine);
     await run('list', { kind: 'seeds', project: 'ENG', timeZone: 'Europe/Oslo' }, engine);
     await run('get', { id: 'ENG-b1' }, engine);
+    await run('get', { draft: true, id: 'ENG-g1', timeZone: 'Europe/Oslo' }, engine);
+    await run('get', { history: true, id: 'ENG-c1' }, engine);
+    await run('list', { kind: 'rules', project: 'ENG', ruleKind: 'product' }, engine);
     expect(calls).toEqual([
       {
         input: { content: 'x', expectedUpdatedAt: new Date('2026-12-22T09:30:00.123Z'), id: 'p' },
@@ -243,6 +260,10 @@ describe('a call', () => {
       { input: { project: 'ENG', timeZone: 'Europe/Oslo' }, method: 'seeds' },
       // A brief is the operator's, so its id goes where any other unknown record does.
       { input: { id: 'ENG-b1' }, method: 'getNode' },
+      { input: { draft: true, id: 'ENG-g1' }, method: 'getGuidanceRule' },
+      { input: { history: true, id: 'ENG-c1' }, method: 'getGuidanceChange' },
+      // `kind` picks the list, so a rule's own kind goes by another name.
+      { input: { kind: 'product', project: 'ENG' }, method: 'guidanceRules' },
     ]);
   });
 
@@ -252,6 +273,9 @@ describe('a call', () => {
     ['list', { kind: 'briefs', project: 'ENG' }, 'list has no kind "briefs"'],
     ['tree', { facets: ['tags'], id: 'ENG' }, 'tree does not take facets'],
     ['get', { content: false, id: 'ENG-a1' }, 'get does not take content'],
+    // Another record's read takes it, so the refusal is about this one.
+    ['get', { history: true, id: 'ENG-s1' }, 'get does not take history for this record'],
+    ['guidance', { action: 'decline', id: 'ENG-c1' }, 'guidance has no action "decline"'],
     ['get', { id: 'ENG-1', timeZone: 'Mars/Base' }, 'unknown timezone: Mars/Base'],
     ['get', { id: 'ENG-d1', since: '2026-12-22' }, 'invalid instant: 2026-12-22'],
     ['help', { tool: 'archive' }, 'there is no tool named archive to explain'],

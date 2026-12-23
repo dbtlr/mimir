@@ -393,10 +393,10 @@ test.skipIf(!enabled)(
     // The command the installer registered serves the tools, and still does after an
     // update that registers nothing.
     const registered = `${box.target} mcp`;
-    expect(await toolsServed(registered, env)).toBe(19);
+    expect(await toolsServed(registered, env)).toBe(20);
     const updated = await run([box.target, 'self-update'], env);
     expect(updated.out).toContain('Updated mimir from 1.0.0 to 1.1.0.');
-    expect(await toolsServed(registered, env)).toBe(19);
+    expect(await toolsServed(registered, env)).toBe(20);
     expect((await calls('claude')).filter((call) => call.startsWith('mcp add'))).toHaveLength(1);
 
     // Skipping it runs nothing and says how to run it later.

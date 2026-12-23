@@ -111,4 +111,80 @@ describe.each(sqliteOnly)('an id of the wrong kind is refused ($name)', (backend
       await f.instance.close();
     }
   });
+
+  test('a guidance rule or change is refused by every verb that is not its own', async () => {
+    const f = await fixture(backend);
+    const { a, engine: e, phase, seed } = f;
+    try {
+      const outline = { name: 'one', title: 'One', type: 'task' } as const;
+      const asked = {
+        class: 'other',
+        question: 'Q?',
+        recommended: 1,
+      } as const;
+      const calls: Record<string, (id: string) => Promise<unknown>> = {
+        annotate: (id) => e.annotate({ content: 'x', id }),
+        archive: (id) => e.archive({ id }),
+        attach: (id) => e.attach({ content: 'x', links: [id], title: 'T' }),
+        confirm: (id) => e.confirm({ id }),
+        'create parent': (id) => e.create({ parent: id, title: 'T', type: 'task' }),
+        'createOutline dependsOn': (id) =>
+          e.createOutline({ entries: [{ ...outline, dependsOn: [id] }], parent: phase }),
+        'createOutline parent': (id) => e.createOutline({ entries: [outline], parent: id }),
+        'decide tasks': (id) =>
+          e.decide({ ...asked, options: ['A', 'B'], project: 'WRK', tasks: [id] }),
+        decisionUpdate: (id) => e.decisionUpdate({ id, tasks: [a] }),
+        'deliveryCreate phase': (id) => e.deliveryCreate({ phase: id, title: 'T' }),
+        'deliveryCreate tasks': (id) => e.deliveryCreate({ phase, tasks: [id], title: 'T' }),
+        deliverySince: (id) => e.deliverySince({ id, since: new Date(0) }),
+        deliveryStart: (id) => e.deliveryStart({ id }),
+        'deliveryUpdate follow_ups': (id) => e.deliveryUpdate({ follow_ups: [id], id: f.delivery }),
+        'depend on': (id) => e.depend({ id: a, on: [id] }),
+        done: (id) => e.done({ id }),
+        getArtifact: (id) => e.getArtifact({ id }),
+        getBrief: (id) => e.getBrief({ id }),
+        getDecision: (id) => e.getDecision({ id }),
+        getDelivery: (id) => e.getDelivery({ id }),
+        getNode: (id) => e.getNode({ id }),
+        getSeed: (id) => e.getSeed({ id }),
+        groom: (id) => e.groom({ ids: [a, id], state: 'groomed' }),
+        inboxDismiss: (id) => e.inboxDismiss({ id }),
+        inboxRead: (id) => e.inboxRead({ id }),
+        itemAdd: (id) => e.itemAdd({ content: 'x', task: id }),
+        markBriefRead: (id) => e.markBriefRead({ id }),
+        'move to': (id) => e.move({ id: a, to: id }),
+        'next delivery': (id) => e.next({ delivery: id, project: 'WRK' }),
+        nodeWork: (id) => e.console.nodeWork({ id, timeZone: 'UTC' }),
+        overturn: (id) => e.overturn({ id, note: 'x' }),
+        park: (id) => e.park({ id }),
+        'reorder ref': (id) => e.reorder({ id: a, position: 'after', ref: id }),
+        'scratchCreate anchors': (id) =>
+          e.scratchCreate({ anchors: [id], project: 'WRK', title: 'T' }),
+        scratchGet: (id) => e.scratchGet({ id }),
+        'seedPromote link': (id) => e.seedPromote({ id: seed, link: id }),
+        'seedPromote parent': (id) => e.seedPromote({ id: seed, parent: id }),
+        seedResolve: (id) => e.seedResolve({ id, reason: 'x' }),
+        status: (id) => e.status({ id }),
+        tag: (id) => e.tag({ ids: [id], tags: ['x'] }),
+        tree: (id) => e.tree({ id }),
+        'update upstream': (id) => e.update({ id: a, upstream: id }),
+        updateArtifact: (id) => e.updateArtifact({ id, title: 'T' }),
+        updateProject: (id) => e.updateProject({ id, name: 'T' }),
+      };
+      const codes = async (id: string) =>
+        Object.fromEntries(
+          await Promise.all(
+            Object.entries(calls).map(async ([name, call]) => [
+              name,
+              (await errorOf(call(id))).code,
+            ]),
+          ),
+        );
+      const refused = Object.fromEntries(Object.keys(calls).map((name) => [name, 'validation']));
+      expect(await codes('WRK-g1')).toEqual(refused);
+      expect(await codes('WRK-c1')).toEqual(refused);
+    } finally {
+      await f.instance.close();
+    }
+  });
 });

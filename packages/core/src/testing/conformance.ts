@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect } from 'bun:test';
 
 import type { BriefPiece, Scratchpad } from '@mimir/contract';
+import type { Kysely } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
 import { MimirError } from '../errors';
@@ -21,6 +22,7 @@ import {
 } from '../mutations';
 import type { Store } from '../store';
 import { createPgliteTestStore } from '../store-postgres/testing';
+import type { DB } from '../store-sql/schema';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 
 /**
@@ -37,6 +39,8 @@ import { createSqliteTestStore } from '../store-sqlite/testing';
 /** One fresh, empty store of a backend. */
 export type Instance = {
   store: Store;
+  /** The database behind the store, for a fixture that writes what no verb can. */
+  db: Kysely<DB>;
   close: () => Promise<void>;
 };
 
@@ -81,13 +85,13 @@ export async function errorOf(action: Promise<unknown>): Promise<MimirError> {
  */
 export async function postgresInstance(): Promise<Instance> {
   const test_ = await createPgliteTestStore();
-  return { close: () => test_.close(), store: test_.store };
+  return { close: () => test_.close(), db: test_.db, store: test_.store };
 }
 
 /** The SQLite arm, in memory — like Postgres, it runs in this process. */
 export async function sqliteInstance(): Promise<Instance> {
   const test_ = await createSqliteTestStore();
-  return { close: () => test_.close(), store: test_.store };
+  return { close: () => test_.close(), db: test_.db, store: test_.store };
 }
 
 /** The backend table every dual-backend conformance suite loops over. One row per backend. */

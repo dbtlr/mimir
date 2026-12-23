@@ -3,6 +3,7 @@ import {
   encodeDecision,
   encodeDelivery,
   encodeDeliverySince,
+  guidanceEncoders,
   intentEncoders,
 } from '@mimir/contract';
 import type {
@@ -27,6 +28,10 @@ import {
   renderDecisions,
   renderDeliveries,
   renderDelivery,
+  renderGuidanceChange,
+  renderGuidanceChanges,
+  renderGuidanceRule,
+  renderGuidanceRules,
   renderItemEcho,
   renderNodeSetRecords,
   renderNodeSetTable,
@@ -148,6 +153,12 @@ export const deliveriesText: Text<EngineDelivery[]> = (output, { presentation })
 export const decisionsText: Text<EngineDecision[]> = (output, { presentation }) =>
   renderDecisions(output.map(encodeDecision), presentation);
 
+export const rulesText: Text<EngineOutput<'guidanceRules'>> = (output, { presentation }) =>
+  renderGuidanceRules(guidanceEncoders.rules.parse(output), presentation);
+
+export const changesText: Text<EngineOutput<'guidanceChanges'>> = (output, { presentation }) =>
+  renderGuidanceChanges(guidanceEncoders.changes.parse(output), presentation);
+
 export const scratchpadsText: Text<EngineOutput<'scratchList'>> = (output) =>
   renderScratchRows(
     intentEncoders.scratchpadRows.parse(output).map(({ id, project, state, title, updatedAt }) => ({
@@ -200,6 +211,12 @@ export const deliverySinceText: Text<EngineOutput<'deliverySince'>> = (
 
 export const decisionText: Text<EngineDecision> = (output, { presentation }) =>
   renderDecision(encodeDecision(output), presentation);
+
+export const ruleText: Text<EngineOutput<'getGuidanceRule'>> = (output, { presentation }) =>
+  renderGuidanceRule(guidanceEncoders.rule.parse(output), presentation);
+
+export const changeText: Text<EngineOutput<'getGuidanceChange'>> = (output, { presentation }) =>
+  renderGuidanceChange(guidanceEncoders.change.parse(output), presentation);
 
 /** A whole pad. Its `updated at` stays the exact text the next write sends back. */
 export const scratchpadText: Text<EngineOutput<'scratchGet'>> = (output, { presentation }) =>

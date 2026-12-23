@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { BRIEF_HINT } from '@mimir/contract';
 
 import { MimirError } from './errors';
-import { DELIVERY_HINT, refuseWrongKind } from './record-refusal';
+import { DELIVERY_HINT, GUIDANCE_HINT, refuseWrongKind } from './record-refusal';
 import type { ExpectedKind } from './record-refusal';
 
 const DECISION_HINT = 'use get, update, confirm, or overturn; decide records a new decision';
@@ -28,6 +28,20 @@ const refusals: [string, ExpectedKind, string | undefined, string, string][] = [
   ['WRK-d1', 'node', undefined, 'WRK-d1 is a delivery, not a task or container', DELIVERY_HINT],
   ['WRK-q1', 'node', undefined, 'WRK-q1 is a decision, not a task or container', DECISION_HINT],
   ['WRK-b1', 'node', undefined, 'WRK-b1 is a brief, not a task or container', BRIEF_HINT],
+  [
+    'WRK-g1',
+    'node',
+    undefined,
+    'WRK-g1 is a guidance rule, not a task or container',
+    GUIDANCE_HINT,
+  ],
+  [
+    'WRK-c1',
+    'node',
+    undefined,
+    'WRK-c1 is a guidance change, not a task or container',
+    GUIDANCE_HINT,
+  ],
   [
     'WRK',
     'node',

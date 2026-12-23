@@ -36,15 +36,19 @@ let ids: {
   answer: string;
   artifact: string;
   asked: string;
+  change: string;
   delivery: string;
   pad: string;
+  rule: string;
   task: string;
 };
 let foreign: {
   artifact: string;
+  change: string;
   decision: string;
   delivery: string;
   pad: string;
+  rule: string;
   seed: string;
   task: string;
 };
@@ -120,6 +124,18 @@ beforeAll(async () => {
   const artifact = await engine.attach({ content: 'Body', links: [task], title: 'Report' });
   const decided = { class: 'other' as const, options: ['A', 'B'], recommended: 1 };
   const answer = await engine.decide({ ...decided, project: 'ENG', question: 'Which?' });
+  const guidance = async (project: string, prefix: string) => {
+    const text = `${prefix}text`;
+    const rule = { applies_to: text, title: text, why: text, wording: text };
+    const change = await engine.guidanceOpen({
+      drafts: [{ ...rule, action: 'add', kind: 'principle' }],
+      project,
+      reason: text,
+      session: 'fixture',
+      title: text,
+    });
+    return { change: change.id, rule: `${project}-g1` };
+  };
   const pad = await engine.scratchCreate({ anchors: [task], project: 'ENG', title: 'Pad' });
   ids = {
     answer: answer.id,
@@ -128,6 +144,7 @@ beforeAll(async () => {
     delivery: delivery.id,
     pad: pad.id,
     task,
+    ...(await guidance('ENG', '')),
   };
   foreign = {
     artifact: (await engine.attach({ content: 'secret', project: 'OTH', title: 'secret report' }))
@@ -137,6 +154,7 @@ beforeAll(async () => {
     pad: (await engine.scratchCreate({ project: 'OTH', title: 'secret pad' })).id,
     seed: secretSeed.id,
     task: secretTask,
+    ...(await guidance('OTH', 'secret ')),
   };
   reader = await grant('reader', 'read', ['ENG']);
   writer = await grant('writer', 'write', ['ENG', 'OPS']);
@@ -209,6 +227,7 @@ describe('a credential', () => {
 /** The methods no grant reaches: the operator's own, and the page a brief is written from. */
 const REFUSED = [
   'getBrief',
+  'guidanceDecline',
   'inbox',
   'inboxDismiss',
   'inboxRead',
@@ -288,19 +307,27 @@ const RECORD_FIELDS = new Set([
   'parent',
   'phase',
   'ref',
+  'relate',
+  'related',
+  'replaces',
+  'rule',
+  'source',
+  'sources',
   'task',
   'tasks',
   'to',
   'unfollow_ups',
+  'unrelate',
+  'unsource',
   'untasks',
   'upstream',
 ]);
 /** The text fields that name neither; a new text field fails until it is put on one side. */
 const PLAIN_FIELDS = new Set(
   (
-    'agreement branch content description externalRef external_ref field finding harness host key ' +
+    'agreement applies_to branch content description externalRef external_ref field finding harness host key ' +
     'name next note option_details options priority q query question reason remote session size summary tag tags ' +
-    'target text timeZone title value why workerHarness workerSession'
+    'target text timeZone title untag value why wording workerHarness workerSession'
   ).split(' '),
 );
 /** `block`'s `on` names who can clear the block, not a record. */
@@ -441,6 +468,8 @@ describe('a record outside the grant', () => {
       ['getSeed', foreign.seed, 'ENG-s999'],
       ['getDelivery', foreign.delivery, 'ENG-d999'],
       ['getDecision', foreign.decision, 'ENG-q999'],
+      ['getGuidanceRule', foreign.rule, 'ENG-g999'],
+      ['getGuidanceChange', foreign.change, 'ENG-c999'],
       ['done', foreign.task, 'ENG-999'],
       ['annotate', foreign.task, 'ENG-999'],
     ] as const) {
@@ -535,8 +564,12 @@ const queries = (): Partial<Record<Method, object>> => ({
   getArtifact: { content: true, id: ids.artifact },
   getDecision: { id: ids.answer },
   getDelivery: { id: ids.delivery },
+  getGuidanceChange: { history: true, id: ids.change },
+  getGuidanceRule: { draft: true, history: true, id: ids.rule },
   getNode: { facets: FACET_NAMES, id: ids.task },
   getSeed: { content: true, id: ids.asked },
+  guidanceChanges: { lifecycle: 'all', project: 'ENG' },
+  guidanceRules: { project: 'ENG', state: 'all' },
   list: { facets: LIST_FACET_NAMES, project: 'ENG', status: 'all' },
   next: { delivery: ids.delivery, project: 'ENG', within: true },
   overview: { asOf: new Date(Date.now() + 400 * 24 * 60 * 60 * 1000), project: 'ENG' },
@@ -665,6 +698,14 @@ describe('a write', () => {
     expect((await engine.getSeed({ id: seed.id })).history.map((entry) => entry.caller)).toEqual([
       'grant:writer',
     ]);
+  });
+
+  test('a grant drafts guidance as itself and names its session', async () => {
+    const drafting = { id: ids.change, session: 's-1' };
+    const draft = { edit: 1, rule: ids.rule, title: 'Remote words' };
+    await writer.guidanceDraft({ ...drafting, draft });
+    const { history } = await engine.getGuidanceChange({ history: true, id: ids.change });
+    expect(history?.at(-1)).toMatchObject({ caller: 'grant:writer', session: 's-1' });
   });
 
   test('an outline is filed under the grant, across the projects it holds', async () => {

@@ -12,7 +12,8 @@ runs the board: it covers every project, and can create, archive, and set up
 projects. Use one grant per agent, so
 history shows which agent changed the state, parent, or dependencies of a record, and
 you can revoke one without stopping the others. Other edits, such as to a title,
-a description, tags, or notes, leave no row that names the grant.
+a description, tags, or notes, leave no row that names the grant. Every edit to
+[guidance](../schema/guidance.md#guidance_history) leaves one.
 
 A paired device is different: it reaches the whole board, with your inbox and
 briefs. [Pair a device](pairing.md) for your own CLI, and grant access to an agent
@@ -92,10 +93,11 @@ tools cover everything its level allows.
 | Action | `read` | `write` | `manage` |
 | --- | --- | --- | --- |
 | Projects it covers | The ones you name | The ones you name | Every project, now and later |
-| Read those projects: work, seeds, artifacts, deliveries, decisions, and scratchpads | Yes | Yes | Yes |
+| Read those projects: work, seeds, artifacts, deliveries, decisions, guidance, and scratchpads | Yes | Yes | Yes |
 | Change records in those projects, including a project's description and direction | No | Yes | Yes |
 | Create, archive, or restore a project, or change its name, remote, pin, or brief setting | No | No | Yes |
 | Read or change anything in another project, including filing a seed there | No | No | It covers them all |
+| Decline a guidance change | No | No | No |
 | Use the inbox and its marks, or read briefs | No | No | No |
 | Use the console's own views | No | No | No |
 

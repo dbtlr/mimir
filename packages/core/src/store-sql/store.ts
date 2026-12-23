@@ -10,6 +10,7 @@ import { createSqlChecklistStore } from './checklist';
 import { createSqlDecisionStore } from './decisions';
 import { createSqlDeliveryStore } from './deliveries';
 import type { StoreDialect } from './dialect';
+import { createSqlGuidanceStore } from './guidance';
 import { createSqlInboxStore } from './inbox';
 import { createSqlPackedPageStore } from './packed-page';
 import { loadProjectActivity } from './project-activity';
@@ -60,6 +61,7 @@ export function createSqlStore(
     decisions: createSqlDecisionStore(db, dialect, caller),
     deliveries: createSqlDeliveryStore(db, dialect, caller),
     export: () => readSqlExport(db, dialect, collectStoreExport),
+    guidance: createSqlGuidanceStore(db, dialect, caller),
     import: (document, opts) => importSqlStore(db, dialect, document, opts),
     inbox: createSqlInboxStore(db, dialect),
     loadNodesForProjects: (keys, valid) => loadNodesForProjects(db, dialect, keys, valid),

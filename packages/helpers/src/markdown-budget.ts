@@ -312,8 +312,9 @@ function htmlBlockStart(
  * definitions are counted across the whole text.
  */
 export function markdownExcess(source: string): MarkdownExcess | undefined {
-  // CommonMark recognizes CR, LF and CRLF. Keep definition offsets on the same text.
-  const markdown = source.replace(/\r\n?/g, '\n');
+  // CommonMark recognizes CR, LF and CRLF, and the parser drops one byte order mark at the
+  // start. Keep definition offsets on the same text.
+  const markdown = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const stack: Container[] = [];
   let leaf: Leaf | undefined;
   let definitions = 0;

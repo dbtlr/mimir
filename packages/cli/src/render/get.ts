@@ -12,6 +12,12 @@ export function idOf(value: Readonly<GetValue>): string {
   if (value.kind === 'decision') {
     return value.decision.id;
   }
+  if (value.kind === 'guidance_rule') {
+    return value.rule.id;
+  }
+  if (value.kind === 'guidance_change') {
+    return value.change.id;
+  }
   if (value.kind === 'delivery') {
     return value.delivery.id;
   }

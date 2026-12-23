@@ -51,6 +51,7 @@ import { statements as historyCaller } from './migrations/0035-history-caller';
 import { statements as accessGrant } from './migrations/0036-access-grant';
 import { statements as discardedScratchpad } from './migrations/0037-discarded-scratchpad';
 import { statements as manageGrant } from './migrations/0038-manage-grant';
+import { statements as guidance } from './migrations/0039-guidance';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -209,6 +210,7 @@ export const postgresDialect: StoreDialect = {
     '0036_access_grant': accessGrant,
     '0037_discarded_scratchpad': discardedScratchpad,
     '0038_manage_grant': manageGrant,
+    '0039_guidance': guidance,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it.

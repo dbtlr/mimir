@@ -11,7 +11,7 @@ An agent can work on a board with a URL and a token. It needs no checkout, no
 and an [access grant](access-grants.md) decides which projects the agent
 reaches and whether it can read, write, or manage projects.
 
-The endpoint has 19 tools that cover the board's whole workflow. They replace the
+The endpoint has 20 tools that cover the board's whole workflow. They replace the
 six tools of the preview: `start` and `annotate` are now actions of `task_status`
 and `note`, and answers are text instead of JSON. A client that calls a preview
 tool by name must change. On a paired machine, `mimir mcp` serves these same
@@ -93,7 +93,7 @@ Every level of grant sees the tools that read:
 | `projects` | Lists the projects the grant reaches, or those of one Git remote. |
 | `overview` | Shows where one project stands. |
 | `next` | Lists a project's ready tasks, in the order to take them. |
-| `list` | Lists one `kind` of record: `tasks`, `seeds`, `artifacts`, `deliveries`, `decisions`, or `scratchpads`. |
+| `list` | Lists one `kind` of record: `tasks`, `seeds`, `artifacts`, `deliveries`, `decisions`, `rules`, `changes`, or `scratchpads`. |
 | `get` | Reads any record by its ID, a delivery's changes since an instant, or only a status. |
 | `tree` | Shows the work under a project, initiative, or phase. |
 | `search` | Finds records by words or ID. |
@@ -111,6 +111,7 @@ A `write` or `manage` grant also sees the tools that write. Most take an `action
 | `note` | Adds notes, checklist items, and tags, and sets the grooming state. | `annotate`, `item_add`, `item_check`, `item_drop`, `tag`, `untag`, `groom` |
 | `seed` | Files and settles seeds. | `create`, `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage` |
 | `decision` | Records an answer and its outcome. | `decide`, `update`, `confirm`, `overturn` |
+| `guidance` | Drafts changes to the project's rules. | `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw` |
 | `delivery` | Runs an attempt to deliver a phase. | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline` |
 | `artifact` | Keeps a document with the work. | `attach`, `update` |
 | `scratchpad` | Keeps working notes across sessions. | `create`, `update`, `checkpoint`, `agenda_add`, `agenda_complete`, `agenda_supersede`, `freeze`, `discard` |
@@ -128,7 +129,7 @@ The tool list leaves out the tools, actions, and fields its grant's level cannot
 use. If the agent calls one anyway, the host refuses, and the refusal names the
 level it needs. No tool deletes a record. What
 [stays with the operator](access-grants.md#know-what-each-level-can-do), such as
-reading the inbox or a brief, has no tool.
+reading the inbox or a brief or declining a guidance change, has no tool.
 
 Answers are the text the CLI prints, with every ID in full. Times are in UTC and
 say so. A read that prints or filters by time takes a `timeZone`, such as

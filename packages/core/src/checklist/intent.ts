@@ -20,6 +20,8 @@ const KIND_NOUN = {
   brief: 'a brief',
   decision: 'a decision',
   delivery: 'a delivery',
+  guidance_change: 'a guidance change',
+  guidance_rule: 'a guidance rule',
   project: 'a project',
   seed: 'a seed',
 } as const;

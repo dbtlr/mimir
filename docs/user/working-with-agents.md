@@ -16,7 +16,7 @@ run `mimir mcp install`. To target one client, pass `--agent claude` or
 `--agent codex`. For another client, run `mimir mcp config`.
 
 The skill explains the workflow. The MCP server gives the agent the host's
-[19 tools](../guides/remote-mcp.md#what-the-agent-can-do), such as `next`, `task_status`, and
+[20 tools](../guides/remote-mcp.md#what-the-agent-can-do), such as `next`, `task_status`, and
 `note`. It uses [this machine's pairing](../guides/pairing.md), and its
 changes appear in history under the device's name. When it starts, it tells the agent
 which project the clone is bound to. The agent can still name any other project.

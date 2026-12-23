@@ -5,6 +5,7 @@ import type {
   EngineOutput,
   engineSchemas,
   EngineTree,
+  GuidanceDraftInput,
 } from '@mimir/contract';
 import {
   DEFAULT_SEARCH_LIMIT,
@@ -68,6 +69,10 @@ const OPERATORS_BRIEFS: RefusedRule = {
   refused: 'briefs are written by the host for the operator',
 };
 const OPERATORS_INBOX: RefusedRule = { refused: 'the inbox and its marks belong to the operator' };
+
+const OPERATORS_RULING: RefusedRule = {
+  refused: "declining a guidance change is the operator's ruling; withdraw takes a change back",
+};
 
 const byId = (input: { id: string }): Names => [input.id];
 const byIds = (input: { ids: string[] }): Names => input.ids;
@@ -155,6 +160,14 @@ function changesSetting(sent: SentFields): string | undefined {
   return setting === undefined ? undefined : `change a project's ${setting}`;
 }
 
+/** Every record one guidance draft names. */
+const draftNames = (draft: GuidanceDraftInput): Names => [
+  draft.rule,
+  draft.replaces,
+  ...(draft.related ?? []),
+  ...(draft.sources ?? []),
+];
+
 /** A Scratchpad method that names its pad and nothing else. */
 const onPad = {
   names: (): Names => [],
@@ -226,9 +239,33 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   getBrief: OPERATORS_BRIEFS,
   getDecision: onRecord,
   getDelivery: { names: byId, redact: (scope, output) => scope.delivery(output) },
+  getGuidanceChange: onRecord,
+  getGuidanceRule: onRecord,
   getNode: onNode,
   getSeed: { names: byId, redact: (scope, output) => scope.seedDetail(output) },
   groom: { names: byIds, redact: asNodes },
+  // Every record a rule, a version, or a draft names is in the rule's own project.
+  guidanceChanges: { names: byProject, redact: unchanged },
+  guidanceDecline: OPERATORS_RULING,
+  guidanceDraft: { names: (input) => [input.id, ...draftNames(input.draft)], redact: unchanged },
+  guidanceEditChange: onRecord,
+  guidanceEditRule: {
+    names: (input) => [
+      input.id,
+      ...(input.relate ?? []),
+      ...(input.unrelate ?? []),
+      ...(input.source ?? []),
+      ...(input.unsource ?? []),
+    ],
+    redact: unchanged,
+  },
+  guidanceOpen: {
+    names: (input) => [input.project, ...input.drafts.flatMap(draftNames)],
+    redact: unchanged,
+  },
+  guidanceRemove: { names: (input) => [input.id, input.rule], redact: unchanged },
+  guidanceRules: { names: byProject, redact: unchanged },
+  guidanceWithdraw: onRecord,
   inbox: OPERATORS_INBOX,
   inboxDismiss: OPERATORS_INBOX,
   inboxRead: OPERATORS_INBOX,

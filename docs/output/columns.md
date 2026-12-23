@@ -79,7 +79,7 @@ integer is never returned.
 
 ### Records without node columns
 
-`get` on an Artifact accepts only `content` and `tags`. On a seed, delivery,
+`get` on an Artifact accepts only `content` and `tags`. On a seed, delivery, guidance rule or change,
 decision, or brief it accepts no `--col`. Any other column exits 2 in every
 format, with a hint naming what the record accepts, and prints nothing to
 stdout. The MCP `get` tool refuses `facets` on these records.

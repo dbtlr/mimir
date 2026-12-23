@@ -26,13 +26,21 @@ import { decisionFaults } from '../../decisions/validate';
 import { followUpFaults } from '../../deliveries/follow-up-validate';
 import { deliveryReferenceFault } from '../../deliveries/membership';
 import { deliveryFindingFaults, journalFaults } from '../../deliveries/validate';
+import { guidanceFaults } from '../../guidance/validate';
 import { parseIdentity } from '../../ids';
 import type { Node } from '../../model';
 import { inLists } from '../../store-sql/batch';
 import { exportDecisions } from '../../store-sql/decisions';
 import type { StoreDialect } from '../../store-sql/dialect';
+import {
+  exportGuidanceChanges,
+  exportGuidanceHistory,
+  exportGuidanceRelations,
+  exportGuidanceRules,
+  orphanGuidanceRows,
+} from '../../store-sql/guidance';
 import { readSchemaVersion, SCHEMA_VERSION } from '../../store-sql/migrator';
-import type { DB } from '../../store-sql/schema';
+import type { DB, Executor } from '../../store-sql/schema';
 import { isCanonicalInstant, now } from '../../time';
 import type { DoctorBackend, DoctorDiagnosis, DoctorFinding, DoctorScopeMatch } from '../contract';
 import { isUnscoped } from '../contract';
@@ -54,6 +62,7 @@ type SqlCheck =
   | 'invalid-decision'
   | 'invalid-delivery-follow-up'
   | 'invalid-delivery-finding'
+  | 'invalid-guidance'
   | 'invalid-run-journal'
   | 'dangling-edge'
   | 'dangling-parent'
@@ -204,6 +213,8 @@ const COUNTERS = [
   { column: 'last_delivery_seq', highest: 'delivery_max', kind: 'delivery' },
   { column: 'last_brief_seq', highest: 'brief_max', kind: 'brief' },
   { column: 'last_decision_seq', highest: 'decision_max', kind: 'decision' },
+  { column: 'last_guidance_rule_seq', highest: 'guidance_rule_max', kind: 'guidance rule' },
+  { column: 'last_guidance_change_seq', highest: 'guidance_change_max', kind: 'guidance change' },
 ] as const;
 
 /**
@@ -221,21 +232,28 @@ async function checkCounterBehind(db: Kysely<DB>): Promise<DoctorFinding[]> {
     last_delivery_seq: number;
     last_brief_seq: number;
     last_decision_seq: number;
+    last_guidance_rule_seq: number;
+    last_guidance_change_seq: number;
     node_max: number;
     artifact_max: number;
     seed_max: number;
     delivery_max: number;
     brief_max: number;
     decision_max: number;
+    guidance_rule_max: number;
+    guidance_change_max: number;
   }>`
     select p.key,
            p.last_seq, p.last_artifact_seq, p.last_seed_seq, p.last_delivery_seq, p.last_brief_seq, p.last_decision_seq,
+           p.last_guidance_rule_seq, p.last_guidance_change_seq,
            (select coalesce(max(seq), 0) from node     where project_key = p.key) as node_max,
            (select coalesce(max(seq), 0) from artifact where project_key = p.key) as artifact_max,
            (select coalesce(max(seq), 0) from seed     where project_key = p.key) as seed_max,
            (select coalesce(max(seq), 0) from delivery where project_key = p.key) as delivery_max,
            (select coalesce(max(seq), 0) from brief    where project_key = p.key) as brief_max,
-           (select coalesce(max(seq), 0) from decision where project_key = p.key) as decision_max
+           (select coalesce(max(seq), 0) from decision where project_key = p.key) as decision_max,
+           (select coalesce(max(seq), 0) from guidance_rule   where project_key = p.key) as guidance_rule_max,
+           (select coalesce(max(seq), 0) from guidance_change where project_key = p.key) as guidance_change_max
       from project p
      order by p.key
   `.execute(db);
@@ -560,11 +578,51 @@ async function checkOrphanDecisionLinks(db: Kysely<DB>): Promise<DoctorFinding[]
 }
 
 /**
- * Validate decisions over one snapshot, so a write committing mid-check never
- * pairs a decision row with history from after it.
+ * Validate decisions and guidance over one snapshot, so a write committing
+ * mid-check never pairs a row with history from after it.
  */
-function checkDecisions(db: Kysely<DB>, dialect: StoreDialect): Promise<DoctorFinding[]> {
-  return dialect.snapshot(db, (tx) => checkDecisionsIn(tx, dialect));
+function checkRecordsWithHistory(db: Kysely<DB>, dialect: StoreDialect): Promise<DoctorFinding[]> {
+  return dialect.snapshot(db, async (tx) => [
+    ...(await checkDecisionsIn(tx, dialect)),
+    ...(await checkGuidanceIn(tx)),
+  ]);
+}
+
+/** Every rule an import of guidance refuses over, and the rows no export can hold. */
+async function checkGuidanceIn(db: Executor): Promise<DoctorFinding[]> {
+  const faults = guidanceFaults({
+    artifacts: await db
+      .selectFrom('artifact')
+      .select(['id', 'project_key'])
+      .where('id', 'in', (eb) => eb.selectFrom('guidance_source').select('artifact'))
+      .execute(),
+    guidance_changes: await exportGuidanceChanges(db),
+    guidance_history: await exportGuidanceHistory(db),
+    guidance_relations: await exportGuidanceRelations(db),
+    guidance_rules: await exportGuidanceRules(db),
+    nodes: await db
+      .selectFrom('node')
+      .select(['id', 'type', 'project_key as project_id'])
+      .where('id', 'in', (eb) => eb.selectFrom('guidance_source').select('task'))
+      .execute(),
+    projects: await db.selectFrom('project').select('key').execute(),
+  });
+  const orphans = (await orphanGuidanceRows(db)).map(({ owner, record, table }) => ({
+    id: owner,
+    message: `names a missing guidance ${record}`,
+    table,
+  }));
+  return [...faults, ...orphans].map(({ id, message, table }) =>
+    finding({
+      check: 'invalid-guidance',
+      evidence: {},
+      locator: `${table}/${id}`,
+      message,
+      scopeKey: parseIdentity(id)?.key ?? STORE_SCOPE,
+      stem: id,
+      where: table,
+    }),
+  );
 }
 
 /** Read only decisions and the identity fields needed to validate their references. */
@@ -875,7 +933,7 @@ async function diagnose(
     await Promise.all([
       checkDeliveryReferences(db),
       checkOrphanDecisionLinks(db),
-      checkDecisions(db, dialect),
+      checkRecordsWithHistory(db, dialect),
       checkChecklistItems(db),
       checkDeliveryFollowUps(db),
       checkDeliveryFindings(db),
@@ -908,6 +966,7 @@ const CAUSES: Readonly<Record<string, string>> = {
   'invalid-delivery': 'invalid delivery reference',
   'invalid-delivery-finding': 'invalid delivery entry',
   'invalid-delivery-follow-up': 'invalid delivery follow-up',
+  'invalid-guidance': 'invalid guidance',
   'invalid-run-journal': 'invalid run journal',
   'malformed-timestamp': 'malformed timestamp',
   'orphan-link': 'orphan link',

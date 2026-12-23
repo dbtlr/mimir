@@ -42,6 +42,8 @@ const SURFACES: readonly Surface[] = [
     'deliverySince',
     'getDecision',
     'getBrief',
+    'getGuidanceRule',
+    'getGuidanceChange',
   ),
   command('decide'),
   command('confirm'),
@@ -141,8 +143,19 @@ test('every claimed command is registered and runs through existing Engine metho
 // None has a command; `get KEY-bN` reads a brief.
 // `createOutline` is for an agent that reaches the host with MCP alone and cannot script its
 // creates; the CLI files one record at a time (MMR-1144).
+// Guidance is listed and drafted over MCP; the CLI reads one rule or change with `get`, and a
+// ruling on a change is the operator's (MMR-1103).
 const ENGINE_ONLY_METHODS = [
   'packedPage',
+  'guidanceChanges',
+  'guidanceDecline',
+  'guidanceDraft',
+  'guidanceEditChange',
+  'guidanceEditRule',
+  'guidanceOpen',
+  'guidanceRemove',
+  'guidanceRules',
+  'guidanceWithdraw',
   'latestBrief',
   'markBriefRead',
   'saveBrief',

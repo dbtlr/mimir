@@ -7,6 +7,8 @@ import type {
   BriefView,
   DecisionView,
   FacetName,
+  GuidanceChangeView,
+  GuidanceRuleView,
   NodeView,
   SeedView,
 } from '@mimir/contract';
@@ -15,6 +17,7 @@ import { renderBrief } from './briefs';
 import { renderDecision } from './decisions';
 import { renderDelivery, renderDeliverySince } from './deliveries';
 import type { DeliveryFeed, DeliveryShown } from './deliveries';
+import { renderGuidanceChange, renderGuidanceRule } from './guidance';
 import { renderRecords, renderTable } from './node';
 import type { ExpandedRow } from './node';
 import type { Presentation } from './presentation';
@@ -33,6 +36,8 @@ export type GetShown = { presentation: Presentation } & (
   | { kind: 'seed'; seed: SeedView }
   | { kind: 'decision'; decision: DecisionView }
   | { kind: 'brief'; brief: BriefView }
+  | { kind: 'guidance_rule'; rule: GuidanceRuleView }
+  | { kind: 'guidance_change'; change: GuidanceChangeView }
   | { kind: 'delivery'; delivery: DeliveryShown; feed?: DeliveryFeed }
 );
 
@@ -50,6 +55,12 @@ export function recordsOf(value: Readonly<GetShown>): string {
   }
   if (value.kind === 'decision') {
     return renderDecision(value.decision, value.presentation);
+  }
+  if (value.kind === 'guidance_rule') {
+    return renderGuidanceRule(value.rule, value.presentation);
+  }
+  if (value.kind === 'guidance_change') {
+    return renderGuidanceChange(value.change, value.presentation);
   }
   if (value.kind === 'delivery') {
     return deliveryText(value);
@@ -70,6 +81,12 @@ export function tableOf(value: Readonly<GetShown>): string {
   }
   if (value.kind === 'decision') {
     return renderDecision(value.decision, value.presentation);
+  }
+  if (value.kind === 'guidance_rule') {
+    return renderGuidanceRule(value.rule, value.presentation);
+  }
+  if (value.kind === 'guidance_change') {
+    return renderGuidanceChange(value.change, value.presentation);
   }
   if (value.kind === 'delivery') {
     return deliveryText(value);

@@ -76,6 +76,24 @@ describe.each(backends)('history callers ($name)', (backend) => {
     await consoleEngine.deliveryPark({ id: delivery.id, reason: 'later' });
     const confirmed = await consoleEngine.confirm({ id: decided.id });
 
+    const change = await remote.guidanceOpen({
+      drafts: [
+        {
+          action: 'add',
+          applies_to: 'All work',
+          kind: 'principle',
+          title: 'Rule',
+          why: 'It matters',
+          wording: 'Do it.',
+        },
+      ],
+      project: 'CAL',
+      reason: 'Start',
+      session: 's-1',
+      title: 'Rules',
+    });
+    await consoleEngine.guidanceDecline({ id: change.id, reason: 'No' });
+
     // The echo of a write reads as a later read does.
     expect(callers(decided.history)).toEqual(['device:laptop']);
     expect(callers(confirmed.history)).toEqual(['device:laptop', 'console']);
@@ -97,6 +115,9 @@ describe.each(backends)('history callers ($name)', (backend) => {
       'device:laptop',
       'console',
     ]);
+    expect(
+      callers((await engine.getGuidanceChange({ history: true, id: change.id })).history),
+    ).toEqual(['device:laptop', 'console']);
   });
 
   test('a write with no caller stores null', async () => {

@@ -130,3 +130,8 @@ every real instant.
   `projects` be null. A `CHECK` holds the two together: `projects` is null exactly
   when the level is `manage`. SQLite rebuilds the table. Every stored grant keeps
   its name, projects, level, token, and dates.
+
+- `0039_guidance` adds `project.last_guidance_rule_seq` and
+  `project.last_guidance_change_seq` (default 0) and the eight `guidance_` tables on
+  both backends. A partial unique index lets one open change hold a rule. It changes
+  no existing row.

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { BriefPiece, DailyBrief } from '@mimir/contract';
 
+import { briefOutputSchema } from './output-schema';
 import { recordIdsIn, validateDailyBrief } from './validate';
 import type { BriefFailure } from './validate';
 
@@ -124,6 +125,16 @@ const broken: [name: string, value: unknown, code: string][] = [
   ],
   ['a brief id cited', brief(piece({ related_records: ['AUR-b5'] })), 'related_record_not_citable'],
   [
+    'a guidance rule cited',
+    brief(piece({ related_records: ['AUR-g5'] })),
+    'related_record_not_citable',
+  ],
+  [
+    'a guidance change cited',
+    brief(piece({ related_records: ['AUR-c5'] })),
+    'related_record_not_citable',
+  ],
+  [
     'text cited as a record',
     brief(piece({ related_records: ['the board'] })),
     'related_record_not_citable',
@@ -150,7 +161,24 @@ const broken: [name: string, value: unknown, code: string][] = [
     brief(piece({ action_prompt: 'Look at AUR-b5 and start AUR-1.' })),
     'action_prompt_id_not_citable',
   ],
+  [
+    'an action prompt naming a guidance rule',
+    brief(piece({ action_prompt: 'Read AUR-g5 and start AUR-1.' })),
+    'action_prompt_id_not_citable',
+  ],
 ];
+
+test("the writer's output schema admits the ids a brief may cite, and no other kind", () => {
+  const { properties } = briefOutputSchema('AUR') as {
+    properties: {
+      pieces: { items: { properties: { related_records: { items: { pattern: string } } } } };
+    };
+  };
+  const citable = new RegExp(properties.pieces.items.properties.related_records.items.pattern);
+  const admits = (id: string) => citable.test(id);
+  expect(['AUR-1', 'AUR-a1', 'AUR-d1', 'AUR-q1', 'AUR-s1'].filter(admits)).toHaveLength(5);
+  expect(['AUR', 'AUR-b1', 'AUR-c1', 'AUR-g1'].filter(admits)).toEqual([]);
+});
 
 describe('one failure per check', () => {
   test.each(broken)('%s', (_name, value, code) => {

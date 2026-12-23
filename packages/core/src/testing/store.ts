@@ -1,3 +1,5 @@
+import type { Kysely } from 'kysely';
+
 import { createAccessGrantStore } from '../access-grants';
 import type { AccessGrantStore } from '../access-grants';
 import type { ArtifactStore } from '../artifacts/store';
@@ -7,6 +9,7 @@ import type { Store } from '../index';
 import { deriveSet, findNodeInSet, resolveProjectKeyInSet } from '../index';
 import type { SeedStore } from '../seeds/store';
 import type { NodePatch } from '../store';
+import type { DB } from '../store-sql/schema';
 import { sqliteDialect } from '../store-sqlite/index';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 import { now } from '../time';
@@ -20,6 +23,8 @@ import type { TokenStore } from '../tokens';
  */
 export type TestStore = {
   store: Store;
+  /** The database behind the store, for a fixture that writes what no verb can. */
+  db: Kysely<DB>;
   /** The store's seed facet — seed-mutation fixtures drive it directly. */
   seeds: SeedStore;
   /** The store's artifact facet — artifact-mutation fixtures drive it directly. */
@@ -40,6 +45,7 @@ export async function createTestStore(image?: Uint8Array): Promise<TestStore> {
     accessGrants: createAccessGrantStore({ db: test_.db, dialect: sqliteDialect }),
     artifacts: test_.store.artifacts,
     close: test_.close,
+    db: test_.db,
     doctor: createSqlDoctorBackend(test_.db, sqliteDialect),
     image: test_.image,
     seeds: test_.store.seeds,

@@ -5,6 +5,7 @@
  */
 export * from './conformance';
 export * from './errors';
+export * from './guidance';
 export * from './pairing-host';
 export * from './store';
 export * from './window-version';

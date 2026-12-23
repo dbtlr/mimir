@@ -1,4 +1,4 @@
-- Replace the tools of `mimir mcp`, one for each CLI command, with the host's 19. `mimir mcp` is now a thin stdio bridge: it passes each request to the paired host with the machine's pairing, so it needs no access grant, and an existing registration with Claude Code or Codex keeps working. It tells the agent which project its clone is bound to. When the machine is not paired, or the host is down, too old, or has revoked the pairing, the agent reads the remedy from the one tool still listed, `help` (MMR-1100).
+- Replace the tools of `mimir mcp`, one for each CLI command, with the host's 20. `mimir mcp` is now a thin stdio bridge: it passes each request to the paired host with the machine's pairing, so it needs no access grant, and an existing registration with Claude Code or Codex keeps working. It tells the agent which project its clone is bound to. When the machine is not paired, or the host is down, too old, or has revoked the pairing, the agent reads the remedy from the one tool still listed, `help` (MMR-1100).
 - Remove the inbox, its marks, and briefs from the tools an agent on a paired machine gets. They stay in the CLI and the console (MMR-1100).
 - Add the host endpoint `/device/mcp`, which serves the same tools as `/mcp` to a paired device's token alone, with the authority of a `manage` access grant. The history rows its changes create carry `device:<name>`. `/mcp` still admits access grants alone, so a proxy that forwards `/mcp` needs no change and admits no device token. Keep `/device/mcp` on the private network, as `/trpc` (MMR-1100).
 
@@ -33,4 +33,4 @@
 
 To go back, install the earlier CLI on that machine and run its `mimir skills install`. The registration is the same, and the new host still serves it.
 
-**Validation.** List the `mimir` tools in Claude Code and Codex, and check that there are 19.
+**Validation.** List the `mimir` tools in Claude Code and Codex, and check that there are 20.

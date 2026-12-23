@@ -114,6 +114,30 @@ option of a decision, for an answer its short text cannot carry alone. Most
 options have none.
 _Avoid_: option description, answer note
 
+**Guidance**: What a project has settled for all of its work, kept as rules. It is
+not a **Decision**, which answers one question in the work that raised it.
+
+**Rule**: One piece of guidance, `KEY-gN`: a title, its wording, what it applies
+to, and why it exists. Its kind is Principle, Architecture, Product, or Branding,
+which sorts rules and never ranks them. A rule is proposed until a version of it is
+settled, then in force, then retired.
+_Avoid_: guideline, policy, ADR
+
+**Settled version**: The exact text of a rule that took effect, numbered from v1 and
+never rewritten. The newest is the one in force until the rule is retired.
+
+**Change**: One or more rules to add, reword, or retire together, `KEY-cN`, with one
+reason. It is open until it is approved, declined, or withdrawn. The operator declines
+a change. An agent, or the console, withdraws one, which is not a ruling.
+_Avoid_: proposal, change set
+
+**Draft**: The proposed text of one rule in an open change. The change holds the rule
+until it closes or the rule is removed from it, so a rule has at most one draft. A
+draft never alters the version in force.
+
+**Revision**: A change's number for the exact text and set of rules a reader saw. It
+goes up on each edit that a check of the change would have to read again.
+
 **Decisions walkthrough**: The console flow that takes the operator through a
 set of provisional decisions, a delivery's or a project's decisions without a
 delivery, one decision per screen, and records the answers together with one

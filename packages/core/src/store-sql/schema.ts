@@ -10,6 +10,11 @@ import type {
   DeliveryLifecycle,
   ExecutionHandles,
   Grooming,
+  GuidanceChangeLifecycle,
+  GuidanceDraftView,
+  GuidanceHistory,
+  GuidanceRuleKind,
+  GuidanceVersionView,
   Hold,
   InboxKind,
   Lifecycle,
@@ -108,6 +113,8 @@ export type ProjectTable = {
   last_delivery_seq: Generated<number>;
   last_decision_seq: Generated<number>;
   last_brief_seq: Generated<number>;
+  last_guidance_rule_seq: Generated<number>;
+  last_guidance_change_seq: Generated<number>;
   next_present: Generated<Stored<boolean>>;
   next_text: string | null;
   created_at: string;
@@ -408,6 +415,42 @@ export type InboxEntryTable = {
   ended_at: string | null;
 };
 
+/** A guidance rule (MMR-1103); its text is in its versions and drafts. */
+export type GuidanceRuleTable = {
+  /** `KEY-gN`. */
+  id: string;
+  project_key: string;
+  seq: number;
+  kind: GuidanceRuleKind;
+  retired_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** The settled text of a rule. No code updates or deletes a row. */
+export type GuidanceVersionTable = GuidanceVersionView & { rule_id: string };
+
+export type GuidanceChangeTable = {
+  /** `KEY-cN`. */
+  id: string;
+  project_key: string;
+  seq: number;
+  title: string;
+  reason: string;
+  lifecycle: GuidanceChangeLifecycle;
+  revision: number;
+  outcome_reason: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** One rule's place in one change; a row is kept when the rule leaves it. */
+export type GuidanceDraftTable = Omit<GuidanceDraftView, 'rule'> & {
+  id: RowId;
+  change_id: string;
+  rule_id: string;
+};
+
 /** The operator's settings for one inbox kind; a null setting takes its default. */
 export type InboxKindSettingTable = {
   kind: InboxKind;
@@ -434,6 +477,16 @@ export type DB = {
     unlinked_at: string | null;
   };
   delivery_history: DeliveryHistoryTable;
+  guidance_change: GuidanceChangeTable;
+  guidance_draft: GuidanceDraftTable;
+  guidance_history: GuidanceHistory & { id: RowId };
+  /** One row per pair of related rules, the lower sequence in `rule_id`. */
+  guidance_relation: { rule_id: string; related_id: string };
+  guidance_rule: GuidanceRuleTable;
+  /** Exactly one of `task` and `artifact` is set. */
+  guidance_source: { rule_id: string; task: string | null; artifact: string | null };
+  guidance_tag: { rule_id: string; tag: string };
+  guidance_version: GuidanceVersionTable;
   inbox_entry: InboxEntryTable;
   inbox_kind_setting: InboxKindSettingTable;
   runs: RunTable;

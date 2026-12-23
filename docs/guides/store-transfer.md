@@ -27,7 +27,7 @@ docker compose -f deploy/compose.yaml exec -T mimir mimir-host store export - > 
 
 The [transfer document](../schema/transfer.md) preserves IDs, timestamps,
 project counters, linked records, and history. This includes decisions,
-checklist items, deliveries, and briefs. Mimir recomputes derived values
+checklist items, deliveries, briefs, and guidance. Mimir recomputes derived values
 such as status. Keep this file private.
 
 The shell overwrites `board.json` and leaves a partial file when the export

@@ -61,6 +61,12 @@ function patchFirstTask(
 }
 
 const invalidCases: InvalidCase[] = [
+  // Every guidance fault is a row of guidance/validate.test.ts; this one proves the wiring.
+  {
+    change: (d) => ({ ...d, guidance_relations: [{ related_id: 'MMR-g2', rule_id: 'MMR-g1' }] }),
+    field: 'MMR-g1 is missing, but is related to MMR-g2',
+    name: 'a guidance fault',
+  },
   {
     change: (d) => ({
       ...d,

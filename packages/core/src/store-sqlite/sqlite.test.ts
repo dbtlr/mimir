@@ -108,6 +108,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0036_access_grant',
         '0037_discarded_scratchpad',
         '0038_manage_grant',
+        '0039_guidance',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -890,5 +891,48 @@ test('0038_manage_grant keeps every stored grant as it was, and its name and tok
     }
   } finally {
     await handle.close();
+  }
+});
+
+test('0039_guidance adds its tables and counters to a populated store and changes no row, or adds nothing when it fails', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 38)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  old.run(
+    "INSERT INTO project (key, name, created_at, updated_at) VALUES ('GDN', 'Board', 't', 't')",
+  );
+  old.run(
+    `INSERT INTO node (id, project_key, type, seq, title, created_at, updated_at)
+     VALUES ('GDN-1', 'GDN', 'initiative', 1, 'Plan', 't', 't')`,
+  );
+  const rows = () =>
+    ['project', 'node'].map((table) => old.query<object, []>(`SELECT * FROM ${table}`).get() ?? {});
+  const tables = () => old.query("SELECT name FROM sqlite_schema WHERE type = 'table'").all();
+  const [project = {}, node = {}] = rows();
+  // The migration's last table is already there, so every statement before it must roll back.
+  old.run('CREATE TABLE guidance_history (id integer)');
+  const before = tables();
+  expect(await refusal(openSqlite(path))).toContain('guidance_history already exists');
+  expect(rows()).toEqual([project, node]);
+  expect(tables()).toEqual(before);
+  expect(old.query('SELECT max(version) AS v FROM schema_version').get()).toEqual({ v: 38 });
+  old.run('DROP TABLE guidance_history');
+
+  const handle = await openSqlite(path);
+  try {
+    expect(handle.upgrade.applied).toEqual(['0039_guidance']);
+    expect(rows()).toEqual([
+      { ...project, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
+      node,
+    ]);
+  } finally {
+    await handle.close();
+    old.close();
   }
 });
