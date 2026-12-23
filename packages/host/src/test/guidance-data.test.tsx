@@ -4,10 +4,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { guidanceApprove, guidanceDraft } from '../api/fns/guidance';
+import { getGuidanceRule, guidanceApprove, guidanceDraft } from '../api/fns/guidance';
 import { GUIDANCE_OFFLINE, useApproveChange, useSaveDraft } from '../api/guidance-mutations';
 import { guidanceChangeQuery } from '../api/guidance-queries';
-import { change } from './guidance-fixtures';
+import { useChangeRules } from '../lib/use-change-rules';
+import { change, draft, rule } from './guidance-fixtures';
 import { serveGuidance } from './guidance-fns';
 
 vi.mock('../api/fns/guidance');
@@ -28,6 +29,26 @@ function render<T>(hook: () => T) {
   );
   return { client, result: renderHook(hook, { wrapper }).result };
 }
+
+describe('a change’s rules', () => {
+  it('stand beside the version each draft started from, which a new rule has none of', async () => {
+    const wording = { applies_to: null, title: null, why: null, wording: null };
+    serveGuidance({ rules: [rule(), rule({ id: 'MMR-g13', kind: 'product', version: null })] });
+    const drafts = [
+      draft({ action: 'retire', ...wording }),
+      draft({ action: 'add', base_version: null, rule: 'MMR-g13', title: 'A new rule' }),
+    ];
+    const { result } = render(() => useChangeRules(change({ drafts })));
+    expect(result.current.rules.map((each) => each.base)).toEqual([undefined, null]);
+
+    await waitFor(() => expect(result.current.rules[0]?.base?.version).toBe(1));
+    expect(result.current.rules.map(({ kind, title }) => [kind, title])).toEqual([
+      ['architecture', 'One board across clients'],
+      ['product', 'A new rule'],
+    ]);
+    expect(getGuidanceRule).toHaveBeenCalledWith({ data: { id: 'MMR-g7', version: 1 } });
+  });
+});
 
 /*
  * Every guidance write is one hook over one function, so the shared rules are
