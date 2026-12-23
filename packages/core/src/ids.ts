@@ -8,6 +8,8 @@
  *   artifact  `KEY-aN`       (MMR-a1) — project-scoped, like tasks
  *   seed      `KEY-sN`       (MMR-s1) — project-anchored grooming record (MMR-244)
  *   delivery  `KEY-dN`       (MMR-d1) — project-anchored phase attempt (MMR-676)
+ *   rule      `KEY-gN`       (MMR-g1) — a guidance rule (MMR-1103)
+ *   change    `KEY-cN`       (MMR-c1) — a guidance change (MMR-1103)
  *
  * Any id-position accepts the full grammar; the *verb* rejects types it
  * can't act on (a behavioral error, not a parse error).
@@ -30,7 +32,9 @@ export type Identity =
   | { kind: 'seed'; key: string; seq: number }
   | { kind: 'decision'; key: string; seq: number }
   | { kind: 'brief'; key: string; seq: number }
-  | { kind: 'delivery'; key: string; seq: number };
+  | { kind: 'delivery'; key: string; seq: number }
+  | { kind: 'guidance_rule'; key: string; seq: number }
+  | { kind: 'guidance_change'; key: string; seq: number };
 
 /** A sequence is canonical: `0`, or digits with no leading zero. */
 const idPattern = (letter: string) => new RegExp(`^(${ID_KEY_SOURCE})-${letter}(0|[1-9]\\d*)$`);
@@ -42,6 +46,8 @@ const SEED_PATTERN = idPattern(RECORD_ID_LETTERS.seed);
 const DECISION_PATTERN = idPattern(RECORD_ID_LETTERS.decision);
 const DELIVERY_PATTERN = idPattern(RECORD_ID_LETTERS.delivery);
 const BRIEF_PATTERN = idPattern(RECORD_ID_LETTERS.brief);
+const RULE_PATTERN = idPattern(RECORD_ID_LETTERS.guidance_rule);
+const CHANGE_PATTERN = idPattern(RECORD_ID_LETTERS.guidance_change);
 
 /** Render a project key + sequence as the external `KEY-seq` node id. */
 export function renderId(ref: NodeRef): string {
@@ -116,7 +122,7 @@ export function parseId(id: string): NodeRef | null {
   return { key, seq: Number(seqText) };
 }
 
-/** Parse any rendered identity — `KEY` | `KEY-seq` | `KEY-aN` | `KEY-sN` | `KEY-dN` | `KEY-qN` | `KEY-bN` — or `null` if malformed. */
+/** Parse any rendered identity — `KEY` | `KEY-seq` | `KEY-aN` | `KEY-sN` | `KEY-dN` | `KEY-qN` | `KEY-bN` | `KEY-gN` | `KEY-cN` — or `null` if malformed. */
 export function parseIdentity(token: string): Identity | null {
   if (PROJECT_PATTERN.test(token)) {
     return { key: token, kind: 'project' };
@@ -146,6 +152,14 @@ export function parseIdentity(token: string): Identity | null {
   const brief = parseBriefRef(token);
   if (brief !== null) {
     return { ...brief, kind: 'brief' };
+  }
+  const rule = parseRuleRef(token);
+  if (rule !== null) {
+    return { ...rule, kind: 'guidance_rule' };
+  }
+  const change = parseChangeRef(token);
+  if (change !== null) {
+    return { ...change, kind: 'guidance_change' };
   }
   const node = parseId(token);
   if (node !== null) {
@@ -178,6 +192,32 @@ export function renderBriefRef(ref: NodeRef): string {
 /** Parse a `KEY-bN` brief id without treating it as a tree node, or `null` if it isn't one. */
 export function parseBriefRef(id: string): NodeRef | null {
   const match = BRIEF_PATTERN.exec(id);
+  const key = match?.[1];
+  const seq = match?.[2];
+  return key === undefined || seq === undefined ? null : { key, seq: Number(seq) };
+}
+
+/** Render a project key + rule sequence as the external `KEY-gN` guidance rule id (MMR-1103). */
+export function renderRuleRef(ref: NodeRef): string {
+  return `${ref.key}-g${String(ref.seq)}`;
+}
+
+/** Parse a `KEY-gN` guidance rule id, or `null` if it isn't one. */
+export function parseRuleRef(id: string): NodeRef | null {
+  const match = RULE_PATTERN.exec(id);
+  const key = match?.[1];
+  const seq = match?.[2];
+  return key === undefined || seq === undefined ? null : { key, seq: Number(seq) };
+}
+
+/** Render a project key + change sequence as the external `KEY-cN` guidance change id (MMR-1103). */
+export function renderChangeRef(ref: NodeRef): string {
+  return `${ref.key}-c${String(ref.seq)}`;
+}
+
+/** Parse a `KEY-cN` guidance change id, or `null` if it isn't one. */
+export function parseChangeRef(id: string): NodeRef | null {
+  const match = CHANGE_PATTERN.exec(id);
   const key = match?.[1];
   const seq = match?.[2];
   return key === undefined || seq === undefined ? null : { key, seq: Number(seq) };

@@ -136,6 +136,50 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.overturn.mutate(input));
   }
 
+  getGuidanceChange(input: EngineInput<'getGuidanceChange'>) {
+    return domainResult(this.client.getGuidanceChange.query(input));
+  }
+
+  getGuidanceRule(input: EngineInput<'getGuidanceRule'>) {
+    return domainResult(this.client.getGuidanceRule.query(input));
+  }
+
+  guidanceChanges(input: EngineInput<'guidanceChanges'>) {
+    return domainResult(this.client.guidanceChanges.query(input));
+  }
+
+  guidanceRules(input: EngineInput<'guidanceRules'>) {
+    return domainResult(this.client.guidanceRules.query(input));
+  }
+
+  guidanceDecline(input: EngineInput<'guidanceDecline'>) {
+    return domainResult(this.client.guidanceDecline.mutate(input));
+  }
+
+  guidanceDraft(input: EngineInput<'guidanceDraft'>) {
+    return domainResult(this.client.guidanceDraft.mutate(input));
+  }
+
+  guidanceEditChange(input: EngineInput<'guidanceEditChange'>) {
+    return domainResult(this.client.guidanceEditChange.mutate(input));
+  }
+
+  guidanceEditRule(input: EngineInput<'guidanceEditRule'>) {
+    return domainResult(this.client.guidanceEditRule.mutate(input));
+  }
+
+  guidanceOpen(input: EngineInput<'guidanceOpen'>) {
+    return domainResult(this.client.guidanceOpen.mutate(input));
+  }
+
+  guidanceRemove(input: EngineInput<'guidanceRemove'>) {
+    return domainResult(this.client.guidanceRemove.mutate(input));
+  }
+
+  guidanceWithdraw(input: EngineInput<'guidanceWithdraw'>) {
+    return domainResult(this.client.guidanceWithdraw.mutate(input));
+  }
+
   deliveryStart(input: EngineInput<'deliveryStart'>) {
     return domainResult(this.client.deliveryStart.mutate(input));
   }

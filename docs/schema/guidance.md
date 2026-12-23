@@ -48,7 +48,7 @@ No code updates or deletes a row.
 | `rule_id`    | text    | primary  | foreign key to `guidance_rule.id`                          |
 | `version`    | integer | primary  | positive                                                   |
 | `title`      | text    | required | one line, nonblank                                         |
-| `wording`    | text    | required | Markdown, nonblank                                         |
+| `wording`    | text    | required | Markdown, nonblank, within the [Markdown budget](work.md#the-markdown-budget) when drafted |
 | `applies_to` | text    | required | one plain sentence, nonblank                               |
 | `why`        | text    | required | why the rule exists, nonblank                              |
 | `replaces`   | text    | optional | the retired rule this one took over from                   |

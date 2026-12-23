@@ -123,6 +123,32 @@ describe.each(sqliteOnly)('stored text ($name)', (backend) => {
       'remote',
       (e) => e.updateProject({ id: 'NUL', remote: `\u0000github.com/o/r` }),
     ],
+    [
+      'guidance change reason',
+      'reason',
+      (e) =>
+        e.guidanceOpen({
+          drafts: [{ action: 'add' }],
+          project: 'NUL',
+          reason: NUL,
+          session: 's',
+          title: 'T',
+        }),
+    ],
+    [
+      'guidance draft wording',
+      'draft.wording',
+      (e) => e.guidanceDraft({ draft: { wording: NUL }, id: 'NUL-c1', session: 's' }),
+    ],
+    [
+      'guidance session',
+      'session',
+      (e) => e.guidanceRemove({ id: 'NUL-c1', rule: 'NUL-g1', session: NUL }),
+    ],
+    ['guidance rule tag', 'tag[0]', (e) => e.guidanceEditRule({ id: 'NUL-g1', tag: [NUL] })],
+    ['guidance change title', 'title', (e) => e.guidanceEditChange({ id: 'NUL-c1', title: NUL })],
+    ['withdraw reason', 'reason', (e) => e.guidanceWithdraw({ id: 'NUL-c1', reason: NUL })],
+    ['guidance decline reason', 'reason', (e) => e.guidanceDecline({ id: 'NUL-c1', reason: NUL })],
     ['annotation', 'content', (e) => e.annotate({ content: NUL, id: ids.task })],
     ['tag', 'tags[0]', (e) => e.tag({ ids: [ids.task], tags: [NUL] })],
     ['groom note', 'note', (e) => e.groom({ ids: [ids.task], note: NUL, state: 'groomed' })],

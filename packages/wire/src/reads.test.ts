@@ -17,7 +17,13 @@ import {
   startTask,
   updateProject,
 } from '@mimir/core';
-import { createTestStore, errorOf, pairTestDevice, WINDOW_VERSION } from '@mimir/core/testing';
+import {
+  createTestStore,
+  errorOf,
+  pairTestDevice,
+  settleGuidanceChange,
+  WINDOW_VERSION,
+} from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
 import { RemoteEngine } from './client';
@@ -103,6 +109,23 @@ beforeAll(async () => {
     question: 'Where?',
     recommended: 1,
   });
+  await local.guidanceOpen({
+    drafts: [
+      {
+        action: 'add',
+        applies_to: 'Every read',
+        kind: 'principle',
+        title: 'Read the same',
+        why: 'Clients differ',
+        wording: 'Answer alike.',
+      },
+    ],
+    project: 'OTH',
+    reason: 'Reads need a rule',
+    session: 'reads-test',
+    title: 'Rule on reads',
+  });
+  await settleGuidanceChange(fixture, 'OTH-c1');
   await updateProject(store, 'OTH', { briefed: true });
   await local.saveBrief({
     brief: {
@@ -212,6 +235,22 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     },
     input: () => ({ id: 'OTH-d1' }),
   },
+  getGuidanceChange: {
+    check: (change) => {
+      expect(change.lifecycle).toBe('approved');
+      expect(change.drafts[0]?.created_at).toBeInstanceOf(Date);
+      expect(change.history?.[0]?.at).toBeInstanceOf(Date);
+    },
+    input: () => ({ history: true, id: 'OTH-c1' }),
+  },
+  getGuidanceRule: {
+    check: (rule) => {
+      expect(rule.version?.settled_at).toBeInstanceOf(Date);
+      expect(rule.versions).toHaveLength(1);
+      expect(rule.draft).toBeNull();
+    },
+    input: () => ({ draft: true, history: true, id: 'OTH-g1' }),
+  },
   getSeed: {
     check: (seed) => {
       expect(seed.description).toBe('A rough idea');
@@ -228,6 +267,20 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
       expect(seed.updatedAt).toBeInstanceOf(Date);
     },
     input: () => ({ content: true, id: ids.seed }),
+  },
+  guidanceChanges: {
+    check: (rows) => {
+      expect(rows[0]).toMatchObject({ id: 'OTH-c1', rules: ['OTH-g1'] });
+      expect(rows[0]?.updated_at).toBeInstanceOf(Date);
+    },
+    input: () => ({ lifecycle: 'all', project: 'OTH' }),
+  },
+  guidanceRules: {
+    check: (rows) => {
+      expect(rows[0]?.title).toBe('Read the same');
+      expect(rows[0]?.settled_at).toBeInstanceOf(Date);
+    },
+    input: () => ({ project: 'OTH' }),
   },
   latestBrief: {
     check: (brief) => {

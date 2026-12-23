@@ -13,6 +13,7 @@ import { seedScratchSchemas } from './engine-seed-scratch';
 import { engineViews } from './engine-views';
 import { PRIORITY_VALUES, SEED_STATUS_SELECTOR_VALUES, SIZE_VALUES } from './enums';
 import { MimirError } from './errors';
+import { guidanceSchemas } from './guidance';
 import {
   DATE_OP_VALUES,
   PROJECT_STATUS_SELECTOR_VALUES,
@@ -177,6 +178,7 @@ export const engineSchemas = {
   },
   ...deliverySchemas(project),
   ...decisionSchemas(project),
+  ...guidanceSchemas(project),
   ...inboxSchemas(project),
   ...briefSchemas(project),
   ...checklistSchemas(),
@@ -209,6 +211,8 @@ export const RECORD_ID_LETTERS = {
   brief: 'b',
   decision: 'q',
   delivery: 'd',
+  guidance_change: 'c',
+  guidance_rule: 'g',
   seed: 's',
 } as const;
 
@@ -237,7 +241,35 @@ const ID_FIELDS = new Set([
   'links',
   'follow_ups',
   'unfollow_ups',
+  'rule',
+  'replaces',
+  'related',
+  'relate',
+  'unrelate',
+  'sources',
+  'source',
+  'unsource',
 ]);
+
+/** The input fields that hold a guidance draft, or a list of them, whose own fields name records. */
+const DRAFT_FIELDS = ['draft', 'drafts'] as const;
+
+/** Every id-valued field's text in an Engine input, a guidance draft's own included. */
+export function idTokensOf(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  const fields: Readonly<Record<string, unknown>> = { ...value };
+  const own = Object.entries(fields)
+    .filter(([field]) => ID_FIELDS.has(field))
+    .flatMap(([, entry]): unknown[] => (Array.isArray(entry) ? entry : [entry]))
+    .filter((token) => typeof token === 'string');
+  const drafts = DRAFT_FIELDS.flatMap((field): unknown[] => {
+    const entry = fields[field];
+    return Array.isArray(entry) ? entry : [entry];
+  });
+  return [...own, ...drafts.flatMap(idTokensOf)];
+}
 
 /** The canonical spelling of `token` when it is an id with a leading-zero sequence, else `null`. */
 export function canonicalIdOf(token: string): string | null {
@@ -270,15 +302,8 @@ function refuseNonCanonicalIds(value: unknown): void {
   if (typeof value !== 'object' || value === null) {
     return;
   }
-  for (const [field, entry] of Object.entries(value)) {
-    if (ID_FIELDS.has(field)) {
-      const tokens: readonly unknown[] = Array.isArray(entry) ? entry : [entry];
-      for (const token of tokens) {
-        if (typeof token === 'string') {
-          refuseNonCanonicalId(token);
-        }
-      }
-    }
+  for (const token of idTokensOf(value)) {
+    refuseNonCanonicalId(token);
   }
   const filters: readonly unknown[] =
     'filters' in value && Array.isArray(value.filters) ? value.filters : [];

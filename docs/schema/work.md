@@ -110,6 +110,7 @@ description checks the limits before saving. This covers project and node
 creation and edits, seed filing and edits, and promotion into a new task.
 Promotion checks the supplied description or, when omitted, the description
 inherited from the seed.
+A guidance draft's `wording` is held to the same limits.
 
 - **Nesting:** at most 32 levels of quotes, list items, and footnote
   definitions on any line, whether marked on the line or continued by

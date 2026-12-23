@@ -511,6 +511,22 @@ describe.each(arms)('$name', (arm) => {
         // 0037 adds the discard columns; the step cannot add them twice.
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
+        // 0039 adds the guidance tables and counters; the step cannot add them twice.
+        for (const table of [
+          'history',
+          'source',
+          'relation',
+          'tag',
+          'draft',
+          'version',
+          'change',
+          'rule',
+        ]) {
+          await sql.raw(`DROP TABLE guidance_${table}`).execute(f.db);
+        }
+        for (const kind of ['rule', 'change']) {
+          await sql.raw(`ALTER TABLE project DROP COLUMN last_guidance_${kind}_seq`).execute(f.db);
+        }
         // 0036 adds the access-grant table; the step cannot add it twice.
         await sql.raw('DROP TABLE access_grant').execute(f.db);
         // 0033 adds the kind-setting table; the step cannot add it twice.
@@ -548,6 +564,7 @@ describe.each(arms)('$name', (arm) => {
             '0036_access_grant',
             '0037_discarded_scratchpad',
             '0038_manage_grant',
+            '0039_guidance',
           ],
           from: 21,
           to: SCHEMA_VERSION,

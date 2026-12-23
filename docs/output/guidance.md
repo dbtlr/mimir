@@ -58,7 +58,8 @@ sessions that edited it, first edit first. `drafts` lists its rules in the order
 they joined: for an open change the held ones, and for a closed change the ones it
 closed with. Each has `rule`, `action`, `base_version`, `title`, `wording`,
 `applies_to`, `why`, `replaces`, `edit`, `state`, `created_at`, and `updated_at`.
-With `history`, the answer adds the change's history rows and its removed drafts.
+With `history`, the answer adds the change's rows as `history` and its removed drafts as
+`removed_drafts`.
 
 ## List rules and changes
 
@@ -70,7 +71,7 @@ its latest draft. Rows sort by kind (principle, architecture, product, branding)
 then by sequence.
 
 `guidanceChanges` takes `project` and an optional `lifecycle` (`open` by default,
-any other, or `all`). Each row has `id`, `title`, `lifecycle`, `revision`, `rules`,
+any other, or `all`). Each row has `id`, `title`, `lifecycle`, `revision`, `rules` (their IDs),
 `created_at`, and `updated_at`, oldest first.
 
 ## Write

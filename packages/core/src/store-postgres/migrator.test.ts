@@ -83,6 +83,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0036_access_grant',
         '0037_discarded_scratchpad',
         '0038_manage_grant',
+        '0039_guidance',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -345,6 +346,53 @@ test('0038_manage_grant keeps every stored grant as it was', async () => {
 
     expect(before).toHaveLength(2);
     expect(await stored()).toEqual(before);
+  } finally {
+    await db.destroy();
+  }
+});
+
+test('0039_guidance adds its tables and counters to a populated store and changes no row, or adds nothing when it fails', async () => {
+  const db = await freshDb();
+  try {
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 38)) {
+      for (const statement of postgresDialect.migrations[migration.name]) {
+        await sql.raw(statement).execute(db);
+      }
+      await sql`insert into schema_version (version, applied_at) values (${migration.version}, 't')`.execute(
+        db,
+      );
+    }
+    await sql`insert into project (key, name, created_at, updated_at) values ('GDN', 'Board', 't', 't')`.execute(
+      db,
+    );
+    await sql`insert into node (id, project_key, type, seq, title, created_at, updated_at)
+      values ('GDN-1', 'GDN', 'initiative', 1, 'Plan', 't', 't')`.execute(db);
+    const rows = async () => [
+      (await sql<object>`select * from project`.execute(db)).rows[0],
+      (await sql<object>`select * from node`.execute(db)).rows[0],
+    ];
+    const tables = async () =>
+      (
+        await sql`select tablename from pg_tables where schemaname = 'public' order by 1`.execute(
+          db,
+        )
+      ).rows;
+    const [project, node] = await rows();
+    // The migration's last table is already there, so every statement before it must roll back.
+    await sql`create table guidance_history (id integer)`.execute(db);
+    const before = await tables();
+    const refusal = await upgradeSchema(db).catch((error: unknown) => error);
+    expect(String(refusal)).toContain('"guidance_history" already exists');
+    expect(await rows()).toEqual([project, node]);
+    expect(await tables()).toEqual(before);
+    expect(await readSchemaVersion(db)).toBe(38);
+    await sql`drop table guidance_history`.execute(db);
+
+    expect((await upgradeSchema(db)).applied).toEqual(['0039_guidance']);
+    expect(await rows()).toEqual([
+      { ...project, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
+      node,
+    ]);
   } finally {
     await db.destroy();
   }

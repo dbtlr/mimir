@@ -9,6 +9,7 @@ import type { BriefPiece, DailyBrief } from '@mimir/contract';
 import { codePointLength, hasHiddenCharacters, isBlankText } from '@mimir/helpers';
 
 import { ID_KEY_SOURCE, parseIdentity, RECORD_ID_LETTERS } from '../ids';
+import type { Identity } from '../ids';
 
 export const MAX_PIECES = 4;
 export const MAX_RELATED_RECORDS = 20;
@@ -85,10 +86,35 @@ export function recordIdsIn(text: string, projectKeys: ReadonlySet<string>): str
   return ids;
 }
 
-/** Can the id be cited? Any rendered record id, but not a bare project key or a brief id. */
+/** An id whose record a brief may cite: the work and what it left behind, never a brief or guidance. */
+export type CitableIdentity = Exclude<
+  Identity,
+  { kind: 'project' | 'brief' | 'guidance_rule' | 'guidance_change' }
+>;
+
+/** The record kinds a brief may cite. */
+const CITABLE_KINDS: ReadonlySet<string> = new Set([
+  'artifact',
+  'decision',
+  'delivery',
+  'node',
+  'seed',
+] satisfies CitableIdentity['kind'][]);
+
+export function isCitable(identity: Identity): identity is CitableIdentity {
+  return CITABLE_KINDS.has(identity.kind);
+}
+
+/** The id letters of the kinds a brief may cite; a node's id has none. */
+export const CITABLE_LETTERS = Object.entries(RECORD_ID_LETTERS)
+  .filter(([kind]) => CITABLE_KINDS.has(kind))
+  .map(([, letter]) => letter)
+  .join('');
+
+/** Can the id be cited? A bare project key, a brief, and guidance cannot. */
 export function isCitableId(id: string): boolean {
   const identity = parseIdentity(id);
-  return identity !== null && identity.kind !== 'project' && identity.kind !== 'brief';
+  return identity !== null && isCitable(identity);
 }
 
 /** What the checks read of a piece: every field but its theme, which the parse judges. */

@@ -368,6 +368,14 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.getDelivery.input, value))
       .output(engineSchemas.getDelivery.output)
       .query(({ input }) => engine.getDelivery(input)),
+    getGuidanceChange: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.getGuidanceChange.input, value))
+      .output(engineSchemas.getGuidanceChange.output)
+      .query(({ input }) => engine.getGuidanceChange(input)),
+    getGuidanceRule: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.getGuidanceRule.input, value))
+      .output(engineSchemas.getGuidanceRule.output)
+      .query(({ input }) => engine.getGuidanceRule(input)),
     getNode: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.getNode.input, value))
       .output(engineSchemas.getNode.output)
@@ -376,6 +384,42 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.getSeed.input, value))
       .output(engineSchemas.getSeed.output)
       .query(({ input }) => engine.getSeed(input)),
+    guidanceChanges: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceChanges.input, value))
+      .output(engineSchemas.guidanceChanges.output)
+      .query(({ input }) => engine.guidanceChanges(input)),
+    guidanceDecline: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceDecline.input, value))
+      .output(engineSchemas.guidanceDecline.output)
+      .mutation(({ input }) => engine.guidanceDecline(input)),
+    guidanceDraft: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceDraft.input, value))
+      .output(engineSchemas.guidanceDraft.output)
+      .mutation(({ input }) => engine.guidanceDraft(input)),
+    guidanceEditChange: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceEditChange.input, value))
+      .output(engineSchemas.guidanceEditChange.output)
+      .mutation(({ input }) => engine.guidanceEditChange(input)),
+    guidanceEditRule: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceEditRule.input, value))
+      .output(engineSchemas.guidanceEditRule.output)
+      .mutation(({ input }) => engine.guidanceEditRule(input)),
+    guidanceOpen: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceOpen.input, value))
+      .output(engineSchemas.guidanceOpen.output)
+      .mutation(({ input }) => engine.guidanceOpen(input)),
+    guidanceRemove: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceRemove.input, value))
+      .output(engineSchemas.guidanceRemove.output)
+      .mutation(({ input }) => engine.guidanceRemove(input)),
+    guidanceRules: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceRules.input, value))
+      .output(engineSchemas.guidanceRules.output)
+      .query(({ input }) => engine.guidanceRules(input)),
+    guidanceWithdraw: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.guidanceWithdraw.input, value))
+      .output(engineSchemas.guidanceWithdraw.output)
+      .mutation(({ input }) => engine.guidanceWithdraw(input)),
     inbox: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.inbox.input, value))
       .output(engineSchemas.inbox.output)

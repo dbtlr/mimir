@@ -20,6 +20,7 @@ import type { BriefStore } from './daily-brief/store';
 import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
 import type { ImportOptions, ImportReport, StoreExport, StoreExportStream } from './export';
+import type { GuidanceStore } from './guidance/store';
 import type { InboxStore } from './inbox/store';
 import type { Artifact, Dependency, Node, Project } from './model';
 import type { PackedPageStore } from './packed-page/store';
@@ -430,6 +431,9 @@ export type Store = {
    */
   readonly deliveries: DeliveryStore;
   readonly decisions: DecisionStore;
+
+  /** Guidance rules, their versions, and the changes that draft them. */
+  readonly guidance: GuidanceStore;
   /** The daily brief slice — project-anchored, keyed by `KEY-bN`. */
   readonly briefs: BriefStore;
   /** The inbox's stored entries: episodes and marks only; membership is derived. */

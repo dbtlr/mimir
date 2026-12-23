@@ -7,7 +7,9 @@ import {
   parseIdentity,
   parseSeedRef,
   renderArtifactRef,
+  renderChangeRef,
   renderId,
+  renderRuleRef,
   renderSeedRef,
 } from './ids';
 
@@ -98,6 +100,13 @@ describe('parseIdentity', () => {
     });
   });
 
+  test('KEY-gN is a guidance rule and KEY-cN a guidance change', () => {
+    expect(parseIdentity('MMR-g7')).toEqual({ key: 'MMR', kind: 'guidance_rule', seq: 7 });
+    expect(parseIdentity('MMR-c3')).toEqual({ key: 'MMR', kind: 'guidance_change', seq: 3 });
+    expect(parseIdentity(renderRuleRef({ key: 'WXYZ', seq: 42 }))?.kind).toBe('guidance_rule');
+    expect(parseIdentity(renderChangeRef({ key: 'WXYZ', seq: 42 }))?.kind).toBe('guidance_change');
+  });
+
   test('rejects malformed tokens', () => {
     expect(parseIdentity('mmr')).toBeNull(); // lowercase key
     expect(parseIdentity('M')).toBeNull(); // key too short
@@ -119,6 +128,8 @@ describe('a leading-zero sequence is not an id', () => {
     ['MMR-d01', 'MMR-d1', 'delivery'],
     ['MMR-q01', 'MMR-q1', 'decision'],
     ['MMR-b01', 'MMR-b1', 'brief'],
+    ['MMR-g01', 'MMR-g1', 'guidance_rule'],
+    ['MMR-c01', 'MMR-c1', 'guidance_change'],
   ] as const;
 
   test.each(spellings)('%s does not parse as any identity', (token) => {
@@ -169,6 +180,33 @@ describe('a leading-zero sequence is not an id', () => {
       expect(error).toBeInstanceOf(MimirError);
       expect((error as MimirError).code).toBe('validation');
       expect((error as MimirError).message).toBe(`${bad} is not a canonical id; use ${canonical}`);
+    }
+  });
+
+  test('a padded id anywhere in a guidance draft is refused, naming the canonical id', () => {
+    const over = { action: 'reword', rule: 'MMR-g1' } as const;
+    for (const draft of [
+      { ...over, rule: 'MMR-g01' },
+      { ...over, replaces: 'MMR-g01' },
+      { action: 'add', related: ['MMR-g2', 'MMR-g01'] },
+      { action: 'add', sources: ['MMR-g01'] },
+    ] as const) {
+      for (const [method, input] of [
+        ['guidanceDraft', { draft, id: 'MMR-c1' }],
+        ['guidanceOpen', { drafts: [over, draft], project: 'MMR', reason: 'r', title: 't' }],
+      ] as const) {
+        expect(() => parseEngineInput(engineSchemas[method].input, input)).toThrow(
+          'MMR-g01 is not a canonical id; use MMR-g1',
+        );
+      }
+    }
+    for (const field of ['relate', 'unrelate', 'source', 'unsource']) {
+      expect(() =>
+        parseEngineInput(engineSchemas.guidanceEditRule.input, {
+          [field]: ['MMR-g01'],
+          id: 'MMR-g2',
+        }),
+      ).toThrow('MMR-g01 is not a canonical id');
     }
   });
 

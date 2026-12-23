@@ -5,13 +5,11 @@ import {
   renderDeliveryRef,
   renderId,
 } from '../ids';
-import type { Identity } from '../ids';
 import type { Store } from '../store';
-import { checkBrief, idsToResolve, readBrief } from './validate';
-import type { BriefValidation } from './validate';
+import { checkBrief, idsToResolve, isCitable, readBrief } from './validate';
+import type { BriefValidation, CitableIdentity } from './validate';
 
-type RecordIdentity = Exclude<Identity, { kind: 'project' | 'brief' }>;
-type OfKind<K extends RecordIdentity['kind']> = Extract<RecordIdentity, { kind: K }>;
+type OfKind<K extends CitableIdentity['kind']> = Extract<CitableIdentity, { kind: K }>;
 
 /**
  * Which of the wanted ids name a stored record, each kind by its own bounded
@@ -20,10 +18,10 @@ type OfKind<K extends RecordIdentity['kind']> = Extract<RecordIdentity, { kind: 
  */
 async function existingIds(
   store: Store,
-  wanted: readonly RecordIdentity[],
+  wanted: readonly CitableIdentity[],
   activeProjects: ReadonlySet<string>,
 ): Promise<Set<string>> {
-  const ofKind = <K extends RecordIdentity['kind']>(kind: K) =>
+  const ofKind = <K extends CitableIdentity['kind']>(kind: K) =>
     wanted.filter((identity): identity is OfKind<K> => identity.kind === kind);
   const found = new Set<string>();
   const nodeProjects = [...new Set(ofKind('node').map(({ key }) => key))];
@@ -78,9 +76,7 @@ export async function checkDailyBrief(
   const activeProjects = new Set(projects.filter((p) => p.archived_at === null).map((p) => p.key));
   const wanted = [...idsToResolve(reading, projectKeys)]
     .map((id) => parseIdentity(id))
-    .filter(
-      (identity): identity is RecordIdentity => identity !== null && identity.kind !== 'project',
-    )
+    .filter((identity): identity is CitableIdentity => identity !== null && isCitable(identity))
     .filter(({ key }) => activeProjects.has(key));
   const resolvable = await existingIds(store, wanted, activeProjects);
   return checkBrief(reading, { project, projectKeys, resolvable });

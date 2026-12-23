@@ -28,6 +28,7 @@ import { notFound, projectNotFound, validation } from '../errors';
 import { parseIdentity } from '../ids';
 import type { Node } from '../model';
 import { isStale } from '../predicates';
+import { refuseGuidanceInput } from '../record-refusal';
 import type { Store } from '../store';
 import { now } from '../time';
 import type { LatestLifecycle } from '../transitions/store';
@@ -57,6 +58,7 @@ type ScopedTasks = { scope: WorkScope; projectKey: string; tasks: Node[]; contai
 
 /** Resolve the scope id to its identity and every task beneath it. */
 function resolveWorkScope(set: DerivationSet, id: string): ScopedTasks {
+  refuseGuidanceInput({ id });
   const identity = parseIdentity(id);
   if (identity?.kind === 'artifact') {
     throw validation(`${id} is an artifact, not a project, initiative, or phase`);

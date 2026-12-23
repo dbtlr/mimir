@@ -1,7 +1,8 @@
 import { BRIEF_THEMES } from '@mimir/contract';
 
-import { ID_KEY_SOURCE, RECORD_ID_LETTERS } from '../ids';
+import { ID_KEY_SOURCE } from '../ids';
 import {
+  CITABLE_LETTERS,
   MAX_ACTION_PROMPT,
   MAX_ACTION_STATEMENT,
   MAX_BRIEF,
@@ -16,11 +17,7 @@ export type JsonSchema = Record<string, unknown>;
 /** Text with at least one character that is not white space. */
 const NOT_BLANK = String.raw`\S`;
 
-/** Every id kind a piece may cite: a node, or a seed, artifact, delivery, or decision; never a brief. */
-const CITABLE_LETTERS = Object.entries(RECORD_ID_LETTERS)
-  .filter(([kind]) => kind !== 'brief')
-  .map(([, letter]) => letter)
-  .join('');
+/** Every id a piece may cite: a node, or a seed, artifact, delivery, or decision. */
 const CITABLE_ID = String.raw`^${ID_KEY_SOURCE}-[${CITABLE_LETTERS}]?\d+$`;
 
 const text = (maxLength: number): JsonSchema => ({

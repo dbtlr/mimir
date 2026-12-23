@@ -228,6 +228,8 @@ const pgliteAllowlist = [
   'packages/core/src/outline.conformance.test.ts',
   // The rewrite of stored push mutes, a text replacement in each dialect.
   'packages/core/src/store-sql/push-muted-kinds.conformance.test.ts',
+  // The one held draft of a guidance rule, a partial unique index, and the guidance lists' order.
+  'packages/core/src/store-sql/guidance-sql.conformance.test.ts',
   // The Postgres migrator.
   'packages/core/src/store-postgres/migrator.test.ts',
   // Which scratchpads are live, a WHERE clause in the shared SQL, proved on both backends.

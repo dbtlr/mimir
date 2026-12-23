@@ -25,7 +25,16 @@ import type {
 import type { Machine } from './machine';
 
 /** The kind of record an id names, by its grammar alone. */
-export type IdKind = 'project' | 'node' | 'artifact' | 'seed' | 'delivery' | 'decision' | 'brief';
+export type IdKind =
+  | 'project'
+  | 'node'
+  | 'artifact'
+  | 'seed'
+  | 'delivery'
+  | 'decision'
+  | 'brief'
+  | 'guidance_rule'
+  | 'guidance_change';
 
 /** The input grammar core owns. Each parser throws a `MimirError` the command reports as usage. */
 export type Grammar = {

@@ -117,6 +117,50 @@ test('decision mutations cross the wire with Date instants and read back identic
   expect(await local.getDecision({ id: second.id })).toEqual(overturned);
 });
 
+/** A new rule, as a change drafts it. */
+const newRule = (title: string) => ({
+  action: 'add' as const,
+  applies_to: 'Everything',
+  kind: 'principle' as const,
+  title,
+  why: 'It matters',
+  wording: 'Do it.',
+});
+
+test('guidance writes cross the wire with Date instants and read back identically', async () => {
+  await createProject(fixture.store, { key: 'GDN', name: 'Guidance' });
+  const session = 'wire';
+  const opened = await remote.guidanceOpen({
+    drafts: [newRule('One')],
+    project: 'GDN',
+    reason: 'Start',
+    session,
+    title: 'First rules',
+  });
+  expect(opened.created_at).toBeInstanceOf(Date);
+  const { id } = opened;
+  expect(await local.getGuidanceChange({ id })).toEqual(opened);
+  const drafted = await remote.guidanceDraft({ draft: newRule('Two'), id, session });
+  expect(drafted.drafts.map((draft) => draft.rule)).toEqual(['GDN-g1', 'GDN-g2']);
+  const removed = await remote.guidanceRemove({ id, rule: 'GDN-g2', session });
+  expect(removed.revision).toBe(3);
+  const renamed = await remote.guidanceEditChange({ id, title: 'Rules' });
+  expect(renamed.title).toBe('Rules');
+  const edited = await remote.guidanceEditRule({ id: 'GDN-g1', tag: ['x'] });
+  expect(await local.getGuidanceRule({ id: 'GDN-g1' })).toEqual(edited);
+  const withdrawn = await remote.guidanceWithdraw({ id, reason: 'Later' });
+  expect(await local.getGuidanceChange({ id })).toEqual(withdrawn);
+  const again = await remote.guidanceOpen({
+    drafts: [{ action: 'add', rule: 'GDN-g1' }],
+    project: 'GDN',
+    reason: 'Again',
+    session,
+    title: 'Second try',
+  });
+  const declined = await remote.guidanceDecline({ id: again.id, reason: 'No' });
+  expect(await local.getGuidanceChange({ id: again.id })).toEqual(declined);
+});
+
 test('delivery lists, follow-ups, and since reads cross the wire with Date instants', async () => {
   await createProject(fixture.store, { key: 'LST', name: 'Lists' });
   const plan = await local.create({ parent: 'LST', title: 'Plan', type: 'initiative' });
