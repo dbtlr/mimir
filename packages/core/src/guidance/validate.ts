@@ -9,7 +9,7 @@ import type {
   ExportedGuidanceSource,
   StoreExport,
 } from '../export';
-import { parseChangeRef, parseRuleRef } from '../ids';
+import { parseChangeRef, parseIdentity, parseRuleRef } from '../ids';
 import { isCanonicalInstant } from '../time';
 
 /** One broken rule, worded to follow the id of the record it is about. */
@@ -20,6 +20,7 @@ export type GuidanceFault = {
   table:
     | 'guidance_change'
     | 'guidance_check'
+    | 'guidance_follow_up'
     | 'guidance_history'
     | 'guidance_relation'
     | 'guidance_rule'
@@ -34,6 +35,7 @@ export type GuidanceRecords = Pick<
   projects: readonly { guidance_number: number; key: string }[];
   nodes: readonly { id: string; type: string; project_id: string }[];
   artifacts: readonly { id: string; project_key: string }[];
+  seeds: readonly { id: string }[];
 };
 
 type Draft = ExportedGuidanceChange['drafts'][number];
@@ -50,6 +52,7 @@ type Board = {
   /** Each project's guidance number, by its key. */
   projects: ReadonlyMap<string, number>;
   rules: ReadonlyMap<string, ExportedGuidanceRule>;
+  seeds: ReadonlySet<string>;
 };
 
 function boardOf(records: GuidanceRecords): Board {
@@ -62,6 +65,7 @@ function boardOf(records: GuidanceRecords): Board {
     ),
     projects: new Map(records.projects.map((row) => [row.key, row.guidance_number])),
     rules: new Map(records.guidance_rules.map((row) => [row.id, row])),
+    seeds: new Set(records.seeds.map(({ id }) => id)),
   };
 }
 
@@ -165,6 +169,16 @@ function checkVersions(rule: ExportedGuidanceRule, board: Board, fail: Fail): vo
   }
 }
 
+/** Why `id` cannot be named as a task of `project`, or null when it can. */
+function taskFault(id: string, project: string, { nodes }: Board): string | null {
+  const node = nodes.get(id);
+  const fault = outOfReach(node, project);
+  if (fault !== null) {
+    return fault;
+  }
+  return node?.type === 'task' ? null : `is a ${String(node?.type)}, not a task`;
+}
+
 function sourceFault(
   { artifact, task }: ExportedGuidanceSource,
   project: string,
@@ -177,14 +191,8 @@ function sourceFault(
     const fault = outOfReach(board.artifacts.get(artifact), project);
     return fault === null ? null : `source ${artifact} ${fault}`;
   }
-  const node = board.nodes.get(task ?? '');
-  const fault = outOfReach(node, project);
-  if (fault !== null) {
-    return `source ${String(task)} ${fault}`;
-  }
-  return node?.type === 'task'
-    ? null
-    : `source ${String(task)} is a ${String(node?.type)}, not a task`;
+  const fault = taskFault(task ?? '', project, board);
+  return fault === null ? null : `source ${String(task)} ${fault}`;
 }
 
 function checkRule(rule: ExportedGuidanceRule, board: Board, fail: Fail): void {
@@ -374,7 +382,7 @@ function checkCheck(
     return;
   }
   const { cases, findings, finished_at } = check;
-  checkText(check, ['session'], fail);
+  checkText(check, ['session', 'harness', 'host'], fail);
   checkInstants(check, ['started_at', 'finished_at'], fail);
   if (check.revision > change.revision) {
     fail(`read revision ${String(check.revision)}, which the change has not reached`);
@@ -418,6 +426,29 @@ function checkChecks(change: ExportedGuidanceChange, board: Board, fail: Fail): 
     checkCheck(check, change, board, (message) => {
       fail(`check ${String(check.number)} ${message}`);
     });
+  }
+}
+
+/** Why a change cannot link `id`, or null when it can. */
+function followUpFault(id: string, project: string, board: Board): string | null {
+  const kind = parseIdentity(id)?.kind;
+  if (kind === 'node') {
+    return taskFault(id, project, board);
+  }
+  if (kind === 'seed') {
+    return board.seeds.has(id) ? null : 'is missing';
+  }
+  return 'is neither a task nor a seed';
+}
+
+function checkFollowUps(change: ExportedGuidanceChange, board: Board, fail: Fail): void {
+  for (const [index, id] of change.follow_ups.entries()) {
+    const fault = followUpFault(id, change.project_key, board);
+    if (fault !== null) {
+      fail(`follow-up ${id} ${fault}`);
+    } else if (change.follow_ups.indexOf(id) !== index) {
+      fail(`follow-up ${id} is named twice`);
+    }
   }
 }
 
@@ -508,7 +539,7 @@ function checkHistory(
 
 /**
  * Every way stored or imported guidance breaks its contract
- * (docs/schema/transfer.md, versions 21 and 22): import refuses what this finds, and
+ * (docs/schema/transfer.md, versions 21 to 23): import refuses what this finds, and
  * doctor reports it. An approved change with no check is not a fault.
  */
 export function guidanceFaults(records: GuidanceRecords): GuidanceFault[] {
@@ -527,6 +558,7 @@ export function guidanceFaults(records: GuidanceRecords): GuidanceFault[] {
   for (const change of records.guidance_changes) {
     checkChange(change, board, heldRules, failIn('guidance_change')(change.id));
     checkChecks(change, board, failIn('guidance_check')(change.id));
+    checkFollowUps(change, board, failIn('guidance_follow_up')(change.id));
   }
   checkApprovals(records.guidance_changes, board, failIn('project'));
   checkRelations(records.guidance_relations, board, failIn('guidance_relation'));

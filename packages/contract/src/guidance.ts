@@ -140,6 +140,10 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
     findings: z.array(finding),
     finished_at: instant.nullable(),
     guidance_number: countInt32,
+    /** The agent harness the session runs in, when the check named one. */
+    harness: z.string().nullable(),
+    /** The machine or environment the session runs on, when the check named one. */
+    host: z.string().nullable(),
     number: positiveInt32,
     revision: positiveInt32,
     session: z.string(),
@@ -168,6 +172,15 @@ function guidanceViews<T extends z.ZodType>(instant: T) {
       checks: z.array(check),
       created_at: instant,
       drafts: z.array(draft),
+      /** The work it calls for, tasks first. A record in an archived project is left out. */
+      follow_ups: z.array(
+        z.strictObject({
+          id: z.string(),
+          /** A task's derived status word, or a seed's lifecycle. */
+          status: z.string(),
+          title: z.string(),
+        }),
+      ),
       /** Set exactly when it is approved. */
       guidance_number: positiveInt32.nullable(),
       history: z.array(history).optional(),
@@ -432,6 +445,15 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       kind: 'mutation',
       output: change,
     },
+    guidanceFollowUps: {
+      input: z.strictObject({
+        follow_ups: z.array(z.string()).optional(),
+        id: z.string(),
+        unfollow_ups: z.array(z.string()).optional(),
+      }),
+      kind: 'mutation',
+      output: change,
+    },
     guidanceOpen: {
       input: z.strictObject({
         drafts: z.array(draftInput).min(1),
@@ -479,7 +501,12 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       output: change,
     },
     guidanceStartCheck: {
-      input: z.strictObject({ id: z.string(), session }),
+      input: z.strictObject({
+        harness: z.string().optional(),
+        host: z.string().optional(),
+        id: z.string(),
+        session,
+      }),
       kind: 'mutation',
       output: change,
     },

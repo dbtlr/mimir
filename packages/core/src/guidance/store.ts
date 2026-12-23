@@ -109,6 +109,14 @@ export type GuidanceWriter = {
   /** The distinct sessions that edited the change. */
   editingSessions: (change: string) => Promise<string[]>;
   loadLinks: (rule: string) => Promise<RuleLinks>;
+  /**
+   * Link and unlink the work a change calls for, refusing an id it cannot, and
+   * return every linked id before and after.
+   */
+  editFollowUps: (
+    change: string,
+    links: { follow: readonly string[]; unfollow: readonly string[] },
+  ) => Promise<{ after: string[]; before: string[] }>;
   /** The record a source id names in this project, or undefined when there is none. */
   sourceRecord: (id: string) => Promise<SourceRecord | undefined>;
 
@@ -128,6 +136,8 @@ export type GuidanceWriter = {
   insertCheck: (row: {
     at: string;
     change_id: string;
+    harness: string | null;
+    host: string | null;
     number: number;
     revision: number;
     session: string;

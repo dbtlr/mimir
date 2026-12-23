@@ -72,6 +72,8 @@ const check = (
   findings: [],
   finished_at: at,
   guidance_number: 1,
+  harness: null,
+  host: null,
   number,
   revision: 1,
   session: 'reader',
@@ -88,6 +90,7 @@ const change = (
   checks: [],
   created_at: at,
   drafts,
+  follow_ups: [],
   guidance_number: null,
   id,
   lifecycle,
@@ -108,7 +111,7 @@ const adds = (of: string, more: Partial<Draft> = {}) =>
  * g3 took over from it; g4 is in force and c3 would retire it; g5 is proposed, and
  * c3 would have it replace g4. c4 is withdrawn: its closed draft of g3 says g1 is
  * replaced, and so does c3's removed one, though g1 stayed in force. c1 was
- * approved without a check. c3 is at revision 2 with three checks: the first, of
+ * approved without a check. c4 links a task, a seed, and another project's seed. c3 is at revision 2 with three checks: the first, of
  * revision 1, has a finding fixed and one left open; the operator sent back the
  * second; and the third never finished. OTH-g1 and OTH-c1 are another project's.
  */
@@ -155,7 +158,9 @@ const board = () => ({
         revision: 2,
       },
     ),
-    change('GDN-c4', 'withdrawn', [draft('GDN-g3', { replaces: 'GDN-g1' })]),
+    change('GDN-c4', 'withdrawn', [draft('GDN-g3', { replaces: 'GDN-g1' })], {
+      follow_ups: ['GDN-3', 'GDN-s1', 'OTH-s1'],
+    }),
     change('OTH-c1', 'open', [adds('OTH-g1', { state: 'held' })]),
   ],
   guidance_history: [
@@ -206,6 +211,7 @@ const board = () => ({
     { guidance_number: 2, key: 'GDN' },
     { guidance_number: 0, key: 'OTH' },
   ],
+  seeds: [{ id: 'GDN-s1' }, { id: 'OTH-s1' }],
 });
 type Board = ReturnType<typeof board>;
 
@@ -717,6 +723,35 @@ const cases: [name: string, edit: (b: Board) => void, faults: string[]][] = [
       Object.assign(at0(at0(b.guidance_changes, 2).checks, 1), { cases: 'x' });
     },
     ['GDN-c3 check 2 has cases or a snapshot that cannot be read'],
+  ],
+  [
+    'a blank harness and host',
+    onCheck(3, 3, { harness: '', host: ' ' }),
+    ['GDN-c3 check 3 harness is blank', 'GDN-c3 check 3 host is blank'],
+  ],
+  // Follow-ups.
+  [
+    'follow-ups that are missing',
+    onChange(4, { follow_ups: ['GDN-9', 'GDN-s9'] }),
+    ['GDN-c4 follow-up GDN-9 is missing', 'GDN-c4 follow-up GDN-s9 is missing'],
+  ],
+  [
+    'follow-ups that are neither a task nor a seed',
+    onChange(4, { follow_ups: ['GDN-2', 'GDN-a1'] }),
+    [
+      'GDN-c4 follow-up GDN-2 is a phase, not a task',
+      'GDN-c4 follow-up GDN-a1 is neither a task nor a seed',
+    ],
+  ],
+  [
+    'a follow-up task in another project',
+    onChange(4, { follow_ups: ['OTH-3'] }),
+    ['GDN-c4 follow-up OTH-3 is in another project'],
+  ],
+  [
+    'a follow-up named twice',
+    onChange(4, { follow_ups: ['OTH-s1', 'OTH-s1'] }),
+    ['GDN-c4 follow-up OTH-s1 is named twice'],
   ],
   // Findings.
   [

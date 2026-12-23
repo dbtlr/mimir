@@ -53,6 +53,7 @@ import { statements as discardedScratchpad } from './migrations/0037-discarded-s
 import { statements as manageGrant } from './migrations/0038-manage-grant';
 import { statements as guidance } from './migrations/0039-guidance';
 import { statements as guidanceCheck } from './migrations/0040-guidance-check';
+import { statements as guidanceFollowUp } from './migrations/0041-guidance-follow-up';
 
 /**
  * The SQLite dialect of the shared SQL store — the local tier's
@@ -202,6 +203,7 @@ export const sqliteDialect: StoreDialect = {
     '0038_manage_grant': manageGrant,
     '0039_guidance': guidance,
     '0040_guidance_check': guidanceCheck,
+    '0041_guidance_follow_up': guidanceFollowUp,
   },
   // A local store migrates forward whenever it is opened, so a gap only shows to a reader
   // that skipped the opener.

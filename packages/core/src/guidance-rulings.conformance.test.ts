@@ -224,6 +224,21 @@ describe('starting a check', () => {
     }
   });
 
+  test('keeps where it runs when it is told, whole and never blank', async () => {
+    const place = { harness: 't3', host: 'env-1' };
+    const started = await agent.guidanceStartCheck({ ...place, id: CHANGE, session: 'reader' });
+    expect(started.checks[0]).toMatchObject(place);
+    expect((await finish()).checks[0]).toMatchObject(place);
+    expect((await start('second')).checks[0]).toMatchObject({ harness: null, host: null });
+    for (const field of ['harness', 'host']) {
+      const blank = { [field]: ' ', id: CHANGE, session: 'third' };
+      expect(await refusal(() => agent.guidanceStartCheck(blank))).toMatchObject({
+        code: 'validation',
+        message: `${field} cannot be blank`,
+      });
+    }
+  });
+
   test('a draft the operator edited can be checked by any agent session', async () => {
     await operator.guidanceDraft({
       draft: { edit: 1, rule: 'GDN-g1', wording: 'Mine.' },

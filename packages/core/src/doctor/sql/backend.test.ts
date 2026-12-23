@@ -503,6 +503,8 @@ describe.each(arms)('$name', (arm) => {
           'UPDATE guidance_history SET change_id = NULL, rule_id = NULL WHERE id = 1',
           "UPDATE guidance_check SET session = '' WHERE change_id = 'GDN-c7'",
           "UPDATE project SET guidance_number = 4 WHERE key = 'GDN'",
+          "UPDATE guidance_follow_up SET task = 'GDN-2' WHERE task = 'GDN-4'",
+          "UPDATE guidance_follow_up SET seed = 'OTH-s9' WHERE seed = 'OTH-s1'",
         ]);
         const { findings } = await f.doctor.diagnose(undefined);
         expect(new Set(findings.map((row) => row.code))).toEqual(new Set(['invalid-guidance']));
@@ -510,6 +512,8 @@ describe.each(arms)('$name', (arm) => {
           ['GDN', 'guidance_rule/GDN-g1', 'source GDN-2 is a phase, not a task'],
           ['GDN', 'guidance_rule/GDN-g8', 'retired_at is not a canonical UTC instant'],
           ['GDN', 'guidance_rule/GDN-g8', 'is retired but has no version'],
+          ['GDN', 'guidance_follow_up/GDN-c4', 'follow-up GDN-2 is a phase, not a task'],
+          ['GDN', 'guidance_follow_up/GDN-c4', 'follow-up OTH-s9 is missing'],
           ['GDN', 'guidance_check/GDN-c7', 'check 1 session is blank'],
           ['OTH', 'guidance_change/OTH-c1', 'identity disagrees with project or seq'],
           ['OTH', 'guidance_change/OTH-c1', 'names project GONE, which is missing'],
@@ -558,6 +562,7 @@ describe.each(arms)('$name', (arm) => {
           "UPDATE guidance_source SET rule_id = 'GDN-g98' WHERE artifact IS NOT NULL",
           "UPDATE guidance_check SET change_id = 'GDN-c98' WHERE change_id = 'GDN-c7'",
           "UPDATE guidance_finding SET check_number = 9 WHERE change_id = 'GDN-c5' AND check_number = 1",
+          "UPDATE guidance_follow_up SET change_id = 'GDN-c98' WHERE seed = 'OTH-s1'",
         ]);
         const orphans = (await f.doctor.diagnose('GDN')).findings.filter((row) =>
           row.message.startsWith('names a missing'),
@@ -568,6 +573,7 @@ describe.each(arms)('$name', (arm) => {
           ['invalid-guidance', 'guidance_source/GDN-g98', 'names a missing guidance rule'],
           ['invalid-guidance', 'guidance_draft/GDN-c98', 'names a missing guidance change'],
           ['invalid-guidance', 'guidance_check/GDN-c98', 'names a missing guidance change'],
+          ['invalid-guidance', 'guidance_follow_up/GDN-c98', 'names a missing guidance change'],
           ['invalid-guidance', 'guidance_finding/GDN-c5', 'names a missing guidance check'],
         ]);
       } finally {
@@ -625,8 +631,9 @@ describe.each(arms)('$name', (arm) => {
         // 0037 adds the discard columns; the step cannot add them twice.
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
-        // 0039 and 0040 add the guidance tables and counters; the steps cannot add them twice.
+        // 0039 to 0041 add the guidance tables and counters; the steps cannot add them twice.
         for (const table of [
+          'follow_up',
           'finding',
           'check',
           'history',
@@ -683,6 +690,7 @@ describe.each(arms)('$name', (arm) => {
             '0038_manage_grant',
             '0039_guidance',
             '0040_guidance_check',
+            '0041_guidance_follow_up',
           ],
           from: 21,
           to: SCHEMA_VERSION,

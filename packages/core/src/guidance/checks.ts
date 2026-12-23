@@ -56,6 +56,13 @@ export function startGuidanceCheck(
 ): Promise<GuidanceChangeView> {
   const session = checkingSession(store, input.session);
   const ref = changeRef(input.id);
+  const { harness = null, host = null } = input;
+  if (harness !== null) {
+    requireText(harness, 'harness');
+  }
+  if (host !== null) {
+    requireText(host, 'host');
+  }
   return store.guidance.write(ref, async (w) => {
     const change = await openChange(w, ref.id);
     if ((await w.editingSessions(ref.id)).includes(session)) {
@@ -66,6 +73,8 @@ export function startGuidanceCheck(
     await w.insertCheck({
       at,
       change_id: ref.id,
+      harness,
+      host,
       number: (latestCheck(checks)?.number ?? 0) + 1,
       revision: change.revision,
       session,

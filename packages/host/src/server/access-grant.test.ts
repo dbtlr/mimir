@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { createGrantAccess, padProjectIn, UnauthorizedError } from './access-grant';
 import type { CredentialKind } from './access-grant';
 import { GRANT_RULES } from './access-grant-rules';
-import { OUTSIDE_PROJECT } from './project-scope';
+import { OUTSIDE_PROJECT, projectScope } from './project-scope';
 
 /*
  * An access grant is a remote client's whole board access. Each case goes
@@ -146,6 +146,8 @@ beforeAll(async () => {
     task,
     ...(await guidance('ENG', '')),
   };
+  // A seed on another board is the one foreign record a change can name.
+  await engine.guidanceFollowUps({ follow_ups: [task, secretSeed.id], id: ids.change });
   foreign = {
     artifact: (await engine.attach({ content: 'secret', project: 'OTH', title: 'secret report' }))
       .id,
@@ -644,6 +646,38 @@ describe('a read', () => {
     expect(delivery.follow_ups).toMatchObject([
       { id: OUTSIDE_PROJECT, status: OUTSIDE_PROJECT, title: OUTSIDE_PROJECT },
     ]);
+  });
+
+  test('a guidance change hides a foreign follow-up, in the change and on both sides of its log', async () => {
+    const { change } = ids;
+    await engine.guidanceFollowUps({ id: change, unfollow_ups: [ids.task] });
+    await engine.guidanceFollowUps({ follow_ups: [ids.task], id: change });
+    const answer = await reader.getGuidanceChange({ history: true, id: change });
+    expect(answer.follow_ups).toEqual([
+      { id: ids.task, status: 'awaiting', title: 'Waits elsewhere' },
+      { id: OUTSIDE_PROJECT, status: OUTSIDE_PROJECT, title: OUTSIDE_PROJECT },
+    ]);
+    const both = JSON.stringify({ follow_ups: [ids.task, OUTSIDE_PROJECT] });
+    const foreignOnly = JSON.stringify({ follow_ups: [OUTSIDE_PROJECT] });
+    expect(
+      answer.history?.slice(-2).map(({ from_value, to_value }) => [from_value, to_value]),
+    ).toEqual([
+      [both, foreignOnly],
+      [foreignOnly, both],
+    ]);
+    // Every method that answers with a change goes through the same redaction.
+    const raw = await engine.getGuidanceChange({ history: true, id: change });
+    const scope = projectScope((key) => key === 'ENG');
+    const answering = allowed.filter(
+      (method) => engineSchemas[method].output === engineSchemas.getGuidanceChange.output,
+    );
+    expect(answering).toContain('guidanceStartCheck');
+    for (const method of answering) {
+      const { redact } = GRANT_RULES[method] as {
+        redact: (within: typeof scope, output: unknown) => unknown;
+      };
+      expect(redact(scope, raw), method).toEqual(answer);
+    }
   });
 
   test('a reference between two granted projects is shown', async () => {

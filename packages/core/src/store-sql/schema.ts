@@ -465,6 +465,8 @@ export type GuidanceCheckTable = {
   snapshot: Stored<GuidanceSnapshot>;
   session: string;
   caller: string | null;
+  harness: string | null;
+  host: string | null;
   started_at: string;
   finished_at: string | null;
   cases: Stored<GuidanceCase[]> | null;
@@ -505,6 +507,8 @@ export type DB = {
   guidance_check: GuidanceCheckTable;
   guidance_draft: GuidanceDraftTable;
   guidance_finding: GuidanceFindingTable;
+  /** The standing links of a change (MMR-1106). Exactly one of `task` and `seed` is set. */
+  guidance_follow_up: { change_id: string; task: string | null; seed: string | null };
   guidance_history: GuidanceHistory & { id: RowId };
   /** One row per pair of related rules, the lower sequence in `rule_id`. */
   guidance_relation: { rule_id: string; related_id: string };

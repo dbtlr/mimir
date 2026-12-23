@@ -22,7 +22,7 @@ import type {
 } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
-import { byCaller, hangingIndent } from './node';
+import { byCaller, followUpLine, hangingIndent } from './node';
 import { arrow, bold, countLine, oneLine } from './presentation';
 import type { Presentation } from './presentation';
 
@@ -306,6 +306,8 @@ function checkText(check: GuidanceCheckView, p: Presentation): string {
         'started_at',
         `${formatInstant(check.started_at, p.zone)}${byWhom(check.caller, check.session)}`,
       ],
+      ['harness', check.harness],
+      ['host', check.host],
       ['finished_at', finished_at === null ? null : formatInstant(finished_at, p.zone)],
       ['guidance_number', String(check.guidance_number)],
     ]),
@@ -364,6 +366,7 @@ export function renderGuidanceChange(change: GuidanceChangeView, p: Presentation
       ['created_at', formatInstant(change.created_at, p.zone)],
       ['updated_at', formatInstant(change.updated_at, p.zone)],
     ]),
+    ...change.follow_ups.map(followUpLine),
   ].join('\n');
   return [
     record,

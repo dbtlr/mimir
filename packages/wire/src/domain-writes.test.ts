@@ -154,6 +154,10 @@ test('guidance writes cross the wire with Date instants and read back identicall
   expect(renamed.title).toBe('Rules');
   const edited = await remote.guidanceEditRule({ id: 'GDN-g1', tag: ['x'] });
   expect(await local.getGuidanceRule({ id: 'GDN-g1' })).toEqual(edited);
+  const seed = await local.seedCreate({ kind: 'idea', project: 'GDN', title: 'Ask' });
+  const linked = await remote.guidanceFollowUps({ follow_ups: [seed.id], id });
+  expect(linked.follow_ups).toEqual([{ id: seed.id, status: 'new', title: 'Ask' }]);
+  expect(await local.getGuidanceChange({ id })).toEqual(linked);
   const withdrawn = await remote.guidanceWithdraw({ id, reason: 'Later' });
   expect(await local.getGuidanceChange({ id })).toEqual(withdrawn);
   const again = await remote.guidanceOpen({
@@ -164,7 +168,13 @@ test('guidance writes cross the wire with Date instants and read back identicall
     title: 'Second try',
   });
   const at = { check: 1, id: again.id };
-  const started = await remote.guidanceStartCheck({ id: again.id, session: 'reader' });
+  const started = await remote.guidanceStartCheck({
+    harness: 't3',
+    host: 'env-1',
+    id: again.id,
+    session: 'reader',
+  });
+  expect(started.checks[0]).toMatchObject({ harness: 't3', host: 'env-1' });
   expect(started.checks[0]?.started_at).toBeInstanceOf(Date);
   const finished = await remote.guidanceFinishCheck({
     ...at,

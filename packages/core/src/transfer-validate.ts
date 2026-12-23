@@ -43,6 +43,7 @@ import {
   recordsStop,
   transferSchema,
   transferSchemaBeforeChecks,
+  transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
 } from './transfer-schema';
 
@@ -184,7 +185,10 @@ function schemaOf(version: number) {
   if (version < 21) {
     return transferSchemaBeforeGuidance;
   }
-  return version < 22 ? transferSchemaBeforeChecks : transferSchema;
+  if (version < 22) {
+    return transferSchemaBeforeChecks;
+  }
+  return version < 23 ? transferSchemaBeforeFollowUps : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
@@ -410,6 +414,7 @@ function assertReferences(document: StoreExport): void {
         id: renderArtifactRef(artifact),
         project_key: artifact.key,
       })),
+      seeds: document.seeds.map((seed) => ({ id: renderSeedRef(seed) })),
     }),
     ...followUpFaults(
       document.delivery_follow_ups,

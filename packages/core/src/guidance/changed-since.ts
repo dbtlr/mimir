@@ -3,8 +3,18 @@ import type { GuidanceHistory } from '@mimir/contract';
 /** What a row of a change's log says about its text and its rules. */
 export type ChangeLogRow = Pick<GuidanceHistory, 'from_value' | 'kind' | 'rule_id' | 'to_value'>;
 
-/** The kinds of row an edit writes. Each one after the opening moved the revision by one. */
+/** The kinds of row an edit writes. */
 const EDITS: ReadonlySet<GuidanceHistory['kind']> = new Set(['draft', 'field', 'member']);
+
+/** The fields a `field` row edited. */
+function fieldsOf({ to_value }: ChangeLogRow): string[] {
+  const edited: unknown = JSON.parse(to_value ?? '{}');
+  return typeof edited === 'object' && edited !== null ? Object.keys(edited) : [];
+}
+
+/** Whether a row after the opening moved the revision by one: every edit but one of the follow-ups. */
+const isRevision = (row: ChangeLogRow): boolean =>
+  EDITS.has(row.kind) && !(row.kind === 'field' && fieldsOf(row).includes('follow_ups'));
 
 /** What the rows of one rule come to: whether the change held it before them, and after. */
 function ruleOutcome(rows: readonly ChangeLogRow[]): string {
@@ -19,11 +29,7 @@ function ruleOutcome(rows: readonly ChangeLogRow[]): string {
 
 /** The change's own fields that its `field` rows edited. */
 function editedFields(rows: readonly ChangeLogRow[]): string[] {
-  const fields = rows.flatMap(({ to_value }) => {
-    const edited: unknown = JSON.parse(to_value ?? '{}');
-    return typeof edited === 'object' && edited !== null ? Object.keys(edited) : [];
-  });
-  return [...new Set(fields)].toSorted();
+  return [...new Set(rows.flatMap(fieldsOf))].toSorted();
 }
 
 /**
@@ -39,7 +45,7 @@ export function changedSince(
   if (steps <= 0) {
     return [];
   }
-  const rows = log.filter(({ kind }) => EDITS.has(kind)).slice(-steps);
+  const rows = log.filter(isRevision).slice(-steps);
   const byRule = Map.groupBy(
     rows.filter(({ kind }) => kind !== 'field'),
     ({ rule_id }) => rule_id,

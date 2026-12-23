@@ -603,9 +603,19 @@ async function checkGuidanceIn(db: Executor, dialect: StoreDialect): Promise<Doc
     nodes: await db
       .selectFrom('node')
       .select(['id', 'type', 'project_key as project_id'])
-      .where('id', 'in', (eb) => eb.selectFrom('guidance_source').select('task'))
+      .where((eb) =>
+        eb.or([
+          eb('id', 'in', eb.selectFrom('guidance_source').select('task')),
+          eb('id', 'in', eb.selectFrom('guidance_follow_up').select('guidance_follow_up.task')),
+        ]),
+      )
       .execute(),
     projects: await db.selectFrom('project').select(['key', 'guidance_number']).execute(),
+    seeds: await db
+      .selectFrom('seed')
+      .select('id')
+      .where('id', 'in', (eb) => eb.selectFrom('guidance_follow_up').select('seed'))
+      .execute(),
   });
   const orphans = (await orphanGuidanceRows(db)).map(({ owner, record, table }) => ({
     id: owner,
