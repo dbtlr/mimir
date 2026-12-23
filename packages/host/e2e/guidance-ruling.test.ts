@@ -177,10 +177,15 @@ async function openChange(page: Page, fixture: PwaFixture, id: string) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-/** Types new wording into the edit sheet the control opens, with the reason when it is asked for, and saves. */
+/**
+ * Types new wording into the edit sheet the control opens, with the reason when
+ * it is asked for, and saves. A rule with a draft is retitled once the sheet has
+ * read it, so nothing is typed over the copy the page kept from before.
+ */
 async function editWording(page: Page, opener: string, wording: string, reason?: string) {
   await page.getByRole('button', { exact: true, name: opener }).click();
-  const sheet = page.getByRole('dialog', { name: /^Edit (?:wording|the draft)$/u });
+  const title = reason === undefined ? 'Edit the draft' : 'Edit wording';
+  const sheet = page.getByRole('dialog', { exact: true, name: title });
   await atRest(sheet);
   await sheet.getByRole('textbox', { name: 'Wording' }).fill(wording);
   if (reason !== undefined) {
