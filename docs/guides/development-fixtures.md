@@ -1,6 +1,22 @@
-# Check daily briefs and large transfers
+# Check guidance, daily briefs, and large transfers
 
 [Development sandboxes](development-sandboxes.md) · [All guides](README.md)
+
+## Look at guidance in every state
+
+Run `bun run fixtures:guidance` to write a scratch store at
+`.dev/fixtures/guidance/store.sqlite`. It holds Mimir's own rules, and one
+change in each state the console draws. The command prints which ID is in which
+state, and how to serve the store with the development host:
+
+```sh
+MIMIR_DATA_DIR=.dev/fixtures/guidance bun run dev:ui
+```
+
+Pass a path to write the store somewhere else; keep the name `store.sqlite`,
+which is what the host opens. The command never replaces a store, so remove the
+last one first. The browser suites file the same board on their own host with
+`pwaFixture.guidance(key, name)`.
 
 ## Print a project's packed page
 

@@ -16,6 +16,8 @@ import { RemoteEngine } from '@mimir/wire/client';
 import { assertPrecache } from '../scripts/assert-precache';
 import { runHostCli } from '../scripts/host-cli';
 import { pairFixtureDevice } from '../scripts/pairing-client';
+import { seedGuidanceConsole } from './guidance-board';
+import type { GuidanceBoard } from './guidance-board';
 
 export const HOST_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -235,6 +237,12 @@ export class PwaFixture {
       // The fixture's own client, not a console build: it must sit inside the host's window.
       version: VERSION,
     });
+  }
+
+  /** File a project whose guidance is in every state, and say which change is in which. */
+  async guidance(key: string, name: string): Promise<GuidanceBoard> {
+    const engine = this.engine();
+    return seedGuidanceConsole({ agent: engine, key, name, operator: engine });
   }
 
   /** File a record on the host through its Engine, and answer its id. */
