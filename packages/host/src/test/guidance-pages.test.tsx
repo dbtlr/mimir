@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readInboxEntry, inboxPage } from '../api/fns/attention';
 import { POLL_MS } from '../api/queries';
@@ -10,8 +10,15 @@ import { change, check } from './guidance-fixtures';
 import { serveGuidance } from './guidance-fns';
 import { GUIDANCE_CHANGE_ROW } from './inbox-fns';
 import { renderRoute } from './router';
+import { serveShell } from './shell-fns';
 
 vi.mock('../api/fns/guidance');
+vi.mock('../api/fns/shell');
+
+beforeEach(() => {
+  // The page names its project from the project list.
+  serveShell();
+});
 
 afterEach(() => {
   vi.useRealTimers();
