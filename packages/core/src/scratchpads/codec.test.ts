@@ -50,6 +50,12 @@ test.each([
   ['an open HTML comment', '<!-- note', 'html'],
   ['a closed HTML comment', '<!-- note -->', 'html'],
   ['an open preformatted tag', '<pre>\nboom', 'html'],
+  ['an indented open HTML comment', 'left:\n\n  <!-- todo', 'html'],
+  [
+    'an open fence that escaping a heading moves out of its list',
+    '- a\n### b\n   ```\n   x',
+    'list',
+  ],
 ])('%s leaves the next entry and the Agenda in place', (_name, content, block) => {
   const blocks = outline(encodeScratchpadBody(journalOf(content, 'next')));
   // The prose around the block under test is not part of the claim.
@@ -61,6 +67,11 @@ test.each([
     'Agenda',
     'list',
   ]);
+});
+
+test('a paragraph that starts with a triple-backtick code span opens no fence', () => {
+  const markdown = encodeScratchpadBody(journalOf('```bun run check``` passes now', 'next'));
+  expect(outline(markdown).slice(-2)).toEqual(['Agenda', 'list']);
 });
 
 test('a heading in an entry reads as its text, and one in a code block is kept', () => {
