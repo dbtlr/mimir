@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readInboxEntry, inboxPage } from '../api/fns/attention';
 import { POLL_MS } from '../api/queries';
@@ -10,8 +10,18 @@ import { change, check } from './guidance-fixtures';
 import { serveGuidance } from './guidance-fns';
 import { GUIDANCE_CHANGE_ROW } from './inbox-fns';
 import { renderRoute } from './router';
+import { serveShell } from './shell-fns';
+import { connectedCatalog } from './t3-fixtures';
+import { serveT3Launch } from './t3-fns';
 
 vi.mock('../api/fns/guidance');
+vi.mock('../api/fns/shell');
+vi.mock('../api/fns/t3');
+
+beforeEach(() => {
+  serveShell();
+  serveT3Launch(connectedCatalog([]), undefined, null);
+});
 
 afterEach(() => {
   vi.useRealTimers();
