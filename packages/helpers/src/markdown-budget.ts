@@ -18,8 +18,8 @@
  * starting a block, and carries lazy continuation lines; and indented code
  * keeps the same list items from starting (MMR-1029, MMR-1034).
  * Where it approximates, it may count a container the parser would not open,
- * never the reverse for the reported shapes. A parity test in the console's
- * tests checks that against the renderer's parser over fixed combinations of
+ * never the reverse for the reported shapes. A parity test in the core
+ * package checks that against the renderer's parser over fixed combinations of
  * the lines that change how later lines read.
  */
 

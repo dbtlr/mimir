@@ -109,13 +109,6 @@ const DEEP = [
   `2. ${quotes(OVER - 1)}x`,
 ];
 
-function combinations(lines: string[], length: number): string[][] {
-  if (length === 0) {
-    return [[]];
-  }
-  return combinations(lines, length - 1).flatMap((head) => lines.map((line) => [...head, line]));
-}
-
 /** The texts the parser nests past the limit that the scanner lets through. */
 function missed(prefixes: string[][], deep: string[]): string[] {
   // Two deep lines can be the same text, which needs one parse.
@@ -131,13 +124,25 @@ function missed(prefixes: string[][], deep: string[]): string[] {
 }
 
 describe('the Markdown budget scanner against the GFM parser', () => {
-  test('refuses every pair of shaping lines followed by a line the parser nests too deep', () => {
-    expect(missed(combinations(SHAPERS, 2), DEEP)).toEqual([]);
-  });
+  // Each first line is its own case here and in the triples, since the parses
+  // of all of them add up to seconds on a loaded machine (MMR-1072).
+  test.each(SHAPERS.map((first) => [first]))(
+    'refuses every pair of shaping lines starting with %j followed by a line the parser nests too deep',
+    (first) => {
+      const prefixes = SHAPERS.map((second) => [first, second]);
+      expect(missed(prefixes, DEEP)).toEqual([]);
+    },
+  );
 
-  test('refuses every triple of paragraph, fence, and HTML lines followed by one nested too deep', () => {
-    expect(missed(combinations(TRIPLE_SHAPERS, 3), DEEP.slice(0, 2))).toEqual([]);
-  });
+  test.each(TRIPLE_SHAPERS.map((first) => [first]))(
+    'refuses every triple of paragraph, fence, and HTML lines starting with %j followed by one nested too deep',
+    (first) => {
+      const prefixes = TRIPLE_SHAPERS.flatMap((second) =>
+        TRIPLE_SHAPERS.map((third) => [first, second, third]),
+      );
+      expect(missed(prefixes, DEEP.slice(0, 2))).toEqual([]);
+    },
+  );
 
   test('refuses nesting after each HTML block kind ends, on its own line, its start line, or with its container', () => {
     const prefixes = HTML_EDGES.flatMap(([open = '', close = '']) => [
