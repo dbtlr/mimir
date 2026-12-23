@@ -8,6 +8,7 @@ import { DRAWER_DESKTOP_QUERY } from '../ui/drawer';
 import { FEED_FOCUS_RING } from './feed/link';
 import type { FeedLink } from './feed/link';
 import { FeedStatusLine } from './feed/status-line';
+import { useLeaveFocus } from './leave-focus';
 import { WayLink } from './way-link';
 
 /*
@@ -130,6 +131,28 @@ function TrailSeparator() {
 }
 
 /**
+ * One place in the trail and what stands in it. A place that goes, as when a
+ * record moves up a level, hands the focus it held to the trail's parent.
+ */
+function TrailPlace({
+  trail,
+  children,
+}: {
+  trail: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
+  const place = useRef<HTMLSpanElement>(null);
+  useLeaveFocus(place, {
+    finalFocus: () => [...(trail.current?.querySelectorAll('a') ?? [])].at(-1) ?? null,
+  });
+  return (
+    <span ref={place} className="contents">
+      {children}
+    </span>
+  );
+}
+
+/**
  * How the project step gives way. While middle steps show, it holds: they give
  * way and fold first. Beside the parent alone it truncates first: its basis is
  * 120px, capped at its own width, so it starts at whichever is less, grows
@@ -182,7 +205,7 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
         // Keyed by its place, not its record, so an ancestor that replaces another keeps the focus.
         const place = parent ? 'parent' : `step-${String(index)}`;
         return (
-          <span key={place} className="contents">
+          <TrailPlace key={place} trail={nav}>
             {index > 0 && <TrailSeparator />}
             {folded && parent && (
               <>
@@ -219,7 +242,7 @@ function RecordTrail({ steps }: { steps: readonly TrailStep[] }) {
             >
               <span className="truncate">{step.label}</span>
             </WayLink>
-          </span>
+          </TrailPlace>
         );
       })}
     </nav>

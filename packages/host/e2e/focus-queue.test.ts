@@ -259,26 +259,32 @@ test('the keyboard skips a long task and opens the next, its actions in reach', 
   }
 });
 
-test('a card that turns from a block into a question takes the focus its button held', async ({
+test('a card that turns from a block into a question takes the focus its button held, from its top', async ({
   page,
   pwaFixture: fixture,
 }) => {
   await fixture.create({ key: 'FQB', name: 'Focus queue both', type: 'project' });
   const initiative = await fixture.create({ parent: 'FQB', title: 'Plan', type: 'initiative' });
   const both = await fixture.create({
+    description: LONG,
     parent: initiative.id,
     title: 'Blocked with a question',
     type: 'task',
   });
   await fixture.groom(both.id, 'needs_answers', 'Which name?');
-  await fixture.blockOnYou(both.id, 'Approve the account');
+  await fixture.blockOnYou(both.id, 'The account needs a second approval. '.repeat(60));
   try {
+    await page.setViewportSize({ height: 844, width: 390 });
     await page.goto(`${fixture.origin}/?mode=focus`);
     const shown = card(page, 'Blocked with a question');
     await expect(shown).toBeFocused();
-    await shown.getByRole('button', { name: 'Unblock' }).press('Enter');
+    const unblock = shown.getByRole('button', { name: 'Unblock' });
+    await unblock.focus();
+    expect(await page.locator('main').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Enter');
     await expect(shown.getByText('Latest question')).toBeVisible();
     await expect(shown).toBeFocused();
+    expect(await inView(page, shown.getByRole('heading', { level: 2 }))).toBe(true);
   } finally {
     await fixture.groom(both.id, 'groomed');
   }

@@ -173,14 +173,20 @@ export function FocusQueue({ offline }: { offline: boolean }) {
   const exhausted = fixed !== null && index === -1;
   // Each decision starts at the page's top: the page scrolls inside its main,
   // and a skip or an answer must not leave the next card where the last one
-  // was scrolled to. A refresh of the same decision keeps its place.
+  // was scrolled to. A block that turns into a question is a new card; a
+  // refresh of the same one, or words left unsent on it, keeps its place.
   const mainRef = useRef<HTMLElement>(null);
   const currentId = index === -1 ? undefined : fixed?.[index]?.id;
+  const shownRow = currentId === undefined ? undefined : live.get(currentId);
+  const asks =
+    unsent === undefined && shownRow?.kind === 'task' && shownRow.reason === 'needs_answers';
   useLayoutEffect(() => {
     if (currentId !== undefined && mainRef.current !== null) {
       mainRef.current.scrollTop = 0;
     }
-  }, [currentId]);
+    // `asks` is not read: a change of it is a new card.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
+  }, [currentId, asks]);
 
   useEffect(() => {
     if (exhausted && !returnNow.current()) {
