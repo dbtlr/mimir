@@ -12,6 +12,9 @@ let board: ParityBoard;
 beforeAll(async () => {
   board = await parityBoard();
   await board.engine.tag({ ids: ['MMR-6'], tags: ['needs  review', 'needs review', 'two\nlines'] });
+  // MMR-3 needs a transition log and ends as ready as it began.
+  await board.engine.park({ id: 'MMR-3', reason: 'waiting on review' });
+  await board.engine.unpark({ id: 'MMR-3' });
 });
 afterAll(async () => {
   await board.close();
@@ -45,6 +48,41 @@ test('list counts all matching tasks above a limited table', async () => {
   expect(run.exitCode, run.stderr).toBe(0);
   expect(run.stdout).toStartWith('6 tasks\n\n');
   expect(run.stdout.match(/^MMR-\d+ /gmu)).toHaveLength(2);
+});
+
+const nextTable = (col: string, ...more: string[]) =>
+  runArgv(board.app(), ['next', '-s', 'MMR', '-q', 'Wire the store', '--col', col, ...more]);
+
+test.each([
+  ['deps', 'blocking MMR-4', /\bblocking +MMR-4 · Render views\n/u],
+  ['tags', 'tags alpha', /\btags +alpha\n/u],
+  ['artifacts', 'artifacts MMR-a1', /\bartifacts +MMR-a1 · Store notes\n/u],
+  ['verdicts', 'verdicts blocking', /\bverdicts +blocking\n/u],
+  ['home', 'home MMR > MMR-2 Skeleton', /\bhome +MMR > MMR-2 Skeleton\n/u],
+  ['lede', 'one store per run', /\blede +one store per run\n/u],
+])('next shows %s in its default table and in records', async (col, line, row) => {
+  const table = await nextTable(col);
+  expect(table.exitCode, table.stderr).toBe(0);
+  expect(table.stdout).toBe(
+    `1 task\n\nMMR-3   * ready   p1   groomed   MMR-2   Wire the store\n      ${line}\n`,
+  );
+  const records = await nextTable(col, '-f', 'records');
+  expect(records.exitCode, records.stderr).toBe(0);
+  expect(records.stdout).toMatch(row);
+});
+
+test.each([
+  ['description', 'Keep it open.'],
+  ['history', 'waiting on review'],
+  ['annotations', 'Settled; one; store.'],
+])('next refuses %s in its default table and shows it in records', async (col, text) => {
+  const table = await nextTable(col);
+  expect(table).toMatchObject({ exitCode: 2, stdout: '' });
+  expect(table.stderr).toContain(`'${col}' is unavailable in the table format`);
+  expect(table.stderr).toContain('-f records');
+  const records = await nextTable(col, '-f', 'records');
+  expect(records.exitCode, records.stderr).toBe(0);
+  expect(records.stdout).toContain(text);
 });
 
 const readCommands = [
@@ -218,6 +256,43 @@ test.each<string[]>([
     id: 'MMR-3',
     tags: [expect.objectContaining({ tag: 'alpha' })],
   });
+});
+
+test.each([
+  ['MMR-a1', 'artifact', 'MMR-a1 reads only: content, tags'],
+  ['MMR-s1', 'seed', 'MMR-s1 takes no --col'],
+  ['MMR-d1', 'delivery', 'MMR-d1 takes no --col'],
+  ['MMR-q1', 'decision', 'MMR-q1 takes no --col'],
+  ['MMR-b1', 'brief', 'MMR-b1 takes no --col'],
+])('get %s refuses a column no %s shows before it asks the host', async (id, kind, hint) => {
+  let opened = false;
+  const app = createApp({
+    git: boundClone('MMR'),
+    work: engineWork(() => {
+      opened = true;
+      return Promise.resolve(board.engine);
+    }),
+  });
+  for (const format of ['records', 'table', 'json']) {
+    const run = await runArgv(app, ['get', id, '--col', 'tags,abandonReason', '-f', format]);
+    expect(run).toMatchObject({ exitCode: 2, stdout: '' });
+    expect(run.stderr).toMatch(new RegExp(`'\\w+' is not an? ${kind} column`, 'u'));
+    expect(run.stderr).toContain(hint);
+  }
+  expect(opened).toBe(false);
+});
+
+test('get refuses a column on a delivery change feed', async () => {
+  const run = await runArgv(board.app(), [
+    'get',
+    'MMR-d1',
+    '--since',
+    '2026-11-16T09:00:00Z',
+    '--col',
+    'history',
+  ]);
+  expect(run).toMatchObject({ exitCode: 2, stdout: '' });
+  expect(run.stderr).toContain("'history' is not a delivery column");
 });
 
 test('get refuses artifact content in a table and shows the body in records', async () => {

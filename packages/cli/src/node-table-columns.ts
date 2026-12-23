@@ -6,9 +6,10 @@ import { tableColumnNeedsRecords } from '@mimir/render';
 
 import { MimirUsageError } from './failures';
 import { splitColumns } from './parse';
+import type { ColumnVerb } from './parse';
 import type { Grammar } from './ports';
 
-function checkColumns(columns: readonly string[], verb: 'get' | 'list'): void {
+function checkColumns(columns: readonly string[], verb: ColumnVerb): void {
   if (columns.includes('content')) {
     throw new MimirUsageError(
       "'content' is an artifact column",
@@ -49,19 +50,17 @@ export function nodeTableColumns(grammar: Grammar): Plugin {
           ? grammar.idKind(id)
           : undefined;
       if (kind === 'artifact') {
-        const columns = splitColumns(col);
-        if (columns.includes('content')) {
+        if (splitColumns(col).includes('content')) {
           throw new MimirUsageError(
             "'content' is unavailable in the table format",
             "use '-f records' for the artifact body",
           );
         }
-        // Of the node facets, only tags also appear on an artifact row.
-        const facet = columns.find((name) => name !== 'tags' && isMember(name, LIST_FACET_NAMES));
-        if (facet !== undefined) {
-          throw new MimirUsageError(`'${facet}' is not an artifact column`);
-        }
-      } else if (verb === 'list' || (verb === 'get' && (kind === 'node' || kind === 'project'))) {
+      } else if (
+        verb === 'list' ||
+        verb === 'next' ||
+        (verb === 'get' && (kind === 'node' || kind === 'project'))
+      ) {
         checkColumns(splitColumns(col), verb);
       }
     }
