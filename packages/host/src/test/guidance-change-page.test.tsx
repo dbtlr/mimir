@@ -187,6 +187,27 @@ describe('the Check tab', () => {
     });
   });
 
+  it('keeps the reason being typed for a gap that is answered elsewhere, and holds it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await show(gapped([finding()]), { tab: '?tab=check' });
+    fireEvent.click(button(/^Leave it as is/u));
+    const dialog = await screen.findByRole('dialog', { name: 'Leave this gap as it is?' });
+    const box = within(dialog).getByRole('textbox', { name: 'Reason' });
+    fireEvent.change(box, { target: { value: 'SQLite is out of scope.' } });
+    serveGuidance({
+      changes: [change(gapped([finding({ answer: 'left_open' })], { state: 'awaiting_operator' }))],
+      rules: [DRAFTED],
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(POLL_MS));
+
+    expect(screen.queryByRole('region', { name: 'One gap to answer' })).toBeNull();
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveValue('SQLite is out of scope.');
+    expect(dialog).toHaveTextContent('The change moved while you were writing');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave it as is' }));
+    expect(guidanceAnswer).not.toHaveBeenCalled();
+  });
+
   it('asks whether an edit fixed the gap, and calls it fixed only then', async () => {
     vi.mocked(guidanceAnswer).mockResolvedValue(change());
     await show(gapped([finding()], { revision: 2, state: 'changed_since_check' }), {

@@ -18,6 +18,7 @@ import {
 import type { Gap } from '../lib/guidance-change';
 import { editedAt } from '../lib/guidance-review';
 import { STATE_MARKS } from '../lib/state-marks';
+import { dialogStop } from './guidance-change-decline';
 import {
   CaseRows,
   GapQuotes,
@@ -230,33 +231,90 @@ function answerHelp(change: EngineChange, gaps: readonly Gap[], canEdit: boolean
   return canEdit ? `Editing means a new check. ${leave}` : leave;
 }
 
+/** The gap whose reason is asked for, and the button that asked. It stays while the dialog closes. */
+type Leaving = { gap: Gap; from: HTMLElement; open: boolean };
+
+/**
+ * Asks why a gap is left as it is. It stands outside the gaps' card, which goes
+ * once the last one has an answer: a gap answered elsewhere holds the dialog,
+ * and what was typed stays.
+ */
+function LeaveGap({
+  change,
+  gaps,
+  leaving,
+  held,
+  rest,
+  onClose,
+}: {
+  change: EngineChange;
+  gaps: readonly Gap[];
+  leaving: Leaving | null;
+  held: boolean;
+  /** Where focus goes once the button that asked has gone. */
+  rest: () => HTMLElement | null;
+  onClose: () => void;
+}) {
+  const answer = useAnswerGap();
+  const open = leaving?.open === true;
+  // Its own answer takes the gap off the page before the dialog closes.
+  const moved =
+    open && !answer.isPending && !gaps.some((gap) => gapKey(gap) === gapKey(leaving.gap));
+  return (
+    <Reason
+      open={open}
+      required
+      roomy
+      title="Leave this gap as it is?"
+      lead={<Quote className="text-body text-pretty text-ink">{leaving?.gap.finding.text}</Quote>}
+      description={dialogStop(held, moved) ?? 'The wording stays. Your reason stays with the gap.'}
+      commitHeld={held || moved}
+      finalFocus={() => (leaving?.from.isConnected === true ? leaving.from : rest())}
+      onClose={onClose}
+      commits={[
+        {
+          label: 'Leave it as is',
+          onCommit: async (reason) => {
+            if (leaving !== null) {
+              await answer.mutateAsync({
+                answer: 'left_open',
+                check: leaving.gap.check,
+                finding: leaving.gap.finding.number,
+                id: change.id,
+                reason,
+              });
+            }
+          },
+        },
+      ]}
+    />
+  );
+}
+
 /** Every gap nobody has answered, in one card with one solid button. */
 function GapCard({
   change,
   gaps,
   rules,
   held,
-  heading,
+  banner,
+  rest,
   onEdit,
+  onLeave,
 }: {
   change: EngineChange;
   gaps: readonly Gap[];
   rules: readonly EditableRule[];
   held: boolean;
-  /** Where focus goes once the last gap is answered and the card has gone. */
-  heading: RefObject<HTMLHeadingElement | null>;
+  banner: RefObject<HTMLElement | null>;
+  /** Where focus goes once a gap is answered. */
+  rest: () => HTMLElement | null;
   onEdit: EditRule;
+  onLeave: (gap: Gap, from: HTMLElement) => void;
 }) {
   const answer = useAnswerGap();
-  const [leaving, setLeaving] = useState<Gap | null>(null);
-  // The dialog keeps its gap while it closes.
-  const [shown, setShown] = useState<Gap | null>(null);
-  const from = useRef<HTMLElement | null>(null);
   const id = useId();
   const card = useRef<HTMLDivElement>(null);
-  const banner = useRef<HTMLElement>(null);
-  // The card itself, never the next gap's button: a key still held must not answer that one too.
-  const rest = () => banner.current ?? heading.current;
   useLeaveFocus(card, { finalFocus: rest });
   const stopped = held || answer.isPending;
   const why = held ? `${id}-held` : undefined;
@@ -270,11 +328,6 @@ function GapCard({
     asksFixed && edited !== undefined
       ? `Edited ${momentName(edited, zone)}`
       : last?.finished_at != null && `Checked ${momentName(last.finished_at, zone)}`;
-  const leave = (gap: Gap, pressed: HTMLElement) => {
-    from.current = pressed;
-    setShown(gap);
-    setLeaving(gap);
-  };
   const fixed = (gap: Gap) => {
     if (!answer.isPending) {
       answer.mutate({
@@ -285,7 +338,7 @@ function GapCard({
       });
     }
   };
-  const answers = { held: stopped, onFixed: fixed, onLeave: leave, why };
+  const answers = { held: stopped, onFixed: fixed, onLeave, why };
   const help = answerHelp(change, gaps, rules.length > 0);
   const note = (
     <p className="mt-4 max-w-[440px] text-meta leading-5 text-pretty text-ink-dim">{help}</p>
@@ -336,33 +389,6 @@ function GapCard({
           </p>
         )}
       </StateBanner>
-      <Reason
-        open={leaving !== null}
-        required
-        roomy
-        title="Leave this gap as it is?"
-        lead={<Quote className="text-body text-pretty text-ink">{shown?.finding.text}</Quote>}
-        description={held ? HELD_REASON : 'The wording stays. Your reason stays with the gap.'}
-        commitHeld={held}
-        finalFocus={() => (from.current?.isConnected === true ? from.current : rest())}
-        onClose={() => setLeaving(null)}
-        commits={[
-          {
-            label: 'Leave it as is',
-            onCommit: async (reason) => {
-              if (leaving !== null) {
-                await answer.mutateAsync({
-                  answer: 'left_open',
-                  check: leaving.check,
-                  finding: leaving.finding.number,
-                  id: change.id,
-                  reason,
-                });
-              }
-            },
-          },
-        ]}
-      />
     </div>
   );
 }
@@ -479,6 +505,10 @@ export function ChangeCheck({
   const running = runningCheck(change);
   const earlier = change.checks.filter((check) => check !== last && check !== running);
   const open = new Set(editableDrafts(change).map((draft) => draft.rule));
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const banner = useRef<HTMLElement>(null);
+  // The card itself, never the next gap's button: a key still held must not answer that one too.
+  const rest = () => banner.current ?? heading.current;
   return (
     <div className="flex flex-col">
       <h2 ref={heading} tabIndex={-1} className="sr-only">
@@ -496,11 +526,21 @@ export function ChangeCheck({
             gaps={gaps}
             rules={rules.filter(({ rule }) => open.has(rule))}
             held={held}
-            heading={heading}
+            banner={banner}
+            rest={rest}
             onEdit={onEdit}
+            onLeave={(gap, from) => setLeaving({ from, gap, open: true })}
           />
         </div>
       )}
+      <LeaveGap
+        change={change}
+        gaps={gaps}
+        leaving={leaving}
+        held={held}
+        rest={rest}
+        onClose={() => setLeaving((was) => was && { ...was, open: false })}
+      />
       {last === undefined && running === undefined && (
         <div className="flex flex-col gap-2">
           <p className="text-body text-ink">No agent has checked this yet.</p>
