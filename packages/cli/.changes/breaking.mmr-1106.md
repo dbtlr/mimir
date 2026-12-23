@@ -1,3 +1,6 @@
+- Read a project's rules in the console, under **Guidance**. Each rule has a page with its wording, what it applies to, why it exists, and its history. Edit its wording, propose a rule, or retire one, and nothing changes until you approve it (MMR-1106).
+- Rule on a guidance change from its page. _Review_ reads you each rule beside what it says now, then what the check found, then asks for your call: approve it, send it back, or decline it. When the wording moves while you read, nothing is approved and you see what changed. A change in Needs you, the inbox, or a push opens its page (MMR-1106).
+- Send a change to an agent for its check from the console, on a host set up for T3, with a message you can edit first. Without T3, copy the message (MMR-1106).
 - Add follow-ups to a guidance change: the tasks of its project, and the seeds on any board, that it calls for. The `follow_ups` action of the MCP tool `guidance` links and unlinks them in every state of the change. A link gates nothing and needs no new check (MMR-1106).
 - Add `harness` and `host` to the `start_check` action, so a check says where its session runs (MMR-1106).
 - Show a change's follow-ups, and where each check ran, in `mimir get KEY-cN` and the MCP tool `get` (MMR-1106).
