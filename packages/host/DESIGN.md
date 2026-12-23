@@ -1217,12 +1217,13 @@ Rules:
   stops being blocked on you while its box holds text, whether a refusal or a
   refresh says so, the surface showing the box stays: the preview does not
   close, and the banner, the queue's card and the inspector's footer keep the
-  box, its text still selectable. The reason leads with "Was blocked on you".
-  The help line reads "This block was cleared
-  elsewhere, so your reply was not sent." and the button gives way to
-  _Discard reply_, an outline. Closing the preview, Skip or another row leaves
-  the text on the task's page, above its description, until it is discarded or
-  the page reloads. An empty box leaves as any settled task does.
+  box, its text still selectable. The reason leads with "Was blocked on you",
+  and the label drops "optional". The help line reads "This block was cleared
+  elsewhere, so your reply was not sent." and the button gives way to _Discard
+  reply_, an outline. Closing the preview, Skip or another row leaves the text
+  on the task's page, above its description in a neutral banner titled "Unsent
+  reply" with no state mark, until it is discarded or the page reloads. An
+  empty box leaves as any settled task does.
 - **Offline holds the button,** `aria-disabled` as every held write, and
   leaves the box open to type in.
 - **After it lands** the card leaves as a settled card does (Focus and

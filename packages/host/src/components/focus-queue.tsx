@@ -306,6 +306,10 @@ function RecordCard({
   );
 }
 
+/** A task's card in the queue, which can take the focus itself. */
+const CARD =
+  'flex flex-col gap-3 rounded-lg border border-line-bright bg-well-850 px-5 py-4 max-md:px-3.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent';
+
 /**
  * One needs-you member with what the operator needs to settle it: its path
  * and description from the task's own record, the question or the reason it is
@@ -366,7 +370,7 @@ function FocusCard({
       ref={cardRef}
       tabIndex={-1}
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-line-bright border-l-3 border-l-attention bg-well-850 px-5 py-4 max-md:px-3.5"
+      className={cn(CARD, 'border-l-3 border-l-attention')}
     >
       <FeedStatusLine lead={<MemberLead row={row} />} recordId={row.task.id} />
       <h2 id={titleId} className="text-dossier font-semibold text-ink-bright">
@@ -469,12 +473,7 @@ function UnsentCard({ task, onSkip }: { task: ReplyTask; onSkip: () => void }) {
     }
   }, []);
   return (
-    <section
-      ref={cardRef}
-      tabIndex={-1}
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-line-bright bg-well-850 px-5 py-4 max-md:px-3.5"
-    >
+    <section ref={cardRef} tabIndex={-1} aria-labelledby={titleId} className={CARD}>
       <FeedStatusLine lead={null} recordId={task.id} />
       <h2 id={titleId} className="text-dossier font-semibold text-ink-bright">
         {task.title}

@@ -17,6 +17,7 @@ import { verdictSummary } from '../lib/verdict';
 import { GroomWithAgentCard } from './agent-card';
 import { LinkifiedText } from './linkified-text';
 import { MarkdownBody } from './markdown-body';
+import { blockedReason } from './needs-you-cards';
 import { ExternalRef, holdLabel, prerequisiteRows } from './node-record';
 import { OpenInT3 } from './open-in-t3';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
@@ -269,14 +270,10 @@ function BannerReply({
 /** What was typed for a block since cleared elsewhere: the request, the words, and a way to drop them. */
 function UnsentReplyBanner({ task, ref }: { task: ReplyTask; ref: RefObject<HTMLElement | null> }) {
   return (
-    <StateBanner ref={ref} title="Unsent reply" dot={<StatusMark status="blocked" />}>
-      {task.reason !== '' && (
-        <BannerText>
-          <p>
-            <LinkifiedText block>{task.reason}</LinkifiedText>
-          </p>
-        </BannerText>
-      )}
+    <StateBanner ref={ref} title="Unsent reply">
+      <BannerText>
+        <p>{blockedReason(task, false)}</p>
+      </BannerText>
       <BannerReply task={task} answers={false} />
     </StateBanner>
   );

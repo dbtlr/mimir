@@ -12,29 +12,35 @@ import { Textarea } from '../ui/textarea';
  * parts, since a surface pins the button in its footer and may move the field.
  */
 
-/** The optional reply: its label, a box that grows from one line to four, and what sending does. */
+/**
+ * The reply: its label, a box that grows from one line to four, and what
+ * sending does. `kept` holds words that can no longer be sent, so nothing asks
+ * for them.
+ */
 export function ReplyField({
   help,
   value,
   onChange,
   readOnly = false,
+  kept = false,
 }: {
   help: ReactNode;
   value: string;
   onChange: (text: string) => void;
-  /** While it is sent, and once there is nothing left to answer: the words stay selectable. */
+  /** While it is sent: the words stay selectable. */
   readOnly?: boolean;
+  kept?: boolean;
 }) {
   return (
     <Field>
       <FieldLabel className="flex items-baseline">
         Your reply
-        <FieldOptional />
+        {!kept && <FieldOptional />}
       </FieldLabel>
       <Textarea
         grow
         value={value}
-        readOnly={readOnly}
+        readOnly={readOnly || kept}
         onChange={(event) => {
           onChange(event.target.value);
         }}

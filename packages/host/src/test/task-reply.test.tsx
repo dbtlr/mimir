@@ -288,7 +288,7 @@ describe('the task’s page', () => {
     );
     await refetch({ node: waiting({ hold: 'none', holdReason: null, status: 'ready' }) });
     const unsent = await screen.findByRole('region', { name: 'Unsent reply' });
-    expect(unsent).toHaveTextContent(REASON);
+    expect(unsent).toHaveTextContent(`Was blocked on you. ${REASON}`);
     expect(unsent).toHaveTextContent(NOT_SENT);
     expect(box(unsent)).toHaveValue('SQLite');
     // The box that held the focus went with its banner.

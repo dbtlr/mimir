@@ -86,7 +86,8 @@ export function TaskReplyField({ task, answers = true }: { task: ReplyTask; answ
     <ReplyField
       help={answers ? helpFor({ replies: text.trim() !== '', tells }) : NOT_SENT}
       value={text}
-      readOnly={sending || !answers}
+      readOnly={sending}
+      kept={!answers}
       onChange={(next) => {
         keepReplyDraft(task.id, { reason: task.reason, text: next, title: task.title });
       }}
