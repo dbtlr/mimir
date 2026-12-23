@@ -162,6 +162,22 @@ const gapped = (findings: ReturnType<typeof finding>[], over: Partial<EngineChan
   ...over,
 });
 
+/** A first check left a gap, and a second has been out for two hours. */
+const overdueWithGap = (): Partial<EngineChange> => ({
+  checks: [
+    check({ finished_at: null, number: 2, started_at: new Date(Date.now() - 2 * 60 * 60_000) }),
+    check({ findings: [finding()] }),
+  ],
+  state: 'being_checked',
+});
+
+/** The names of the solid buttons on the page. */
+const solid = () =>
+  screen
+    .getAllByRole('button')
+    .filter((each) => each.dataset.variant === 'action')
+    .map((each) => each.textContent);
+
 describe('the Check tab', () => {
   it('leaves one gap as it is with a reason, named by its gap, and keeps the reason through a refusal', async () => {
     vi.mocked(guidanceAnswer).mockRejectedValueOnce(new Error('The host is away.'));
@@ -206,6 +222,14 @@ describe('the Check tab', () => {
     expect(dialog).toHaveTextContent('The change moved while you were writing');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave it as is' }));
     expect(guidanceAnswer).not.toHaveBeenCalled();
+  });
+
+  it('leaves the gap its one solid button while another check is overdue', async () => {
+    await show(overdueWithGap(), { tab: '?tab=check' });
+    expect(solid()).toStrictEqual(['Edit the wording']);
+    fireEvent.click(button('Send to another agent'));
+    await screen.findByRole('textbox', { name: 'Message to the agent' });
+    expect(solid()).toStrictEqual(['Edit the wording']);
   });
 
   it('asks whether an edit fixed the gap, and calls it fixed only then', async () => {

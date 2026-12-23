@@ -5,6 +5,7 @@ import type { EngineChange } from '../api/guidance-queries';
 import { browserTimeZone } from '../api/queries';
 import { copyText } from '../lib/clipboard';
 import { momentPhrase } from '../lib/day-folds';
+import { openGaps } from '../lib/guidance-change';
 import { agentAsk, agentMessage } from '../lib/guidance-message';
 import { REVIEW_ENTRY } from '../lib/guidance-review';
 import { RETURN_TARGET_ATTRIBUTE } from '../lib/return-target';
@@ -112,7 +113,7 @@ export function AgentMessage({
       <BannerActions>
         <ActionButton
           size="header"
-          variant={sent === null ? 'action' : 'formOutline'}
+          variant={sent === null && openGaps(change).length === 0 ? 'action' : 'formOutline'}
           aria-busy={pending}
           aria-disabled={stopped ? true : undefined}
           aria-describedby={why}

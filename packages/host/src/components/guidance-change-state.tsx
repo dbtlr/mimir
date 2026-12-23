@@ -133,7 +133,12 @@ export function RunningCheck({
         />
       ) : (
         <BannerActions>
-          <ActionButton size="header" onClick={onAsk}>
+          <ActionButton
+            size="header"
+            // An open gap leads the Check tab, and its card has the one solid button.
+            variant={openGaps(change).length > 0 ? 'formOutline' : 'action'}
+            onClick={onAsk}
+          >
             Send to another agent
           </ActionButton>
           {thread}
