@@ -116,7 +116,7 @@ A `write` or `manage` grant also sees the tools that write. Most take an `action
 | `note` | Adds notes, checklist items, and tags, and sets the grooming state. | `annotate`, `item_add`, `item_check`, `item_drop`, `tag`, `untag`, `groom` |
 | `seed` | Files and settles seeds. | `create`, `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage` |
 | `decision` | Records an answer and its outcome. | `decide`, `update`, `confirm`, `overturn` |
-| `guidance` | Drafts and checks changes to the project's rules. | `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `withdraw`, `start_check`, `finish_check`, `answer` |
+| `guidance` | Drafts and checks changes to the project's rules. | `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `follow_ups`, `withdraw`, `start_check`, `finish_check`, `answer` |
 | `delivery` | Runs an attempt to deliver a phase. | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline` |
 | `artifact` | Keeps a document with the work. | `attach`, `update` |
 | `scratchpad` | Keeps working notes across sessions. | `create`, `update`, `checkpoint`, `agenda_add`, `agenda_complete`, `agenda_supersede`, `freeze`, `discard` |

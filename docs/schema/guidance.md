@@ -68,9 +68,10 @@ No code updates or deletes a row.
 | `guidance_number` | integer | optional | the project's [guidance number](#the-guidance-number) this approval made; set exactly when approved, and unique in the project |
 | `outcome_reason` | text    | optional | required when declined or withdrawn, the optional note when approved, null while open |
 | `created_at`     | text    | required | the instant it opened                                            |
-| `updated_at`     | text    | required | the last write to the change, a draft in it, or a check of it    |
+| `updated_at`     | text    | required | the last write to the change, a draft in it, a check of it, or its [follow-ups](#follow-ups) |
 
-Every lifecycle but `open` is final, and a closed change refuses every write.
+Every lifecycle but `open` is final, and a closed change refuses every write except to its
+[follow-ups](#follow-ups).
 `approved` means its drafts took effect. `declined` means the operator said no.
 `withdrawn` means the change was taken back without a ruling.
 
@@ -121,6 +122,7 @@ A change's `revision` identifies the exact text and set of rules a reader saw.
 | A rule joins the change or leaves it                                                 | goes up  |
 | The change's own `title` or `reason`                                                 | goes up  |
 | A rule's `kind`, tags, related rules, or sources                                     | the same |
+| The change's [follow-ups](#follow-ups)                                               | the same |
 
 It never goes down or returns to an earlier value, so restoring earlier wording
 gives a new revision.
@@ -144,6 +146,8 @@ Keyed by `(change_id, number)`. Numbers count up from 1 in each change.
 | `snapshot`        | JSON    | required | the exact text it read; see below                                 |
 | `session`         | text    | required | the agent session that checks, nonblank                           |
 | `caller`          | text    | optional | the [caller](history.md#callers) that started it                  |
+| `harness`         | text    | optional | the agent harness the session runs in, such as `t3`, nonblank     |
+| `host`            | text    | optional | the machine or environment the session runs on, nonblank          |
 | `started_at`      | text    | required | the instant it started                                            |
 | `finished_at`     | text    | optional | the instant it finished; null until then                          |
 | `cases`           | JSON    | optional | the cases it tried; set exactly when finished, with at least one  |
@@ -155,6 +159,10 @@ Keyed by `(change_id, number)`. Numbers count up from 1 in each change.
   `base_version` names.
 - `cases` is a list of `{case, reading, as_intended}`: the situation tried, how the
   wording was read there, and whether that is what the change intends.
+- `harness`, `host`, and `session` say where to find the agent that checks, as a task's
+  [resume handles](work.md) do. They are declared when the check starts and never
+  change. Nothing depends on them, so a check that names neither is as good as one that
+  names both.
 - A finished check is never changed or finished again. A check that never finishes
   stays on record and counts for nothing.
 
@@ -269,6 +277,31 @@ read lists the changes approved since its highest-numbered finished check starte
 which are those with a `guidance_number` above that check's. A check that was sent back
 no longer counts here.
 
+## Follow-ups
+
+A change can link the work it calls for, such as a task that brings the code into line
+with a new rule. `guidance_follow_up` holds the standing links.
+
+| Column      | Type | Null     | Allowed / default                                             |
+| ----------- | ---- | -------- | ------------------------------------------------------------- |
+| `change_id` | text | required | foreign key to `guidance_change.id`                           |
+| `task`      | text | optional | foreign key to a task in the change's project                 |
+| `seed`      | text | optional | foreign key to a seed in any project                          |
+
+Each row names exactly one of `task` and `seed`, and each `(change_id, task)` and
+`(change_id, seed)` pair is unique.
+
+- A link can be added or removed in every lifecycle, because work is often filed after
+  the ruling. An archived project still refuses it.
+- A link gates nothing. It moves no [revision](#revision) and changes no state, check, or
+  inbox entry, so linking work never asks for a new check. A ruling is not refused over
+  a link that was added or removed while the operator read.
+- An edit names no session, and does not make its caller one of the
+  [sessions](#sessions) that edited the change. The session that links the work can
+  therefore still check the change.
+- Links are listed with tasks first, by sequence, then seeds by project key and
+  sequence. A read leaves out a record in an archived project and keeps its link.
+
 ## Links and tags
 
 These describe a rule in any state. They can be edited at any time, and they
@@ -303,7 +336,8 @@ An append-only log in insertion order.
 - `member`: `to_value` is `added` or `removed`.
 - `draft`: the draft's `edit` before and after.
 - `field`: `from_value` and `to_value` are JSON objects that hold only the edited
-  fields of the rule or the change.
+  fields of the rule or the change. An edit of a change's follow-ups holds `follow_ups`, the
+  linked IDs before and after.
 - `sent_back`: `to_value` is the number of the change's latest check at that moment,
   finished or not. That check and every earlier one stop being current.
 
@@ -317,7 +351,8 @@ Every write to a draft, to the set of rules in a change, or to the change's titl
 reason names the agent session that made it. A write from the console is the operator's and names none. From any
 other caller, a write without a session is refused. The session is declared by
 its caller, not proved. The sessions that edited a change are the distinct
-`session` values of its `member`, `draft`, and `field` rows.
+`session` values of its `member`, `draft`, and `field` rows. An edit of its
+[follow-ups](#follow-ups) names none.
 
 ## Who can write
 
@@ -325,6 +360,7 @@ its caller, not proved. The sessions that edited a change are the distinct
 | ------------------------------------------------------ | ------- | ------------- | -------------------------------------------- | --------- |
 | Open a change, save a draft, add or remove a rule      | yes     | yes           | yes                                          | no        |
 | Edit a rule's kind, tags, and links, or a change's title and reason | yes | yes  | yes                                          | no        |
+| Link or unlink a change's follow-ups                   | yes     | yes           | yes                                          | no        |
 | Withdraw a change                                      | yes     | yes           | yes                                          | no        |
 | Start and finish a check                               | no      | yes           | yes                                          | no        |
 | Answer a finding                                       | yes     | yes           | yes                                          | no        |

@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 22. Import
-  accepts versions 1 through 22.
+  independently of the database schema. Export writes version 23. Import
+  accepts versions 1 through 23.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -49,7 +49,7 @@ for commands.
 | `delivery_follow_ups` | Links ordered by project, delivery sequence, then row order |
 | `briefs` | Briefs with pieces and read marks ordered by project and brief sequence |
 | `guidance_rules` | Rules with their versions, tags, and sources ordered by project and rule sequence |
-| `guidance_changes` | Changes with their `guidance_number`, their drafts, removed ones included, and their checks with cases, findings, and snapshots, ordered by project and change sequence |
+| `guidance_changes` | Changes with their `guidance_number`, their drafts, removed ones included, their checks with cases, findings, and snapshots, and their `follow_ups`, ordered by project and change sequence |
 | `guidance_relations` | Pairs of related rules, the lower sequence first |
 | `guidance_history` | Guidance history rows in insertion order |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
@@ -137,6 +137,14 @@ also refuses, and `mimir-host doctor` reports:
 
 An approved change does not need a check, because a version 21 document can hold one
 that was approved without it.
+
+Version 23 carries each change's `follow_ups`, the linked task and seed IDs in the order a
+read lists them, and each check's `harness` and `host`. An older document imports with no
+follow-ups and null for both. Import also refuses, and `mimir-host doctor` reports:
+
+- a follow-up that is missing, is neither a task nor a seed, is a task in another project,
+  or is named twice on one change;
+- a blank `harness` or `host`.
 
 A resume raises the project's guidance number, as it does a counter, and never lowers
 it. Import also refuses a rule or change ID stated twice. It rebuilds the order in which
