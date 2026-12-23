@@ -500,3 +500,27 @@ describe('before the first read', () => {
     expect(screen.queryByText(/^Nothing in your inbox/u)).toBeNull();
   });
 });
+
+describe('a reply typed in an entry’s preview', () => {
+  it('stays once the review read drops its block, before and after the row leaves', async () => {
+    const { refetch, views, world } = await openInbox({
+      reviewed: report([blocked('MMR-4', 'Waiting on a choice')]),
+      rows: [BLOCKED],
+    });
+    const panel = await previewOf('Pick a font');
+    const box = () => within(panel).getByRole('textbox', { name: /^Your reply/u });
+    await userEvent.type(box(), 'Fraunces');
+
+    views.review = report([]);
+    await refetch();
+    await within(panel).findByText('This block was cleared without your reply.');
+    expect(box()).toHaveValue('Fraunces');
+
+    world.rows = [];
+    await refetch();
+    await waitFor(() => {
+      expect(document.querySelector('[data-row-id]')).toBeNull();
+    });
+    expect(box()).toHaveValue('Fraunces');
+  });
+});

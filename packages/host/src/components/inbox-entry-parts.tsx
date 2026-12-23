@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { useBrowserOnline } from '../lib/connectivity';
 import type { InboxWords } from '../lib/inbox-words';
-import { useUnsentReplies } from '../lib/reply-drafts';
+import { hasUnsentReply, useUnsentReplies } from '../lib/reply-drafts';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
 import { needsYouPreview, shownPreview } from './needs-you-cards';
 import type { NeedsYouCard } from './needs-you-deck-model';
@@ -44,8 +44,9 @@ function unreadPreview(card: NeedsYouCard, review: PreviewRecord): Omit<Preview,
 
 /**
  * The preview each listed entry opens, by its key: its needs-you card's, or
- * until the review read brings that card, what the entry's row can say. A brief
- * has none, since it opens its own page.
+ * until the review read brings that card, what the entry's row can say. Words
+ * typed for a block that read no longer holds stay in view, though the row is
+ * still listed. A brief has none, since it opens its own page.
  */
 export function useEntryPreviews({
   rows,
@@ -70,6 +71,10 @@ export function useEntryPreviews({
     }
     const row = listed.get(key);
     const unread = row === undefined ? undefined : unreadEntryCard(row);
-    return unread === undefined ? shownPreview(key, undefined) : unreadPreview(unread, read);
+    // A review read that has answered without the task is ahead of its row: the block is gone.
+    const cleared = review.data !== undefined && hasUnsentReply(key);
+    return unread === undefined || cleared
+      ? shownPreview(key, undefined)
+      : unreadPreview(unread, read);
   };
 }
