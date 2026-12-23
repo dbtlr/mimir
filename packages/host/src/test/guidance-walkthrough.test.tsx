@@ -7,7 +7,7 @@ import { guidanceApprove, guidanceDecline, guidanceSendBack } from '../api/fns/g
 import type { EngineChange } from '../api/guidance-queries';
 import { POLL_MS } from '../api/queries';
 import { createQueryClient } from '../api/query-client';
-import { changeRoute, guidanceRoute } from '../router';
+import { changeRoute } from '../router';
 import { change, check, draft, finding, rule } from './guidance-fixtures';
 import { serveGuidance } from './guidance-fns';
 import { renderRoute } from './router';
@@ -44,11 +44,7 @@ const serve = (now: EngineChange) => serveGuidance({ changes: [now], rules: [rul
 
 async function open(now = waiting()) {
   serve(now);
-  const view = await renderRoute(
-    [changeRoute, guidanceRoute],
-    '/p/MMR/c1?mode=review',
-    createQueryClient(),
-  );
+  const view = await renderRoute([changeRoute], '/p/MMR/c1?mode=review', createQueryClient());
   await screen.findByRole('dialog', { name: now.title });
   await waitFor(() => expect(button('Next rule')).toBeEnabled());
   return view;

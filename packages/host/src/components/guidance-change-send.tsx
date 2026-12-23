@@ -40,11 +40,12 @@ export function useAgentMessage(change: EngineChange): AgentMessageState {
   const [typed, setTyped] = useState<string | null>(null);
   const text = typed ?? agentMessage(change);
   const send = useSendToAgent({ change, onTextChange: setTyped, text });
-  const isSent = send.sent !== null;
-  const [was, setWas] = useState<{ sent: boolean; text: string }>({ sent: isSent, text });
-  if (was.sent !== isSent) {
-    setWas({ sent: isSent, text });
-    if (!isSent && typed === was.text) {
+  // What the last send sent, so an edit made after it is kept for the next one.
+  const sentAt = send.sent?.at ?? null;
+  const [last, setLast] = useState({ at: sentAt, text });
+  if (last.at !== sentAt) {
+    setLast({ at: sentAt, text });
+    if (sentAt === null && typed === last.text) {
       setTyped(null);
     }
   }

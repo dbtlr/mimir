@@ -256,7 +256,7 @@ function RuleSection({
       <p className="mt-0.5 mb-3 text-meta leading-5 text-pretty text-ink-dim">
         <Link
           {...ruleLink(draft.rule)}
-          className="relative rounded-sm font-mono outline-none after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:after:-inset-y-2"
+          className="relative rounded-sm font-mono outline-none after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent md:after:-inset-y-2.5"
         >
           {draft.rule}
         </Link>
