@@ -14,8 +14,9 @@ import type {
 
 import { assertBoardActive } from '../archive-lock';
 import type { DerivationSet } from '../derive';
-import { deriveSet, findNodeInSet, nodeStatusWord } from '../derive';
+import { deriveSet } from '../derive';
 import { blankProse, notFound, projectNotFound, validation } from '../errors';
+import { describeFollowUps } from '../follow-ups';
 import { parseIdentity, renderArtifactRef, renderDeliveryRef } from '../ids';
 import type { Node, Project } from '../model';
 import { normalizeHandle } from '../mutations/handles';
@@ -191,24 +192,10 @@ async function detailOf(
   const entries = await store.deliveries.findings(stored.key, stored.seq);
   const pad = await store.scratchpads.forDelivery(id);
   const frozen = await store.artifacts.listForDelivery(id);
-  const follow_ups = [];
-  const links = await store.deliveries.followUps(stored.key, stored.seq);
-  // One derivation serves every linked task's status word; none when only seeds are linked.
-  const set = links.some((link) => parseIdentity(link.id)?.kind !== 'seed')
-    ? (snapshot ?? deriveSet(await store.loadWorkingSet()))
-    : undefined;
-  for (const link of links) {
-    const { seed, ...rest } = link;
-    if (seed !== null) {
-      follow_ups.push({ ...rest, status: seed.lifecycle, title: seed.title });
-    } else if (set !== undefined) {
-      // A task the derivation cannot see (archived between reads) is left out, as archived boards are.
-      const task = findNodeInSet(set, link.id);
-      if (task && !set.archivedProjects.has(task.project_id)) {
-        follow_ups.push({ ...rest, status: nodeStatusWord(set, task), title: task.title });
-      }
-    }
-  }
+  const follow_ups = await describeFollowUps(
+    await store.deliveries.followUps(stored.key, stored.seq),
+    async () => snapshot ?? deriveSet(await store.loadWorkingSet()),
+  );
   return {
     ...viewOf(stored),
     declined: entries.flatMap((entry) =>

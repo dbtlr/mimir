@@ -1,7 +1,7 @@
 import type { DeliveryDetailView, DeliverySinceView, DeliveryView } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
-import { byCaller, hangingIndent } from './node';
+import { byCaller, followUpLine, hangingIndent } from './node';
 import { arrow } from './presentation';
 import type { Presentation } from './presentation';
 
@@ -51,9 +51,7 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
         hangingIndent(`${k}: `, k.endsWith('_at') ? formatInstant(String(v), p.zone) : String(v)),
       )
       .join('\n'),
-    ...follow_ups.map((link) =>
-      hangingIndent('follow-up: ', `${link.id} ${link.status} ${link.title}`),
-    ),
+    ...follow_ups.map(followUpLine),
     ...(journalText === null ? [] : [journalText]),
     ...(limitations.length
       ? [`Limitations\n${limitations.map((e) => entry(e.number, e.created_at, e.text)).join('\n')}`]
