@@ -123,6 +123,15 @@ export function SeedsIcon({ className }: IconProps) {
   );
 }
 
+/** Guidance: an open book, the rules a project works by. */
+export function GuidanceIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5ZM12 6.5v13" />
+    </Icon>
+  );
+}
+
 /** Artifacts: stacked layers, the records frozen to the project. */
 export function ArtifactsIcon({ className }: IconProps) {
   return (

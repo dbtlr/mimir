@@ -291,7 +291,7 @@ describe('a stopped delivery', () => {
 });
 
 describe('a guidance change', () => {
-  it('is Your call, says how to rule on it, and opens its project', () => {
+  it('is Your call, says how many rules it holds, and opens its page', () => {
     const [card, next] = needsYouCards(
       report([guidanceChange('MMR-c4', { rules: ['MMR-g1', 'MMR-g7'] }), question('FLT-8')]),
     );
@@ -308,9 +308,8 @@ describe('a guidance change', () => {
           { ids: ['MMR-g1', 'MMR-g7'], label: 'Rules' },
           { label: 'Revision', text: '4' },
         ],
-        open: { key: 'MMR', kind: 'project' },
+        open: { id: 'MMR-c4', kind: 'change' },
         reason: { text: 'This guidance change waits on your ruling.' },
-        text: 'Read it with mimir get MMR-c4, then approve, return, or decline it from the CLI.',
       },
       project: 'Mimir',
       projectKey: 'MMR',

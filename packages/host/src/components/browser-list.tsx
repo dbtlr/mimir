@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
-import type { artifactLink, nodeLink, seedLink } from '../lib/record-url';
+import type { artifactLink, changeLink, nodeLink, ruleLink, seedLink } from '../lib/record-url';
 import { useMediaQuery } from '../lib/use-media-query';
 import { CardGrid } from './patterns/feed/card-grid';
 import { SearchIcon } from './ui/icons';
@@ -103,8 +103,8 @@ type RecordTarget =
   | ReturnType<typeof seedLink>
   | { to: '/p/$key/d{$seq}'; params: { key: string; seq: string } }
   | ReturnType<typeof artifactLink>
-  // A record with no page of its own, such as a guidance change, opens its project's.
-  | { to: '/p/$key'; params: { key: string } };
+  | ReturnType<typeof changeLink>
+  | ReturnType<typeof ruleLink>;
 
 /**
  * One row of a browser: an optional leading mark (a status dot), then the id

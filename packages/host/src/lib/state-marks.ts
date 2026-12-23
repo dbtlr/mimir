@@ -3,6 +3,8 @@ import type {
   DECISION_LIFECYCLE_VALUES,
   DeliveryHold,
   DeliveryLifecycle,
+  GuidanceChangeState,
+  GuidanceRuleState,
   SeedLifecycle,
   StatusWord,
 } from '@mimir/contract';
@@ -46,6 +48,19 @@ export type DecisionState = (typeof DECISION_LIFECYCLE_VALUES)[number];
 export type QuestionState = 'answered' | 'left-open' | 'dropped';
 
 /**
+ * Where a guidance change stands: the Engine's state, with one it tells apart
+ * only by its checks. `gaps_to_answer` is a change checked as it stands, whose
+ * check found something nobody has answered.
+ */
+export type ChangeStanding = GuidanceChangeState | 'gaps_to_answer';
+
+/** What a check says: that it ran and counts, and how one of its cases was read. */
+export type CheckState = 'checked' | 'as_intended' | 'not_as_intended';
+
+/** A settled version of a rule: the one agents work from, or one it replaced. */
+export type RuleVersionState = 'in_force' | 'replaced';
+
+/**
  * A state no record's lifecycle holds: the needs-you set, a pairing request,
  * the success, warning, and error signals, a device or grant never used, and a
  * grant past its expiry.
@@ -63,6 +78,21 @@ const mark = (shape: MarkShape, family: MarkFamily): StateMark => ({ family, sha
 
 /** Every state's mark, by the kind of record or signal that holds it (DESIGN.md's grammar table). */
 export const STATE_MARKS = {
+  change: {
+    approved: mark('solid', 'green'),
+    awaiting_operator: mark('solid', 'violet'),
+    being_checked: mark('half', 'amber'),
+    changed_since_check: mark('diamond-outline', 'red'),
+    declined: mark('dash', 'grey'),
+    gaps_to_answer: mark('diamond-outline', 'red'),
+    needs_check: mark('ring', 'blue'),
+    withdrawn: mark('dash', 'grey'),
+  },
+  check: {
+    as_intended: mark('solid', 'green'),
+    checked: mark('centre', 'green'),
+    not_as_intended: mark('diamond-outline', 'red'),
+  },
   decision: {
     confirmed: mark('solid', 'green'),
     overturned: mark('dash', 'grey'),
@@ -82,6 +112,15 @@ export const STATE_MARKS = {
     answered: mark('solid', 'green'),
     dropped: mark('dash', 'grey'),
     'left-open': mark('bars', 'violet'),
+  },
+  rule: {
+    in_force: mark('solid', 'green'),
+    proposed: mark('ring', 'grey'),
+    retired: mark('dash', 'grey'),
+  },
+  ruleVersion: {
+    in_force: mark('solid', 'green'),
+    replaced: mark('dash', 'grey'),
   },
   seed: {
     parked: mark('bars', 'grey'),
@@ -114,9 +153,13 @@ export const STATE_MARKS = {
     under_review: mark('centre', 'green'),
   },
 } as const satisfies {
+  change: Record<ChangeStanding, StateMark>;
+  check: Record<CheckState, StateMark>;
   decision: Record<DecisionState, StateMark>;
   delivery: Record<DeliveryState, StateMark>;
   question: Record<QuestionState, StateMark>;
+  rule: Record<GuidanceRuleState, StateMark>;
+  ruleVersion: Record<RuleVersionState, StateMark>;
   seed: Record<SeedState, StateMark>;
   signal: Record<SignalState, StateMark>;
   task: Record<StatusWord, StateMark>;

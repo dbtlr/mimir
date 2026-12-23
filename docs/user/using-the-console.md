@@ -39,7 +39,7 @@ directly from the card when it offers an action.
 | Provisional decisions | Choose **Review** with the decision count. Confirm or overturn each answer, then send them together. [Overturns update linked tasks](decisions.md). |
 | A task blocked on you | Choose **Reply…**, answer or say what you did, then select **Reply and unblock**. The reply is optional: with an empty box, select **Unblock**. |
 | A delivery stopped on you | Read the reason. Choose **Clear stop** once work can continue. |
-| A guidance change, _Your call_ | Read it with `mimir get` and its ID, then [rule on it from the CLI](../output/guidance.md#rule-on-a-change-from-the-cli). |
+| A guidance change, _Your call_ | Open it to read the new wording and what its check found, then approve it, send it back, or decline it. |
 
 A reply stays on the task's timeline. If the agent was working in a T3 thread
 and the host is [set up for T3](../guides/host-integrations.md), Mimir tells the
@@ -71,10 +71,9 @@ questions, and unread briefs. Entries that count toward your badge come first,
 then everything else. Select an entry to preview its record and act on it. A
 brief opens its own page.
 
-A guidance change is a proposed edit to the rules a project works by. The console
-cannot rule on one yet. Read it with `mimir get KEY-cN`, then
-[approve it, send it back, or decline it](../output/guidance.md#rule-on-a-change-from-the-cli)
-from a paired CLI.
+A guidance change is a proposed edit to the rules a project works by. Open it to
+rule on it from its own page. You can also
+[rule on it from a paired CLI](../output/guidance.md#rule-on-a-change-from-the-cli).
 
 Choose **Dismiss** (✕) to take an entry off the inbox. You cannot undo it, but
 the record does not change: if it still waits on you, it stays on the Needs you

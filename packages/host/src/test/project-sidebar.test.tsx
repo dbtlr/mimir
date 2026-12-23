@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { ApiError } from '../api/errors';
 import { latestBrief } from '../api/fns/briefs';
+import { guidanceRules } from '../api/fns/guidance';
 import { getNode } from '../api/fns/nodes';
 import { projects, tree } from '../api/fns/shell';
 import type { ReviewReport } from '../api/view-queries';
@@ -16,6 +17,7 @@ import { serveBrowse } from './browse-fns';
 import { serveDevices } from './devices-fns';
 import { engineNode, engineProject, engineTree } from './engine-fixtures';
 import { serveGrants } from './grants-fns';
+import { ruleRow } from './guidance-fixtures';
 import { INBOX_ROWS, serveInbox } from './inbox-fns';
 import { decision, question, report, stopped } from './needs-you-fixtures';
 import { serveNodes } from './node-fns';
@@ -576,11 +578,10 @@ const viewLink = async (name: string) =>
 
 /*
  * From 1024 the sidebar beside a project page is its navigation: the global links, the
- * switcher, the project's six
- * views, the initiative outline, and Settings.
+ * switcher, the project's views, the initiative outline, and Settings.
  */
 describe('desktop project navigation (MMR-970)', () => {
-  const VIEWS = ['Work', 'Brief', 'Tasks', 'Seeds', 'Artifacts', 'Details'];
+  const VIEWS = ['Work', 'Brief', 'Tasks', 'Seeds', 'Guidance', 'Artifacts', 'Details'];
   const OUTLINE = [
     'initiative MMR-1, In progress',
     'initiative MMR-5, Done',
@@ -590,9 +591,10 @@ describe('desktop project navigation (MMR-970)', () => {
 
   afterEach(() => {
     vi.mocked(latestBrief).mockResolvedValue(null);
+    vi.mocked(guidanceRules).mockResolvedValue({ guidance_number: 0, rules: [] });
   });
 
-  it('lists the global links, the six views, the outline in tree order, and Settings', async () => {
+  it('lists the global links, the views, the outline in tree order, and Settings', async () => {
     serveViews({ review: report([question('MMR-3')]) });
     await renderAt('/p/MMR');
     await waitFor(async () => {
@@ -620,7 +622,7 @@ describe('desktop project navigation (MMR-970)', () => {
       '/settings',
     );
     expect(
-      ['Work', 'Brief', 'Tasks', 'Seeds', 'Artifacts', 'Details'].map((name) =>
+      VIEWS.map((name) =>
         within(nav)
           .getByRole('link', { name: new RegExp(`^${name}`) })
           .getAttribute('href'),
@@ -630,6 +632,7 @@ describe('desktop project navigation (MMR-970)', () => {
       '/p/MMR?tab=brief',
       '/p/MMR/tasks',
       '/p/MMR/seeds',
+      '/p/MMR/guidance',
       '/p/MMR/artifacts',
       '/p/MMR?tab=details',
     ]);
@@ -651,8 +654,13 @@ describe('desktop project navigation (MMR-970)', () => {
       }),
     );
     vi.mocked(latestBrief).mockResolvedValue(unreadBrief('MMR-b3'));
+    vi.mocked(guidanceRules).mockResolvedValue({
+      guidance_number: 2,
+      rules: [ruleRow(), ruleRow({ id: 'MMR-g8' })],
+    });
     await renderAt('/p/MMR/tasks');
     await expect(viewLink('Seeds')).resolves.toHaveAccessibleName('Seeds, 4 open');
+    await expect(viewLink('Guidance')).resolves.toHaveAccessibleName('Guidance, 2 in force');
     await expect(viewLink('Artifacts')).resolves.toHaveAccessibleName('Artifacts, 2');
     await expect(viewLink('Brief')).resolves.toHaveAccessibleName('Brief, unread');
   });
@@ -664,6 +672,7 @@ describe('desktop project navigation (MMR-970)', () => {
     ['/p/MMR?mode=decisions', 'Work'],
     ['/p/MMR/tasks', 'Tasks'],
     ['/p/MMR/seeds', 'Seeds'],
+    ['/p/MMR/guidance', 'Guidance'],
     ['/p/MMR/artifacts', 'Artifacts'],
   ])('marks the view %s shows as the page', async (path, view) => {
     await renderAt(path);
@@ -676,6 +685,8 @@ describe('desktop project navigation (MMR-970)', () => {
   it.each([
     ['/p/MMR/s41', 'Seeds'],
     ['/p/MMR/b3', 'Brief'],
+    ['/p/MMR/g7', 'Guidance'],
+    ['/p/MMR/c1', 'Guidance'],
   ])('keeps the view that lists %s selected, without calling it the page', async (path, view) => {
     await renderAt(path);
     await waitFor(async () => {

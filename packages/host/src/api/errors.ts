@@ -29,6 +29,15 @@ export function isEngineRefusal(error: unknown): error is MimirError {
 }
 
 /**
+ * Whether `error` is a `conflict`: the record moved on from what the caller
+ * read, so the write is not wrong, only late. A surface that can show what
+ * changed does so instead of the refusal alone.
+ */
+export function isConflict(error: unknown): error is MimirError {
+  return isEngineRefusal(error) && error.code === 'conflict';
+}
+
+/**
  * Whether a failed write's error is the host's definite refusal, so the write
  * did not land. A transport failure or a host fault (an Engine invariant fault
  * included) leaves it unknown whether the write landed.

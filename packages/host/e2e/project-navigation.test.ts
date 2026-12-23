@@ -6,7 +6,7 @@ import { test } from './pwa-worker';
 
 /*
  * Desktop project navigation: from 1024 the
- * sidebar beside a project page holds its six views and its initiative
+ * sidebar beside a project page holds its views and its initiative
  * outline, and the page heads the view it shows. Below 1024 the drawer keeps
  * the container list and the page keeps the project header and tabs.
  */
@@ -259,7 +259,7 @@ test('the views and heading stand while the project loads, at every desktop widt
     try {
       await page.goto(`${fixture.origin}/p/NAV/tasks`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
-      for (const view of ['Work', 'Brief', 'Tasks', 'Seeds', 'Artifacts', 'Details']) {
+      for (const view of ['Work', 'Brief', 'Tasks', 'Seeds', 'Guidance', 'Artifacts', 'Details']) {
         await expect(sideLink(page, view)).toBeVisible();
       }
       await expect(sideLink(page, 'Tasks')).toHaveAttribute('aria-current', 'page');

@@ -90,6 +90,15 @@ describe('bareIdRedirect', () => {
     expect(bareIdRedirect('mmr-A219')).toStrictEqual(artifactLink('MMR-a219'));
   });
 
+  it.each([
+    ['mmr-b4', '/p/$key/b{$seq}', '4'],
+    ['mmr-d3', '/p/$key/d{$seq}', '3'],
+    ['mmr-G7', '/p/$key/g{$seq}', '7'],
+    ['MMR-c1', '/p/$key/c{$seq}', '1'],
+  ])('sends %s to its own page', (id, to, seq) => {
+    expect(bareIdRedirect(id)).toStrictEqual({ params: { key: 'MMR', seq }, to });
+  });
+
   it('leaves anything off the grammar alone', () => {
     expect(bareIdRedirect('settings')).toBeUndefined();
     expect(bareIdRedirect('MMR-417/edit')).toBeUndefined();

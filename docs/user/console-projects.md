@@ -17,6 +17,7 @@ bar. To go back to Home, choose **All projects**.
 | Work | Check **Needs you**, see what’s running, and start a task from **Up next**. |
 | Tasks | Filter the queue, inspect a task, and review changes. |
 | Seeds | [Triage ideas](grooming-new-work.md), promote a request, or park it for later. |
+| Guidance | Read the rules every agent on the project works by, and rule on changes to them. |
 | Artifacts | Read [frozen work products](preserving-work-products.md) and follow links to the work they describe. |
 | Brief | Read the latest observations and check the records they cite. |
 | Details | Check the project’s status and description. |
@@ -54,6 +55,6 @@ review and edit the prompt before starting a thread.
 ## Open a record by ID
 
 Enter a short path such as `/AUR-8` after the host address. It opens the
-same task as `/p/AUR/8`. Seeds (`/AUR-s4`) and Artifacts (`/AUR-a3`) also
-have short paths. Archived projects appear under **Archived** in the
+same task as `/p/AUR/8`. Seeds (`/AUR-s4`), Artifacts (`/AUR-a3`),
+rules (`/AUR-g7`), and guidance changes (`/AUR-c1`) also have short paths. Archived projects appear under **Archived** in the
 switcher. Use **Unarchive** to resume work on one.

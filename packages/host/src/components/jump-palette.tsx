@@ -15,10 +15,17 @@ import type { ReactNode, RefObject } from 'react';
 import { projectsQuery, searchQuery } from '../api/shell-queries';
 import { cn } from '../lib/cn';
 import { focusPage } from '../lib/focus-main';
-import { LINK_LABEL, groupHits, highlightTerms, hitStatus, paletteReturnTarget } from '../lib/jump';
+import {
+  LINK_LABEL,
+  groupHits,
+  highlightTerms,
+  hitStatus,
+  paletteReturnTarget,
+  unsearchedRecord,
+} from '../lib/jump';
 import { readRecentRecords, rememberRecord } from '../lib/recent-records';
 import type { RecentRecord } from '../lib/recent-records';
-import { recordLink } from '../lib/record-url';
+import { bareIdRedirect, recordLink } from '../lib/record-url';
 import { DRAWER_TAP_ROW } from '../lib/touch-target';
 import { useDebouncedValue } from '../lib/use-debounced-value';
 import { IS_APPLE, useCommandHotkey } from '../lib/use-hotkey';
@@ -279,13 +286,39 @@ function PaletteSearch({
       project: record.project,
       title: record.title,
     });
-    const target = recordLink(record);
+    follow(recordLink(record), newTab);
+  }
+
+  function follow(
+    target: ReturnType<typeof recordLink> | NonNullable<ReturnType<typeof bareIdRedirect>>,
+    newTab: boolean,
+  ) {
     if (newTab) {
       window.open(router.buildLocation(target).href, '_blank', 'noopener');
       return;
     }
     closeThen();
     void navigate(target);
+  }
+
+  /** A delivery, a brief, a rule, or a change typed by its whole ID, which the search leaves out. */
+  function unsearchedGroup(): PaletteGroup[] {
+    const record = unsearchedRecord(query);
+    const target = record === undefined ? undefined : bareIdRedirect(record.id);
+    if (record === undefined || target === undefined) {
+      return [];
+    }
+    const choice: PaletteChoice = {
+      content: (
+        <>
+          <span className="min-w-16 shrink-0 font-mono text-xs text-ink-dim">{record.id}</span>
+          <span className="text-ink">{record.type}</span>
+        </>
+      ),
+      key: `record:${record.id}`,
+      run: (newTab) => follow(target, newTab),
+    };
+    return [{ choices: [choice], label: 'Record' }];
   }
 
   const recordChoice = (record: RowRecord): PaletteChoice => ({
@@ -296,11 +329,14 @@ function PaletteSearch({
 
   const searching = query.trim() !== '';
   const groups: PaletteGroup[] = searching
-    ? groupHits(search.data?.items ?? []).map((group) => ({
-        choices: group.hits.map(recordChoice),
-        count: group.hits.length,
-        label: group.label,
-      }))
+    ? [
+        ...unsearchedGroup(),
+        ...groupHits(search.data?.items ?? []).map((group) => ({
+          choices: group.hits.map(recordChoice),
+          count: group.hits.length,
+          label: group.label,
+        })),
+      ]
     : [
         { choices: recents.map(recordChoice), label: 'Recent' },
         {

@@ -139,6 +139,21 @@ describe('jump palette (MMR-455)', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
+  it('opens a record the search leaves out by its whole ID, in any case', async () => {
+    const user = userEvent.setup();
+    const testRouter = await renderApp();
+
+    await jump(user, 'mmr-C1');
+
+    const record = await screen.findByRole('group', { name: 'Record' });
+    expect(within(record).getByRole('option')).toHaveTextContent('MMR-c1Guidance change');
+    expect(screen.queryByText(/No records match/)).toBeNull();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(testRouter.state.location.pathname).toBe('/p/MMR/c1');
+    });
+  });
+
   it('groups title hits and moves through them with the arrow keys', async () => {
     const user = userEvent.setup();
     const testRouter = await renderApp();

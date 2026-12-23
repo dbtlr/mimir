@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { reviewQuery } from '../api/view-queries';
 import { cn } from '../lib/cn';
 import { projectPlaceOf } from '../lib/project-sidebar';
-import { deliveryPath } from '../lib/record-url';
+import { changePath, deliveryPath } from '../lib/record-url';
 import { statusMark } from '../lib/state-marks';
 import { STATUS_META } from '../lib/status';
 import { attentionMark, openLink } from './needs-you-cards';
@@ -44,8 +44,8 @@ const SKELETON_WIDTHS = ['w-[88%]', 'w-[72%]', 'w-[80%]'];
 type Here = { pathname: string; onWorkTab: boolean };
 
 /**
- * Whether a card's Open leads to the page you are on: a task's or delivery's
- * own page whatever its tab, or, for the project's decisions without a
+ * Whether a card's Open leads to the page you are on: a task's, a
+ * delivery's, or a guidance change's own page whatever its tab, or, for the project's decisions without a
  * delivery, the project's Work tab.
  */
 function opensHere(open: NeedsYouOpen, here: Here): boolean {
@@ -53,6 +53,9 @@ function opensHere(open: NeedsYouOpen, here: Here): boolean {
     case 'task': {
       const place = projectPlaceOf(here.pathname);
       return place?.kind === 'node' && place.id === open.id;
+    }
+    case 'change': {
+      return here.pathname === changePath(open.id);
     }
     case 'delivery': {
       return here.pathname === deliveryPath(open.id);

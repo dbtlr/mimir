@@ -1,5 +1,5 @@
 import type { InboxPageRow } from '../api/view-queries';
-import { guidanceChangeRuling, inboxWords } from '../lib/inbox-words';
+import { inboxWords } from '../lib/inbox-words';
 import { entryName } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
 import { bundleReason, GUIDANCE_CHANGE_REASON, stopReason, taskWhy } from './needs-you-deck-model';
@@ -90,9 +90,8 @@ export function unreadEntryCard(row: InboxPageRow): NeedsYouCard | undefined {
         lead: { kind: 'attention', word: 'Your call' },
         preview: {
           facts: [],
-          open: { key: row.project, kind: 'project' },
+          open: { id: row.subject, kind: 'change' },
           reason: { text: GUIDANCE_CHANGE_REASON },
-          text: guidanceChangeRuling(row.subject),
         },
       };
     }

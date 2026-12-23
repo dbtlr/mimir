@@ -1,7 +1,6 @@
 import type { StatusWord } from '@mimir/contract';
 
 import type { ReviewReport } from '../api/view-queries';
-import { guidanceChangeRuling } from '../lib/inbox-words';
 import type { Instant } from '../lib/time';
 import { entryLabel, entryName, groupEntryLabel } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
@@ -33,6 +32,7 @@ export type NeedsYouLead =
 
 /** Where the preview's Open leads. */
 export type NeedsYouOpen =
+  | { kind: 'change'; id: string }
   | { kind: 'delivery'; id: string }
   | { kind: 'project'; key: string }
   | { kind: 'task'; id: string };
@@ -262,14 +262,18 @@ function stoppedDelivery(
 /** Why a guidance change's card is here, the preview's reason. */
 export const GUIDANCE_CHANGE_REASON = 'This guidance change waits on your ruling.';
 
-/** A guidance change that awaits a ruling. Its Open leads to the project, until a change has a page. */
+/** What a guidance change's row says it is: "Guidance change. 2 rules." */
+export const guidanceChangeWords = (rules: number): string =>
+  `Guidance change. ${counted(rules, 'rule', 'rules')}.`;
+
+/** A guidance change that awaits a ruling. Its Open leads to the change's page, where the operator rules on it. */
 function guidanceChange(
   { change }: GuidanceChangeRow,
   { project, projectKey }: { project: string; projectKey: string },
 ): NeedsYouCard {
   return {
     at: change.awaiting_since,
-    detail: `Guidance change. ${counted(change.rules.length, 'rule', 'rules')}.`,
+    detail: guidanceChangeWords(change.rules.length),
     id: change.id,
     key: change.id,
     lead: { kind: 'attention', word: 'Your call' },
@@ -279,9 +283,8 @@ function guidanceChange(
         { ids: change.rules, label: 'Rules' },
         { label: 'Revision', text: String(change.revision) },
       ],
-      open: { key: projectKey, kind: 'project' },
+      open: { id: change.id, kind: 'change' },
       reason: { text: GUIDANCE_CHANGE_REASON },
-      text: guidanceChangeRuling(change.id),
     },
     project,
     projectKey,

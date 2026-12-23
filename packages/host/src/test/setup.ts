@@ -90,6 +90,7 @@ vi.mock('../api/fns/attention', () => ({
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/fns/t3', () => ({
   connectT3: vi.fn(),
+  launchChangeT3: vi.fn(),
   launchPieceT3: vi.fn(),
   launchT3: vi.fn(),
   t3Catalog: vi.fn(),
@@ -117,6 +118,27 @@ vi.mock('../api/fns/briefs', () => ({
   briefRecords: vi.fn(async () => []),
   getBrief: vi.fn(),
   latestBrief: vi.fn(async () => null),
+}));
+// Every project page counts the rules in force for its Guidance tab, so every file
+// gets a project with none by default; a guidance test mocks the module itself
+// (`vi.mock('../api/fns/guidance')`) and serves its own (guidance-fns.ts).
+// oxlint-disable-next-line vitest/require-hook
+vi.mock('../api/fns/guidance', () => ({
+  getGuidanceChange: vi.fn(),
+  getGuidanceRule: vi.fn(),
+  guidanceAnswer: vi.fn(),
+  guidanceApprove: vi.fn(),
+  guidanceChanges: vi.fn(async () => []),
+  guidanceDecline: vi.fn(),
+  guidanceDraft: vi.fn(),
+  guidanceEditChange: vi.fn(),
+  guidanceEditRule: vi.fn(),
+  guidanceFollowUps: vi.fn(),
+  guidanceOpen: vi.fn(),
+  guidanceRemove: vi.fn(),
+  guidanceRules: vi.fn(async () => ({ guidance_number: 0, rules: [] })),
+  guidanceSearch: vi.fn(),
+  guidanceSendBack: vi.fn(),
 }));
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/health', () => ({

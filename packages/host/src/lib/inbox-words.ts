@@ -116,10 +116,6 @@ export function inboxWords(row: InboxPageRow): InboxWords {
   }
 }
 
-/** Where the operator rules on a guidance change, since the console has no page for one. */
-export const guidanceChangeRuling = (id: string): string =>
-  `Read it with mimir get ${id}, then approve, return, or decline it from the CLI.`;
-
 /** What a card of an entry adds to its needs-you card, whose status line already names the kind. */
 export type InboxCardWords = { lead?: string; detail?: InboxWords['detail'] };
 

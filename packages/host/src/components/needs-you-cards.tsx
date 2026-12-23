@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { nodeQuery } from '../api/node-queries';
 import { reviewQuery } from '../api/view-queries';
-import { deliveryLink, nodeLink } from '../lib/record-url';
+import { changeLink, deliveryLink, nodeLink } from '../lib/record-url';
 import { hasUnsentReply, keptReply } from '../lib/reply-drafts';
 import { STATE_MARKS } from '../lib/state-marks';
 import type { StateMark as StateMarkValue } from '../lib/state-marks';
@@ -65,9 +65,12 @@ function leadOf(lead: NeedsYouLead): ReactNode {
   );
 }
 
-/** Where a card's Open leads: its task's, delivery's, or project's page. */
+/** Where a card's Open leads: its task's, delivery's, guidance change's, or project's page. */
 export function openLink(open: NeedsYouOpen): FeedLink {
   switch (open.kind) {
+    case 'change': {
+      return changeLink(open.id);
+    }
     case 'delivery': {
       return deliveryLink(open.id);
     }

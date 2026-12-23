@@ -8,6 +8,8 @@ import {
 
 import type { ArtifactListSearch } from './lib/artifact-list';
 import { warmable } from './lib/chunk-warmup';
+import { guidanceKinds } from './lib/guidance-list';
+import type { GuidanceListSearch } from './lib/guidance-list';
 import {
   deliveryIdOf,
   deliveryLink,
@@ -20,6 +22,12 @@ import {
   briefLink,
   briefPath,
   canonicalProjectKey,
+  changeIdOf,
+  changeLink,
+  changePath,
+  ruleIdOf,
+  ruleLink,
+  rulePath,
   seedIdOf,
   seedLink,
   seedPath,
@@ -40,8 +48,9 @@ import type { T3CallbackReason } from './server/t3-states';
  * project, `/p/KEY` the project's page, `/p/KEY/tasks` (and `/seeds`,
  * `/artifacts`) its browsers,
  * `/p/KEY/417` a work node's page, `/p/KEY/s41` a seed's page, `/p/KEY/a219`
- * an artifact's page, `/p/KEY/b4` a daily brief's page, and `/inbox` every
- * inbox entry. The board view is retired (MMR-487). Typed search params
+ * an artifact's page, `/p/KEY/b4` a daily brief's page, `/p/KEY/guidance` a
+ * project's rules, `/p/KEY/g7` a rule's page, `/p/KEY/c1` a guidance change's
+ * page, and `/inbox` every inbox entry. The board view is retired (MMR-487). Typed search params
  * carry that contract in the type system.
  */
 
@@ -109,7 +118,13 @@ export const projectsRoute = createRoute({
  */
 function canonicalKey(
   key: string,
-  to: '/p/$key' | '/p/$key/$seq' | '/p/$key/tasks' | '/p/$key/seeds' | '/p/$key/artifacts',
+  to:
+    | '/p/$key'
+    | '/p/$key/$seq'
+    | '/p/$key/tasks'
+    | '/p/$key/seeds'
+    | '/p/$key/guidance'
+    | '/p/$key/artifacts',
 ) {
   const canonical = key.toUpperCase();
   if (canonical !== key) {
@@ -125,7 +140,12 @@ function canonicalKey(
 
 /** A lettered record page's router target, with `search: true` when its move keeps the search. */
 type RecordTarget = ReturnType<
-  typeof deliveryLink | typeof briefLink | typeof seedLink | typeof artifactLink
+  | typeof deliveryLink
+  | typeof briefLink
+  | typeof seedLink
+  | typeof artifactLink
+  | typeof ruleLink
+  | typeof changeLink
 > & { search?: true };
 
 /**
@@ -222,16 +242,19 @@ export const nodeRoute = createRoute({
  * or undefined when the key or suffix is off the grammar and the page shows
  * not-found.
  */
-function lettered(key: string, letter: 's' | 'a' | 'd' | 'b', seq: string): string | undefined {
-  const bare = seq.replace(/^0+(?=\d)/, '');
-  if (letter === 'd') {
-    return deliveryIdOf(key, bare);
-  }
-  if (letter === 'b') {
-    return briefIdOf(key, bare);
-  }
-  return letter === 's' ? seedIdOf(key, bare) : artifactIdOf(key, bare);
+function lettered(key: string, letter: keyof typeof LETTERED_ID, seq: string): string | undefined {
+  return LETTERED_ID[letter](key, seq.replace(/^0+(?=\d)/, ''));
 }
+
+/** The id each record letter's path names. */
+const LETTERED_ID = {
+  a: artifactIdOf,
+  b: briefIdOf,
+  c: changeIdOf,
+  d: deliveryIdOf,
+  g: ruleIdOf,
+  s: seedIdOf,
+};
 
 /** The tabs a URL can name on a delivery; Work, the first, takes no parameter (MMR-816). */
 const DELIVERY_TABS = ['tasks', 'journal', 'details'] as const;
@@ -349,6 +372,72 @@ export const artifactRoute = createRoute({
   }),
 });
 
+/** The tabs a URL can name on a rule's page; Wording, the first, takes no parameter. */
+const RULE_TABS = ['history', 'details'] as const;
+
+export type RuleSearch = {
+  /** The rule page's selected tab; absent = Wording. Details shows below 1024 only. */
+  tab?: (typeof RULE_TABS)[number];
+};
+
+/**
+ * A guidance rule's page: the rule id split at its hyphen (`MMR-g7` →
+ * `/p/MMR/g7`). Like the seed route, any other spelling moves to it.
+ * `?tab=history` or `details` opens that tab; any other value drops.
+ */
+export const ruleRoute = createRoute({
+  beforeLoad: ({ params, location }) => {
+    const id = lettered(params.key, 'g', params.seq);
+    if (id !== undefined) {
+      canonicalRecord(location, rulePath(id), { ...ruleLink(id), search: true });
+    }
+  },
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/guidance-rule')),
+    'GuidanceRulePage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/p/$key/g{$seq}',
+  validateSearch: (search: Record<string, unknown>): RuleSearch => ({
+    tab: RULE_TABS.find((tab) => tab === search.tab),
+  }),
+});
+
+/** The tabs a URL can name on a change's page; Wording, the first, takes no parameter. */
+const CHANGE_TABS = ['check', 'follows'] as const;
+
+export type ChangeSearch = {
+  /** The walkthrough that rules on the change; absent = the page. Only `review` is carried. */
+  mode?: 'review';
+  /** The change page's selected tab; absent = Wording, and `follows` is Work that follows. */
+  tab?: (typeof CHANGE_TABS)[number];
+};
+
+/**
+ * A guidance change's page: the change id split at its hyphen (`MMR-c1` →
+ * `/p/MMR/c1`). Like the seed route, any other spelling moves to it, keeping
+ * the search. `?mode=review` opens the walkthrough over it, the only place to
+ * approve, and `?tab=check` or `follows` opens that tab; any other value drops.
+ */
+export const changeRoute = createRoute({
+  beforeLoad: ({ params, location }) => {
+    const id = lettered(params.key, 'c', params.seq);
+    if (id !== undefined) {
+      canonicalRecord(location, changePath(id), { ...changeLink(id), search: true });
+    }
+  },
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/guidance-change')),
+    'GuidanceChangePage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/p/$key/c{$seq}',
+  validateSearch: (search: Record<string, unknown>): ChangeSearch => ({
+    mode: search.mode === 'review' ? 'review' : undefined,
+    tab: CHANGE_TABS.find((tab) => tab === search.tab),
+  }),
+});
+
 /**
  * Every unmatched path. A bare ID or project key (`/MMR-417`, `/mmr`)
  * redirects to its page by grammar alone; anything else is not found.
@@ -385,10 +474,10 @@ function textParam(value: unknown): string | undefined {
 }
 
 /**
- * The three browsers sit under their project:
- * `/p/KEY/tasks`, `/p/KEY/seeds`, `/p/KEY/artifacts`. These are the view
+ * The browsers sit under their project:
+ * `/p/KEY/tasks`, `/p/KEY/seeds`, `/p/KEY/guidance`, `/p/KEY/artifacts`. These are the view
  * segments the record grammar reserves — a record suffix is all digits or
- * `s`/`a`/`d`/`b` plus digits — and a static segment outranks the `$seq` param, so
+ * one of `s`, `a`, `d`, `b`, `g`, `c` plus digits — and a static segment outranks the `$seq` param, so
  * `/p/KEY/tasks` never reaches a record page. The path names the project, so
  * the search carries filters only.
  */
@@ -613,6 +702,29 @@ export const seedsRoute = createRoute({
   validateSearch: validateSeedsSearch,
 });
 
+/** A Guidance URL: the search and the Filter sheet's fields. */
+export type GuidanceSearch = GuidanceListSearch;
+
+export const guidanceRoute = createRoute({
+  beforeLoad: ({ params }) => {
+    canonicalKey(params.key, '/p/$key/guidance');
+  },
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/guidance')),
+    'GuidancePage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/p/$key/guidance',
+  validateSearch: (search: Record<string, unknown>): GuidanceSearch => {
+    const kinds = guidanceKinds(textParam(search.kind));
+    return {
+      kind: kinds.length > 0 ? kinds.join(',') : undefined,
+      q: textParam(search.q),
+      tag: textParam(search.tag),
+    };
+  },
+});
+
 /**
  * The retired top-level browsers (MMR-495). `/tasks`, `/seeds`, and
  * `/artifacts` are no longer pages: with `?project=KEY` they move to the
@@ -710,6 +822,9 @@ export const consoleRoutes = [
   artifactRoute,
   artifactsRoute,
   seedsRoute,
+  guidanceRoute,
+  ruleRoute,
+  changeRoute,
   tasksRoute,
   legacyArtifactsRoute,
   legacySeedsRoute,

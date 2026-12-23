@@ -8,6 +8,8 @@ import {
   DECISION_LIFECYCLE_VALUES,
   DELIVERY_HOLD_VALUES,
   DELIVERY_LIFECYCLE_VALUES,
+  GUIDANCE_CHANGE_STATE_VALUES,
+  GUIDANCE_RULE_STATE_VALUES,
   SEED_LANE_VALUES,
   SEED_LIFECYCLE_VALUES,
   STATUS_WORD_VALUES,
@@ -48,6 +50,11 @@ describe('the one map of state marks', () => {
       ].toSorted(),
     );
     expect(keysOf('decision')).toStrictEqual([...DECISION_LIFECYCLE_VALUES].toSorted());
+    expect(keysOf('change')).toStrictEqual(
+      // Gaps to answer, which the change's checks tell apart from Needs a check.
+      [...GUIDANCE_CHANGE_STATE_VALUES, 'gaps_to_answer'].toSorted(),
+    );
+    expect(keysOf('rule')).toStrictEqual([...GUIDANCE_RULE_STATE_VALUES].toSorted());
     expect(keysOf('question')).toStrictEqual(Object.keys(OUTCOME_WORD).toSorted());
     const seedStates = SEED_LIFECYCLE_VALUES.flatMap((lifecycle) =>
       [true, false].map((readyToResolve) => seedState({ lifecycle, readyToResolve })),
@@ -59,16 +66,23 @@ describe('the one map of state marks', () => {
     const grammar: Record<MarkFamily, Partial<Record<MarkShape, string[]>>> = {
       amber: {
         bars: ['delivery.waiting-on-others', 'task.awaiting'],
-        half: ['delivery.running', 'task.in_progress'],
+        half: ['change.being_checked', 'delivery.running', 'task.in_progress'],
       },
-      blue: { centre: ['task.queued'], ring: ['delivery.agreed', 'task.ready'] },
+      blue: {
+        centre: ['task.queued'],
+        ring: ['change.needs_check', 'delivery.agreed', 'task.ready'],
+      },
       green: {
-        centre: ['delivery.milestone', 'task.under_review'],
+        centre: ['check.checked', 'delivery.milestone', 'task.under_review'],
         half: ['seed.promoted', 'task.staged'],
         solid: [
+          'change.approved',
+          'check.as_intended',
           'decision.confirmed',
           'delivery.landed',
           'question.answered',
+          'rule.in_force',
+          'ruleVersion.in_force',
           'seed.resolved',
           'signal.success',
           'task.done',
@@ -77,19 +91,37 @@ describe('the one map of state marks', () => {
       grey: {
         bars: ['delivery.paused', 'seed.parked', 'task.parked'],
         dash: [
+          'change.declined',
+          'change.withdrawn',
           'decision.overturned',
           'delivery.abandoned',
           'question.dropped',
+          'rule.retired',
+          'ruleVersion.replaced',
           'seed.rejected',
           'signal.expired',
           'task.abandoned',
         ],
-        ring: ['seed.untriaged', 'signal.unused', 'task.new'],
+        ring: ['rule.proposed', 'seed.untriaged', 'signal.unused', 'task.new'],
       },
-      red: { diamond: ['signal.error', 'task.blocked'], 'diamond-outline': ['signal.warning'] },
+      red: {
+        diamond: ['signal.error', 'task.blocked'],
+        'diamond-outline': [
+          'change.changed_since_check',
+          'change.gaps_to_answer',
+          'check.not_as_intended',
+          'signal.warning',
+        ],
+      },
       violet: {
         bars: ['delivery.stopped', 'question.left-open'],
-        solid: ['decision.provisional', 'seed.ready', 'signal.needs-you', 'signal.pairing'],
+        solid: [
+          'change.awaiting_operator',
+          'decision.provisional',
+          'seed.ready',
+          'signal.needs-you',
+          'signal.pairing',
+        ],
       },
     };
     const expected = Object.entries(grammar)
@@ -113,6 +145,7 @@ describe('the one map of state marks', () => {
         .map((e) => e.key)
         .toSorted(),
     ).toStrictEqual([
+      'change.awaiting_operator',
       'decision.provisional',
       'delivery.stopped',
       'question.left-open',
@@ -125,6 +158,7 @@ describe('the one map of state marks', () => {
 
   it('moves only the amber half', () => {
     expect(entries.filter((e) => markPulses(e)).map((e) => e.key)).toStrictEqual([
+      'change.being_checked',
       'delivery.running',
       'task.in_progress',
     ]);

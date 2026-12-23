@@ -4,6 +4,7 @@ import { del, get, set } from 'idb-keyval';
 import { parse, stringify } from 'superjson';
 
 import { BROWSE_CACHE_VERSION } from '../api/browse-queries';
+import { GUIDANCE_CACHE_VERSION } from '../api/guidance-queries';
 import { NODE_CACHE_VERSION } from '../api/node-queries';
 import { UNPERSISTED_QUERY_KEY_ROOTS } from '../api/queries';
 import { SHELL_CACHE_VERSION } from '../api/shell-queries';
@@ -24,6 +25,7 @@ import { VIEW_CACHE_VERSION } from '../api/view-queries';
 export const PERSIST_BUSTER = [
   'mimir-ui-v5',
   `browse${String(BROWSE_CACHE_VERSION)}`,
+  `guidance${String(GUIDANCE_CACHE_VERSION)}`,
   `node${String(NODE_CACHE_VERSION)}`,
   `shell${String(SHELL_CACHE_VERSION)}`,
   `view${String(VIEW_CACHE_VERSION)}`,
