@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { guidanceDraft, guidanceOpen } from '../api/fns/guidance';
+import { guidanceDraft, guidanceEditChange, guidanceOpen } from '../api/fns/guidance';
 import type { EngineRule } from '../api/guidance-queries';
 import { forgetKept } from '../components/guidance-edit-kept';
 import { ruleRoute } from '../router';
@@ -169,6 +169,34 @@ describe('Retire this rule', () => {
         reason: 'Nothing reads it.',
         title: V1.title,
       },
+    });
+  });
+
+  it('keeps the reason typed when another change retires the rule first', async () => {
+    serve(rule({ versions: [V1] }), []);
+    await openRetire();
+    fireEvent.change(why(), { target: { value: 'Nothing reads it.' } });
+    const theirs = draft({
+      action: 'retire',
+      applies_to: null,
+      title: null,
+      why: null,
+      wording: null,
+    });
+    serve(rule({ draft: theirs, held_by: 'MMR-c5', versions: [V1] }), [
+      change({ drafts: [theirs], id: 'MMR-c5', reason: 'An agent said why.' }),
+    ]);
+    await save();
+    await expect(
+      screen.findByRole('region', { name: 'An open change already retires this rule' }),
+    ).resolves.toHaveTextContent('An agent said why.');
+    expect(why()).toHaveValue('Nothing reads it.');
+
+    vi.mocked(guidanceEditChange).mockResolvedValue(change());
+    vi.mocked(guidanceDraft).mockResolvedValue(change());
+    await save('Save over it');
+    expect(guidanceEditChange).toHaveBeenCalledWith({
+      data: { id: 'MMR-c5', reason: 'Nothing reads it.' },
     });
   });
 

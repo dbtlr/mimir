@@ -72,11 +72,19 @@ export function GuidanceRetireSheet(props: GuidanceRetireSheetProps) {
   );
 }
 
-/** What retiring says of words saved meanwhile, which it would drop. */
-const inPlaceOf = (said: Moved): Moved =>
-  said.replaces
+/** What retiring says of what was saved meanwhile, which it would drop. */
+function inPlaceOf(said: Moved, now: EditBase): Moved {
+  if (now.retires) {
+    return {
+      ...said,
+      says: 'Your reason is still here. Saving puts it in place of the one that change gives.',
+      title: 'An open change already retires this rule',
+    };
+  }
+  return said.replaces
     ? { ...said, says: 'Saving retires the rule there, in place of the draft that change holds.' }
     : said;
+}
 
 function RetireForm({
   projectKey,
@@ -133,6 +141,21 @@ function RetireForm({
     throw new SaveStoppedError();
   };
 
+  /**
+   * The change that already retires the rule for the reason given here, so
+   * nothing is left to save: an earlier save landed though its answer never
+   * came, or somebody else retired it and no reason was typed.
+   */
+  const retiredAlready = async (now: EditBase): Promise<EngineChange | undefined> => {
+    if (!now.retires || now.held === null) {
+      return undefined;
+    }
+    const holder = await readFirst(qc, guidanceChangeQuery(now.held.change), MOVED_UNREAD);
+    return !reasonEdited(reason) || holder.reason.trim() === reason.text.trim()
+      ? holder
+      : undefined;
+  };
+
   const send = async (): Promise<EngineChange | undefined> => {
     if (base.held === null) {
       const now = await readFirst(qc, guidanceRuleQuery(id));
@@ -140,13 +163,13 @@ function RetireForm({
       if (now.state === 'retired' || next === undefined) {
         return stopOn(now, RETIRED_MEANWHILE);
       }
-      if (next.retires && next.held !== null) {
-        // An earlier save landed though its answer never came, or somebody else retired it first.
-        return readFirst(qc, guidanceChangeQuery(next.held.change), MOVED_UNREAD);
+      const done = await retiredAlready(next);
+      if (done !== undefined) {
+        return done;
       }
       const said = movedSince(base, next, undefined);
       if (said !== undefined) {
-        return stopOn(now, inPlaceOf(said));
+        return stopOn(now, inPlaceOf(said, next));
       }
     }
     try {
@@ -180,8 +203,9 @@ function RetireForm({
     if (next === undefined) {
       return stopOn(now, RETIRED_MEANWHILE);
     }
-    if (next.retires && next.held !== null) {
-      return readFirst(qc, guidanceChangeQuery(next.held.change), MOVED_UNREAD);
+    const done = await retiredAlready(next);
+    if (done !== undefined) {
+      return done;
     }
     const named =
       form.choice === NEW_CHANGE
@@ -192,7 +216,7 @@ function RetireForm({
       toast.error(refusal.message);
       throw new SaveStoppedError();
     }
-    return stopOn(now, inPlaceOf(said));
+    return stopOn(now, inPlaceOf(said, next));
   };
 
   return (
@@ -215,7 +239,7 @@ function RetireForm({
           ? HELD_NOTE
           : (failure ?? (
               <>
-                {base.held !== null && (
+                {base.held !== null && !base.retires && (
                   <>
                     Saving drops the wording drafted for it.
                     <br />
