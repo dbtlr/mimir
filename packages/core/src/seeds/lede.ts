@@ -1,7 +1,4 @@
-import { markdownExcess } from '@mimir/helpers';
-import { fromMarkdown } from 'mdast-util-from-markdown';
-import { gfmFromMarkdown } from 'mdast-util-gfm';
-import { gfm } from 'micromark-extension-gfm';
+import { parseGfm } from '../gfm';
 
 /**
  * The seed lede (MMR-263) — a bounded, read-time projection of a seed's
@@ -238,9 +235,6 @@ const DROPPED_NODES: ReadonlySet<string> = new Set([
   'yaml',
 ]);
 
-/** The parser the console renders with and the Markdown budget models (MMR-1029). */
-const GFM = { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] };
-
 /**
  * Project markdown (GFM, the dialect the console renders and the Markdown
  * budget checks) to plain prose: the text a reader sees, minus the markup.
@@ -257,14 +251,12 @@ const GFM = { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] };
  * such as `<id>` in prose as inline html.
  */
 export function markdownToPlainText(markdown: string): string {
-  // A text over the Markdown budget (MMR-993), stored before writes checked it,
-  // would take the parser seconds: its source is the plain text instead. The
-  // budget reads GFM, so this parse must too, or text the budget lets through
-  // could nest deeper here (MMR-1029).
-  if (markdownExcess(markdown) !== undefined) {
+  // A text over the Markdown budget, stored before writes checked it, is its
+  // own plain text.
+  const root = parseGfm(markdown);
+  if (root === undefined) {
     return markdown;
   }
-  const root = fromMarkdown(markdown, GFM);
   return childrenText(root, ' ');
 }
 

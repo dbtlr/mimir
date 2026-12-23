@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { createInitiative, createProject } from '../create';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 import { sqliteOnly } from '../testing/conformance';
+import { documentSource } from '../transfer-source';
 import { createScratchpadService } from './service';
 
 async function rejection(promise: Promise<unknown>, message: RegExp): Promise<void> {
@@ -222,5 +223,34 @@ test('an existing source artifact prevents repair and remains authoritative on f
     expect(await store.scratchpads.load(pad.id)).toBeUndefined();
   } finally {
     await fixture.close();
+  }
+});
+
+test('sqlite: every text the service accepts survives a store export and import', async () => {
+  const source = await sqlite.make();
+  const target = await sqlite.make();
+  try {
+    const { store } = source;
+    await createProject(store, { key: 'MMR', name: 'Mimir' });
+    const service = createScratchpadService(store.scratchpads, store.artifacts, store);
+    let pad = await service.create({ project: 'MMR', title: 'Findings' });
+    const guard = () => ({ expectedUpdatedAt: pad.updatedAt });
+    for (const content of ['build log:\n```\nerror: boom', 'one\r\ntwo', '## Agenda']) {
+      pad = await service.checkpoint(pad.id, { ...guard(), content });
+    }
+    for (const content of ['check the cache\n2. [ ] and the retry path', 'first', 'second']) {
+      pad = await service.agendaAdd(pad.id, { ...guard(), content });
+    }
+    pad = await service.agendaSupersede(pad.id, { ...guard(), number: 2, reason: 'one\ntwo' });
+    pad = await service.agendaSupersede(pad.id, { ...guard(), number: 3, reason: 'a — reason: b' });
+
+    await target.store.import(documentSource(await store.export()), {
+      dryRun: false,
+      mode: 'fresh',
+    });
+    expect(await target.store.scratchpads.load(pad.id)).toEqual(pad);
+  } finally {
+    await target.close();
+    await source.close();
   }
 });
