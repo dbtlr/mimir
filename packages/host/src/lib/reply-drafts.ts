@@ -58,6 +58,15 @@ export function dropReplyDraft(task: string, reason: string): void {
   );
 }
 
+/** Put a discarded reply back, unless its request has newer words; whether it did. */
+export function restoreReplyDraft(task: string, draft: ReplyDraft): boolean {
+  if (textFor(task, draft.reason).trim() !== '') {
+    return false;
+  }
+  keepReplyDraft(task, draft);
+  return true;
+}
+
 /**
  * A request was cleared with `sent`: forget its reply if those are its words.
  * One cleared from More, past the words typed beside it, leaves them unsent.

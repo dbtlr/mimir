@@ -10,6 +10,7 @@ import { NeedsYouListView, counted } from '../components/needs-you-list';
 import type { NeedsYouListHandle } from '../components/needs-you-list';
 import { OfflineBanner } from '../components/offline-banner';
 import { RecordPending } from '../components/patterns/record-pending';
+import { FrameOffline } from '../components/project-frame';
 import { actionButtonVariants } from '../components/ui/action-button';
 import { cn } from '../lib/cn';
 import { connectivity } from '../lib/connectivity';
@@ -174,7 +175,14 @@ export function NeedsYouPage() {
               </p>
             )}
           </header>
-          <NeedsYouListView ref={list} sections={sections} writes={writes} offline={conn.offline} />
+          <FrameOffline.Provider value={conn.offline}>
+            <NeedsYouListView
+              ref={list}
+              sections={sections}
+              writes={writes}
+              offline={conn.offline}
+            />
+          </FrameOffline.Provider>
         </div>
       </main>
       {!empty && (

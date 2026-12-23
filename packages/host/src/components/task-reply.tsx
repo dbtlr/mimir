@@ -6,7 +6,13 @@ import { nodeQuery } from '../api/node-queries';
 import { t3OriginQuery } from '../api/t3-queries';
 import { blockedThread } from '../lib/blocked-thread';
 import { useBrowserOnline } from '../lib/connectivity';
-import { dropReplyDraft, keepReplyDraft, useKeptReply, useReplyText } from '../lib/reply-drafts';
+import {
+  dropReplyDraft,
+  keepReplyDraft,
+  restoreReplyDraft,
+  useKeptReply,
+  useReplyText,
+} from '../lib/reply-drafts';
 import { dropSecondPress } from './patterns/feed/double-press';
 import { toast } from './patterns/notice';
 import { ReplyButton, ReplyField } from './patterns/reply';
@@ -137,7 +143,11 @@ function DiscardReply({
       size={size}
       variant="formOutline"
       className={className}
-      onClick={() => {
+      onClick={({ clientX: x, clientY: y, detail }) => {
+        // The next request's Unblock can take this place before a double press's second lands.
+        if (detail > 0) {
+          dropSecondPress({ x, y });
+        }
         dropReplyDraft(task.id, task.reason);
         toast(
           <>
@@ -148,7 +158,9 @@ function DiscardReply({
             action: {
               label: 'Undo',
               onClick: () => {
-                keepReplyDraft(task.id, { reason: task.reason, text, title: task.title });
+                if (!restoreReplyDraft(task.id, { reason: task.reason, text, title: task.title })) {
+                  toast.info('Kept the reply you typed since.');
+                }
               },
             },
           },

@@ -1,20 +1,22 @@
 import type { EngineNode } from '@mimir/contract';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { inboxPage } from '../api/fns/attention';
 import { wakeT3 } from '../api/fns/deliveries';
 import type { T3WakeState } from '../api/fns/deliveries';
 import { unblock } from '../api/fns/nodes';
 import { t3Origin } from '../api/fns/t3';
-import type { ReviewReport } from '../api/view-queries';
+import { review as reviewRead } from '../api/fns/views';
+import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { toast } from '../components/patterns/notice';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { blocked, question, report } from './needs-you-fixtures';
 import { engineTask } from './node-fixtures';
-import { serveNodes } from './node-fns';
+import { failNotes, serveNodes } from './node-fns';
 import { renderRoute } from './router';
 import { serveShell } from './shell-fns';
 import { stubViewport } from './viewport';
@@ -63,6 +65,21 @@ const waiting = (extra: Partial<EngineNode> = {}) =>
     ...extra,
   });
 
+/** The task's entry in the inbox. */
+const ENTRY: InboxPageRow = {
+  badge: true,
+  clearing: 'read',
+  id: 1,
+  kind: 'blocked',
+  project: 'MMR',
+  project_name: 'Mimir',
+  read_at: null,
+  reason: REASON,
+  started_at: '2026-11-23T08:00:00.000Z',
+  subject: 'MMR-7',
+  title: 'Task MMR-7',
+};
+
 const BLOCKED = report([blocked('MMR-7', REASON)]);
 const CLEARED = report([]);
 
@@ -81,7 +98,10 @@ async function open(path: string, { review = BLOCKED, node = waiting() } = {}) {
   const views = serveViews({ review });
   serveShell();
   const world = serveNodes({ nodes: [node] });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The focus queue waits for a fresh read before it fixes its order.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 5_000 } },
+  });
   await renderRoute(consoleRoutes, path, client);
   /** Serve what the next reads answer, and make them, as a poll would. */
   const refetch = async (next: { review?: ReviewReport; node?: EngineNode }) => {
@@ -106,6 +126,8 @@ const box = (within_: HTMLElement) =>
   within(within_).getByRole('textbox', { name: /^Your reply/u });
 const button = (within_: HTMLElement, name: string) =>
   within(within_).getByRole('button', { name });
+
+const waitingBanner = async () => screen.findByRole('region', { name: 'Blocked on you' });
 
 /** The words of the one Notice `kind` showed. */
 function noticed(kind: 'success' | 'warning'): string | null {
@@ -188,6 +210,37 @@ describe('sending', () => {
     await userEvent.click(send);
     expect(unblock).not.toHaveBeenCalled();
     expect(box(panel)).toHaveValue('SQLite');
+  });
+});
+
+describe('under a page’s Offline banner, with the browser online', () => {
+  const fail = {
+    page: failNotes,
+    review: () => {
+      vi.mocked(reviewRead).mockRejectedValue(new TypeError('fetch failed'));
+    },
+  };
+  it.each([
+    ['the task’s page', '/p/MMR/7', fail.page, false],
+    ['the focus queue', '/?mode=focus', fail.review, false],
+    ['a Needs you preview', '/needs-you', fail.review, true],
+    ['Home’s preview', '/', fail.review, true],
+    ['an Inbox preview', '/inbox', fail.review, true],
+  ])('holds the button on %s', async (_where, path, goOffline, inPreview) => {
+    vi.mocked(inboxPage).mockResolvedValue([ENTRY]);
+    const { refetch } = await open(path);
+    if (inPreview) {
+      const opener = path === '/inbox' ? 'Task MMR-7' : 'Reply to MMR-7';
+      await userEvent.click(await screen.findByRole('button', { name: opener }));
+    }
+    const send = await screen.findByRole('button', { name: 'Unblock' });
+    goOffline();
+    await refetch({});
+    await waitFor(() => {
+      expect(send).toHaveAttribute('aria-disabled', 'true');
+    });
+    await userEvent.click(send);
+    expect(unblock).not.toHaveBeenCalled();
   });
 });
 
@@ -300,6 +353,21 @@ describe('an unsent reply', () => {
       undo?.onClick();
     });
     expect(box(await screen.findByRole('region', { name: 'Unsent reply' }))).toHaveValue('SQLite');
+  });
+
+  it('is not put back over words typed since for the same request', async () => {
+    const { refetch } = await open('/p/MMR/7');
+    await userEvent.type(box(await waitingBanner()), 'old words');
+    await refetch({ node: waiting({ hold: 'none', status: 'ready' }) });
+    const unsent = await screen.findByRole('region', { name: 'Unsent reply' });
+    await userEvent.click(button(unsent, 'Discard reply'));
+    await refetch({ node: waiting() });
+    fireEvent.change(box(await waitingBanner()), { target: { value: 'new words' } });
+    act(() => {
+      vi.mocked(toast).mock.calls[0]?.[1]?.action?.onClick();
+    });
+    expect(box(await waitingBanner())).toHaveValue('new words');
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith('Kept the reply you typed since.');
   });
 
   it('is being sent, not unsent, while the write that cleared its block has yet to answer', async () => {

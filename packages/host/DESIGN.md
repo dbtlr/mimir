@@ -1233,8 +1233,8 @@ Rules:
   on the task's page, above its description in a neutral banner titled "Unsent
   reply" with no state mark. An empty box leaves as any settled task does.
 - **_Discard reply_ can be undone.** It stands where the send button stood, so
-  its Notice, "Discarded your reply to `AUR-15`", offers _Undo_. A double
-  press's second press after a send does nothing, whatever has taken the
+  its Notice, "Discarded your reply to `AUR-15`", offers _Undo_, which leaves words typed since for the same request alone. A double
+  press's second press after a send or a discard does nothing, whatever has taken the
   button's place.
 - **A reply is being sent until its write answers,** which a slow T3 can hold
   past a refresh that already shows the block cleared. Until then the box and
