@@ -178,9 +178,12 @@ function EditForm({
 
   const send = async (from: Typed): Promise<EngineChange | undefined> => {
     let over = from;
+    // The contract guards the draft a change holds, not a rule that joins or has left one.
+    const now = await readFirst(qc, guidanceRuleQuery(id));
+    if (from.base.held !== null && now.held_by !== from.base.held.change) {
+      return settle(from);
+    }
     if (from.base.held === null) {
-      // The contract guards a draft held, not a rule joining a change, so the rule is read first.
-      const now = await readFirst(qc, guidanceRuleQuery(id));
       const base = editBase(now);
       if (now.state === 'retired') {
         return stopOn(from, now, RETIRED_MEANWHILE);
@@ -216,8 +219,8 @@ function EditForm({
     }
   };
 
-  /** Reads a refused save against the rule and its change as they stand. */
-  const settle = async (from: Typed, refusal: Error): Promise<EngineChange | undefined> => {
+  /** Reads a save that was refused, or would be, against the rule and its change as they stand. */
+  const settle = async (from: Typed, refusal?: Error): Promise<EngineChange | undefined> => {
     const now = await readFirst(qc, guidanceRuleQuery(id), MOVED_UNREAD);
     if (now.state === 'retired') {
       return stopOn(from, now, RETIRED_MEANWHILE);
@@ -232,7 +235,9 @@ function EditForm({
         : await readFirst(qc, guidanceChangeQuery(from.choice), MOVED_UNREAD);
     const said = movedSince(from.base, base, named);
     if (said === undefined) {
-      toast.error(refusal.message);
+      if (refusal !== undefined) {
+        toast.error(refusal.message);
+      }
       throw new SaveStoppedError();
     }
     return stopOn(from, now, said);

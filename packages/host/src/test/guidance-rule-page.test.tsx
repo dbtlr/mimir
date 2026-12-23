@@ -200,6 +200,18 @@ describe('Retire this rule', () => {
     });
   });
 
+  it('offers a new change once the rule has left the open one', async () => {
+    serve(heldRule);
+    await openRetire();
+    await waitFor(() => expect(why()).toHaveValue(AWAITS.reason));
+    serve(rule({ versions: [V1] }));
+    await save();
+    await screen.findByRole('region', { name: 'This rule left its change while you were writing' });
+    expect(screen.getByRole('combobox', { name: 'Change' })).not.toHaveAttribute('data-disabled');
+    expect(why()).toHaveValue(AWAITS.reason);
+    expect(guidanceDraft).not.toHaveBeenCalled();
+  });
+
   it('shows a draft that moved on before it drops it', async () => {
     serve(heldRule);
     await openRetire();

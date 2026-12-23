@@ -71,6 +71,7 @@ const press = async (name?: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(guidanceDraft).mockReset();
 });
 afterEach(() => {
   onlineManager.setOnline(true);
@@ -290,6 +291,28 @@ describe('a save that meets a newer draft', () => {
         reason: REASON,
       }),
     });
+  });
+});
+
+test('a rule taken out of its open change can be saved in another, its reason included', async () => {
+  serve([heldRule()]);
+  const { box } = await openSheet();
+  await waitFor(() => expect(why()).toHaveValue(REASON));
+  type(box, TYPED);
+  type(why(), 'It named one store.');
+  serve([rule()]);
+  await press();
+  await screen.findByRole('region', { name: 'This rule left its change while you were writing' });
+  expect(guidanceEditChange).not.toHaveBeenCalled();
+  expect(guidanceDraft).not.toHaveBeenCalled();
+
+  vi.mocked(guidanceOpen).mockResolvedValue(change({ id: 'MMR-c2' }));
+  await press();
+  expect(guidanceOpen).toHaveBeenCalledWith({
+    data: expect.objectContaining({
+      drafts: [{ action: 'reword', rule: 'MMR-g7', wording: TYPED }],
+      reason: 'It named one store.',
+    }),
   });
 });
 

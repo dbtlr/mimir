@@ -157,8 +157,12 @@ function RetireForm({
   };
 
   const send = async (): Promise<EngineChange | undefined> => {
+    // The contract guards the draft a change holds, not a rule that joins or has left one.
+    const now = await readFirst(qc, guidanceRuleQuery(id));
+    if (base.held !== null && now.held_by !== base.held.change) {
+      return settle();
+    }
     if (base.held === null) {
-      const now = await readFirst(qc, guidanceRuleQuery(id));
       const next = editBase(now);
       if (now.state === 'retired' || next === undefined) {
         return stopOn(now, RETIRED_MEANWHILE);
@@ -197,7 +201,8 @@ function RetireForm({
     }
   };
 
-  const settle = async (refusal: Error): Promise<EngineChange | undefined> => {
+  /** Reads a save that was refused, or would be, against the rule and its change as they stand. */
+  const settle = async (refusal?: Error): Promise<EngineChange | undefined> => {
     const now = await readFirst(qc, guidanceRuleQuery(id), MOVED_UNREAD);
     const next = editBase(now);
     if (next === undefined) {
@@ -213,7 +218,9 @@ function RetireForm({
         : await readFirst(qc, guidanceChangeQuery(form.choice), MOVED_UNREAD);
     const said = movedSince(base, next, named);
     if (said === undefined) {
-      toast.error(refusal.message);
+      if (refusal !== undefined) {
+        toast.error(refusal.message);
+      }
       throw new SaveStoppedError();
     }
     return stopOn(now, inPlaceOf(said, next));
