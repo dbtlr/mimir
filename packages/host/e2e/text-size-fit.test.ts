@@ -217,7 +217,7 @@ test('the Seeds Filter’s end of scroll cuts no label under the header', async 
   expect((await boxOf(body)).bottom - lastPill.bottom).toBeGreaterThanOrEqual(32 - 0.5);
 });
 
-test('a desktop form’s footer shows all three of its buttons whole', async ({
+test('a desktop form’s footer shows its three buttons whole, the two that create together', async ({
   page,
   pwaFixture: fixture,
 }) => {
@@ -228,9 +228,15 @@ test('a desktop form’s footer shows all three of its buttons whole', async ({
   await page.getByRole('main').getByRole('button', { exact: true, name: 'New task' }).click();
   const sheet = page.getByRole('dialog');
   await atRest(sheet);
-  await expectWhole(sheet.locator('[data-slot="form-sheet-footer"]'), [
-    /^Cancel$/,
-    /^Create & open$/,
-    /^Create$/,
-  ]);
+  const footer = sheet.locator('[data-slot="form-sheet-footer"]');
+  await expectWhole(footer, [/^Cancel$/, /^Create & open$/, /^Create$/]);
+  // The two that create share a row, with Cancel on the one above.
+  const boxNamed = (name: string) => boxOf(footer.getByRole('button', { exact: true, name }));
+  const [cancel, open, create] = [
+    await boxNamed('Cancel'),
+    await boxNamed('Create & open'),
+    await boxNamed('Create'),
+  ];
+  expect(open.top).toBe(create.top);
+  expect(cancel.bottom).toBeLessThanOrEqual(create.top);
 });
