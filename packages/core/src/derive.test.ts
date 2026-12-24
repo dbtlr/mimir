@@ -3,8 +3,14 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import type { Lifecycle } from '@mimir/contract';
 
 import { createInitiative, createPhase, createProject, createTask } from './create';
-import { childDistribution, deriveSet, nodeStatusWord, statusOf } from './derive';
-import type { Store } from './store';
+import {
+  DerivationCycleError,
+  childDistribution,
+  deriveSet,
+  nodeStatusWord,
+  statusOf,
+} from './derive';
+import type { Store, WorkingSet } from './store';
 import { createTestStore, nodeIdOf, projectIdOf, rawDep, rawPatchNode } from './testing/store';
 
 let store: Store;
@@ -335,4 +341,92 @@ test('open-ended: a container never satisfies a dependency, even when it display
   // the prereq shows `ready`, but a standing home never settles → the dependent awaits
   expect(nodeStatusWord(await setOf(), await reload('MMR', prereq.seq))).toBe('ready');
   expect(nodeStatusWord(await setOf(), await reload('MMR', after.seq))).toBe('awaiting');
+});
+
+// ── Long chains of waits (MMR-1152) ──────────────────────────────────────────
+
+const CHAIN = 10_000;
+
+/** A board of phases with one task each, where every phase waits on the one before it. */
+async function chainOf(length: number, lifecycle: Lifecycle): Promise<WorkingSet> {
+  await createProject(store, { key: 'MMR', name: 'm' });
+  const projectId = await projectIdOf(store, 'MMR');
+  await createInitiative(store, { projectId, title: 'i' });
+  await createPhase(store, { parentId: 'MMR-1', title: 'p' });
+  await createTask(store, { parentId: 'MMR-2', title: 't' });
+  const ws = await store.loadWorkingSet();
+  const [phase, task] = ['MMR-2', 'MMR-3'].map((id) => ws.nodes.find((node) => node.id === id));
+  if (phase === undefined || task === undefined) {
+    throw new Error('the board has no phase to copy');
+  }
+  const links = Array.from({ length }, (_, index) => index);
+  return {
+    ...ws,
+    edges: links
+      .slice(1)
+      .map((link) => ({ depends_on_node_id: phaseAt(link - 1), node_id: phaseAt(link) })),
+    nodes: [
+      ...ws.nodes.filter((node) => node.type === 'initiative'),
+      ...links.flatMap((link) => [
+        { ...phase, id: phaseAt(link), seq: seqAt(link) },
+        { ...task, id: taskAt(link), lifecycle, parent_id: phaseAt(link), seq: seqAt(link) + 1 },
+      ]),
+    ],
+  };
+}
+const seqAt = (link: number) => 2 * link + 2;
+const phaseAt = (link: number) => `MMR-${String(seqAt(link))}`;
+const taskAt = (link: number) => `MMR-${String(seqAt(link) + 1)}`;
+
+function wordAt(set: ReturnType<typeof deriveSet>, id: string) {
+  const node = set.nodeById.get(id);
+  if (node === undefined) {
+    throw new Error(`${id} is not on the board`);
+  }
+  return nodeStatusWord(set, node);
+}
+
+test('a chain of 10,000 waits derives from its far end', async () => {
+  const ws = await chainOf(CHAIN, 'done');
+  expect(wordAt(deriveSet(ws), phaseAt(CHAIN - 1))).toBe('done');
+
+  const reopened = ws.nodes.map((node) =>
+    node.id === taskAt(0) || node.id === taskAt(1) ? { ...node, lifecycle: 'todo' as const } : node,
+  );
+  const set = deriveSet({ ...ws, nodes: reopened });
+  expect(wordAt(set, phaseAt(CHAIN - 1))).toBe('done');
+  expect([0, 1, 2].map((link) => wordAt(set, taskAt(link)))).toEqual(['ready', 'awaiting', 'done']);
+});
+
+test('a loop of 10,000 waits is still found, from any node on it or leading to it', async () => {
+  const ws = await chainOf(CHAIN, 'todo');
+  // The loop closes on the second phase, so the first task on the path is not on it.
+  const loop = { depends_on_node_id: phaseAt(CHAIN - 1), node_id: phaseAt(1) };
+  const edges = [loop, ...ws.edges.filter((edge) => edge.node_id !== phaseAt(1))];
+  const everyPrereq = { ...deriveSet({ ...ws, edges }), visitsEveryPrereq: true } as const;
+  for (const link of [CHAIN - 1, 7, 1]) {
+    expect(() => wordAt(everyPrereq, taskAt(link))).toThrow(DerivationCycleError);
+  }
+  expect(wordAt(everyPrereq, taskAt(0))).toBe('ready');
+});
+
+test('a wide set of waits past the nesting limit derives once each', async () => {
+  // 600 links deep, the last phase waits on 5,000 finished ones as well.
+  const ws = await chainOf(5600, 'done');
+  const edges = ws.edges.filter((edge) => Number(edge.node_id.slice(4)) <= seqAt(599));
+  const wide = Array.from({ length: 5000 }, (_, index) => ({
+    depends_on_node_id: phaseAt(600 + index),
+    node_id: phaseAt(0),
+  }));
+  let reads = 0;
+  const set = deriveSet({ ...ws, edges: [...edges, ...wide] });
+  const nodeById = new Proxy(set.nodeById, {
+    get: (target, key) => {
+      reads += key === 'get' ? 1 : 0;
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  expect(wordAt({ ...set, nodeById }, phaseAt(599))).toBe('done');
+  expect(reads).toBeLessThan(20 * ws.nodes.length);
 });

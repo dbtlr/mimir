@@ -11,17 +11,19 @@ import {
   NEW_CHANGE,
   RETIRED_MEANWHILE,
   alreadySaved,
+  destinationAfter,
   draftInput,
   editBase,
   movedReason,
   movedSince,
   reasonEdited,
+  reasonForNew,
   rebased,
   sameText,
   textReady,
   withReason,
 } from './guidance-edit-model';
-import type { EditBase, Moved, RuleText, TypedReasons } from './guidance-edit-model';
+import type { EditBase, Moved, OtherChange, RuleText, TypedReasons } from './guidance-edit-model';
 import {
   ChangeFields,
   HELD_NOTE,
@@ -156,16 +158,20 @@ function EditForm({
   const save = useSaveIntoChange(projectKey);
 
   /** Puts the typed text over the rule as it is now, says what moved, and stops the save. */
-  const stopOn = async (from: Typed, now: EngineRule, said: Moved): Promise<never> => {
+  const stopOn = async (
+    from: Typed,
+    now: EngineRule,
+    said: Moved,
+    named?: OtherChange,
+  ): Promise<never> => {
     const base = editBase(now) ?? { ...from.base, held: null, retires: false };
-    const choice = base.held?.change ?? NEW_CHANGE;
+    const choice = destinationAfter(from.base, base, from.choice, named);
     let { reasons } = from;
     let shown = said;
-    if (choice !== from.choice && reasons[choice] === undefined) {
+    if (choice !== from.choice) {
       if (base.held === null) {
-        // The reason of a change that has closed is where the new one's starts.
-        reasons = { ...reasons, [choice]: { from: '', text: reason.text } };
-      } else if (reasonEdited(reason)) {
+        reasons = { ...reasons, [choice]: reasonForNew(reasons[choice], reason) };
+      } else if (reasons[choice] === undefined && reasonEdited(reason)) {
         const holder = await readFirst(qc, guidanceChangeQuery(base.held.change), MOVED_UNREAD);
         reasons = { ...reasons, [choice]: { from: holder.reason, text: reason.text } };
         shown = withReason(said, holder.reason);
@@ -191,11 +197,8 @@ function EditForm({
       if (base !== undefined && alreadySaved(from.text, base)) {
         // An earlier save landed though its answer never came.
         over = { ...from, base, choice: base.held?.change ?? from.choice };
-      } else {
-        const said = base === undefined ? undefined : movedSince(from.base, base, undefined);
-        if (said !== undefined) {
-          return stopOn(from, now, said);
-        }
+      } else if (base !== undefined && movedSince(from.base, base, undefined) !== undefined) {
+        return settle(from);
       }
     }
     try {
@@ -240,7 +243,7 @@ function EditForm({
       }
       throw new SaveStoppedError();
     }
-    return stopOn(from, now, said);
+    return stopOn(from, now, said, named);
   };
 
   const commit = async () => {

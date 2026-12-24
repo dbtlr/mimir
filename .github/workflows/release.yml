@@ -5,7 +5,9 @@ name: Release
 # publishes a GitHub Release with notes from packages/cli/CHANGELOG.md (a
 # prerelease lists its pending fragments). The build matrix also runs on pull
 # requests (build-only, no publish) so the release path is validated before a
-# tag is ever cut.
+# tag is ever cut, without the macOS row: Hugi runs that one for a pull request
+# from .github/hugi/macos.yml, because GitHub's hosted macOS runners often do
+# not arrive (MMR-1171).
 #
 # Publication is staged (MMR-387): the release is created as a draft, every
 # asset is uploaded with bounded retries and verified by digest, and only the
@@ -46,13 +48,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-latest, asset: mimir-darwin-arm64 }
-          - { os: ubuntu-latest, asset: mimir-linux-x64 }
-          - { os: ubuntu-24.04-arm, asset: mimir-linux-arm64 }
-          # darwin-x64 (Intel mac) is deferred — the macOS x64 runner is scarce
-          # and bun's cross-compile is unreliable from an arm64 host. Intel-mac
-          # users install from source (`bun add -g github:dbtlr/mimir`).
+        # The rows depend on the event: `exclude` cannot drop one, because
+        # GitHub adds the `include` rows after it, and a job's `if` cannot read
+        # the matrix.
+        # darwin-x64 (Intel mac) is deferred — the macOS x64 runner is scarce
+        # and bun's cross-compile is unreliable from an arm64 host. Intel-mac
+        # users install from source (`bun add -g github:dbtlr/mimir`).
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+            {"os":"ubuntu-latest","asset":"mimir-linux-x64"},
+            {"os":"ubuntu-24.04-arm","asset":"mimir-linux-arm64"}
+          ]' || '[
+            {"os":"macos-latest","asset":"mimir-darwin-arm64"},
+            {"os":"ubuntu-latest","asset":"mimir-linux-x64"},
+            {"os":"ubuntu-24.04-arm","asset":"mimir-linux-arm64"}
+          ]') }}
     steps:
       - uses: actions/checkout@v7
 

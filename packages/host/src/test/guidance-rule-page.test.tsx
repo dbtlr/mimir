@@ -212,6 +212,48 @@ describe('Retire this rule', () => {
     expect(guidanceDraft).not.toHaveBeenCalled();
   });
 
+  it('stays in the open change picked when a newer version settles', async () => {
+    const picked = change({ drafts: [], id: 'MMR-c5', title: 'Trim the store rules' });
+    serve(rule({ versions: [V1] }), [picked]);
+    await openRetire();
+    const picker = screen.getByRole('combobox', { name: 'Change' });
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole('option', { name: /Trim the store rules/u }));
+    await waitFor(() => expect(why()).toHaveValue(picked.reason));
+    const newer = { ...V1, version: 2, wording: 'Settled since.' };
+    serve(rule({ current_version: 2, version: newer, versions: [newer, V1] }), [picked]);
+    await save();
+    await screen.findByRole('region', { name: 'This rule changed while you were writing' });
+    expect(picker).toHaveTextContent('Trim the store rules');
+
+    vi.mocked(guidanceDraft).mockResolvedValue(picked);
+    await save();
+    expect(guidanceDraft).toHaveBeenLastCalledWith({
+      data: { draft: { action: 'retire', base_version: 2, rule: 'MMR-g7' }, id: 'MMR-c5' },
+    });
+    expect(guidanceOpen).not.toHaveBeenCalled();
+  });
+
+  it('takes a reason typed for a change that closed into a new one', async () => {
+    const picked = change({ drafts: [], id: 'MMR-c5', title: 'Trim the store rules' });
+    serve(rule({ versions: [V1] }), [picked]);
+    await openRetire();
+    fireEvent.change(why(), { target: { value: 'Nothing reads it.' } });
+    const picker = screen.getByRole('combobox', { name: 'Change' });
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole('option', { name: /Trim the store rules/u }));
+    await waitFor(() => expect(why()).toHaveValue(picked.reason));
+    fireEvent.change(why(), { target: { value: 'The guides say it.' } });
+    const newer = { ...V1, version: 2, wording: 'Settled since.' };
+    serve(rule({ current_version: 2, version: newer, versions: [newer, V1] }), [
+      { ...picked, lifecycle: 'approved' },
+    ]);
+    await save();
+    await screen.findByRole('region', { name: /was approved while you were writing/u });
+    expect(picker).toHaveTextContent('New change');
+    expect(why()).toHaveValue('Nothing reads it.\n\nThe guides say it.');
+  });
+
   it('shows a draft that moved on before it drops it', async () => {
     serve(heldRule);
     await openRetire();
