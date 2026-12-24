@@ -21,7 +21,7 @@ import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
 import type { ImportOptions, ImportReport, StoreExport, StoreExportStream } from './export';
 import type { GuidanceStore } from './guidance/store';
-import type { LatestCheck, SettledRule } from './guidance/task-standing';
+import type { LatestCheck, SettledRule, Standing } from './guidance/task-standing';
 import type { InboxStore } from './inbox/store';
 import type { Artifact, Dependency, Node, Project } from './model';
 import type { PackedPageStore } from './packed-page/store';
@@ -247,6 +247,8 @@ export type StoreWriter = {
 
   // Point reads
   loadNode: (id: string) => Promise<Node | undefined>;
+  /** How a task stands against its project's rules, as this transaction sees both. */
+  loadTaskStanding: (id: string) => Promise<Standing | undefined>;
   loadProject: (key: string) => Promise<Project | undefined>;
   loadArtifact: (id: string) => Promise<Artifact | undefined>;
   /** Direct children of a node (one hop, not the subtree). */

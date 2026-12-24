@@ -38,7 +38,10 @@ export function textFingerprint(facts: TaskFacts): string {
 }
 
 /** What the latest check of a task says about where it stands, or undefined when it has none. */
-export function latestOf({ checks, task }: TaskFacts): LatestCheck | undefined {
+export function latestOf({
+  checks,
+  task,
+}: Pick<TaskFacts, 'checks' | 'task'>): LatestCheck | undefined {
   const [latest] = checks;
   return latest === undefined
     ? undefined

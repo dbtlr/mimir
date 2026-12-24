@@ -3,7 +3,7 @@ import { ago } from '@mimir/helpers';
 
 import { conflict, notFound, validation } from '../errors';
 import type { DraftText, StoredChange, StoredCheck, StoredDraft, StoredRule } from './store';
-import type { NetChange } from './task-standing';
+import type { CheckedVerb, GuidanceHold, NetChange } from './task-standing';
 
 /* The refusals the guidance contract documents (docs/output/guidance.md), each in one place. */
 
@@ -294,6 +294,25 @@ export const otherText = (id: string) =>
   conflict(
     `text is not what a read of ${id} gives now: it covers the title, the description, the rules in force, and the exceptions that stand`,
     readAgain(id),
+  );
+
+/** What a held task lacks: any check at all, or one that saw its text and the rules as they are. */
+function lacking(hold: GuidanceHold): string {
+  if (hold.why === 'never_checked') {
+    return 'never checked';
+  }
+  const { changes, edited } = hold;
+  return [
+    ...(edited ? ['edited since its check'] : []),
+    ...(changes.length === 0 ? [] : [`rules changed since its check: ${changedRules(changes)}`]),
+  ].join('; ');
+}
+
+/** A verb that needs a check of the task it moves, on a task without one that holds. */
+export const checkNeeded = (id: string, verb: CheckedVerb, hold: GuidanceHold) =>
+  conflict(
+    `${id} needs a check against the rules before ${verb}: ${lacking(hold)}`,
+    `read how ${id} stands with get (column or view guidance), compare the title and description it gives with the rules, and record a check with check, or check_task over MCP`,
   );
 
 const readAgain = (id: string): string => `read how ${id} stands again before checking it`;

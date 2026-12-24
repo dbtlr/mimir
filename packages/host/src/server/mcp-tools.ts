@@ -626,7 +626,7 @@ const TASK_STATUS: CatalogTool = {
       'start',
       'started',
       { harness: 'codex', host: 'laptop', session: 's-91' },
-      '. Call it before the first change; the handles let someone resume the work',
+      '. Call it before the first change; the handles let someone resume the work. Refused while the task needs a check against the rules: get it with view guidance, then use check_task',
     ),
     submit: taskVerb('submit', 'submitted', {}, '. Claims the work is ready to review'),
     unarchive: operation('unarchive', {

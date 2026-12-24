@@ -299,6 +299,14 @@ test('a task is checked with the values its read shows, and no client can grant 
   const { change, rule } = await openChange();
   await approveGuidanceChange(fixture, change);
 
+  const starting = { action: 'start', id };
+  for (const client of [writer, device]) {
+    expect(await refusal(client, 'task_status', starting)).toMatchObject({
+      code: 'conflict',
+      hints: [expect.stringContaining('check_task over MCP')],
+      message: `${id} needs a check against the rules before start: never checked`,
+    });
+  }
   for (const client of [writer, manager, device]) {
     const read = await call(client, 'get', { id, view: 'guidance' });
     // The words that `text` covers come with it, so nobody has to read the task beside it.
@@ -318,7 +326,12 @@ test('a task is checked with the values its read shows, and no client can grant 
     }
   }
   expect(await call(reader, 'get', { id, view: 'guidance' })).toContain(`relies_on: ${rule} v1`);
+  // A reader that judges the changes can record nothing and start nothing.
+  const judged = { action: 'check_task', guidance_number: 1, id, session: 's-4', text: 'x' };
+  expect((await refusal(reader, 'guidance', judged)).code).toBe('validation');
+  expect((await refusal(reader, 'task_status', starting)).code).toBe('validation');
   expect(await engine.taskGuidance({ id })).toMatchObject({ checks: 3, exceptions: [] });
+  expect(await call(writer, 'task_status', starting)).toContain('in_progress');
 });
 
 test('a check says where it runs, and the work a closed change calls for is linked and unlinked', async () => {

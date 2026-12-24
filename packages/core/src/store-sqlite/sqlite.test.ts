@@ -15,7 +15,12 @@ import { MIGRATIONS } from '../store-sql/migrations';
 import { SCHEMA_VERSION } from '../store-sql/migrator';
 import { createSqlStore } from '../store-sql/store';
 import { errorOf } from '../testing/conformance';
-import { approveGuidanceChange, checkGuidanceChange, readForCheck } from '../testing/guidance';
+import {
+  approveGuidanceChange,
+  checkGuidanceChange,
+  checkTaskAsRead,
+  readForCheck,
+} from '../testing/guidance';
 import { addingRule } from '../testing/guidance-board';
 import { pairTestDevice } from '../testing/store';
 import { createTokenStore } from '../tokens';
@@ -1194,5 +1199,56 @@ test('a check that waited out an approval or an edit is refused, because its rea
   } finally {
     await checker.close();
     await other.close();
+  }
+});
+
+const approval = (id: string) => ({ id, revision: 1, settled_checks: 1 });
+
+test('a start beside an approval sees its rule, or finished before the rule was in force', async () => {
+  const [one, two] = [await openSqlite(path), await openSqlite(path)];
+  try {
+    const store = createSqliteStore(one.db);
+    const e = new LocalEngine(store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    await e.create({ parent: 'GDN', title: 'Plan', type: 'initiative' });
+    await e.create({ parent: 'GDN-1', title: 'First', type: 'task' });
+    await e.create({ parent: 'GDN-1', title: 'Second', type: 'task' });
+    for (const name of ['one', 'two']) {
+      const change = { drafts: [addingRule(name)], project: 'GDN', reason: 'r', title: name };
+      const { id } = await e.guidanceOpen({ ...change, session: 's' });
+      await checkGuidanceChange({ store }, id);
+    }
+    const beside = new LocalEngine(createSqliteStore(two.db));
+
+    const starting = heldWrites();
+    const started = new LocalEngine(createSqlStore(one.db, starting.dialect)).start({
+      id: 'GDN-2',
+    });
+    await starting.written;
+    const approved = beside.guidanceApprove(approval('GDN-c1'));
+    starting.release();
+    expect((await started).lifecycle).toBe('in_progress');
+    await approved;
+    expect((await e.getNode({ id: 'GDN-2' })).guidance?.state).toBe('never_checked');
+
+    await checkTaskAsRead(e, 'GDN-3');
+    const approving = heldWrites();
+    const second = new LocalEngine(createSqlStore(one.db, approving.dialect)).guidanceApprove(
+      approval('GDN-c2'),
+    );
+    await approving.written;
+    const refused = errorOf(beside.start({ id: 'GDN-3' }));
+    // Long enough for the start to have gone through, had it not waited.
+    expect(await Promise.race([refused, Bun.sleep(30)])).toBeUndefined();
+    approving.release();
+    await second;
+    expect(await refused).toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('GDN-g2 new'),
+    });
+    expect((await e.getNode({ id: 'GDN-3' })).lifecycle).toBe('todo');
+  } finally {
+    await two.close();
+    await one.close();
   }
 });

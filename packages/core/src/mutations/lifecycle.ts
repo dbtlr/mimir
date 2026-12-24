@@ -1,5 +1,8 @@
 import { leaveOnAbandon, refuseMember, refuseMemberDone } from '../deliveries/membership';
 import { conflict, validation } from '../errors';
+import { checkNeeded } from '../guidance/refusals';
+import { guidanceHold } from '../guidance/task-standing';
+import type { CheckedVerb } from '../guidance/task-standing';
 import { RELEASED_HOLD } from '../hold-release';
 import type { Node } from '../model';
 import { appendRank, isRankable } from '../rank';
@@ -38,6 +41,18 @@ async function logTerminalRelease(w: StoreWriter, task: Node): Promise<void> {
     node_id: task.id,
     to_value: 'none',
   });
+}
+
+/**
+ * Refuse a verb that needs a check of the task it moves (docs/schema/task-checks.md). It
+ * reads the rules in the verb's transaction, so an approval lands wholly before or after.
+ */
+async function requireCheck(w: StoreWriter, verb: CheckedVerb, { id }: Node): Promise<void> {
+  const standing = await w.loadTaskStanding(id);
+  const hold = standing === undefined ? null : guidanceHold(verb, standing);
+  if (hold !== null) {
+    throw checkNeeded(id, verb, hold);
+  }
 }
 
 /** The exact task state a caller used to decide whether ambient main identity could be filled. */
@@ -87,6 +102,7 @@ export async function startTask(
       patch.branch ??= null;
       patch.host ??= null;
     }
+    await requireCheck(w, 'start', task);
     await w.updateNode(id, patch);
     await logTransition(w, {
       from_value: task.lifecycle,
@@ -296,6 +312,10 @@ export async function reopenTask(store: Store, id: string, reason?: string): Pro
       throw validation(
         `only a done or abandoned task can be reopened (is ${String(task.lifecycle)})`,
       );
+    }
+    // An abandoned task may never have been started, so its reopen is held like a start.
+    if (task.lifecycle === 'abandoned') {
+      await requireCheck(w, 'reopen', task);
     }
     // re-enter the rankable set at the bottom (a reopen is a natural re-triage point)
     const rank = await appendRank(w, task.project_id);

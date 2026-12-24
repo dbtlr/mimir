@@ -24,8 +24,8 @@ accepted options.
 | Operation | Behavior |
 | --- | --- |
 | `create` | Takes a record type explicitly. `create project "Aurora" --key AUR --yes` confirms the immutable key. Other work uses `--parent`. |
-| `start`, `submit`, `stage`, `return` | Move a task through work and review. `stage` accepts reviewed work on the branch. `return` sends it back to work. On a [guidance change](guidance.md#rule-on-a-change-from-the-cli), `return` is a ruling. |
-| `done`, `abandon`, `reopen` | Completion and abandonment release holds. Reopening returns a terminal task to unheld work in progress. [Delivery members](deliveries.md#delivery-membership) finish with `land`. |
+| `start`, `submit`, `stage`, `return` | Move a task through work and review. `stage` accepts reviewed work on the branch. `return` sends it back to work. In a project with a rule in force, `start` is refused until the task [has a check](task-checks.md#record-a-check) that holds. On a [guidance change](guidance.md#rule-on-a-change-from-the-cli), `return` is a ruling. |
+| `done`, `abandon`, `reopen` | Completion and abandonment release holds. Reopening returns a terminal task to unheld work in progress. An abandoned task needs a check as `start` does. [Delivery members](deliveries.md#delivery-membership) finish with `land`. |
 | `block`, `unblock`, `park`, `unpark` | Change the hold without changing progress. Unqueue a reserved task first. `unblock` takes an optional reply, the answer or what was done, and records it as the transition's reason. To change a block owner, unblock and block again. |
 | `depend`, `undepend` | Add or remove prerequisites with `--on`. These edges determine `awaiting` and `blocking`. |
 | `move` | Changes the parent with `--to` after checking the hierarchy and cycles. |

@@ -12,6 +12,8 @@ import { RemoteEngine } from '@mimir/wire/client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
+import { seedTaskCheckBoard } from '../../e2e/task-check-board';
+import { isConflict } from '../api/errors';
 import { assistant, result, scriptedQuery } from './agent-run-fixtures';
 import type { RunQuery } from './agent-runner';
 import { readHostConfig } from './config';
@@ -841,6 +843,24 @@ test('a block made through the console engine is the operator, so it is withheld
     await until(() => rig.notifierLines().length > 0);
     expect(rig.notifierLines()).toEqual([{ event: 'needs_you_withheld', ids: 'NTF-3' }]);
   } finally {
+    await host.close();
+  }
+});
+
+test('a start from the console is refused with its code when the task needs a check', async () => {
+  const root = await seededHostDir('mimir-host-start-');
+  const host = await openHost(await readHostConfig({ MIMIR_DATA_DIR: root }), WINDOW_VERSION);
+  const { remote, server } = await pairedRemote(host);
+  try {
+    // The Engine the console's server functions call, and refusals cross from as they are.
+    const console_ = host.engine;
+    const board = { agent: remote, key: 'AUR', name: 'Aurora', operator: console_ };
+    const { neverChecked } = await seedTaskCheckBoard(board);
+    const refusal: unknown = await console_.start({ id: neverChecked }).catch((error) => error);
+    expect(isConflict(refusal)).toBe(true);
+    expect((await console_.getNode({ id: neverChecked })).lifecycle).toBe('todo');
+  } finally {
+    await server.stop(true);
     await host.close();
   }
 });

@@ -323,6 +323,7 @@ describe('a check', () => {
     await agent.abandon({ id: TASK, reason: 'Later' });
     expect((await check()).state).toBe('current');
     await agent.create({ parent: 'AUR-2', title: 'Done', type: 'task' });
+    await check([], 'AUR-4');
     await agent.start({ id: 'AUR-4', session: 's' });
     await agent.done({ id: 'AUR-4' });
     expect(await errorOf(check([], 'AUR-4'))).toMatchObject({
