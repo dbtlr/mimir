@@ -99,7 +99,7 @@ test('return sends the change back, and decline ends it, each with a reason', as
 });
 
 test('a ruling on an older revision prints what changed, and exits 1', async () => {
-  await engine.guidanceEditChange({ id: 'MMR-c1', session: 'author', title: 'Else' });
+  await engine.guidanceEditChange({ id: 'MMR-c1', revision: 1, session: 'author', title: 'Else' });
   const { exitCode, stderr } = await run('approve', 'MMR-c1', '--revision', '1', '--checks', '1');
   expect(exitCode).toBe(1);
   expect(stderr).toContain('MMR-c1 is at revision 2, not 1: title edited');

@@ -164,7 +164,7 @@ describe('Retire this rule', () => {
     await save();
     expect(guidanceOpen).toHaveBeenCalledWith({
       data: {
-        drafts: [{ action: 'retire', rule: 'MMR-g7' }],
+        drafts: [{ action: 'retire', base_version: 1, rule: 'MMR-g7' }],
         project: 'MMR',
         reason: 'Nothing reads it.',
         title: V1.title,
@@ -196,7 +196,7 @@ describe('Retire this rule', () => {
     vi.mocked(guidanceDraft).mockResolvedValue(change());
     await save('Save over it');
     expect(guidanceEditChange).toHaveBeenCalledWith({
-      data: { id: 'MMR-c5', reason: 'Nothing reads it.' },
+      data: { id: 'MMR-c5', reason: 'Nothing reads it.', revision: 1 },
     });
   });
 

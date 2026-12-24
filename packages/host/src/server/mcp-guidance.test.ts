@@ -160,7 +160,7 @@ test('a rule in force is read and listed without the draft a change holds', asyn
   await approveGuidanceChange(fixture, change);
   await call(writer, 'guidance', {
     action: 'open',
-    drafts: [{ action: 'reword', rule, wording: 'Not yet.' }],
+    drafts: [{ action: 'reword', base_version: 1, rule, wording: 'Not yet.' }],
     project: 'ENG',
     reason: 'r',
     session: 's-1',
@@ -213,6 +213,57 @@ test('a second session checks a change, its finding is answered, and it then awa
   expect((await refusal(writer, 'guidance', withdrawing)).code).toBe('conflict');
 });
 
+test('a check is finished only through the grant or device that started it', async () => {
+  const { change } = await openChange();
+  const checking = { id: change, session: 'judge-7' };
+  await call(manager, 'guidance', { action: 'start_check', ...checking });
+  const finish = {
+    action: 'finish_check',
+    cases: [{ as_intended: true, case: 'A blank cell', reading: 'Kept' }],
+    check: 1,
+    ...checking,
+  };
+  for (const client of [writer, device]) {
+    expect(await refusal(client, 'guidance', { ...finish, findings: [] })).toMatchObject({
+      code: 'validation',
+      message: `${change} check 1 was started by grant:manager, session judge-7`,
+    });
+  }
+  expect(await call(manager, 'guidance', { ...finish, findings: ['This disables CI'] })).toContain(
+    '\nfinding 1 (needs an answer): This disables CI',
+  );
+});
+
+test('a reason or a rule that moved since it was read is refused with the newer text', async () => {
+  const { change, rule } = await openChange();
+  const edit = { action: 'edit_change', id: change, revision: 1, session: 's-1' };
+  await call(writer, 'guidance', { ...edit, reason: 'Three parsers trimmed' });
+  const reason = await refusal(manager, 'guidance', { ...edit, reason: 'Late' });
+  expect(reason).toMatchObject({
+    code: 'conflict',
+    message: `${change} is at revision 2, not 1: reason edited`,
+  });
+  expect(reason.hints.join('\n')).toContain('reason: Three parsers trimmed');
+
+  await approveGuidanceChange(fixture, change);
+  const reword = (wording: string, base_version: number) => ({
+    action: 'open',
+    drafts: [{ action: 'reword', base_version, rule, wording }],
+    project: 'ENG',
+    reason: 'r',
+    session: 's-1',
+    title: 't',
+  });
+  const opened = await call(writer, 'guidance', reword('Keep every cell.', 1));
+  await approveGuidanceChange(fixture, /^(ENG-c\d+) · /m.exec(opened)?.[1] ?? '');
+  const base = await refusal(manager, 'guidance', reword('Late.', 1));
+  expect(base).toMatchObject({
+    code: 'conflict',
+    message: `${rule} is in force at v2, not v1`,
+  });
+  expect(base.hints.join('\n')).toContain('wording: Keep every cell.');
+});
+
 test('no grant and no paired device can rule on a change, and each that writes can withdraw one', async () => {
   for (const client of [writer, manager, device]) {
     const { change } = await openChange(client);
@@ -259,7 +310,7 @@ test('a read grant finds a rule in force by search, and its old wording only in 
   await approveGuidanceChange(fixture, change);
   const reword = await call(writer, 'guidance', {
     action: 'open',
-    drafts: [{ action: 'reword', rule, wording: 'Keep the quetzal.' }],
+    drafts: [{ action: 'reword', base_version: 1, rule, wording: 'Keep the quetzal.' }],
     project: 'ENG',
     reason: 'r',
     session: 's-1',

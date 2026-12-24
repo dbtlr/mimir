@@ -15,6 +15,7 @@ import { parseIdentity } from '../ids';
 import { queryTerms, searchRequest, snippet } from '../search/intent';
 import type { Store } from '../store';
 import { now } from '../time';
+import { wordsEditedSince } from './changed-since';
 import { newRule, planDraft, requireTitle } from './drafts';
 import type { DraftContent } from './drafts';
 import { orderedLinks } from './links';
@@ -24,6 +25,7 @@ import {
   neverInForce,
   notHeld,
   onlyRule,
+  staleWords,
   staysInForce,
   stillReplaced,
 } from './refusals';
@@ -297,7 +299,7 @@ function fieldEdit<T extends object>(
 
 export function editGuidanceChange(
   store: Store,
-  { id, reason, title, ...input }: EngineInput<'guidanceEditChange'>,
+  { id, reason, revision: named, title, ...input }: EngineInput<'guidanceEditChange'>,
 ): Promise<GuidanceChangeView> {
   const session = sessionOf(store, input.session);
   const ref = changeRef(id);
@@ -315,6 +317,14 @@ export function editGuidanceChange(
     const next = { reason: reason ?? change.reason, title: title ?? change.title };
     const edit = fieldEdit({ reason: change.reason, title: change.title }, next);
     if (edit !== null) {
+      const { revision } = change;
+      const since = wordsEditedSince(await w.loadLog(id), { named, revision });
+      const unseen = (['reason', 'title'] as const).some(
+        (field) => next[field] !== change[field] && since.includes(field),
+      );
+      if (unseen || named > revision) {
+        throw staleWords(change, named, since);
+      }
       const at = now();
       await w.updateChange(id, { ...next, revision: change.revision + 1, updated_at: at });
       await w.appendHistory({ ...edit, at, change_id: id, kind: 'field', session });

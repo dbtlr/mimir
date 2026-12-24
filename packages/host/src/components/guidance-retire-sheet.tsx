@@ -157,7 +157,7 @@ function RetireForm({
   };
 
   const send = async (): Promise<EngineChange | undefined> => {
-    // The contract guards the draft a change holds, not a rule that joins or has left one.
+    // Read first, to say what moved before a save that the host would refuse.
     const now = await readFirst(qc, guidanceRuleQuery(id));
     if (base.held !== null && now.held_by !== base.held.change) {
       return settle();
@@ -182,7 +182,9 @@ function RetireForm({
         draft: {
           action: 'retire',
           rule: id,
-          ...(base.held === null ? {} : { edit: base.held.edit }),
+          ...(base.held === null
+            ? { base_version: base.version?.version }
+            : { edit: base.held.edit }),
         },
         reason,
         title: base.version?.title ?? id,

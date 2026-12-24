@@ -369,7 +369,10 @@ test('a board exports a document import accepts after every guidance write', asy
       'guidanceEditRule',
       () => e.guidanceEditRule({ id: 'GDN-g1', relate: ['GDN-g2'], tag: ['a'] }),
     ],
-    ['guidanceEditChange', () => e.guidanceEditChange({ id: 'GDN-c1', session, title: 'Again' })],
+    [
+      'guidanceEditChange',
+      () => e.guidanceEditChange({ id: 'GDN-c1', revision: 1, session, title: 'Again' }),
+    ],
     [
       'guidanceDraft',
       () =>
@@ -407,7 +410,7 @@ test('a board exports a document import accepts after every guidance write', asy
     ],
     [
       'guidanceEditChange',
-      () => e.guidanceEditChange({ id: 'GDN-c1', reason: 'Clearer', session }),
+      () => e.guidanceEditChange({ id: 'GDN-c1', reason: 'Clearer', revision: 5, session }),
     ],
     [
       'guidanceAnswer',
@@ -419,13 +422,16 @@ test('a board exports a document import accepts after every guidance write', asy
     [
       'guidanceOpen',
       () =>
-        opening([{ action: 'retire', rule: 'GDN-g1' }, addingRule('four', { replaces: 'GDN-g1' })]),
+        opening([
+          { action: 'retire', base_version: 1, rule: 'GDN-g1' },
+          addingRule('four', { replaces: 'GDN-g1' }),
+        ]),
     ],
     [
       'guidanceDraft',
       () =>
         e.guidanceDraft({
-          draft: { action: 'reword', replaces: 'GDN-g1', rule: 'GDN-g2' },
+          draft: { action: 'reword', base_version: 1, replaces: 'GDN-g1', rule: 'GDN-g2' },
           id: 'GDN-c2',
           session,
         }),
@@ -451,9 +457,12 @@ test('a board exports a document import accepts after every guidance write', asy
     ['guidanceDecline', () => e.guidanceDecline({ id: 'GDN-c2', reason: 'No', revision: 4 })],
     ['guidanceOpen', () => opening([{ action: 'add', replaces: null, rule: 'GDN-g4' }])],
     ['guidanceWithdraw', () => e.guidanceWithdraw({ id: 'GDN-c3', reason: 'Later' })],
-    ['guidanceOpen', () => opening([{ action: 'retire', rule: 'GDN-g1' }])],
+    ['guidanceOpen', () => opening([{ action: 'retire', base_version: 1, rule: 'GDN-g1' }])],
     ['guidanceApprove', () => approveGuidanceChange({ store }, 'GDN-c4')],
-    ['guidanceOpen', () => opening([{ action: 'reword', replaces: 'GDN-g1', rule: 'GDN-g3' }])],
+    [
+      'guidanceOpen',
+      () => opening([{ action: 'reword', base_version: 1, replaces: 'GDN-g1', rule: 'GDN-g3' }]),
+    ],
     ['archive', () => e.archive({ id: 'GDN' })],
   ];
   const writes = Object.entries(engineSchemas).flatMap(([name, { kind }]) =>

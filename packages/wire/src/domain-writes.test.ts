@@ -150,7 +150,7 @@ test('guidance writes cross the wire with Date instants and read back identicall
   expect(drafted.drafts.map((draft) => draft.rule)).toEqual(['GDN-g1', 'GDN-g2']);
   const removed = await remote.guidanceRemove({ id, rule: 'GDN-g2', session });
   expect(removed.revision).toBe(3);
-  const renamed = await remote.guidanceEditChange({ id, session, title: 'Rules' });
+  const renamed = await remote.guidanceEditChange({ id, revision: 3, session, title: 'Rules' });
   expect(renamed.title).toBe('Rules');
   const edited = await remote.guidanceEditRule({ id: 'GDN-g1', tag: ['x'] });
   expect(await local.getGuidanceRule({ id: 'GDN-g1' })).toEqual(edited);

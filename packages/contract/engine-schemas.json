@@ -1688,6 +1688,9 @@
                   "reason": {
                     "type": "string"
                   },
+                  "revision": {
+                    "$ref": "#/$defs/__schema20"
+                  },
                   "session": {
                     "$ref": "#/$defs/__schema21"
                   },
@@ -1695,7 +1698,7 @@
                     "type": "string"
                   }
                 },
-                "required": ["id"],
+                "required": ["id", "revision"],
                 "additionalProperties": false
               }
             },
@@ -4114,6 +4117,9 @@
           },
           "applies_to": {
             "type": "string"
+          },
+          "base_version": {
+            "$ref": "#/$defs/__schema20"
           },
           "edit": {
             "$ref": "#/$defs/__schema20"

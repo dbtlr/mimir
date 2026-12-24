@@ -35,7 +35,7 @@ beforeAll(async () => {
   await approveGuidanceChange(fixture, 'MMR-c1');
   await engine.guidanceOpen({
     ...opening,
-    drafts: [{ action: 'reword', rule: 'MMR-g1', wording: 'Drafted.' }],
+    drafts: [{ action: 'reword', base_version: 1, rule: 'MMR-g1', wording: 'Drafted.' }],
     title: 'Second',
   });
   app = createApp({

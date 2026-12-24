@@ -114,7 +114,7 @@ async function reword({ key, rule, writer }: Cast & { rule: string }, title: str
   return changeIn(
     await writer.call('guidance', {
       action: 'open',
-      drafts: [{ action: 'reword', rule, wording: NAMES_ONE }],
+      drafts: [{ action: 'reword', base_version: 1, rule, wording: NAMES_ONE }],
       project: key,
       reason: 'The CLI becomes a client, and the host is the one owner.',
       session: writer.session,

@@ -57,20 +57,26 @@ export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
   );
   await approveGuidanceChange({ store }, 'GDN-c1', { note: 'The first rules' });
   await open(
-    [{ action: 'retire', rule: 'GDN-g4' }, addingRule('seven', { replaces: 'GDN-g4' })],
+    [
+      { action: 'retire', base_version: 1, rule: 'GDN-g4' },
+      addingRule('seven', { replaces: 'GDN-g4' }),
+    ],
     's1',
   );
   await approveGuidanceChange({ store }, 'GDN-c2');
   await open([addingRule('one', { kind: 'branding' })], 's9', 'OTH');
-  await open([{ action: 'reword', rule: 'GDN-g1', title: 'Rule one, again' }], 's2');
+  await open(
+    [{ action: 'reword', base_version: 1, rule: 'GDN-g1', title: 'Rule one, again' }],
+    's2',
+  );
   await approveGuidanceChange({ store }, 'GDN-c3');
   await open([addingRule('eight', { kind: 'architecture' })], 's2');
   await console_.guidanceWithdraw({ id: 'GDN-c4', reason: 'Too early' });
 
   await open(
     [
-      { action: 'reword', rule: 'GDN-g2', why: 'A first reason' },
-      { action: 'retire', rule: 'GDN-g3' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g2', why: 'A first reason' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g3' },
       addingRule('nine', { kind: 'product', replaces: 'GDN-g3' }),
     ],
     's3',
@@ -89,28 +95,33 @@ export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
   await checkGuidanceChange({ store }, 'GDN-c5', { findings: ['g9 is vague', 'g3 is used'] });
   await open(
     [
-      { action: 'retire', rule: 'GDN-g5' },
-      { action: 'reword', replaces: 'GDN-g5', rule: 'GDN-g2' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g5' },
+      { action: 'reword', base_version: 1, replaces: 'GDN-g5', rule: 'GDN-g2' },
     ],
     's5',
   );
   await console_.guidanceDecline({ id: 'GDN-c6', reason: 'Both stay', revision: 1 });
   await console_.guidanceDraft({
-    draft: { action: 'reword', rule: 'GDN-g2', why: 'A second reason' },
+    draft: { action: 'reword', base_version: 1, rule: 'GDN-g2', why: 'A second reason' },
     id: 'GDN-c5',
   });
   await console_.guidanceDraft({
     draft: { edit: 2, rule: 'GDN-g2', why: 'A third reason' },
     id: 'GDN-c5',
   });
-  await agent.guidanceEditChange({ id: 'GDN-c5', session: 's7', title: 'Revise again' });
+  await agent.guidanceEditChange({
+    id: 'GDN-c5',
+    revision: 4,
+    session: 's7',
+    title: 'Revise again',
+  });
   await console_.guidanceAnswer({ answer: 'fixed', check: 2, finding: 1, id: 'GDN-c5' });
 
   await open(
     [
-      { action: 'retire', rule: 'GDN-g6' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g6' },
       addingRule('ten', { replaces: 'GDN-g6' }),
-      { action: 'reword', rule: 'GDN-g1', wording: 'Do it a third way.' },
+      { action: 'reword', base_version: 2, rule: 'GDN-g1', wording: 'Do it a third way.' },
     ],
     's6',
   );

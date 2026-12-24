@@ -111,15 +111,30 @@ export function useSaveIntoChange(project: string) {
       return false;
     }
     const typed = reason.text.trim();
-    const { reason: latest } = await readFirst(qc, guidanceChangeQuery(id));
-    if (latest.trim() === typed) {
+    /** The revision to save over, or undefined when the change already gives the typed reason. */
+    const unsaved = async (note?: string): Promise<number | undefined> => {
+      const { reason: latest, revision } = await readFirst(qc, guidanceChangeQuery(id), note);
+      if (latest.trim() === typed) {
+        return undefined;
+      }
+      if (latest.trim() !== reason.from.trim()) {
+        throw new ReasonMovedError(latest);
+      }
+      return revision;
+    };
+    const revision = await unsaved();
+    if (revision === undefined) {
       return false;
     }
-    // The contract gives a reason no guard of its own, so an edit made meanwhile is caught here.
-    if (latest.trim() !== reason.from.trim()) {
-      throw new ReasonMovedError(latest);
+    try {
+      await editChange.mutateAsync({ id, reason: typed, revision });
+    } catch (error) {
+      // An edit landed after that read. A reason that did not move leaves the refusal to the sheet.
+      if (isConflict(error) && (await unsaved(MOVED_UNREAD)) === undefined) {
+        return false;
+      }
+      throw error;
     }
-    await editChange.mutateAsync({ id, reason: typed });
     return true;
   };
 

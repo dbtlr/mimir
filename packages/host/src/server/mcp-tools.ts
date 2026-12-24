@@ -851,6 +851,8 @@ const DECISION: CatalogTool = {
 const DRAFT_FIELDS = {
   action: 'Omit only to save over a draft as what it is.',
   applies_to: 'One plain sentence: the work it covers.',
+  base_version:
+    'Version in force as you read it. Required to reword or retire a rule the change does not hold yet; not for any other draft.',
   edit: 'The draft’s edit number as you read it. Required once the change holds the rule.',
   kind: 'New rule only.',
   related: 'New rule only: rules to read with it.',
@@ -894,9 +896,10 @@ const GUIDANCE: CatalogTool = {
     project: PROJECT,
     reason: 'Why the rules change, why it is withdrawn, or why a finding is left open.',
     relate: 'Rules to link as related.',
+    revision: 'The change’s revision as you read it.',
     rule: 'Rule to take out.',
     session:
-      'Required: your session id; from a T3 thread, its T3CODE_THREAD_ID. A session that edited a change cannot check it, and only the one that started a check finishes it.',
+      'Required: your session id; from a T3 thread, its T3CODE_THREAD_ID. A session that edited a change cannot check it, and only the one that started a check finishes it, through the same grant or device.',
     source: 'Tasks and artifacts to add as where it came from.',
     tag: 'Tags to add.',
     title: 'One line.',
@@ -927,12 +930,12 @@ const GUIDANCE: CatalogTool = {
         id: 'ENG-c1',
         session: 's-91',
       },
-      says: 'Draft one more rule in an open change, or save over a draft it holds. A save over an older edit is refused with the newer text.',
+      says: 'Draft one more rule in an open change, or save over a draft it holds. A save over an older edit, or a rule drafted over an older version, is refused with the newer text.',
       text: changeText,
     }),
     edit_change: operation('guidanceEditChange', {
-      example: { id: 'ENG-c1', session: 's-91', title: 'Keep cells whole' },
-      says: 'Change an open change’s title or reason.',
+      example: { id: 'ENG-c1', revision: 1, session: 's-91', title: 'Keep cells whole' },
+      says: 'Change an open change’s title or reason. Refused with the newer text when the one you change was edited after the revision you name.',
       text: changeText,
     }),
     edit_rule: operation('guidanceEditRule', {

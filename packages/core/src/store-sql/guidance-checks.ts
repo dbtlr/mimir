@@ -106,7 +106,7 @@ export async function checkRecordsOf(
     );
     for (const { change_id, ...check } of await ex
       .selectFrom('guidance_check')
-      .select(['change_id', 'number', 'revision', 'session', 'finished_at'])
+      .select(['change_id', 'number', 'revision', 'caller', 'session', 'finished_at'])
       .where('change_id', 'in', chunk)
       .orderBy('number')
       .execute()) {

@@ -331,6 +331,8 @@ export type GuidanceHistory = NonNullable<GuidanceChangeView['history']>[number]
 const draftInput = z.strictObject({
   action: z.enum(GUIDANCE_DRAFT_ACTION_VALUES).optional(),
   applies_to: z.string().optional(),
+  /** The version in force as the caller read it, for a reword or a retirement that joins a change. */
+  base_version: positiveInt32.optional(),
   /** The draft's number as the caller read it. */
   edit: positiveInt32.optional(),
   kind: z.enum(GUIDANCE_RULE_KIND_VALUES).optional(),
@@ -414,6 +416,8 @@ export function guidanceSchemas<P extends z.ZodType<string>>(project: P) {
       input: z.strictObject({
         id: z.string(),
         reason: z.string().optional(),
+        /** The change's revision as the caller read it. */
+        revision: positiveInt32,
         session,
         title: z.string().optional(),
       }),

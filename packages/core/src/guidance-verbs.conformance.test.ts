@@ -99,7 +99,7 @@ beforeAll(async () => {
   await opening([adding('one')], { project: 'OTH' });
   await opening([adding('one'), adding('two'), adding('three'), adding('four')]);
   await approveGuidanceChange(fixture, 'GDN-c1');
-  await opening([{ action: 'retire', rule: 'GDN-g4' }]);
+  await opening([{ action: 'retire', base_version: 1, rule: 'GDN-g4' }]);
   await approveGuidanceChange(fixture, 'GDN-c2');
   await opening([adding('five')]);
   await e.guidanceWithdraw({ id: 'GDN-c3', reason: 'Too early' });
@@ -121,8 +121,8 @@ describe('opening a change', () => {
   test('files the change and every draft, and gives each new rule its number', async () => {
     const change = await opening([
       adding('seven', { kind: 'branding', related: ['GDN-g2', 'GDN-g1'], tags: [' b ', 'a', 'b'] }),
-      { action: 'reword', rule: 'GDN-g1', title: 'New title' },
-      { action: 'retire', rule: 'GDN-g2' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g1', title: 'New title' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g2' },
     ]);
     expect(change).toMatchObject({
       id: 'GDN-c5',
@@ -229,7 +229,24 @@ describe('a draft', () => {
     ['a foreign rule', { action: 'reword', rule: 'OTH-g1' }, 'validation'],
     ['a task as the rule', { action: 'reword', rule: 'GDN-3' }, 'validation'],
     ['an edit over no draft', { action: 'reword', edit: 1, rule: 'GDN-g1' }, 'validation'],
-    ['a retirement with text', { action: 'retire', rule: 'GDN-g1', title: 'x' }, 'validation'],
+    ['a new rule with a version', adding('x', { base_version: 1 }), 'validation', 'leave out'],
+    [
+      'a proposed rule with a version',
+      { action: 'add', base_version: 1, rule: 'GDN-g5' },
+      'validation',
+      'leave out',
+    ],
+    [
+      'a save over a draft with a version',
+      { base_version: 1, edit: 1, rule: 'GDN-g6', title: 'x' },
+      'validation',
+      'leave out',
+    ],
+    [
+      'a retirement with text',
+      { action: 'retire', base_version: 1, rule: 'GDN-g1', title: 'x' },
+      'validation',
+    ],
     [
       'a new rule whose wording nests too deep after an indented fence',
       adding('x', { wording: `    \`\`\`\n${'> '.repeat(33)}deep` }),
@@ -244,28 +261,32 @@ describe('a draft', () => {
     ],
     [
       'a retirement with replaces',
-      { action: 'retire', replaces: null, rule: 'GDN-g1' },
+      { action: 'retire', base_version: 1, replaces: null, rule: 'GDN-g1' },
       'validation',
     ],
-    ['a reword with a kind', { action: 'reword', kind: 'product', rule: 'GDN-g1' }, 'validation'],
+    [
+      'a reword with a kind',
+      { action: 'reword', base_version: 1, kind: 'product', rule: 'GDN-g1' },
+      'validation',
+    ],
     [
       'a rule that replaces itself',
-      { action: 'reword', replaces: 'GDN-g1', rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, replaces: 'GDN-g1', rule: 'GDN-g1' },
       'validation',
     ],
     [
       'replaces that names an unknown rule',
-      { action: 'reword', replaces: 'GDN-g99', rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, replaces: 'GDN-g99', rule: 'GDN-g1' },
       'not_found',
     ],
     [
       'replaces that names a foreign rule',
-      { action: 'reword', replaces: 'OTH-g1', rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, replaces: 'OTH-g1', rule: 'GDN-g1' },
       'validation',
     ],
     [
       'replaces that names a proposed rule',
-      { action: 'reword', replaces: 'GDN-g5', rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, replaces: 'GDN-g5', rule: 'GDN-g1' },
       'validation',
     ],
     [
@@ -284,7 +305,7 @@ describe('a draft', () => {
     ['a proposed rule retired', { action: 'retire', rule: 'GDN-g5' }, 'validation', 'with add'],
     [
       'replaces that names a rule in force',
-      { action: 'reword', replaces: 'GDN-g2', rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, replaces: 'GDN-g2', rule: 'GDN-g1' },
       'validation',
       'retire GDN-g2 in the same change',
     ],
@@ -297,10 +318,12 @@ describe('a draft', () => {
   });
 
   test('of a rule another open change holds is refused, naming that change and its age', async () => {
-    const held = await opening([{ action: 'reword', rule: 'GDN-g1' }]);
+    const held = await opening([{ action: 'reword', base_version: 1, rule: 'GDN-g1' }]);
     setSystemTime(new Date(held.created_at.getTime() + 3 * 24 * 60 * 60 * 1000));
     try {
-      expect(await refusal(() => draft('GDN-c4', { action: 'retire', rule: 'GDN-g1' }))).toEqual({
+      expect(
+        await refusal(() => draft('GDN-c4', { action: 'retire', base_version: 1, rule: 'GDN-g1' })),
+      ).toEqual({
         code: 'conflict',
         hint: 'add the edit to GDN-c5, or wait until it closes',
         message: 'GDN-g1 is held by GDN-c5, opened 3d ago',
@@ -312,8 +335,8 @@ describe('a draft', () => {
 
   test('of a rule two callers race for goes to one, and the other gets that refusal', async () => {
     const race = await Promise.allSettled([
-      opening([{ action: 'reword', rule: 'GDN-g1' }]),
-      draft('GDN-c4', { action: 'reword', rule: 'GDN-g1' }),
+      opening([{ action: 'reword', base_version: 1, rule: 'GDN-g1' }]),
+      draft('GDN-c4', { action: 'reword', base_version: 1, rule: 'GDN-g1' }),
     ]);
     expect(race.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
     expect(race.find((result) => result.status === 'rejected')?.reason).toMatchObject({
@@ -323,7 +346,7 @@ describe('a draft', () => {
   });
 
   test('saves over what it holds, and leaves the version in force alone', async () => {
-    await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1' });
+    await draft('GDN-c4', { action: 'reword', base_version: 1, rule: 'GDN-g1' });
     const change = await draft(
       'GDN-c4',
       { edit: 1, replaces: 'GDN-g4', rule: 'GDN-g1', wording: 'Do more.' },
@@ -362,8 +385,43 @@ describe('a draft', () => {
     });
   });
 
+  test('that joins over another version, or names none, is refused with the text in force', async () => {
+    const reword = { action: 'reword', rule: 'GDN-g1' } as const;
+    const next = await opening([{ ...reword, base_version: 1, wording: 'Do one now.' }]);
+    await approveGuidanceChange(fixture, next.id);
+    const inForce = {
+      hint: expect.stringMatching(/Rule one[^]*Work on one[^]*Because of one[^]*Do one now\./),
+      message: expect.stringContaining('v2'),
+    };
+    const late = { ...reword, wording: 'Do one, late.' };
+    expect(await refusal(() => draft('GDN-c4', { ...late, base_version: 1 }))).toMatchObject({
+      code: 'conflict',
+      ...inForce,
+    });
+    expect(await refusal(() => draft('GDN-c4', late))).toMatchObject({
+      code: 'validation',
+      ...inForce,
+    });
+    const retire = { action: 'retire', base_version: 1, rule: 'GDN-g1' } as const;
+    expect(await refusal(() => opening([retire]))).toMatchObject({ code: 'conflict', ...inForce });
+    expect(draftOf(await draft('GDN-c4', { ...late, base_version: 2 }), 'GDN-g1')).toMatchObject({
+      base_version: 2,
+      wording: 'Do one, late.',
+    });
+  });
+
+  test('of a rule its change took up meanwhile is answered with the draft held there', async () => {
+    const reword = { action: 'reword', base_version: 1, rule: 'GDN-g1' } as const;
+    await draft('GDN-c4', { ...reword, wording: 'The first to land.' });
+    expect(await refusal(() => draft('GDN-c4', { ...reword, wording: 'Second.' }))).toMatchObject({
+      code: 'validation',
+      hint: expect.stringContaining('The first to land.'),
+      message: expect.stringContaining('names no edit'),
+    });
+  });
+
   test('saved with nothing changed writes nothing', async () => {
-    const retiring = await draft('GDN-c4', { action: 'retire', rule: 'GDN-g1' });
+    const retiring = await draft('GDN-c4', { action: 'retire', base_version: 1, rule: 'GDN-g1' });
     const before = await stored();
     expect(await draft('GDN-c4', { edit: 1, rule: 'GDN-g6', title: 'Rule six' })).toEqual(retiring);
     expect(await draft('GDN-c4', { action: 'retire', edit: 1, rule: 'GDN-g1' })).toEqual(retiring);
@@ -371,7 +429,13 @@ describe('a draft', () => {
   });
 
   test('switches between reword and retire, from the version in force each time', async () => {
-    await draft('GDN-c4', { action: 'reword', replaces: 'GDN-g4', rule: 'GDN-g1', title: 'Mine' });
+    await draft('GDN-c4', {
+      action: 'reword',
+      base_version: 1,
+      replaces: 'GDN-g4',
+      rule: 'GDN-g1',
+      title: 'Mine',
+    });
     const retired = await draft('GDN-c4', { action: 'retire', edit: 1, rule: 'GDN-g1' });
     expect(draftOf(retired, 'GDN-g1')).toMatchObject({
       action: 'retire',
@@ -397,7 +461,7 @@ describe('a draft', () => {
   });
 
   test('never switches to or from add', async () => {
-    await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1' });
+    await draft('GDN-c4', { action: 'reword', base_version: 1, rule: 'GDN-g1' });
     for (const input of [
       { action: 'retire', edit: 1, rule: 'GDN-g6' },
       { action: 'reword', edit: 1, rule: 'GDN-g6' },
@@ -432,7 +496,7 @@ describe('a draft', () => {
   test('may name a rule the same change retires, in either order', async () => {
     const change = await opening([
       adding('seven', { replaces: 'GDN-g1' }),
-      { action: 'retire', rule: 'GDN-g1' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g1' },
     ]);
     expect(draftOf(change, 'GDN-g7')?.replaces).toBe('GDN-g1');
     const names = { code: 'validation', message: expect.stringContaining('GDN-g7') };
@@ -445,7 +509,7 @@ describe('a draft', () => {
   });
 
   test('twice of one rule in one opening is refused', async () => {
-    const twice = { action: 'reword', rule: 'GDN-g1' } as const;
+    const twice = { action: 'reword', base_version: 1, rule: 'GDN-g1' } as const;
     expect((await refusal(() => opening([twice, twice]))).code).toBe('validation');
   });
 });
@@ -475,7 +539,8 @@ describe('a session', () => {
     ],
     [
       'edit the change itself',
-      (engine, by) => engine.guidanceEditChange({ ...by, id: 'GDN-c4', title: 'Else' }),
+      (engine, by) =>
+        engine.guidanceEditChange({ ...by, id: 'GDN-c4', revision: 1, title: 'Else' }),
     ],
     ['remove', (engine, by) => engine.guidanceRemove({ ...by, id: 'GDN-c5', rule: 'GDN-g7' })],
   ];
@@ -500,7 +565,10 @@ describe('a session', () => {
   test('is kept with the caller on each draft and member row, and listed once, first edit first', async () => {
     const laptop = as('device:laptop');
     const operator = as('console');
-    await laptop.guidanceDraft({ ...from('b'), draft: { action: 'reword', rule: 'GDN-g1' } });
+    await laptop.guidanceDraft({
+      ...from('b'),
+      draft: { action: 'reword', base_version: 1, rule: 'GDN-g1' },
+    });
     await laptop.guidanceDraft({ ...from('a'), draft: { edit: 1, rule: 'GDN-g1', title: 'x' } });
     await operator.guidanceDraft({ draft: { edit: 2, rule: 'GDN-g1', title: 'y' }, id: 'GDN-c4' });
     await laptop.guidanceRemove({ ...from('b'), rule: 'GDN-g1' });
@@ -526,17 +594,27 @@ describe('a session', () => {
 
 test('a wording that opens with indented code is measured and kept as sent', async () => {
   const wording = `    ${'> '.repeat(33)}code`;
-  const change = await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', wording });
+  const change = await draft('GDN-c4', {
+    action: 'reword',
+    base_version: 1,
+    rule: 'GDN-g1',
+    wording,
+  });
   expect(draftOf(change, 'GDN-g1')?.wording).toBe(wording);
 });
 
 describe('taking a rule out', () => {
   test('leaves no number a save made over the draft taken out could match once it joins again', async () => {
-    await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', title: 'Read by one session' });
+    await draft('GDN-c4', {
+      action: 'reword',
+      base_version: 1,
+      rule: 'GDN-g1',
+      title: 'Read by one session',
+    });
     await remove('GDN-c4', 'GDN-g1');
     const rejoined = await draft(
       'GDN-c4',
-      { action: 'reword', rule: 'GDN-g1', wording: 'Newer text.' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g1', wording: 'Newer text.' },
       'agent-2',
     );
     expect(draftOf(rejoined, 'GDN-g1')).toMatchObject({ edit: 2, wording: 'Newer text.' });
@@ -552,7 +630,7 @@ describe('taking a rule out', () => {
   });
 
   test('frees it and keeps its draft, and it can join again', async () => {
-    await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', title: 'Mine' });
+    await draft('GDN-c4', { action: 'reword', base_version: 1, rule: 'GDN-g1', title: 'Mine' });
     await remove('GDN-c4', 'GDN-g1');
     const change = await read('GDN-c4');
     expect(change.drafts.map((row) => row.rule)).toEqual(['GDN-g6']);
@@ -560,7 +638,7 @@ describe('taking a rule out', () => {
       { edit: 1, rule: 'GDN-g1', state: 'removed', title: 'Mine' },
     ]);
     expect((await rule('GDN-g1')).held_by).toBeNull();
-    const other = await opening([{ action: 'reword', rule: 'GDN-g1' }]);
+    const other = await opening([{ action: 'reword', base_version: 1, rule: 'GDN-g1' }]);
     expect(other.drafts[0]).toMatchObject({ edit: 1, title: 'Rule one' });
   });
 
@@ -581,7 +659,7 @@ describe('closing a change', () => {
   test.each(['declined', 'withdrawn'] as const)(
     'as %s keeps its drafts, frees its rules, and ends every write',
     async (lifecycle) => {
-      await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', title: 'Mine' });
+      await draft('GDN-c4', { action: 'reword', base_version: 1, rule: 'GDN-g1', title: 'Mine' });
       expect((await refusal(() => closings[lifecycle](' '))).code).toBe('validation');
       const closed = await closings[lifecycle]('Not now');
       expect(closed).toMatchObject({
@@ -603,7 +681,7 @@ describe('closing a change', () => {
       for (const write of [
         () => draft('GDN-c4', adding('x')),
         () => remove('GDN-c4', 'GDN-g1'),
-        () => e.guidanceEditChange({ id: 'GDN-c4', session, title: 'x' }),
+        () => e.guidanceEditChange({ id: 'GDN-c4', revision: 1, session, title: 'x' }),
         () => e.guidanceDecline({ id: 'GDN-c4', reason: 'x', revision: 2 }),
         () => e.guidanceWithdraw({ id: 'GDN-c4', reason: 'x' }),
       ]) {
@@ -614,7 +692,7 @@ describe('closing a change', () => {
         });
       }
       const next = await opening([
-        { action: 'reword', rule: 'GDN-g1' },
+        { action: 'reword', base_version: 1, rule: 'GDN-g1' },
         { action: 'add', rule: 'GDN-g6' },
       ]);
       expect(next.drafts).toMatchObject([{ title: 'Rule one' }, { title: 'Rule six' }]);
@@ -630,17 +708,30 @@ describe('the revision', () => {
     ['a why', () => draft('GDN-c4', { edit: 1, rule: 'GDN-g6', why: 'x' })],
     ['a replaces', () => draft('GDN-c4', { edit: 1, replaces: 'GDN-g4', rule: 'GDN-g6' })],
     ['an action', () => draft('GDN-c4', { action: 'retire', edit: 1, rule: 'GDN-g1' })],
-    ['a rule that joins', () => draft('GDN-c4', { action: 'reword', rule: 'GDN-g2' })],
+    [
+      'a rule that joins',
+      () => draft('GDN-c4', { action: 'reword', base_version: 1, rule: 'GDN-g2' }),
+    ],
     ['a rule that leaves', () => remove('GDN-c4', 'GDN-g1')],
-    ["the change's title", () => e.guidanceEditChange({ id: 'GDN-c4', session, title: 'x' })],
-    ["the change's reason", () => e.guidanceEditChange({ id: 'GDN-c4', reason: 'x', session })],
+    [
+      "the change's title",
+      () => e.guidanceEditChange({ id: 'GDN-c4', revision: 1, session, title: 'x' }),
+    ],
+    [
+      "the change's reason",
+      () => e.guidanceEditChange({ id: 'GDN-c4', reason: 'x', revision: 2, session }),
+    ],
     [
       'both at once, by one',
-      () => e.guidanceEditChange({ id: 'GDN-c4', reason: 'x', session, title: 'x' }),
+      () => e.guidanceEditChange({ id: 'GDN-c4', reason: 'x', revision: 2, session, title: 'x' }),
     ],
   ];
   test.each(counted)('goes up by one for %s', async (_name, edit) => {
-    const { revision } = await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1' });
+    const { revision } = await draft('GDN-c4', {
+      action: 'reword',
+      base_version: 1,
+      rule: 'GDN-g1',
+    });
     expect((await edit()).revision).toBe(revision + 1);
   });
 
@@ -668,6 +759,7 @@ describe("editing a change's own words", () => {
     await e.guidanceEditChange({
       id: 'GDN-c4',
       reason: 'The rules moved',
+      revision: 1,
       session,
       title: 'Revise',
     });
@@ -675,6 +767,7 @@ describe("editing a change's own words", () => {
     await e.guidanceEditChange({
       id: 'GDN-c4',
       reason: 'The rules moved',
+      revision: 1,
       session,
       title: 'Rework',
     });
@@ -687,11 +780,46 @@ describe("editing a change's own words", () => {
     });
   });
 
+  test('over a word edited since is refused with the newer text, and no other edit is in the way', async () => {
+    const own = { id: 'GDN-c4', session };
+    await e.guidanceEditChange({ ...own, reason: 'An agent said why', revision: 1 });
+    const stale = { ...own, reason: 'Mine', revision: 1 };
+    const newer = {
+      code: 'conflict',
+      hint: expect.stringMatching(/title: Revise\nreason: An agent said why/),
+      message: 'GDN-c4 is at revision 2, not 1: reason edited',
+    };
+    expect(await refusal(() => e.guidanceEditChange(stale))).toMatchObject(newer);
+    expect(await refusal(() => e.guidanceEditChange({ ...stale, title: 'Rework' }))).toMatchObject(
+      newer,
+    );
+
+    // Only the reason moved, so a title made over the first revision still lands.
+    await e.guidanceEditChange({ ...own, revision: 1, title: 'Rework' });
+    // A draft and a follow-up written since are no edit of these words.
+    await draft('GDN-c4', { edit: 1, rule: 'GDN-g6', title: 'x' });
+    await e.guidanceFollowUps({ follow_ups: ['GDN-3'], id: 'GDN-c4' });
+    expect(await e.guidanceEditChange({ ...own, reason: 'Mine', revision: 2 })).toMatchObject({
+      reason: 'Mine',
+      revision: 5,
+      title: 'Rework',
+    });
+  });
+
+  test('names a revision the change has reached, unless it changes nothing', async () => {
+    const ahead = { id: 'GDN-c4', revision: 9, session };
+    expect(await refusal(() => e.guidanceEditChange({ ...ahead, title: 'x' }))).toMatchObject({
+      code: 'conflict',
+      message: 'GDN-c4 is at revision 1, not 9',
+    });
+    expect((await e.guidanceEditChange({ ...ahead, title: 'Revise' })).revision).toBe(1);
+  });
+
   test.each([{}, { title: ' ' }, { title: 'a\nb' }, { reason: '' }])(
     'is refused for %j',
     async (fields) => {
       const { code } = await refusal(() =>
-        e.guidanceEditChange({ id: 'GDN-c4', session, ...fields }),
+        e.guidanceEditChange({ id: 'GDN-c4', revision: 1, session, ...fields }),
       );
       expect(code).toBe('validation');
     },
@@ -781,7 +909,7 @@ test('a rule is stamped by every write to it or its draft, and a change by every
   };
   const over = { id: 'GDN-c4', reason: 'Not now' };
   try {
-    const reword = { action: 'reword', rule: 'GDN-g1' } as const;
+    const reword = { action: 'reword', base_version: 1, rule: 'GDN-g1' } as const;
     expect(await stamped('GDN-g1', () => draft('GDN-c4', reword))).toBe(true);
     const save = { edit: 1, rule: 'GDN-g1', title: 'x' };
     expect(await stamped('GDN-g1', () => draft('GDN-c4', save))).toBe(true);
@@ -789,7 +917,9 @@ test('a rule is stamped by every write to it or its draft, and a change by every
     const edit = { id: 'GDN-g6', kind: 'product' } as const;
     expect(await stamped('GDN-g6', () => e.guidanceEditRule(edit))).toBe(true);
     expect(
-      await stamped('GDN-g6', () => e.guidanceEditChange({ id: 'GDN-c4', session, title: 'x' })),
+      await stamped('GDN-g6', () =>
+        e.guidanceEditChange({ id: 'GDN-c4', revision: 1, session, title: 'x' }),
+      ),
     ).toBe(false);
     expect(await stamped('GDN-g6', () => e.guidanceWithdraw(over))).toBe(true);
     // The save's instant is the draft's own, so closing it leaves that alone.
@@ -802,13 +932,13 @@ test('a rule is stamped by every write to it or its draft, and a change by every
 test('settled versions never change across later drafts, declines, and settlements', async () => {
   const settled = (await rule('GDN-g1')).versions;
   expect(settled).toMatchObject([{ ...text('one'), change_id: 'GDN-c1', version: 1 }]);
-  const reword = { action: 'reword', rule: 'GDN-g1', title: 'Second' } as const;
+  const reword = { action: 'reword', base_version: 1, rule: 'GDN-g1', title: 'Second' } as const;
   const declined = await opening([reword]);
   await e.guidanceDecline({ id: declined.id, reason: 'No', revision: 1 });
   expect((await rule('GDN-g1')).versions).toEqual(settled);
   const approved = await opening([reword]);
   await approveGuidanceChange(fixture, approved.id);
-  await draft('GDN-c4', { action: 'reword', rule: 'GDN-g1', title: 'Third' });
+  await draft('GDN-c4', { action: 'reword', base_version: 2, rule: 'GDN-g1', title: 'Third' });
   const after = await rule('GDN-g1');
   expect(after.versions?.map(({ title, version }) => [version, title])).toEqual([
     [2, 'Second'],

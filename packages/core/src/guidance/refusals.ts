@@ -2,7 +2,7 @@ import type { GuidanceChangeLifecycle, GuidanceChangeState } from '@mimir/contra
 import { ago } from '@mimir/helpers';
 
 import { conflict, notFound, validation } from '../errors';
-import type { StoredCheck, StoredDraft, StoredRule } from './store';
+import type { DraftText, StoredChange, StoredCheck, StoredDraft, StoredRule } from './store';
 
 /* The refusals the guidance contract documents (docs/output/guidance.md), each in one place. */
 
@@ -17,19 +17,18 @@ export const heldElsewhere = (rule: string, holder: NonNullable<StoredRule['hold
 export const closedChange = (id: string, lifecycle: GuidanceChangeLifecycle) =>
   conflict(`${id} is ${lifecycle}`, 'open a new change');
 
-/** The draft as it stands, whole, so a refused save can be made again without a read. */
+/** A rule's text in full, a field to a line, so a refused write can be made again without a read. */
+const textInFull = ({ applies_to, replaces, title, why, wording }: DraftText): string[] => [
+  `title: ${title ?? ''}`,
+  `applies_to: ${applies_to ?? ''}`,
+  `why: ${why ?? ''}`,
+  `replaces: ${replaces ?? 'none'}`,
+  `wording: ${wording ?? ''}`,
+];
+
 function draftInFull(draft: StoredDraft): string {
-  const { action, applies_to, edit, replaces, title, why, wording } = draft;
-  const text =
-    action === 'retire'
-      ? []
-      : [
-          `title: ${title ?? ''}`,
-          `applies_to: ${applies_to ?? ''}`,
-          `why: ${why ?? ''}`,
-          `replaces: ${replaces ?? 'none'}`,
-          `wording: ${wording ?? ''}`,
-        ];
+  const { action, edit } = draft;
+  const text = action === 'retire' ? [] : textInFull(draft);
   return [`save over edit ${String(edit)}, which reads:`, `action: ${action}`, ...text].join('\n');
 }
 
@@ -45,6 +44,32 @@ export const unnamedEdit = (draft: StoredDraft) =>
   validation(
     `${draftName(draft)} is at edit ${String(draft.edit)}, and the save names no edit`,
     draftInFull(draft),
+  );
+
+type Version = NonNullable<StoredRule['current']>;
+
+const versionInFull = (current: Version): string =>
+  [
+    `draft it over base_version ${String(current.version)}, which reads:`,
+    ...textInFull(current),
+  ].join('\n');
+
+export const staleBase = (rule: string, current: Version, base: number) =>
+  conflict(
+    `${rule} is in force at v${String(current.version)}, not v${String(base)}`,
+    versionInFull(current),
+  );
+
+export const unnamedBase = (rule: string, current: Version) =>
+  validation(
+    `${rule} is in force at v${String(current.version)}, and the draft names no base_version`,
+    versionInFull(current),
+  );
+
+export const unusedBase = (subject: string) =>
+  validation(
+    `${subject} takes no base_version`,
+    'leave out base_version; only a reword or a retire that joins a change names one',
   );
 
 export const notHeld = (rule: string, change: string, hint?: string) =>
@@ -107,10 +132,10 @@ export const missingCheck = (id: string, check: number) =>
 export const missingFinding = (id: string, check: number, finding: number) =>
   notFound(`${findingName(id, check, finding)} doesn't exist`);
 
-export const othersCheck = (id: string, { number, session }: StoredCheck) =>
+export const othersCheck = (id: string, { caller, number, session }: StoredCheck) =>
   validation(
-    `${checkName(id, number)} was started by session ${session}`,
-    'only that session can finish it; start a check of your own',
+    `${checkName(id, number)} was started by ${caller === null ? '' : `${caller}, `}session ${session}`,
+    'only that session, through the same grant or device, can finish it; start a check of your own',
   );
 
 export const finishedAlready = (id: string, check: number, at: string) =>
@@ -134,17 +159,40 @@ export const notYetFixed = (id: string, check: number, finding: number) =>
     'edit the draft first, or leave the finding open with a reason',
   );
 
-/* Rulings. */
-
-export const movedOn = (
+/** Where a change stands against the revision a write named, and what moved it there. */
+const revisionMoved = (
   id: string,
   { named, revision }: { named: number; revision: number },
   changes: readonly string[],
 ) =>
+  `${id} is at revision ${String(revision)}, not ${String(named)}${changes.length === 0 ? '' : `: ${changes.join(', ')}`}`;
+
+/** The change's own words are newer than the ones an edit was made over. */
+export const staleWords = (
+  { id, reason, revision, title }: StoredChange,
+  named: number,
+  edited: readonly string[],
+) =>
   conflict(
-    `${id} is at revision ${String(revision)}, not ${String(named)}${changes.length === 0 ? '' : `: ${changes.join(', ')}`}`,
-    `read ${id} again before ruling on it`,
+    revisionMoved(
+      id,
+      { named, revision },
+      edited.map((field) => `${field} edited`),
+    ),
+    [
+      `edit it over revision ${String(revision)}, which reads:`,
+      `title: ${title}`,
+      `reason: ${reason}`,
+    ].join('\n'),
   );
+
+/* Rulings. */
+
+export const movedOn = (
+  id: string,
+  at: { named: number; revision: number },
+  changes: readonly string[],
+) => conflict(revisionMoved(id, at, changes), `read ${id} again before ruling on it`);
 
 const STATE_WORDS: Record<GuidanceChangeState, string> = {
   approved: 'is approved',
