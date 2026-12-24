@@ -1,0 +1,2 @@
+- Carry a discovery from a task to a reviewed rule change. The `mimir` skill and the MCP server's instructions now tell an agent to note what it noticed on the task, the task's review to decide whether it stays there, and a proposal to name the tasks it came from (MMR-1111).
+- Tell an agent that builds a task whose guidance is current to work from the task, without opening the project's rules (MMR-1111).

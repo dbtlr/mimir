@@ -29,6 +29,18 @@ rule is yours too, in the console or with `mimir except`. An agent that can run
 [your paired CLI](../guides/access-grants.md#rulings-on-guidance) could rule too, and only its
 instructions tell it not to.
 
+### What reaches you as a rule change
+
+Most of what an agent learns stays on the task. It notes the choices it made and what it
+noticed. The task's review, or the agent that finishes a task without one, decides whether any
+of it should change how other work is planned. When it should not, the reason goes on the task,
+and nothing is asked of you.
+
+When it should, the reviewer opens a [guidance change](using-the-console.md#review-what-needs-you)
+that names the tasks it came from, and another session tries the wording on real cases. The
+change waits on you only after that check, with every finding answered. A task whose premise
+turns out to be wrong does not wait for a review: the agent blocks it at once.
+
 ### Fix the connection
 
 The agent sees a single tool, `help`, when the server cannot reach the board. The
