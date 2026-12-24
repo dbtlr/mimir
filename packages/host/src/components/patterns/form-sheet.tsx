@@ -7,14 +7,7 @@ import { useBrowserOnline } from '../../lib/connectivity';
 import { ActionButton } from '../ui/action-button';
 import { Checkbox } from '../ui/checkbox';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../ui/collapsible';
-import {
-  Drawer,
-  DrawerBackdrop,
-  DrawerContent,
-  DrawerDescription,
-  DrawerTitle,
-  useDrawerSide,
-} from '../ui/drawer';
+import { Drawer, DrawerBackdrop, DrawerContent, useDrawerSide } from '../ui/drawer';
 import {
   Field,
   FieldDescription,
@@ -33,8 +26,8 @@ import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
 import { MultiRecordPicker, RecordPicker } from './record-picker';
-import { SCROLLED_HEAD, useScrollCue } from './scroll-cue';
-import { SHEET_FOOTER_CLASS, SheetBody, SheetClose } from './sheet-chrome';
+import { useScrollCue } from './scroll-cue';
+import { SHEET_FOOTER_CLASS, SheetBody, SheetHeader } from './sheet-chrome';
 
 /*
  * Form sheet: use it to create or edit a record with
@@ -241,30 +234,17 @@ export function FormSheet({
   };
 
   const header = (
-    <header
-      data-slot="form-sheet-header"
-      data-scrolled={scrolled ? '' : undefined}
-      className={cn(
-        'relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 pt-[calc(1.25rem+env(safe-area-inset-top))] frame-pr-2 pb-5 frame-pl-5 md:pt-7 md:frame-pr-6 md:frame-pl-8',
-        SCROLLED_HEAD,
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <DrawerTitle
-          ref={heading}
-          tabIndex={shows ? -1 : undefined}
-          className="rounded-sm text-header leading-7 font-semibold tracking-[-0.01em] wrap-anywhere text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {shown.title}
-        </DrawerTitle>
-        {shown.context !== undefined && (
-          <DrawerDescription className="mt-1 text-meta leading-5 text-ink-dim [&_.font-mono]:text-inherit">
-            {shown.context}
-          </DrawerDescription>
-        )}
-      </div>
-      <SheetClose disabled={busy} onClick={onClose} className="-my-2 md:-my-1" />
-    </header>
+    <SheetHeader
+      slot="form-sheet-header"
+      title={shown.title}
+      context={shown.context}
+      scrolled={scrolled}
+      onClose={onClose}
+      closeDisabled={busy}
+      titleRef={heading}
+      titleTabIndex={shows ? -1 : undefined}
+      className="pt-[calc(1.25rem+env(safe-area-inset-top))] md:pt-7"
+    />
   );
   const sheetBody = (
     <SheetBody body={body} slot="form-sheet-body" scrollerRef={attachBodyScroll}>

@@ -5,6 +5,7 @@ import {
   encodeDeliverySince,
   guidanceEncoders,
   intentEncoders,
+  taskGuidanceEncoder,
 } from '@mimir/contract';
 import type {
   EngineChecklist,
@@ -45,6 +46,7 @@ import {
   renderSearchSet,
   renderSeedQueue,
   renderStatus,
+  renderTaskGuidance,
   renderTree,
   renderTriageReport,
   seedRecordsOf,
@@ -227,6 +229,14 @@ export const ruleText: Text<EngineOutput<'getGuidanceRule'>> = (output, { presen
 
 export const changeText: Text<EngineOutput<'getGuidanceChange'>> = (output, { presentation }) =>
   renderGuidanceChange(guidanceEncoders.change.parse(output), presentation);
+
+/** How a task stands, with the title and description that its `text` covers. */
+export const taskGuidanceText: Text<EngineOutput<'taskGuidance'>> = (output, { presentation }) =>
+  renderTaskGuidance(taskGuidanceEncoder.parse(output), presentation, { words: true });
+
+/** How a check left a task, without the words its caller has just compared. */
+export const taskCheckedText: Text<EngineOutput<'checkTask'>> = (output, { presentation }) =>
+  renderTaskGuidance(taskGuidanceEncoder.parse(output), presentation);
 
 /** A whole pad. Its `updated at` stays the exact text the next write sends back. */
 export const scratchpadText: Text<EngineOutput<'scratchGet'>> = (output, { presentation }) =>

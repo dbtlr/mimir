@@ -142,6 +142,7 @@ function clonedStream(template: StoreExport, keys: readonly string[]): StoreExpo
     scratchpads: cloned(template.scratchpads, keys),
     seeds: cloned(template.seeds, keys),
     tags: cloned(template.tags, keys),
+    task_checks: cloned(template.task_checks, keys),
     transitions: cloned(template.transitions, keys),
   };
 }

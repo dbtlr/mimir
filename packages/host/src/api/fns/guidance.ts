@@ -6,7 +6,8 @@ import { engine } from './engine';
 
 /*
  * Guidance's server functions: a project's rules and changes, one of each, a
- * search of the rules, and every write the operator makes from the console.
+ * search of the rules, how a task stands against them, and every write the
+ * operator makes from the console.
  * Each is one Engine method on the host's shared Engine, named after the
  * method and validated by its contract input schema through
  * `parseEngineInput`. Reads are GETs. The cache keys live in
@@ -124,3 +125,24 @@ export const guidanceDecline = createServerFn({ method: 'POST' })
     parseEngineInput(engineSchemas.guidanceDecline.input, input),
   )
   .handler(async ({ data }) => (await engine()).guidanceDecline(data));
+
+/** How a task stands against the rules: its latest check, and what changed since. */
+export const taskGuidance = createServerFn({ method: 'GET' })
+  .validator((input: EngineInput<'taskGuidance'>) =>
+    parseEngineInput(engineSchemas.taskGuidance.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).taskGuidance(data));
+
+/** Record that a task fits the rules in force, with the reason. */
+export const checkTask = createServerFn({ method: 'POST' })
+  .validator((input: EngineInput<'checkTask'>) =>
+    parseEngineInput(engineSchemas.checkTask.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).checkTask(data));
+
+/** Let a task depart from the rules named, with the reason. */
+export const exceptTask = createServerFn({ method: 'POST' })
+  .validator((input: EngineInput<'exceptTask'>) =>
+    parseEngineInput(engineSchemas.exceptTask.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).exceptTask(data));

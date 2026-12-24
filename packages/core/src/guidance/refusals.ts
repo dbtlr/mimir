@@ -1,8 +1,9 @@
-import type { GuidanceChangeLifecycle, GuidanceChangeState } from '@mimir/contract';
+import type { GuidanceChangeLifecycle, GuidanceChangeState, NodeType } from '@mimir/contract';
 import { ago } from '@mimir/helpers';
 
 import { conflict, notFound, validation } from '../errors';
 import type { DraftText, StoredChange, StoredCheck, StoredDraft, StoredRule } from './store';
+import type { NetChange } from './task-standing';
 
 /* The refusals the guidance contract documents (docs/output/guidance.md), each in one place. */
 
@@ -108,8 +109,8 @@ export const neverInForce = (rule: string) =>
 export const sessionFromConsole = () =>
   validation('a write from the console names no session', 'leave session out');
 
-export const sessionMissing = () =>
-  validation('a write to a guidance change must name the session that made it', 'pass session');
+export const sessionMissing = (written = 'a write to a guidance change') =>
+  validation(`${written} must name the session that made it`, 'pass session');
 
 /* Checks. */
 
@@ -238,3 +239,61 @@ export const awaitsRuling = (id: string) =>
     `${id} awaits the operator, so it cannot be withdrawn`,
     'ask the operator to decline it or send it back',
   );
+
+/* Task checks (docs/output/task-checks.md). */
+
+/** Changed rules in one line, each by its id and its net change. */
+export const changedRules = (changes: readonly NetChange[]): string =>
+  changes.map(({ change, rule }) => `${rule.id} ${change}`).join(', ');
+
+export const notATask = (id: string, type: Exclude<NodeType, 'task'>) =>
+  validation(
+    `${id} is ${type === 'initiative' ? 'an' : 'a'} ${type}, not a task`,
+    'only a task is checked against the rules',
+  );
+
+export const checkByAgentRun = () =>
+  validation(
+    'an agent run records no check of a task',
+    'leave the check to the session that takes the task',
+  );
+
+export const consoleReasonMissing = () =>
+  validation('a check from the console must give a reason', 'say why the task fits');
+
+export const finishedTask = (id: string) =>
+  validation(`${id} is done, so it takes no check`, 'reopen it first if the work is not finished');
+
+export const nothingToCheck = (project: string) =>
+  validation(`${project} has no rule in force, so there is nothing to check`);
+
+export const namedTwice = (rule: string) =>
+  validation(`${rule} is named twice`, 'name each rule once, in one list');
+
+export const notInForce = (rule: string, state: 'proposed' | 'retired') =>
+  validation(`${rule} is ${state}, not in force`, 'name rules in force only');
+
+/**
+ * The project's guidance number is not the one a check names. A lower one is followed by
+ * the rules that changed since; the present board says nothing about a higher one.
+ */
+export function guidanceMoved(
+  id: string,
+  moved: { changes: readonly NetChange[]; guidance_number: number; named: number },
+) {
+  const { changes, guidance_number, named } = moved;
+  const since = named < guidance_number && changes.length > 0 ? `: ${changedRules(changes)}` : '';
+  return conflict(
+    `${id} is not as this check read it: the guidance number is ${String(guidance_number)}, not ${String(named)}${since}`,
+    readAgain(id),
+  );
+}
+
+/** A check names a text that no longer stands. Nothing stored says which part of it differs. */
+export const otherText = (id: string) =>
+  conflict(
+    `text is not what a read of ${id} gives now: it covers the title, the description, the rules in force, and the exceptions that stand`,
+    readAgain(id),
+  );
+
+const readAgain = (id: string): string => `read how ${id} stands again before checking it`;

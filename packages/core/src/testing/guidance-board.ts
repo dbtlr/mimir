@@ -2,7 +2,12 @@ import type { EngineInput } from '@mimir/contract';
 
 import { LocalEngine } from '../engine';
 import type { Instance } from './conformance';
-import { approveGuidanceChange, checkGuidanceChange } from './guidance';
+import {
+  approveGuidanceChange,
+  checkGuidanceChange,
+  checkTaskAsRead,
+  readForCheck,
+} from './guidance';
 
 type DraftInput = EngineInput<'guidanceDraft'>['draft'];
 
@@ -34,6 +39,8 @@ export const addingRule = (name: string, more: Partial<DraftInput> = {}): DraftI
  *   of its two findings has no answer. c7 has a check that never finished,
  *   which says where it ran.
  * - c4 links two tasks and OTH's seed as the work that follows.
+ * - GDN-3 was checked before c3 reworded g1, then the operator let it depart from g2, and
+ *   a last check carried that. GDN-4 was never checked.
  * - OTH-g1 and OTH-c1 are a second project's, written between GDN's.
  */
 export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
@@ -64,6 +71,7 @@ export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
     's1',
   );
   await approveGuidanceChange({ store }, 'GDN-c2');
+  await checkTaskAsRead(agent, 'GDN-3', { relies_on: ['GDN-g7', 'GDN-g1'], session: 's1' });
   await open([addingRule('one', { kind: 'branding' })], 's9', 'OTH');
   await open(
     [{ action: 'reword', base_version: 1, rule: 'GDN-g1', title: 'Rule one, again' }],
@@ -132,6 +140,13 @@ export async function seedGuidanceBoard({ store }: Pick<Instance, 'store'>) {
 
   await console_.seedCreate({ kind: 'idea', project: 'OTH', title: 'Ask' });
   await agent.guidanceFollowUps({ follow_ups: ['OTH-s1', 'GDN-4', 'GDN-3'], id: 'GDN-c4' });
+
+  await console_.exceptTask({
+    ...(await readForCheck(console_, 'GDN-3')),
+    departs_from: ['GDN-g2'],
+    reason: 'Until the parser moves',
+  });
+  await checkTaskAsRead(agent, 'GDN-3', { session: 's4' });
 
   // Tags and links given out of order: a document lists each in one order.
   await console_.guidanceEditRule({

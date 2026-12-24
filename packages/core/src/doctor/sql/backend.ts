@@ -26,6 +26,7 @@ import { decisionFaults } from '../../decisions/validate';
 import { followUpFaults } from '../../deliveries/follow-up-validate';
 import { deliveryReferenceFault } from '../../deliveries/membership';
 import { deliveryFindingFaults, journalFaults } from '../../deliveries/validate';
+import { taskCheckFaults } from '../../guidance/task-check-validate';
 import { guidanceFaults } from '../../guidance/validate';
 import { parseIdentity } from '../../ids';
 import type { Node } from '../../model';
@@ -41,6 +42,7 @@ import {
 } from '../../store-sql/guidance';
 import { readSchemaVersion, SCHEMA_VERSION } from '../../store-sql/migrator';
 import type { DB, Executor } from '../../store-sql/schema';
+import { exportTaskChecks, orphanTaskCheckRules } from '../../store-sql/task-checks';
 import { isCanonicalInstant, now } from '../../time';
 import type { DoctorBackend, DoctorDiagnosis, DoctorFinding, DoctorScopeMatch } from '../contract';
 import { isUnscoped } from '../contract';
@@ -64,6 +66,7 @@ type SqlCheck =
   | 'invalid-delivery-finding'
   | 'invalid-guidance'
   | 'invalid-run-journal'
+  | 'invalid-task-check'
   | 'dangling-edge'
   | 'dangling-parent'
   | 'malformed-timestamp'
@@ -578,7 +581,7 @@ async function checkOrphanDecisionLinks(db: Kysely<DB>): Promise<DoctorFinding[]
 }
 
 /**
- * Validate decisions and guidance over one snapshot, so a write committing
+ * Validate decisions, guidance, and task checks over one snapshot, so a write committing
  * mid-check never pairs a row with history from after it.
  */
 function checkRecordsWithHistory(db: Kysely<DB>, dialect: StoreDialect): Promise<DoctorFinding[]> {
@@ -588,29 +591,34 @@ function checkRecordsWithHistory(db: Kysely<DB>, dialect: StoreDialect): Promise
   ]);
 }
 
-/** Every rule an import of guidance refuses over, and the rows no export can hold. */
+/** Every rule an import of guidance or of task checks refuses over, and the rows no export can hold. */
 async function checkGuidanceIn(db: Executor, dialect: StoreDialect): Promise<DoctorFinding[]> {
+  const guidance_changes = await exportGuidanceChanges(db, dialect);
+  const guidance_rules = await exportGuidanceRules(db);
+  const projects = await db.selectFrom('project').select(['key', 'guidance_number']).execute();
+  const nodes = await db
+    .selectFrom('node')
+    .select(['id', 'type', 'project_key as project_id'])
+    .where((eb) =>
+      eb.or([
+        eb('id', 'in', eb.selectFrom('guidance_source').select('task')),
+        eb('id', 'in', eb.selectFrom('guidance_follow_up').select('guidance_follow_up.task')),
+        eb('id', 'in', eb.selectFrom('task_check').select('task_check.node_id')),
+      ]),
+    )
+    .execute();
   const faults = guidanceFaults({
     artifacts: await db
       .selectFrom('artifact')
       .select(['id', 'project_key'])
       .where('id', 'in', (eb) => eb.selectFrom('guidance_source').select('artifact'))
       .execute(),
-    guidance_changes: await exportGuidanceChanges(db, dialect),
+    guidance_changes,
     guidance_history: await exportGuidanceHistory(db),
     guidance_relations: await exportGuidanceRelations(db),
-    guidance_rules: await exportGuidanceRules(db),
-    nodes: await db
-      .selectFrom('node')
-      .select(['id', 'type', 'project_key as project_id'])
-      .where((eb) =>
-        eb.or([
-          eb('id', 'in', eb.selectFrom('guidance_source').select('task')),
-          eb('id', 'in', eb.selectFrom('guidance_follow_up').select('guidance_follow_up.task')),
-        ]),
-      )
-      .execute(),
-    projects: await db.selectFrom('project').select(['key', 'guidance_number']).execute(),
+    guidance_rules,
+    nodes,
+    projects,
     seeds: await db
       .selectFrom('seed')
       .select('id')
@@ -622,17 +630,39 @@ async function checkGuidanceIn(db: Executor, dialect: StoreDialect): Promise<Doc
     message: `names a missing guidance ${record}`,
     table,
   }));
-  return [...faults, ...orphans].map(({ id, message, table }) =>
-    finding({
-      check: 'invalid-guidance',
-      evidence: {},
-      locator: `${table}/${id}`,
-      message,
-      scopeKey: parseIdentity(id)?.key ?? STORE_SCOPE,
-      stem: id,
-      where: table,
-    }),
-  );
+  const task_checks = await exportTaskChecks(db);
+  const checkFaults = [
+    ...taskCheckFaults({ guidance_changes, guidance_rules, nodes, projects, task_checks }),
+    ...(await orphanTaskCheckRules(db)).map((task) => ({
+      id: task,
+      message: 'has a rule row that names a missing check',
+      task,
+    })),
+  ];
+  return [
+    ...[...faults, ...orphans].map(({ id, message, table }) =>
+      finding({
+        check: 'invalid-guidance',
+        evidence: {},
+        locator: `${table}/${id}`,
+        message,
+        scopeKey: parseIdentity(id)?.key ?? STORE_SCOPE,
+        stem: id,
+        where: table,
+      }),
+    ),
+    ...checkFaults.map(({ id, message, task }) =>
+      finding({
+        check: 'invalid-task-check',
+        evidence: {},
+        locator: `task_check/${id.replace(' check ', '/')}`,
+        message,
+        scopeKey: parseIdentity(task)?.key ?? STORE_SCOPE,
+        stem: id,
+        where: 'task_check',
+      }),
+    ),
+  ];
 }
 
 /** Read only decisions and the identity fields needed to validate their references. */
@@ -978,6 +1008,7 @@ const CAUSES: Readonly<Record<string, string>> = {
   'invalid-delivery-follow-up': 'invalid delivery follow-up',
   'invalid-guidance': 'invalid guidance',
   'invalid-run-journal': 'invalid run journal',
+  'invalid-task-check': 'invalid task check',
   'malformed-timestamp': 'malformed timestamp',
   'orphan-link': 'orphan link',
   'rank-mismatch': 'rank disagrees with the rankable set',

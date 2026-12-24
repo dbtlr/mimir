@@ -51,14 +51,17 @@ export function StateBanner({
         tone === 'attention' && 'border-attention/35',
         tone === 'warning' && 'border-state-red/40',
         ref !== undefined &&
-          'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
+          'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent data-pointed:outline-2 data-pointed:outline-offset-2 data-pointed:outline-solid data-pointed:outline-accent',
       )}
     >
-      <div className="flex items-center gap-2">
-        {dot}
-        <h2 id={id} className="min-w-0 text-section font-semibold text-ink-bright">
-          {title}
-        </h2>
+      {/* The age takes the line under a title it would squeeze, as large text does on a phone. */}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {dot}
+          <h2 id={id} className="min-w-0 text-section font-semibold text-ink-bright">
+            {title}
+          </h2>
+        </div>
         {age !== undefined && (
           <span className="ml-auto shrink-0 text-meta whitespace-nowrap text-ink-dim">{age}</span>
         )}
@@ -66,6 +69,17 @@ export function StateBanner({
       {children}
     </section>
   );
+}
+
+/**
+ * Brings a banner given a `ref` into view and gives it focus, for a control that
+ * answers with it. It wears the focus ring until it loses focus: the browser
+ * draws none for a focus that follows a pointer's press.
+ */
+export function pointAtBanner(banner: HTMLElement): void {
+  banner.dataset.pointed = '';
+  banner.addEventListener('blur', () => delete banner.dataset.pointed, { once: true });
+  banner.focus();
 }
 
 /** The banner's prose: 14 / 23 ink, 8 below what is above it. */

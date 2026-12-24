@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
+import { cn } from '../../../lib/cn';
 import { RETURN_TARGET_ATTRIBUTE } from '../../../lib/return-target';
-import { ActionButton } from '../../ui/action-button';
+import { ActionButton, HELD_OUTLINE, HeldWhy } from '../../ui/action-button';
 import type { Preview } from './preview-panel';
 
 /*
@@ -51,6 +52,8 @@ export type CardAction = {
   returnTarget?: string;
   /** Held by a write on the card's record sent elsewhere, as one in flight from the card holds it. */
   held?: boolean;
+  /** Why a `navigate` action's own verb is held; the press leads to the reason (`PreviewAction.heldFor`). */
+  heldFor?: string;
   /** What the press runs; one of kind `preview` opens the preview and runs nothing. */
   run?: (press: CardPress) => void;
 };
@@ -181,6 +184,7 @@ export function useCardActions<Card extends ActionCard>({
         ...base,
         action: {
           disabled: blocked(card),
+          heldFor: action.heldFor,
           keepsOpen: action.kind === 'write',
           label: action.label,
           name: action.name,
@@ -198,25 +202,14 @@ export function useCardActions<Card extends ActionCard>({
     if (action === undefined) {
       return undefined;
     }
-    const off = blocked(card);
     return (
-      <ActionButton
-        size="form"
-        variant="formOutline"
-        className="md:h-9"
-        aria-label={action.name}
-        aria-disabled={off ? true : undefined}
-        {...(action.returnTarget === undefined
-          ? {}
-          : { [RETURN_TARGET_ATTRIBUTE]: action.returnTarget })}
-        onClick={(event) => {
-          if (!off) {
-            press(card, 'card', event.currentTarget, event.currentTarget);
-          }
+      <CardButton
+        action={action}
+        off={blocked(card)}
+        onPress={(pressed) => {
+          press(card, 'card', pressed, pressed);
         }}
-      >
-        {action.label}
-      </ActionButton>
+      />
     );
   };
 
@@ -225,4 +218,40 @@ export function useCardActions<Card extends ActionCard>({
   }, []);
 
   return { button, dialogCard, dialogReturned, preview: previewOf };
+}
+
+/** A card's outline button. Held for a reason of its own, it keeps its label at full strength and says why. */
+function CardButton({
+  action,
+  off,
+  onPress,
+}: {
+  action: CardAction;
+  /** A press does nothing: offline, or a write in flight. */
+  off: boolean;
+  onPress: (button: HTMLElement) => void;
+}) {
+  const why = useId();
+  const { heldFor, label, name, returnTarget } = action;
+  return (
+    <>
+      <ActionButton
+        size="form"
+        variant="formOutline"
+        className={cn('md:h-9', heldFor !== undefined && HELD_OUTLINE)}
+        aria-label={name}
+        aria-disabled={off || heldFor !== undefined ? true : undefined}
+        aria-describedby={heldFor === undefined ? undefined : why}
+        {...(returnTarget === undefined ? {} : { [RETURN_TARGET_ATTRIBUTE]: returnTarget })}
+        onClick={(event) => {
+          if (!off) {
+            onPress(event.currentTarget);
+          }
+        }}
+      >
+        {label}
+      </ActionButton>
+      {heldFor !== undefined && <HeldWhy id={why}>{heldFor}</HeldWhy>}
+    </>
+  );
 }

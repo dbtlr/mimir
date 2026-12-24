@@ -161,7 +161,10 @@ Text output gives the guidance number, names each hit with its version, such as
 are in force and names the reads that list them and the others.
 
 The [record search](selection.md#search-by-id-or-text) leaves guidance out, and so do the
-overview, the packed page, briefs, and every read of work.
+overview, the packed page, briefs, and every read of work. The overview, the
+packed page, and each read that returns a task as a node say only
+[how it stands](task-checks.md#on-every-task). A search result and a brief do not say it. The
+rules that changed since a task's check are quoted in [the read made for that](task-checks.md#read-how-a-task-stands).
 
 ## Write
 

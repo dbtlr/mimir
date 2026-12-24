@@ -22,11 +22,19 @@ export type FieldChange = {
   after: string;
 };
 
-const FIELD: Record<FieldChange['field'], { label: string; phrase: string }> = {
-  applies_to: { label: 'Applies to', phrase: 'what it applies to' },
-  replaces: { label: 'Takes over from', phrase: 'the rule it takes over from' },
-  title: { label: 'Title', phrase: 'its title' },
-  why: { label: 'Why it exists', phrase: 'why it exists' },
+/** How a screen labels each of a rule's texts beside its wording. */
+export const FIELD_LABEL: Record<FieldChange['field'], string> = {
+  applies_to: 'Applies to',
+  replaces: 'Takes over from',
+  title: 'Title',
+  why: 'Why it exists',
+};
+
+const FIELD_PHRASE: Record<FieldChange['field'], string> = {
+  applies_to: 'what it applies to',
+  replaces: 'the rule it takes over from',
+  title: 'its title',
+  why: 'why it exists',
 };
 
 const FIELDS = ['title', 'applies_to', 'why', 'replaces'] as const;
@@ -36,7 +44,7 @@ export const fieldChanges = (draft: Texts, base: Base): FieldChange[] =>
   FIELDS.flatMap((field) => {
     const before = base[field] ?? '';
     const after = draft[field] ?? '';
-    return before === after ? [] : [{ after, before, field, label: FIELD[field].label }];
+    return before === after ? [] : [{ after, before, field, label: FIELD_LABEL[field] }];
   });
 
 /** "a", "a and b", "a, b, and c". */
@@ -66,7 +74,7 @@ export function ruleEffect(draft: EngineDraft, base: Base | null | undefined): s
     ...(added > 0 ? [`adds ${words(added)}`] : []),
     ...(removed > 0 ? [`removes ${words(removed)}`] : []),
   ];
-  const fields = fieldChanges(draft, base).map(({ field }) => FIELD[field].phrase);
+  const fields = fieldChanges(draft, base).map(({ field }) => FIELD_PHRASE[field]);
   const lines = [
     ...(counts.length > 0 ? [listed(counts)] : []),
     ...(counts.length === 0 && draft.wording !== base.wording

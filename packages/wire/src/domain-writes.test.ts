@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import { createProject, LocalEngine, updateProject } from '@mimir/core';
 import {
+  approveGuidanceChange,
   checkGuidanceChange,
   createTestStore,
   errorOf,
@@ -209,6 +210,29 @@ test('guidance writes cross the wire with Date instants and read back identicall
   const approved = await remote.guidanceApprove(ruling);
   expect(approved).toMatchObject({ guidance_number: 1, state: 'approved' });
   expect(await local.getGuidanceChange({ id: last.id })).toEqual(approved);
+});
+
+test('a task check and an exception cross the wire with Date instants and read back identically', async () => {
+  await createProject(fixture.store, { key: 'TCK', name: 'Checks' });
+  const plan = await remote.create({ parent: 'TCK', title: 'Plan', type: 'initiative' });
+  const task = await remote.create({ parent: plan.id, title: 'Task', type: 'task' });
+  const change = await remote.guidanceOpen({
+    drafts: [newRule('One')],
+    project: 'TCK',
+    reason: 'Start',
+    session: 'wire',
+    title: 'Rules',
+  });
+  await approveGuidanceChange(fixture, change.id);
+  const { guidance_number, state, text } = await remote.taskGuidance({ id: task.id });
+  expect(state).toBe('never_checked');
+  const read = { guidance_number, id: task.id, session: 'wire', text };
+  const checked = await remote.checkTask({ ...read, relies_on: ['TCK-g1'] });
+  expect(checked.check?.at).toBeInstanceOf(Date);
+  expect(await local.taskGuidance({ id: task.id })).toEqual(checked);
+  const excepted = await remote.exceptTask({ ...read, departs_from: ['TCK-g1'], reason: 'Later' });
+  expect(excepted.exceptions[0]?.at).toBeInstanceOf(Date);
+  expect(await local.taskGuidance({ id: task.id })).toEqual(excepted);
 });
 
 test('delivery lists, follow-ups, and since reads cross the wire with Date instants', async () => {

@@ -4,6 +4,7 @@ import { onlineManager, useMutation } from '@tanstack/react-query';
 import { toast } from '../components/patterns/notice';
 import { isConflict } from './errors';
 import {
+  checkTask,
   guidanceAnswer,
   guidanceApprove,
   guidanceDecline,
@@ -32,8 +33,8 @@ export const GUIDANCE_OFFLINE = "You're offline, so nothing changed.";
 export type GuidanceWriteOptions = {
   /**
    * Takes a `conflict` in place of its toast: the record moved on from what the
-   * operator read. The walkthrough shows what changed, and the edit sheet the
-   * newer draft (the refusal's hint carries its text). The reads refresh either
+   * operator read. The walkthrough and a task's check show what changed, and the
+   * edit sheet the newer draft (the refusal's hint carries its text). The reads refresh either
    * way. Every other failure still toasts.
    */
   onConflict?: ((refusal: MimirError) => void) | undefined;
@@ -135,5 +136,12 @@ export const useSendBackChange = (options?: GuidanceWriteOptions) =>
 export const useDeclineChange = (options?: GuidanceWriteOptions) =>
   useGuidanceWrite<EngineInput<'guidanceDecline'>, Awaited<ReturnType<typeof guidanceDecline>>>(
     guidanceDecline,
+    options,
+  );
+
+/** Record that a task still fits the rules, as it was read: its `guidance_number` and `text`. */
+export const useCheckTask = (options?: GuidanceWriteOptions) =>
+  useGuidanceWrite<EngineInput<'checkTask'>, Awaited<ReturnType<typeof checkTask>>>(
+    checkTask,
     options,
   );

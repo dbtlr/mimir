@@ -58,6 +58,21 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
     hint: `'--checks' names how many settled checks of a guidance change you read; use it with approve`,
     owner: ['approve'],
   },
+  ...['guidance', 'text'].map((flag): FlagOwner => ({
+    flag,
+    hint: `'--${flag}' names what you read before a check of a task; use it with check or except`,
+    owner: ['check', 'except'],
+  })),
+  {
+    flag: 'relies-on',
+    hint: `'--relies-on' names the rules that shaped a task; use it with check or except`,
+    owner: ['check', 'except'],
+  },
+  {
+    flag: 'history',
+    hint: `'--history' adds every check of a task: mimir get <id> --col guidance --history; a node's log is '--col history'`,
+    owner: ['get'],
+  },
   // Retired as a list window; `get KEY-dN --since` is the delivery change feed.
   {
     flag: 'since',
@@ -145,7 +160,12 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
     hint: `'--remote' sets a project's Git remote at create project / update KEY`,
     owner: ['create', 'update'],
   },
-  ...['host', 'harness', 'session', 'branch'].map((flag): FlagOwner => ({
+  {
+    flag: 'session',
+    hint: `'--session' sets a resume handle at create/update/queue/start, or names who made a check at check/except; list/next filter with '--eq session:KEY'`,
+    owner: ['create', 'update', 'queue', 'start', 'check', 'except'],
+  },
+  ...['host', 'harness', 'branch'].map((flag): FlagOwner => ({
     flag,
     hint: `'--${flag}' sets a resume handle at create/update/queue/start; list/next filter with '--eq ${flag}:KEY'`,
     owner: ['create', 'update', 'queue', 'start'],

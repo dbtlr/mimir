@@ -21,6 +21,7 @@ import type { DecisionStore } from './decisions/store';
 import type { StoredDelivery, DeliveryStore } from './deliveries/store';
 import type { ImportOptions, ImportReport, StoreExport, StoreExportStream } from './export';
 import type { GuidanceStore } from './guidance/store';
+import type { LatestCheck, SettledRule } from './guidance/task-standing';
 import type { InboxStore } from './inbox/store';
 import type { Artifact, Dependency, Node, Project } from './model';
 import type { PackedPageStore } from './packed-page/store';
@@ -64,6 +65,10 @@ export type WorkingSet = {
   nodeTags: ReadonlyMap<string, readonly NodeTag[]>;
   /** Project key → its tag records in `created_at` order. Absent = untagged. */
   projectTags: ReadonlyMap<string, readonly NodeTag[]>;
+  /** Project key → its rules that have a version, in the order a list has. Absent = none. */
+  settledRules: ReadonlyMap<string, readonly SettledRule[]>;
+  /** Task → its latest check, as this snapshot's text and rules leave it. Absent = never checked. */
+  taskChecks: ReadonlyMap<string, LatestCheck>;
 };
 
 // ---------------------------------------------------------------------------

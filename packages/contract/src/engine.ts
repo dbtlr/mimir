@@ -21,6 +21,7 @@ import {
   STATUS_SELECTOR_VALUES,
   VERDICT_VALUES,
 } from './query';
+import { taskCheckSchemas } from './task-check';
 
 export { engineViews, intentEncoders, intentViews } from './engine-views';
 export type { UniformArgs } from './engine-node-writes';
@@ -179,6 +180,7 @@ export const engineSchemas = {
   ...deliverySchemas(project),
   ...decisionSchemas(project),
   ...guidanceSchemas(project),
+  ...taskCheckSchemas(),
   ...inboxSchemas(project),
   ...briefSchemas(project),
   ...checklistSchemas(),
@@ -249,6 +251,8 @@ const ID_FIELDS = new Set([
   'sources',
   'source',
   'unsource',
+  'relies_on',
+  'departs_from',
 ]);
 
 /** The input fields that hold a guidance draft, or a list of them, whose own fields name records. */

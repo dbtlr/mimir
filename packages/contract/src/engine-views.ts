@@ -15,6 +15,7 @@ import {
   STATUS_WORD_VALUES,
   TRANSITION_KIND_VALUES,
 } from './enums';
+import { taskStandingSchema } from './task-check';
 
 export const nodeRefSchema = z.object({
   id: z.string(),
@@ -109,6 +110,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
     externalRef: z.string().nullable().optional(),
     finishedAt: instant.optional(),
     grooming: z.enum(GROOMING_VALUES).optional(),
+    guidance: taskStandingSchema().optional(),
     harness: z.string().nullable().optional(),
     history: z
       .array(

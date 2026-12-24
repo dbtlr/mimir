@@ -68,6 +68,7 @@ import { nextSeq } from './next-seq';
 import type { DB, Executor, GuidanceDraftTable } from './schema';
 import { toRowId } from './schema';
 import { titleHolds } from './search';
+import { createTaskCheckWriter, readTaskGuidance } from './task-checks';
 import { loadWorkingSet } from './working-set';
 
 type DraftRow = Selectable<GuidanceDraftTable>;
@@ -811,6 +812,7 @@ function createGuidanceWriter(
 
   return {
     ...createCheckWriter(tx, dialect, caller, project),
+    ...createTaskCheckWriter(tx, dialect, caller),
     appendHistory: async (row) => {
       await tx
         .insertInto('guidance_history')
@@ -1052,6 +1054,8 @@ export function createSqlGuidanceStore(
       ),
     readChange: (id, options) => dialect.snapshot(db, (tx) => readChange(tx, dialect, id, options)),
     readRule: (id, options) => dialect.snapshot(db, (tx) => readRule(tx, id, options)),
+    readTask: (id, options) =>
+      dialect.snapshot(db, (tx) => readTaskGuidance(tx, dialect, id, options)),
     searchRules: (search) => dialect.snapshot(db, (tx) => searchRules(tx, dialect, search)),
     write: ({ id, project }, fn) =>
       replayingLostClaims(dialect, () =>

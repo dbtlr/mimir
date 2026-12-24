@@ -1,6 +1,7 @@
 /**
- * Writes a scratch store whose guidance is in every state the console draws,
- * to look at and to take screenshots of.
+ * Writes a scratch store whose guidance is in every state the console draws, and a
+ * second project with a task in each way a task can stand against the rules, to look
+ * at and to take screenshots of.
  *
  * Run: `bun run fixtures:guidance [target-file]` (default
  * `.dev/fixtures/guidance/store.sqlite` from the repository root), then serve
@@ -17,6 +18,7 @@ import { dirname, resolve } from 'node:path';
 import { LocalEngine, buildSqliteStore } from '@mimir/core';
 
 import { seedGuidanceConsole } from '../e2e/guidance-board';
+import { seedTaskCheckBoard } from '../e2e/task-check-board';
 
 const DEFAULT_TARGET = '.dev/fixtures/guidance/store.sqlite';
 const HOUR = 60 * 60_000;
@@ -30,16 +32,16 @@ if (existsSync(target)) {
   const now = Date.now();
   const { close, store } = await buildSqliteStore(target);
   try {
-    const board = await seedGuidanceConsole({
+    const by = {
       agent: new LocalEngine(store.withCaller('device:laptop')),
-      at: (hoursAgo) => {
+      at: (hoursAgo: number) => {
         setSystemTime(new Date(now - hoursAgo * HOUR));
       },
-      key: 'MMR',
-      name: 'Mimir',
       operator: new LocalEngine(store.withCaller('console')),
-    });
-    for (const [state, id] of Object.entries(board)) {
+    };
+    const board = await seedGuidanceConsole({ ...by, key: 'MMR', name: 'Mimir' });
+    const tasks = await seedTaskCheckBoard({ ...by, key: 'AUR', name: 'Aurora' });
+    for (const [state, id] of [...Object.entries(board), ...Object.entries(tasks)]) {
       console.log(`${id.padEnd(8)} ${state}`);
     }
     console.log(`\nserve it: MIMIR_DATA_DIR=${dirname(target)} bun run dev:ui`);

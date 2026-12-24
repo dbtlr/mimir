@@ -25,7 +25,12 @@ import {
   STORE_EXPORT_SCHEMA_VERSION,
 } from '../export';
 import { inJoinOrder } from '../guidance/join-order';
-import { orderedFollowUps, orderedRelations, orderedSources } from '../guidance/links';
+import {
+  orderedByRule,
+  orderedFollowUps,
+  orderedRelations,
+  orderedSources,
+} from '../guidance/links';
 import { renderArtifactRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
 import { nulRefusal } from '../mutations/stored-text';
@@ -71,6 +76,7 @@ import type {
 } from './schema';
 import { exportScratchpads, insertScratchpads } from './scratchpads';
 import { exportSeeds, insertExportedSeeds } from './seeds';
+import { exportTaskChecks, insertExportedTaskChecks } from './task-checks';
 import { loadWorkingSet } from './working-set';
 
 /**
@@ -262,6 +268,7 @@ export async function streamSqlStore(
     scratchpads: readWhenReached(() => exportScratchpads(ex, dialect)),
     seeds: readWhenReached(() => exportSeeds(ex, dialect)),
     tags: rowsOf(tags),
+    task_checks: readWhenReached(() => exportTaskChecks(ex)),
     transitions: rowsOf(transitions),
   };
 }
@@ -455,6 +462,7 @@ function bundlesOf(
   const tags = indexTags(document);
   const annotations = groupBy(document.annotations, (row) => row.node_id);
   const items = groupBy(document.checklist_items, (row) => row.task);
+  const taskChecks = groupBy(document.task_checks, (row) => row.task);
   const findings = groupBy(document.delivery_findings, (row) => row.delivery);
   const followUps = groupBy(document.delivery_follow_ups, (row) => row.delivery);
   const prereqs = groupBy(document.edges, (edge) => edge.node_id);
@@ -547,6 +555,11 @@ function bundlesOf(
       annotations: (annotations.get(node.id) ?? []).map((row) => ({
         content: row.content,
         created_at: row.created_at,
+      })),
+      // A document may list a task's checks, and the rules of one, in any order.
+      checks: byNumber(taskChecks.get(node.id) ?? []).map(({ rules, ...check }) => ({
+        check: { ...check, description: storedProse(check.description) },
+        rules: orderedByRule(rules),
       })),
       description: storedProse(owned.get(node.id)?.description),
       history: (history.get(node.id) ?? []).map(comparableTransition),
@@ -719,16 +732,19 @@ async function assertNoRivalPads(
   }
 }
 
-/** Who started each check of a guidance change, and who answered each finding. */
+/** Who recorded each task check, started each check of a guidance change, and answered each finding. */
 const checkCallers = ({
   guidance_changes,
-}: Pick<BodilessExport, 'guidance_changes'>): { caller: string | null }[] =>
-  guidance_changes.flatMap(({ checks }) =>
+  task_checks,
+}: Pick<BodilessExport, 'guidance_changes' | 'task_checks'>): { caller: string | null }[] => [
+  ...task_checks,
+  ...guidance_changes.flatMap(({ checks }) =>
     checks.flatMap(({ caller, findings }) => [
       { caller },
       ...findings.map(({ answer_caller }) => ({ caller: answer_caller })),
     ]),
-  );
+  ),
+];
 
 /** The whole import inside one open transaction — the preview runs it too. */
 async function applyImport(
@@ -1007,6 +1023,12 @@ async function applyImport(
     ),
     guidance_rules: newRules,
   });
+  // After the rules, which a check names.
+  await insertExportedTaskChecks(
+    tx,
+    dialect,
+    document.task_checks.filter((check) => newNodes.has(check.task)),
+  );
 
   // The references wait for their deliveries; restore them one statement per
   // delivery and id chunk, not one round trip per task (MMR-380's batching rule).
@@ -1148,6 +1170,7 @@ const EMPTY_COLLECTIONS = {
   scratchpads: [],
   seeds: [],
   tags: [],
+  task_checks: [],
   transitions: [],
 } satisfies Omit<StoreExport, 'exported_at' | 'schema_version'>;
 

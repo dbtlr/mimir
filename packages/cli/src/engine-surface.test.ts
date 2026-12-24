@@ -44,6 +44,7 @@ const SURFACES: readonly Surface[] = [
     'getBrief',
     'getGuidanceRule',
     'getGuidanceChange',
+    'taskGuidance',
   ),
   command('decide'),
   command('confirm'),
@@ -104,6 +105,9 @@ const SURFACES: readonly Surface[] = [
   command('decline', 'deliveryDecline', 'guidanceDecline'),
   // The operator's rulings on a guidance change; `return` and `decline` take one too (MMR-1104).
   command('approve', 'guidanceApprove'),
+  // A task against the rules (MMR-1108); `get --col guidance` reads how it stands.
+  command('check', 'checkTask'),
+  command('except', 'exceptTask'),
   // Scratchpad writes. `scratch agenda` takes the action as an argument.
   // The checklist group: one subcommand per Engine method.
   command('item add', 'itemAdd'),

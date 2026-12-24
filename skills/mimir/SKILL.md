@@ -32,7 +32,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `projects`, `overview`, `next`, `tree` | The same names. |
 | `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
 | `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), and, with no CLI command, `rules` and `changes`. |
-| `get` | `get`, `scratch get`, and, with `view` `status`, `status`. |
+| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`) and `guidance` (`get --col guidance`). |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
 | `create_outline` | None: it files a phase, its tasks, and their dependencies at once. |
@@ -43,7 +43,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
-| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `follow_ups`, `withdraw`, and checks them with `start_check`, `finish_check`, `answer`. |
+| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `follow_ups`, `withdraw`, and checks them with `start_check`, `finish_check`, `answer`. `check_task` is `check`. |
 | `artifact` | `attach`, `update`. |
 | `scratchpad` | Under `scratch`: `create`, `update`, `checkpoint`, `agenda_add` (`agenda add`), `agenda_complete` (`agenda complete`), `agenda_supersede` (`agenda supersede`), `freeze`, `discard`. |
 
@@ -306,6 +306,37 @@ version, or a retired rule does not, and every answer labels it as such.
   the change moved on, show the operator what changed and ask again.
 - **Close a change opened by mistake** with `withdraw` and a reason. One that awaits the
   operator cannot be withdrawn: ask them to decline it or send it back.
+
+### Check a task against the rules
+
+A task's title and description are what an agent builds from, so each task records when
+they were last compared with the rules in force. A read of an unfinished task that needs a
+check says `not checked`, how many rules changed, or that the task was edited since its
+check. A list row with none of these needs no check; `search` and `status` never say. Check
+a task when you groom it or pick it up, after its last edit:
+
+1. Read how it stands: `get` with `view` `guidance`, or `mimir get KEY-12 --col guidance`.
+   It gives the task's title and description, the exceptions that stand, the words of each
+   rule that changed, and the `guidance_number` and `text` that a check names. For a task
+   never checked, find the rules that apply and read each.
+2. Compare the title and description from step 1, and not another read's, with every one of
+   those rules.
+3. When the task fits, record it with `check_task` or `mimir check`. List the rules that
+   shaped the task in `relies_on`; leave it out to keep the ones the last check named. When
+   the check is refused because a rule, the text, or an exception moved on, go back to
+   step 1.
+
+When the task does not fit, edit it until it does, then start again at step 1. When its
+fit is unclear, set its grooming to `needs_answers` with the question.
+
+```sh
+mimir check KEY-12 --guidance 149 --text 5f0c2a9be1d47730 --relies-on KEY-g5
+```
+
+**An exception is the operator's.** `mimir except` lets one task depart from a rule. Run it
+only when the operator asks for that exception: say which rule the task breaks and why, and
+wait for their answer. A later check keeps an exception until its rule changes, unless
+`relies_on` names that rule, which ends it.
 
 ## Scratchpad writes
 

@@ -24,5 +24,6 @@ export { renderOutline } from './outline';
 export { renderArtifactRecords, renderArtifactTable, renderSeedRecords } from './records';
 export { renderOverview, renderStatus, renderTree } from './report';
 export { renderScratchpad, renderScratchRows } from './scratch';
+export { renderTaskGuidance } from './task-guidance';
 export { renderTriageReport, seedRecordsOf } from './seeds';
 export { nodeEchoRecords, nodeEchoTable, renderNotice, renderProjectEcho } from './writes';

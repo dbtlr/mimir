@@ -23,7 +23,7 @@ export function renderNodeSetRecords(value: Readonly<NodeSetShown>): string {
     return value.emptyMessage;
   }
   return value.result.items
-    .map((n) => renderRecords(n, value.presentation, value.expand))
+    .map((n) => renderRecords(n, value.presentation, value.expand, true))
     .join('\n\n');
 }
 

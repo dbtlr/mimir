@@ -45,6 +45,7 @@ import {
 import { renderOverview as overview, renderStatus as status, renderTree as tree } from './report';
 import { renderScratchpad as scratchpad, renderScratchRows as scratchRows } from './scratch';
 import { renderTriageReport as triageReport, seedRecordsOf as seedReceipt } from './seeds';
+import { renderTaskGuidance as taskGuidance } from './task-guidance';
 import {
   nodeEchoRecords as nodeRecords,
   nodeEchoTable as nodeTable,
@@ -95,6 +96,7 @@ export const renderSeedQueue = visibly(seedQueue);
 export const renderSeedRecords = visibly(seedRecords);
 export const renderStatus = visibly(status);
 export const renderTable = visibly(table);
+export const renderTaskGuidance = visibly(taskGuidance);
 export const renderTree = visibly(tree);
 export const renderTriageReport = visibly(triageReport);
 export const nodeEchoRecords = visibly(nodeRecords);

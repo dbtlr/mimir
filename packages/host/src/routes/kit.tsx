@@ -1,5 +1,9 @@
 import { createLazyRoute } from '@tanstack/react-router';
+import { useState } from 'react';
 
+import { MarkKey, MarkedWording } from '../components/marked-wording';
+import { ContentSheet, ContentSheetItem } from '../components/patterns/content-sheet';
+import { RowGroup } from '../components/patterns/feed/row-group';
 import { RECORD_TITLE_CLASS } from '../components/patterns/record-header';
 import { ActionButton } from '../components/ui/action-button';
 import { Badge } from '../components/ui/badge';
@@ -21,7 +25,7 @@ import { QuestionWalkthroughKit } from '../kit/question-walkthrough';
 import { RecordHeaderKit } from '../kit/record-header';
 import { RecordPageKit } from '../kit/record-page';
 import { RunStripKit } from '../kit/run-strip';
-import { Section } from '../kit/section';
+import { Sample, Section } from '../kit/section';
 import { StateMarksKit } from '../kit/state-marks';
 import { StructureKit } from '../kit/structure';
 import { TextKit } from '../kit/text';
@@ -238,6 +242,7 @@ export function KitPage() {
       <OverlaysKit />
       <PatternsKit />
       <GuidanceKit />
+      <SheetsAndDoorsKit />
       <PopupsKit />
       <ChoiceKit />
       <TextKit />
@@ -254,6 +259,179 @@ export function KitPage() {
       <InboxEntriesKit />
       <QuestionWalkthroughKit />
     </main>
+  );
+}
+
+/** The Content sheet, and the Row group's doors with a line under the name. */
+function SheetsAndDoorsKit() {
+  return (
+    <Section title="Content sheet and doors">
+      <PlainSheetSample />
+      <Sample label="row group · doors that lead somewhere, a plain line under each name">
+        <div data-kit="link-doors" className="w-full">
+          <RowGroup
+            label="Briefs"
+            rows={[
+              {
+                count: 1,
+                detail: '4 pieces, written 07:02',
+                key: 'MMR',
+                name: 'Mimir’s brief',
+                shows: { kind: 'none' },
+                to: { to: '/' },
+              },
+              {
+                count: 3,
+                detail: 'Nothing new since yesterday',
+                name: 'Every other project, in one long name that runs past two lines on a phone and is cut there with an ellipsis',
+                to: { to: '/projects' },
+              },
+            ]}
+          />
+        </div>
+      </Sample>
+      <ChangedRulesSample
+        label="row group · doors that open a sheet at their rule; the sheet, pinned"
+        list="Changed rules"
+        rules={CHANGED_RULES}
+      />
+      <ChangedRulesSample
+        label="one door; its sheet, with a long title and one rule"
+        list="One changed rule"
+        title="What changed in the rules this task relies on since an agent last checked them"
+        rules={CHANGED_RULES.slice(4)}
+      />
+    </Section>
+  );
+}
+
+const ONE_STORE = 'Each store has one owner, the client that opened it.';
+const NUMBERED =
+  'Give each architecture decision a number and a page of its own, and cite the number wherever the choice applies.';
+
+/** Changed rules as a task's page lists them: `was` is the wording it was checked against. */
+const CHANGED_RULES = [
+  {
+    applies: 'Every client and store',
+    id: 'MMR-g5',
+    name: 'One board across clients',
+    now: 'Each store has one owner, the host that runs it. A client never opens or creates a store, and refuses when it has no host to reach.',
+    relation: 'This task relies on it',
+    was: ONE_STORE,
+    word: 'Reworded',
+  },
+  {
+    applies: 'Settled architecture choices',
+    id: 'MMR-g10',
+    name: 'Number every architecture decision',
+    now: '',
+    relation: 'This task relies on it',
+    was: NUMBERED,
+    word: 'Retired',
+  },
+  {
+    applies: 'Statuses, rollups and rank',
+    id: 'MMR-g2',
+    name: 'Tell the truth about what can happen next',
+    now: 'Record the facts and derive the consequences. Priority and size never override rank.',
+    relation: 'This task relies on it',
+    was: 'Record the facts and derive the consequences.',
+    word: 'Reworded',
+  },
+  {
+    applies: 'Grants, pairing and test data',
+    id: 'MMR-g8',
+    name: 'Authority stays with the owner',
+    now: 'Opening a checkout or building a binary never grants access to live data. Development and test data stay separate from an installed board.',
+    relation: 'Settled after this was agreed',
+    was: undefined,
+    word: 'New',
+  },
+  {
+    applies: 'Every message a person or an agent reads',
+    id: 'MMR-g12',
+    name: 'A refusal names the setting that caused it, the command that changes it, and what stays the same meanwhile',
+    now: 'Say what was refused, why, and the one command that fixes it.',
+    relation: 'Settled after this was agreed',
+    was: undefined,
+    word: 'New',
+  },
+] as const;
+
+function ChangedRulesSample({
+  label,
+  list,
+  title = 'What changed',
+  rules,
+}: {
+  label: string;
+  list: string;
+  title?: string;
+  rules: readonly (typeof CHANGED_RULES)[number][];
+}) {
+  // The key lists only the marks in use: a new rule's wording has none.
+  const reworded = rules.some(({ word }) => word === 'Reworded');
+  const marks = reworded ? (['added', 'removed'] as const) : [];
+  const [opened, setOpened] = useState<string>();
+  // The item stays named through the close, so the sheet does not change under its own exit.
+  const [open, setOpen] = useState(false);
+  return (
+    <Sample label={label}>
+      <div className="w-full border-y border-line">
+        <RowGroup
+          label={list}
+          rows={rules.map(({ id, name, relation, word }) => ({
+            count: 1,
+            detail: { id, text: relation, word },
+            id,
+            name,
+            onPress: () => {
+              setOpened(id);
+              setOpen(true);
+            },
+            shows: { kind: 'none' },
+            uncut: true,
+          }))}
+        />
+      </div>
+      <ContentSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        reading={{ context: 'Since this task was checked on 21 December', openAt: opened }}
+      >
+        {marks.length > 0 && <MarkKey marks={marks} className="mb-4" />}
+        {rules.map(({ applies, id, name, now, was, word }) => (
+          <ContentSheetItem key={id} name={id} title={name} detail={{ id, text: applies, word }}>
+            {now === '' ? (
+              <MarkedWording against="" show="removed">
+                {was}
+              </MarkedWording>
+            ) : (
+              <MarkedWording against={was ?? now} show="both">
+                {now}
+              </MarkedWording>
+            )}
+          </ContentSheetItem>
+        ))}
+      </ContentSheet>
+    </Sample>
+  );
+}
+
+function PlainSheetSample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sample label="content sheet · its title and Done scroll with what it shows">
+      <ActionButton variant="outline" onClick={() => setOpen(true)}>
+        Show the device…
+      </ActionButton>
+      <ContentSheet open={open} onClose={() => setOpen(false)} title="Android · Chrome">
+        <p className="text-body text-pretty text-ink">
+          Notifies about briefs, stopped deliveries, and questions.
+        </p>
+      </ContentSheet>
+    </Sample>
   );
 }
 

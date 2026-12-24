@@ -56,6 +56,10 @@ Membership events append `delivery_history` rows in the task transaction:
 `kind=member`, `from_value=null`, `to_value=joined|left|abandoned`, and
 `task` naming the task. They add no `transition_log` rows.
 
+A member needs a [task check](task-checks.md#where-a-check-is-needed) before it is
+staged. A rule that changes after that shows on the delivery and never refuses `land`,
+which records what no check covered as the `reason` of its `lifecycle` row.
+
 ## Decision records
 
 A `decision` is a project-anchored answer with identity `KEY-qN`, allocated by

@@ -32,6 +32,7 @@ option. The MCP tools take `facets` in place of `--col`.
 | `hold_reason`                                | task  | or null                                                                                                                                                     |
 | `block_owner`                                | task  | who can clear a block — `you` \| `others` while `hold` is `blocked`, otherwise null; `--eq block_owner:you` filters; absent on a container |
 | `grooming`                                   | task  | the stored grooming judgment — `not_groomed` \| `needs_answers` \| `groomed`; `--eq grooming:groomed` filters; absent on a container          |
+| `guidance` | task | how the task stands against the project's rules: `state`, `edited`, and `rules_changed`; `--eq guidance:outdated` filters by the state; `get --col guidance` adds the [whole read](task-checks.md#read-how-a-task-stands); absent on a container |
 | `harness`, `session` | task | main conversation or coordinating workflow, or null |
 | `worker_harness`, `worker_session` | task | optional distinct agent entrusted with the whole task lifecycle |
 | `host`, `branch` | task | execution context, or null |
@@ -165,6 +166,7 @@ double where they would otherwise be read as part of a control escape.
 JSON and JSONL decode to the original values.
 
 For `list` and `next`, `returned < total` indicates a partial result.
-A task table shows the ID, status, priority, grooming, parent, and title.
+A task table shows the ID, status, priority, grooming, parent, and title, then
+[what an unfinished task's check lacks](task-checks.md#on-every-task), if anything.
 Grooming appears on `todo` rows only. Structured task results retain
 the field after work starts.

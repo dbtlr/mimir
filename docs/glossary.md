@@ -181,6 +181,16 @@ can come before a check.
 once, so it tells a reader whether a rule was settled or retired since an earlier
 read. A rule's kind, tags, and links can change without moving it.
 
+**Task check**: A record that a task's title and description were compared with the
+rules in force, up to one guidance number. It names the rules the task relies on. An
+edit to that text, or a later change to a rule, leaves the task out of date until it is
+checked again. Not a **Check**, which tests a change to the rules.
+_Avoid_: agreement check, baseline
+
+**Exception**: The operator's ruling that one task may depart from a rule, with a
+reason, recorded as a task check. It changes no rule and covers no other task.
+_Avoid_: waiver, override
+
 **Decisions walkthrough**: The console flow that takes the operator through a
 set of provisional decisions, a delivery's or a project's decisions without a
 delivery, one decision per screen, and records the answers together with one

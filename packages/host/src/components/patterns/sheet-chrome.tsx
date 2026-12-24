@@ -1,17 +1,28 @@
 import { useCallback } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
+import { DrawerDescription, DrawerTitle } from '../ui/drawer';
 import { CloseIcon } from '../ui/icons';
 import { BLOCK_SELECTOR } from './form-block';
 import { restsOf, useRestingBody } from './resting-body';
 import type { MeasuredRests } from './resting-body';
+import { SCROLLED_HEAD } from './scroll-cue';
 
 /*
- * The chrome the Form sheet and the Filter sheet share (DESIGN.md, Sheets): the
- * close in the header, the scrolling body that rests on whole blocks, and the
- * footer bar. Each sheet keeps its own header and surface.
+ * The chrome the Form sheet, the Filter sheet, and the Content sheet's reading
+ * option share (DESIGN.md, Sheets): the pinned header and its close, the
+ * form's scrolling body that rests on whole blocks, the footer bar, and the
+ * surface of a content-sized sheet with pinned bars.
  */
+
+/**
+ * The surface of a content-sized sheet whose bars are pinned: no padding of its
+ * own, and on a phone the grip 12 from the top, the sheet seam over the scrim,
+ * and in light the upward shadow, as on the preview's bottom sheet.
+ */
+export const PINNED_SHEET_CLASS =
+  'gap-0 p-0 data-[side=bottom]:border-sheet-seam data-[side=bottom]:pt-4 data-[side=bottom]:pb-0 light:data-[side=bottom]:elevation-sheet-up';
 
 /** How far a negative margin on an element pulls its edge in, in px. */
 function pulled(element: Element | null, side: 'marginTop' | 'marginBottom'): number {
@@ -132,6 +143,63 @@ export function SheetClose({
     >
       <CloseIcon className="size-5 md:size-[18px]" />
     </button>
+  );
+}
+
+/**
+ * A sheet's pinned header: a 21 / 28 title that wraps, a context line 4 under
+ * it, and the close, centred on the title's first line. The caller's
+ * `className` sets its top padding, which depends on the sheet's top edge.
+ */
+export function SheetHeader({
+  slot,
+  title,
+  context,
+  scrolled,
+  onClose,
+  closeDisabled,
+  titleRef,
+  titleTabIndex,
+  className,
+}: {
+  /** The header's `data-slot` ("form-sheet-header"). */
+  slot: string;
+  title: ReactNode;
+  context?: ReactNode;
+  /** The scroll cue: text has scrolled under the header (`useScrollCue`). */
+  scrolled: boolean;
+  onClose: () => void;
+  closeDisabled?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
+  titleTabIndex?: number | undefined;
+  className: string;
+}) {
+  return (
+    <header
+      data-slot={slot}
+      data-scrolled={scrolled ? '' : undefined}
+      className={cn(
+        'relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 frame-pr-2 pb-5 frame-pl-5 md:frame-pr-6 md:frame-pl-8',
+        className,
+        SCROLLED_HEAD,
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        <DrawerTitle
+          ref={titleRef}
+          tabIndex={titleTabIndex}
+          className="rounded-sm text-header leading-7 font-semibold tracking-[-0.01em] wrap-anywhere text-ink-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {title}
+        </DrawerTitle>
+        {context !== undefined && (
+          <DrawerDescription className="mt-1 text-meta leading-5 text-ink-dim [&_.font-mono]:text-inherit">
+            {context}
+          </DrawerDescription>
+        )}
+      </div>
+      <SheetClose disabled={closeDisabled} onClick={onClose} className="-my-2 md:-my-1" />
+    </header>
   );
 }
 

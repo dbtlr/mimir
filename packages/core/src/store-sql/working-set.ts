@@ -5,6 +5,7 @@ import type { NodeTag, WorkingSet } from '../store';
 import type { StoreDialect } from './dialect';
 import { storedProse } from './prose';
 import type { Executor, NodeRow, ProjectRow } from './schema';
+import { loadLatestChecks, loadSettledRules } from './task-checks';
 
 /**
  * The bulk read path — the projections every derivation view
@@ -182,6 +183,7 @@ export async function loadWorkingSet(ex: Executor, dialect: StoreDialect): Promi
     .selectFrom('delivery')
     .select(['id', 'lifecycle', 'phase', 'title'])
     .execute();
+  const settledRules = await loadSettledRules(ex);
   return {
     deliveries: new Map(deliveries.map((row) => [row.id, row])),
     edges: edges.map((edge): Dependency => ({
@@ -192,5 +194,7 @@ export async function loadWorkingSet(ex: Executor, dialect: StoreDialect): Promi
     nodes: nodeRows.map((row) => toNode(row, dialect)),
     projectTags,
     projects,
+    settledRules,
+    taskChecks: await loadLatestChecks(ex, dialect, settledRules),
   };
 }

@@ -29,6 +29,7 @@ options accepted by a particular command.
 | Track a phase | [Delivery records, members, and change feeds](output/deliveries.md) |
 | Look up related records | [Decisions, briefs, and checklist items](output/related.md) |
 | Read, search, draft, check, and rule on guidance | [Rules and changes](output/guidance.md) |
+| Read and record how a task stands against the rules | [Task checks](output/task-checks.md) |
 | Handle failures | [Doctor, exit codes, and error responses](output/diagnostics.md) |
 
 ## Record IDs

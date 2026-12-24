@@ -147,3 +147,6 @@ every real instant.
 - `0041_guidance_follow_up` adds the `guidance_follow_up` table, and `harness` and `host`
   to `guidance_check`, on both backends. It backfills nothing, so each existing check has
   null for both.
+
+- `0042_task_check` adds `task_check` and `task_check_rule` on both backends. It backfills
+  nothing, so every existing task reads as never checked once its project has a rule in force.

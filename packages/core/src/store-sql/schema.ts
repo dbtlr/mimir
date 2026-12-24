@@ -29,6 +29,8 @@ import type {
   SeedLifecycle,
   Size,
   TagEntityType,
+  TaskCheckOutcome,
+  TaskCheckRelation,
   TransitionKind,
 } from '@mimir/contract';
 import type {
@@ -477,6 +479,31 @@ export type GuidanceFindingTable = GuidanceFindingView & {
   check_number: number;
 };
 
+/** One comparison of a task's text with the rules in force. No code updates or deletes a row. */
+export type TaskCheckTable = {
+  node_id: string;
+  number: number;
+  guidance_number: number;
+  /** The title and description it read, as a read returns them. */
+  title: string;
+  description: string | null;
+  outcome: TaskCheckOutcome;
+  reason: string | null;
+  session: string | null;
+  caller: string | null;
+  at: string;
+};
+
+/** A rule one check named. `granted_in` is set exactly for `departs_from`. */
+export type TaskCheckRuleTable = {
+  node_id: string;
+  number: number;
+  rule_id: string;
+  version: number;
+  relation: TaskCheckRelation;
+  granted_in: number | null;
+};
+
 /** The operator's settings for one inbox kind; a null setting takes its default. */
 export type InboxKindSettingTable = {
   kind: InboxKind;
@@ -535,6 +562,8 @@ export type DB = {
   seed: SeedTable;
   seed_history: SeedHistoryTable;
   tag: TagTable;
+  task_check: TaskCheckTable;
+  task_check_rule: TaskCheckRuleTable;
   transition_log: TransitionLogTable;
 };
 

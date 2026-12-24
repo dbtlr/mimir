@@ -24,7 +24,8 @@ which project the clone is bound to. The agent can still name any other project.
 The inbox and briefs stay with you: they have no tool, and are in the CLI and the
 console. So does the ruling on a change to a project's
 [guidance](../output/guidance.md#rule-on-a-change-from-the-cli): an agent drafts and checks one,
-and you approve it, send it back, or decline it from the CLI. An agent that can run
+and you approve it, send it back, or decline it from the CLI. Letting one task depart from a
+rule is yours too, in the console or with `mimir except`. An agent that can run
 [your paired CLI](../guides/access-grants.md#rulings-on-guidance) could rule too, and only its
 instructions tell it not to.
 

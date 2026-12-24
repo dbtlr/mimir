@@ -49,6 +49,18 @@ const DISABLED_OUTLINE_LABEL =
  */
 export const HELD_OUTLINE = `${QUIET_DISABLED} aria-disabled:cursor-default aria-disabled:hover:inset-ring-ink-ghost`;
 
+/**
+ * Why a held button does nothing, for its `aria-describedby`. It is read, never
+ * drawn: the page shows the same reason where the button's press leads.
+ */
+export function HeldWhy({ id, children }: { id: string; children: string }) {
+  return (
+    <span id={id} hidden>
+      {children}
+    </span>
+  );
+}
+
 export const actionButtonVariants = cva(
   'inline-flex items-center justify-center gap-1.5 font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none',
   {

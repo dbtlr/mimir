@@ -14,7 +14,8 @@ import type { StoreDialect } from '../store-sql/dialect';
 import { MIGRATIONS } from '../store-sql/migrations';
 import { SCHEMA_VERSION } from '../store-sql/migrator';
 import { createSqlStore } from '../store-sql/store';
-import { checkGuidanceChange } from '../testing/guidance';
+import { errorOf } from '../testing/conformance';
+import { approveGuidanceChange, checkGuidanceChange, readForCheck } from '../testing/guidance';
 import { addingRule } from '../testing/guidance-board';
 import { pairTestDevice } from '../testing/store';
 import { createTokenStore } from '../tokens';
@@ -116,6 +117,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0039_guidance',
         '0040_guidance_check',
         '0041_guidance_follow_up',
+        '0042_task_check',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -937,6 +939,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0039_guidance',
       '0040_guidance_check',
       '0041_guidance_follow_up',
+      '0042_task_check',
     ]);
     expect(rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -995,7 +998,11 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0040_guidance_check', '0041_guidance_follow_up']);
+    expect(handle.upgrade.applied).toEqual([
+      '0040_guidance_check',
+      '0041_guidance_follow_up',
+      '0042_task_check',
+    ]);
     expect(rows()).toEqual(before);
     expect(objects()).toEqual(
       [
@@ -1004,6 +1011,8 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
         'guidance_finding',
         'guidance_follow_up',
         'idx_guidance_change_number',
+        'task_check',
+        'task_check_rule',
       ].toSorted(),
     );
     expect(old.query('SELECT id, guidance_number AS n FROM guidance_change').all()).toEqual([
@@ -1063,7 +1072,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0041_guidance_follow_up']);
+    expect(handle.upgrade.applied).toEqual(['0041_guidance_follow_up', '0042_task_check']);
     expect(checks()).toEqual([{ ...before, harness: null, host: null }]);
     old.run('PRAGMA foreign_keys = ON');
     const link = (values: string) => () =>
@@ -1079,6 +1088,23 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
     old.close();
   }
 });
+
+/** The dialect with each write held after its last statement and before its commit. */
+function heldWrites() {
+  const { promise: written, resolve: wrote } = Promise.withResolvers<void>();
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const dialect: StoreDialect = {
+    ...sqliteDialect,
+    write: (db, fn) =>
+      sqliteDialect.write(db, async (tx) => {
+        const value = await fn(tx);
+        wrote();
+        await released;
+        return value;
+      }),
+  };
+  return { dialect, release, written };
+}
 
 test('a reader beside an approval sees the whole old guidance until it commits, and then the whole new', async () => {
   const [writer, reader] = [await openSqlite(path), await openSqlite(path)];
@@ -1100,18 +1126,7 @@ test('a reader beside an approval sees the whole old guidance until it commits, 
     };
     const before = await whole();
     // The approval has made its last write, and commits only once the reader has read.
-    const { promise: written, resolve: wrote } = Promise.withResolvers<void>();
-    const { promise: released, resolve: release } = Promise.withResolvers<void>();
-    const held: StoreDialect = {
-      ...sqliteDialect,
-      write: (db, fn) =>
-        sqliteDialect.write(db, async (tx) => {
-          const value = await fn(tx);
-          wrote();
-          await released;
-          return value;
-        }),
-    };
+    const { dialect: held, release, written } = heldWrites();
     const approval = { id: 'GDN-c1', revision: 1, settled_checks: 1 };
     const approved = new LocalEngine(createSqlStore(writer.db, held)).guidanceApprove(approval);
     await written;
@@ -1125,5 +1140,59 @@ test('a reader beside an approval sees the whole old guidance until it commits, 
   } finally {
     await reader.close();
     await writer.close();
+  }
+});
+
+test('a check that waited out an approval or an edit is refused, because its reader saw neither', async () => {
+  const [other, checker] = [await openSqlite(path), await openSqlite(path)];
+  try {
+    const store = createSqliteStore(other.db);
+    const e = new LocalEngine(store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    await e.create({ parent: 'GDN', title: 'Plan', type: 'initiative' });
+    await e.create({ parent: 'GDN-1', title: 'Phase', type: 'phase' });
+    await e.create({ parent: 'GDN-2', title: 'Task', type: 'task' });
+    const open = (name: string) =>
+      e.guidanceOpen({
+        drafts: [addingRule(name)],
+        project: 'GDN',
+        reason: 'r',
+        session: 's',
+        title: 't',
+      });
+    await open('one');
+    await approveGuidanceChange({ store }, 'GDN-c1');
+    await open('two');
+    await checkGuidanceChange({ store }, 'GDN-c2');
+
+    const reader = new LocalEngine(createSqliteStore(checker.db));
+    /** Check the task as it read before `write`, which commits only once the check waits. */
+    const raced = async (write: (engine: LocalEngine) => Promise<unknown>) => {
+      const read = await readForCheck(reader, 'GDN-3');
+      const { dialect, release, written } = heldWrites();
+      const writing = write(new LocalEngine(createSqlStore(other.db, dialect)));
+      await written;
+      const checking = errorOf(reader.checkTask({ ...read, session: 'late' }));
+      // Long enough for the check to have been refused, had it not waited.
+      const waited = (await Promise.race([checking, Bun.sleep(30)])) === undefined;
+      release();
+      await writing;
+      const { code, message } = await checking;
+      return { code, message, waited };
+    };
+    expect(
+      await raced((engine) =>
+        engine.guidanceApprove({ id: 'GDN-c2', revision: 1, settled_checks: 1 }),
+      ),
+    ).toEqual({ code: 'conflict', message: expect.stringContaining('GDN-g2 new'), waited: true });
+    expect(await raced((engine) => engine.update({ id: 'GDN-3', title: 'Renamed' }))).toEqual({
+      code: 'conflict',
+      message: expect.stringContaining('text is not what a read of GDN-3 gives now'),
+      waited: true,
+    });
+    expect((await reader.taskGuidance({ id: 'GDN-3' })).checks).toBe(0);
+  } finally {
+    await checker.close();
+    await other.close();
   }
 });

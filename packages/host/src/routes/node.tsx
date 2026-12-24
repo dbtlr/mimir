@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { isNotFound } from '../api/errors';
 import { annotationsQuery, nodeQuery, scratchpadsQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
-import { GroomingBadge } from '../components/grooming-chip';
+import { GroomingChip } from '../components/grooming-chip';
 import { RecordTimeline } from '../components/node-timeline';
 import { OfflineBanner } from '../components/offline-banner';
 import { RecordHeader } from '../components/patterns/record-header';
@@ -15,8 +15,10 @@ import { RecordTabs } from '../components/patterns/record-tabs';
 import { FrameOffline } from '../components/project-frame';
 import { TaskQuestions } from '../components/question-walkthrough';
 import { RECORD_TYPE_LABEL, recordTrail } from '../components/record-head';
+import { StandingChip } from '../components/standing-chip';
 import { T3LaunchSettingsHost, canLaunchOnT3 } from '../components/t3-launch-control';
 import { useTaskHeaderActions } from '../components/task-actions';
+import { useTaskCheckOverlays, useTaskCheckRead } from '../components/task-check';
 import { TaskDetails, TaskMargin, TaskWork } from '../components/task-page';
 import type { ScratchpadRow } from '../components/task-page';
 import { StatusBadge } from '../components/ui/status-badge';
@@ -34,11 +36,13 @@ import { projectKeyOf } from '../lib/project-key';
 import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useRememberRecord } from '../lib/recent-records';
 import { nodeIdOf } from '../lib/record-url';
+import { openStanding } from '../lib/task-standing';
 import { buildFeed } from '../lib/timeline';
 import type { NodeAnnotation } from '../lib/timeline';
 import { taskWords, useMarkOpened } from '../lib/use-mark-opened';
 import type { OpenedRead } from '../lib/use-mark-opened';
 import { useMediaQuery } from '../lib/use-media-query';
+import { askWhyHeld } from '../lib/why-held';
 import { nodeRoute } from '../router';
 import { NotFoundPage } from './not-found';
 
@@ -195,13 +199,20 @@ function TaskRecord({
 }) {
   const nodeId = node.id;
   const projectKey = projectKeyOf(nodeId);
-  const head = useTaskHeaderActions(node, tree, offline);
-  const groomingState = visibleGrooming(node);
+  const check = useTaskCheckRead(node);
+  const { clearing, overlays } = useTaskCheckOverlays(node, check.read, offline);
+  const chips = visibleGrooming(node) !== undefined || openStanding(node) !== undefined;
   const desktop = useMediaQuery(SIDEBAR_BESIDE);
   const tabs = recordTabs(node, page.timelineCount, true).filter(
     (t) => !desktop || t.value !== 'details',
   );
   const tab = useShownTab(tabs, page.tab, page.recordReadAt >= page.since, page.onTab);
+  const head = useTaskHeaderActions(node, tree, offline, () => {
+    askWhyHeld(nodeId);
+    if (tab !== 'work') {
+      page.onTab('work');
+    }
+  });
   // Work's banner and the Timeline say what the task waits on; Details and Artifacts do not.
   const said = opened && (tab === 'work' || tab === 'timeline');
   useMarkOpened(said ? { says: taskWords(node, annotations), subject: nodeId } : undefined, reads);
@@ -217,7 +228,14 @@ function TaskRecord({
           type={RECORD_TYPE_LABEL.task}
           recordId={nodeId}
           summary={node.summary}
-          chips={groomingState === undefined ? undefined : <GroomingBadge state={groomingState} />}
+          chips={
+            chips ? (
+              <>
+                <GroomingChip node={node} />
+                <StandingChip node={node} />
+              </>
+            ) : undefined
+          }
           actions={head.actions}
         />
         <RecordTabs
@@ -229,21 +247,38 @@ function TaskRecord({
           margin={
             desktop
               ? {
-                  groups: <TaskMargin node={node} tree={tree} scratchpads={scratchpads} />,
+                  groups: (
+                    <TaskMargin
+                      node={node}
+                      tree={tree}
+                      scratchpads={scratchpads}
+                      guidance={check.read}
+                    />
+                  ),
                   label: 'About this task',
                 }
               : undefined
           }
         >
           {tab === 'work' && (
-            <TaskWork node={node} annotations={annotations} offline={offline} margin={desktop} />
+            <TaskWork
+              node={node}
+              annotations={annotations}
+              check={check}
+              clearing={clearing}
+              offline={offline}
+              margin={desktop}
+            />
           )}
-          {tab === 'details' && <TaskDetails node={node} tree={tree} scratchpads={scratchpads} />}
+          {tab === 'details' && (
+            <TaskDetails node={node} tree={tree} scratchpads={scratchpads} guidance={check.read} />
+          )}
           {tab === 'timeline' && page.timeline}
           {tab === 'artifacts' && <ArtifactsTab record={node} />}
         </RecordTabs>
       </RecordColumn>
       {head.overlays}
+      {overlays}
     </>
   );
 }

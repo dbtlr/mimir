@@ -6,7 +6,9 @@
 
 Run `bun run fixtures:guidance` to write a scratch store at
 `.dev/fixtures/guidance/store.sqlite`. It holds Mimir's own rules, and one
-change in each state the console draws. The command prints which ID is in which
+change in each state the console draws. A second project, `AUR`, holds one task in
+each way a task can [stand against the rules](../schema/task-checks.md#how-a-task-stands).
+The command prints which ID is in which
 state, and how to serve the store with the development host:
 
 ```sh

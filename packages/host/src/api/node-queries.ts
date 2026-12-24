@@ -15,7 +15,7 @@ import { getNode, scratchList } from './fns/nodes';
  * the persister's buster (lib/persist.ts), so a bump drops every snapshot
  * written in the old shape instead of restoring it into the new code.
  */
-export const NODE_CACHE_VERSION = 6;
+export const NODE_CACHE_VERSION = 7;
 
 /** A project record's projection: its structure, rollup, task and seed tallies, tags, artifacts, and direction. */
 const PROJECT_FACETS: FacetName[] = [

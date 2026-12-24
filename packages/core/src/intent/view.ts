@@ -23,8 +23,10 @@ import {
   lineageIds,
   nodeStatusWord,
   rootDistribution,
+  taskStanding,
   walkInheritedDependents,
 } from '../derive';
+import { compactStanding } from '../guidance/task-standing';
 import { renderArtifactRef } from '../ids';
 import type { Node, Project } from '../model';
 import { verdictsOf } from '../predicates';
@@ -107,6 +109,7 @@ export async function buildNodeView(
     view.size = node.size;
     view.lifecycle = node.lifecycle ?? undefined;
     view.grooming = node.grooming ?? undefined;
+    view.guidance = compactStanding(taskStanding(set, node));
     view.hold = node.hold ?? undefined;
     view.holdReason = node.hold_reason;
     view.blockOwner = node.block_owner;

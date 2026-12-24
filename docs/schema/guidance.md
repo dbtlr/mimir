@@ -405,4 +405,6 @@ name, and the answer labels it.
 - A rule's history follows its Replaces links back to the rules it took over from, with
   the reason for each change.
 - The search of other records, the overview, the packed page, and briefs leave guidance
-  out. A task, an artifact, or a decision that quotes a retired rule is still found.
+  out. The overview and the packed page say only how a task
+  [stands](task-checks.md#how-a-task-stands); a search result and a brief do not. Reading
+  that in full quotes the rules that changed. A task, an artifact, or a decision that quotes a retired rule is still found.

@@ -44,6 +44,7 @@ import {
 } from '../components/patterns/list-page';
 import { ProjectFrame, useFrameOffline } from '../components/project-frame';
 import { SizeBadge, StaleBadge } from '../components/signal-badges';
+import { StandingChip } from '../components/standing-chip';
 import { TaskInspectorActions } from '../components/task-actions';
 import { TaskFilterSheet } from '../components/task-filter-sheet';
 import { taskRecord } from '../components/task-preview-record';
@@ -74,10 +75,12 @@ import {
   taskListFilters,
 } from '../lib/task-list';
 import type { TaskSort } from '../lib/task-list';
+import { openStanding } from '../lib/task-standing';
 import { relativeTime } from '../lib/time';
 import { useListWindow } from '../lib/use-list-window';
 import { useSearchText } from '../lib/use-search-text';
 import { useTaskContainer } from '../lib/use-task-container';
+import { askWhyHeld } from '../lib/why-held';
 import { shippedTime } from '../lib/work-page';
 import { tasksRoute } from '../router';
 import type { TasksSearch } from '../router';
@@ -216,6 +219,7 @@ function InspectedTaskActions({
   node,
   leaveTo,
   onReplying,
+  onWhyHeld,
   reply,
   sent,
 }: {
@@ -223,6 +227,7 @@ function InspectedTaskActions({
   reply: ShownReply | undefined;
   leaveTo: RefObject<HTMLElement | null>;
   onReplying: (id: string | null) => void;
+  onWhyHeld: (from: HTMLElement) => void;
   sent: (key: string) => (succeeded: boolean) => void;
 }) {
   return (
@@ -232,6 +237,7 @@ function InspectedTaskActions({
       leaveTo={leaveTo}
       {...(reply === undefined ? {} : { reply })}
       onReplying={onReplying}
+      onWhyHeld={onWhyHeld}
       sent={sent}
     />
   );
@@ -260,6 +266,7 @@ function taskPreview(node: EngineNode): Preview {
   return {
     ...taskInspection(node, undefined),
     age: relativeTime(node.updatedAt),
+    chips: standingChip(node),
     facts: [...parent, ...taskFacts(node)],
   };
 }
@@ -267,15 +274,22 @@ function taskPreview(node: EngineNode): Preview {
 /** Whether a task reads as going cold: the list read sends no verdicts, so the going-cold preset says what it holds. */
 const isCold = (node: EngineNode, goingCold: boolean) => goingCold || node.verdicts?.stale === true;
 
-/** A live task's row chips: its size and grooming, and stale when it is going cold. */
+/** The chip for how a task stands against the rules, or none (`StandingChip`). */
+const standingChip = (node: EngineNode) =>
+  openStanding(node) === undefined ? undefined : <StandingChip node={node} />;
+
+/** A live task's row chips: its size and grooming, how it stands against the rules, and stale when it is going cold. */
 function taskChips(node: EngineNode, cold: boolean): ReactElement | false {
   const size = node.size == null ? null : <SizeBadge size={node.size} />;
-  const hasChips = size !== null || cold || visibleGrooming(node) !== undefined;
+  const standing = standingChip(node);
+  const hasChips =
+    size !== null || cold || visibleGrooming(node) !== undefined || standing !== undefined;
   return (
     hasChips && (
       <>
         {size}
         <GroomingChip node={node} />
+        {standing}
         {cold && <StaleBadge />}
       </>
     )
@@ -651,6 +665,7 @@ function TasksList({ project }: { project: string }) {
               preview={taskInspection(inspected, reply)}
               shownKey={inspected.id}
               toggleRef={inspection.toggleRef}
+              chips={standingChip(inspected)}
               actions={
                 <InspectedTaskActions
                   key={inspected.id}
@@ -658,6 +673,10 @@ function TasksList({ project }: { project: string }) {
                   leaveTo={inspection.toggleRef}
                   reply={reply}
                   onReplying={setReplying}
+                  onWhyHeld={(from) => {
+                    askWhyHeld(inspected.id);
+                    inspection.open(inspected.id, from, false);
+                  }}
                   sent={inspection.sent}
                 />
               }

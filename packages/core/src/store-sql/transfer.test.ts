@@ -226,6 +226,7 @@ function document(overrides: Partial<StoreExport> = {}): StoreExport {
     scratchpads: [],
     seeds: [],
     tags: [],
+    task_checks: [],
     transitions: [],
     ...overrides,
   };
@@ -502,6 +503,7 @@ function wideDocument(count: number): StoreExport {
     scratchpads: [],
     seeds: [],
     tags: [],
+    task_checks: [],
     transitions: [],
   };
 }

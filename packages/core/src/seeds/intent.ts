@@ -109,6 +109,8 @@ function buildResolver(projects: readonly Project[], nodes: readonly Node[]): Se
     nodes,
     projectTags: new Map(),
     projects,
+    settledRules: new Map(),
+    taskChecks: new Map(),
   });
   return { projectKeys: activeKeys(projects), set };
 }

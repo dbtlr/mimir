@@ -1,5 +1,6 @@
 import type { EngineTree } from '@mimir/contract';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
@@ -26,8 +27,10 @@ import {
 import type { Part, Parts, ShippedBreakdown, UpNext } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
 import { allTasksLink, presetLink } from '../lib/task-list';
+import { heldStart, heldStartReason, openStanding } from '../lib/task-standing';
 import { relativeTime } from '../lib/time';
 import { useMediaQuery } from '../lib/use-media-query';
+import { askWhyHeld } from '../lib/why-held';
 import { dayOf } from '../lib/work-page';
 import { NeedsYouUnread } from './deck-unread';
 import { MinuteSection, NowSection, ShippedSection } from './home-sections';
@@ -48,6 +51,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import type { RowGroupRow } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ListFold } from './patterns/list-page';
+import { StandingChip } from './standing-chip';
 import { taskRecord } from './task-preview-record';
 import { StatusMark } from './ui/state-mark';
 import { StatusBadge } from './ui/status-badge';
@@ -66,6 +70,10 @@ import { AgentFacts, AgentNowRow, useRowStop } from './work-sections';
  * head is plain.
  */
 
+/** The chip for how a task stands against the rules, which says why its Start is held, or none. */
+const standingChip = (task: FrontierTask['task']) =>
+  openStanding(task) === undefined ? undefined : <StandingChip node={task} />;
+
 /**
  * An Up next card's preview: its status line, its record, and its facts. It
  * has no reason, since the card waits on nobody and the status line gives the
@@ -75,6 +83,7 @@ function upNextPreview(row: FrontierTask): Omit<Preview, 'action'> {
   const { task } = row;
   return {
     age: relativeTime(task.updatedAt),
+    chips: standingChip(task),
     facts: task.priority == null ? [] : [{ label: 'Priority', value: task.priority }],
     id: task.id,
     lead: <StatusBadge status={task.status} />,
@@ -151,14 +160,16 @@ function UpNextCards({
   offline: boolean;
   quiet: RefObject<HTMLParagraphElement | null>;
 }) {
-  const { mutateAsync: start } = useStartTask();
+  const { mutateAsync: sendStart } = useStartTask();
   const qc = useQueryClient();
   const writing = useTasksWriting();
+  const navigate = useNavigate();
   const block = useRef<HTMLDivElement>(null);
   useFocusHandoff({ block, to: quiet });
   const byId = new Map(next.cards.map((row) => [row.task.id, row]));
   const cards: ListCard[] = next.cards.map((row) => {
-    const action: CardAction = {
+    const standing = heldStart(row.task);
+    const start: CardAction = {
       // A write on the task from its own controls holds Start too (MMR-1018).
       held: writing.has(row.task.id),
       kind: 'write',
@@ -167,13 +178,27 @@ function UpNextCards({
       run: ({ write }) => {
         // Read at the press, not the render: a write sent elsewhere can begin before the hold renders.
         if (qc.isMutating(taskWrites(row.task.id)) === 0) {
-          void settle(start(row.task.id), write);
+          void settle(sendStart(row.task.id), write);
         }
       },
     };
+    const action: CardAction =
+      standing === undefined
+        ? start
+        : {
+            heldFor: `${heldStartReason(standing)} Opens the task.`,
+            kind: 'navigate',
+            label: 'Start',
+            name: `Start ${row.task.id}`,
+            run: () => {
+              askWhyHeld(row.task.id);
+              void navigate(nodeLink(row.task.id));
+            },
+          };
     return {
       action,
       card: {
+        chips: standingChip(row.task),
         cold: row.stale,
         id: row.task.id,
         lead: <StatusBadge status={row.task.status} />,

@@ -15,9 +15,11 @@ import { UNREADABLE, formatInstant, relativeTime } from '@mimir/helpers';
 
 import {
   containerHint,
+  dotted,
   formatDistribution,
   recordRow,
   rollupPhrase,
+  standingWords,
   statusCell,
   taskRows,
 } from './node';
@@ -53,11 +55,14 @@ export function renderStatus(status: StatusView, p: Presentation): string {
   return lines.join('\n');
 }
 
-/** `tree`: the compact indented hierarchy, `id · status · title`, two spaces per level. */
+/**
+ * `tree`: the compact indented hierarchy, `id · status · title`, two spaces per level.
+ * How an unfinished task stands against the rules follows its title.
+ */
 export function renderTree(tree: TreeView, p: Presentation, depth = 0): string {
   const indent = '  '.repeat(depth);
   const statusGlyph = statusCell(tree.status, tree.status.length, p.plain);
-  const line = `${indent}${tree.id} · ${statusGlyph} · ${oneLine(tree.title)}`;
+  const line = `${indent}${dotted(tree.id, statusGlyph, oneLine(tree.title), standingWords(tree))}`;
   return [line, ...tree.children.map((child) => renderTree(child, p, depth + 1))].join('\n');
 }
 

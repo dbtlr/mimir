@@ -1,3 +1,4 @@
+import { taskStandingWords } from '@mimir/contract';
 import type { StatusWord } from '@mimir/contract';
 
 import { recentDaysWindow } from './dates';
@@ -12,9 +13,11 @@ import {
   isTerminalWord,
   nodeStatusWord,
   statusOfProject,
+  taskStanding,
 } from './derive';
 import type { DerivationSet } from './derive';
 import { projectNotFound } from './errors';
+import { compactStanding } from './guidance/task-standing';
 import { requireWorkTimeZone } from './intent/console';
 import { byRankOrder } from './intent/queries';
 import { buildAwaitingOn } from './intent/view';
@@ -140,6 +143,9 @@ async function readRows(
     }
     return (isInFlightWord(status) ? lifecycles : holds).get(node.id)?.at ?? node.updated_at;
   }
+  /** How the task stands against the rules, when that is not simply current. */
+  const standing = (node: Node) =>
+    taskStandingWords(compactStanding(taskStanding(set, node))) ?? null;
   const parents = taskAncestors(set, tasks);
   return {
     containers: containers.map((node) => ({
@@ -180,6 +186,7 @@ async function readRows(
       id: node.id,
       parent_id: node.parent_id,
       reason: node.hold_reason,
+      standing: standing(node),
       status,
       title: node.title,
     })),
@@ -192,6 +199,7 @@ async function readRows(
       lifecycle: node.lifecycle,
       parent_id: node.parent_id,
       reason: node.hold_reason,
+      standing: standing(node),
       title: node.title,
     })),
     parkedSeeds,
@@ -211,6 +219,7 @@ async function readRows(
       parent_id: node.parent_id,
       priority: node.priority,
       size: node.size,
+      standing: standing(node),
       title: node.title,
       updated_at: node.updated_at,
     })),
@@ -218,6 +227,7 @@ async function readRows(
     sessions,
     stale: stale.map(({ node, status }) => ({
       id: node.id,
+      standing: standing(node),
       status,
       title: node.title,
       updated_at: node.updated_at,

@@ -228,6 +228,7 @@ describe('a credential', () => {
 
 /** The methods no grant reaches: the operator's own, and the page a brief is written from. */
 const REFUSED = [
+  'exceptTask',
   'getBrief',
   'guidanceApprove',
   'guidanceDecline',
@@ -300,6 +301,7 @@ describe('the methods', () => {
 const PROJECT_FIELDS = new Set(['project', 'board', 'requester']);
 const RECORD_FIELDS = new Set([
   'anchors',
+  'departs_from',
   'delivery',
   'dependsOn',
   'follow_ups',
@@ -313,6 +315,7 @@ const RECORD_FIELDS = new Set([
   'ref',
   'relate',
   'related',
+  'relies_on',
   'replaces',
   'rule',
   'source',
@@ -585,6 +588,7 @@ const queries = (): Partial<Record<Method, object>> => ({
   search: { project: 'ENG', query: ids.task },
   seeds: { project: 'ENG', status: 'all' },
   status: { id: ids.task },
+  taskGuidance: { history: true, id: ids.task },
   tree: { facets: FACET_NAMES, id: 'ENG' },
 });
 
