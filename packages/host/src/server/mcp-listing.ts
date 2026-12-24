@@ -20,7 +20,10 @@ export const MCP_INSTRUCTIONS = [
   'Mimir is a board of projects and the work in them.',
   'To begin: projects lists the projects you can reach, overview shows where one stands, next lists its ready tasks, and get reads a task.',
   'Then act: with write access, start a task with task_status before you change anything, and submit it or mark it done when that is true.',
-  'Before you plan work, search the project’s rules: search with kind rules.',
+  'Rules are for planning and review: when you plan, groom, or review a task, search with kind rules.',
+  'To build a task whose guidance is current, work from the task alone: its text already says what the rules it relies on ask of it, so leave them unopened.',
+  'A choice the task leaves open is yours: note it on the task, with anything a later task may need to know and the evidence. Record a choice that needs the operator’s judgment with decision, and keep working. When something the task rests on is wrong, block it at once.',
+  'When you review a task, or mark one done without a review, ask of each such note what goes wrong in another task that chooses otherwise, and what on the board shows it. A good reason, or a choice made twice, shows nothing: note why it stays on the task. When something does show it, propose a rule with guidance.',
   'Call help with a tool, and an action if it has them, for its fields, rules, and an example.',
   'A refused call says what is wrong and writes nothing. Answers give each id in full; use them as they are.',
 ].join(' ');

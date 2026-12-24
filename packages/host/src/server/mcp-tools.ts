@@ -702,7 +702,7 @@ const NOTE: CatalogTool = {
   operations: {
     annotate: operation('annotate', {
       example: { content: 'Empty cells parse as null.', id: 'ENG-12' },
-      says: 'Add a lasting note. Notes are never edited.',
+      says: 'Add a lasting note: a choice the task left to you, or what you noticed that a later task may need, with its evidence. Notes are never edited.',
       text: nodeWritten('annotated'),
     }),
     groom: operation('groom', {
@@ -867,7 +867,8 @@ const DRAFT_FIELDS = {
   related: 'New rule only: rules to read with it.',
   replaces: 'Retired rule it takes over from; null clears it.',
   rule: 'Rule to draft, such as ENG-g1. Omit for a new one.',
-  sources: 'New rule only: tasks and artifacts it came from.',
+  sources:
+    'New rule only: every task and artifact it came from, earlier tasks too. Name them in the change’s reason as well; for a rule in force, only there.',
   tags: 'New rule only.',
   title: 'One line.',
   why: 'Why the rule exists.',
@@ -924,7 +925,7 @@ const GUIDANCE: CatalogTool = {
   },
   name: 'guidance',
   notes:
-    'A draft is never in force until the operator approves its change, which first needs a finished check and an answer to every finding. Approving a change, sending it back, and declining it are the operator’s, and so is an exception that lets a task depart from a rule: no tool does them.',
+    'While you build a task, note what you notice on it instead of opening a change. A draft is never in force until the operator approves its change, which first needs a finished check and an answer to every finding. Approving a change, sending it back, and declining it are the operator’s, and so is an exception that lets a task depart from a rule: no tool does them.',
   operations: {
     answer: operation('guidanceAnswer', {
       example: {
@@ -946,7 +947,7 @@ const GUIDANCE: CatalogTool = {
         session: 's-91',
         text: '5f0c2a9be1d47730',
       },
-      says: 'Record that a task’s title and description fit every rule in force, once you have compared them. Refused when a rule, the text, or an exception moved on since you read it. A task that does not fit is not recorded: groom it, or ask the operator for an exception.',
+      says: 'Record that a task’s title and description fit every rule in force, and say what each rule in relies_on asks of the task: its worker opens none. Refused when a rule, the text, or an exception moved on since you read it. When they do not, edit the task, or ask the operator for an exception.',
       text: taskCheckedText,
     }),
     draft: operation('guidanceDraft', {
@@ -1003,7 +1004,7 @@ const GUIDANCE: CatalogTool = {
         session: 's-91',
         title: 'Whole cells',
       },
-      says: 'Open a change with a draft for each rule it adds, rewords, or retires. One open change holds a rule at a time.',
+      says: 'Open a change with a draft for each rule it adds, rewords, or retires. One open change holds a rule at a time. First establish the promise the rule keeps, a case it must govern, and a near case it leaves free, or why there is none. Keep the cases and any doubt off the board until the check finishes: the checker reads the reason and the task’s notes.',
       text: changeText,
     }),
     remove: operation('guidanceRemove', {

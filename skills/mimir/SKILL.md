@@ -257,7 +257,7 @@ rules (`KEY-gN`). A rule in force governs the work it applies to. It changes onl
 change, which puts every rule the change holds in force at once. A draft, a replaced
 version, or a retired rule does not, and every answer labels it as such.
 
-- **Find the rules before you plan.** Call `search` with `kind` `rules` and words
+- **Find the rules before you plan, groom, or review.** Call `search` with `kind` `rules` and words
   from the work, or `list` with `kind` `rules` for all of them, and filter it with
   `ruleKind`, `tag`, `related`, or `replaces`. A search hit shows at most an
   excerpt: `get` each rule that applies and follow what it says. `mimir search` never finds a rule.
@@ -307,6 +307,36 @@ version, or a retired rule does not, and every answer labels it as such.
 - **Close a change opened by mistake** with `withdraw` and a reason. One that awaits the
   operator cannot be withdrawn: ask them to decline it or send it back.
 
+### Turn a discovery into a rule
+
+Most of what an agent learns on a task stays on that task. A discovery that should change
+how later work is planned becomes a proposed rule, in three steps:
+
+1. **Note it while you work.** When a task's guidance is current, build from the task alone:
+   its text says what the rules it relies on ask of it. `annotate` the task with each choice
+   it left to you and whatever a later task may need to know, with the evidence; record one
+   that needs the operator's judgment as a decision (`references/decisions.md`). When
+   something the task rests on is wrong, `block` it at once and say what you found. Leave the
+   rule change to step 2.
+2. **Decide at the task's review**, or before you mark it `done` when it has none. Ask of each
+   note: what goes wrong in another task that chooses otherwise, and what on the board shows
+   it? A failure, a measurement, or the operator's own words can show it. A good reason for
+   the choice does not, and neither does how often it was made: one task can show a rule, and
+   ten can share a habit. When nothing shows it, `annotate` the task with the reason it stays
+   there, and that is its whole record.
+3. **Qualify it before you propose it.** Establish the promise to keep, apart from the way this
+   task kept it; a case the rule must govern; a near case that stays free to differ, or why
+   there is none; and the earlier tasks, the rules in force, and the open and declined changes
+   that bear on it (`list` with `kind` `changes` and `lifecycle` `all`). Reword a rule that
+   covers the ground before you add one beside it. Then `open` the change. Name every task it
+   came from in its `reason`, the earlier ones too, and for a new rule also in `sources`. Hand
+   the check to a fresh session with only the change's ID. Keep your cases and doubts off the
+   board until it finishes, because the checker reads the change's `reason` and the task's
+   notes; then note on the task any it missed.
+
+A reviewer who may only read reports what steps 2 and 3 found. The session that runs the work
+writes the notes and opens the change.
+
 ### Check a task against the rules
 
 A task's title and description are what an agent builds from, so each task records when
@@ -324,14 +354,13 @@ picks a task up checks it, after its last edit and before `start`. A task keeps 
    never checked, find the rules that apply and read each.
 2. Compare the title and description from step 1, and not another read's, with every one of
    those rules.
-3. When the task fits, record it with `check_task` or `mimir check`. List the rules that
-   shaped the task in `relies_on`; leave it out to keep the ones the last check named. When
-   the check is refused because a rule, the text, or an exception moved on, go back to
-   step 1.
+3. When the task fits, and its text says what each rule it relies on asks of it, record it
+   with `check_task` or `mimir check`. List the rules that shaped the task in `relies_on`;
+   leave it out to keep the ones the last check named. When the check is refused because a
+   rule, the text, or an exception moved on, go back to step 1.
 
-When the task does not fit, edit it until it does, groom it again, and go back to step 1.
-When its fit is unclear, leave it unchecked and set its grooming to `needs_answers` with the
-question.
+When it does not, edit it until it does, groom it again, and go back to step 1. When its fit
+is unclear, leave it unchecked and set its grooming to `needs_answers` with the question.
 
 To judge many changes, you can give the task and the changed rules to a fresh reader that
 only reports which rules the task breaks and why. Where an access grant is set up, give it a
