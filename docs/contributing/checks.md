@@ -10,7 +10,7 @@ explains how the test stores stay isolated.
 
 Pull requests run the complete ordinary suite once in Linux CI. The Release
 matrix runs `bun run test:native` on Linux x64 and Linux ARM64. Hugi runs the
-same steps on macOS ARM64 in its own virtual machine, from
+same steps, except the upload, on macOS ARM64 in its own virtual machine, from
 `.github/hugi/macos.yml`, and posts the result as a commit status that merging
 does not require. It runs no pull request opened by a bot, so a Dependabot change
 is first tested on macOS by a prerelease.

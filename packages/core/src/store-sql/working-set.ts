@@ -111,11 +111,11 @@ export async function loadNodesForProjects(
 }
 
 /**
- * A tag set as the seam's tag records. A tag application carries no timestamp
- * of its own: the seam synthesizes one from the OWNING entity's
- * `created_at`, which is the fact the transfer document preserves.
+ * Tag rows as the seam's tag records, by the entity they are on, in row order.
+ * A tag application carries no timestamp of its own: the seam synthesizes one
+ * from the OWNING entity's `created_at`, which is the fact the transfer document
+ * preserves. A row whose owner is missing is left out.
  */
-/** Tag rows by the entity they are on, in row order, stamped by owner; an entity with no owner row is left out. */
 export function groupTags(
   rows: readonly { entity_id: string; tag: string }[],
   createdAtByEntity: ReadonlyMap<string, string>,

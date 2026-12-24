@@ -14,6 +14,7 @@ import {
   movedReason,
   movedSince,
   reasonEdited,
+  reasonForNew,
   withReason,
 } from './guidance-edit-model';
 import type { EditBase, Moved, OtherChange, TypedReasons } from './guidance-edit-model';
@@ -128,10 +129,10 @@ function RetireForm({
     const choice = destinationAfter(base, next, form.choice, named);
     let { reasons } = form;
     let shown = said;
-    if (choice !== form.choice && reasons[choice] === undefined) {
+    if (choice !== form.choice) {
       if (next.held === null) {
-        reasons = { ...reasons, [choice]: { from: '', text: reason.text } };
-      } else if (reasonEdited(reason)) {
+        reasons = { ...reasons, [choice]: reasonForNew(reasons[choice], reason) };
+      } else if (reasons[choice] === undefined && reasonEdited(reason)) {
         const holder = await readFirst(qc, guidanceChangeQuery(next.held.change), MOVED_UNREAD);
         reasons = { ...reasons, [choice]: { from: holder.reason, text: reason.text } };
         shown = withReason(said, holder.reason);

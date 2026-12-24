@@ -17,6 +17,7 @@ import {
   movedReason,
   movedSince,
   reasonEdited,
+  reasonForNew,
   rebased,
   sameText,
   textReady,
@@ -167,11 +168,10 @@ function EditForm({
     const choice = destinationAfter(from.base, base, from.choice, named);
     let { reasons } = from;
     let shown = said;
-    if (choice !== from.choice && reasons[choice] === undefined) {
+    if (choice !== from.choice) {
       if (base.held === null) {
-        // The reason of a change that has closed is where the new one's starts.
-        reasons = { ...reasons, [choice]: { from: '', text: reason.text } };
-      } else if (reasonEdited(reason)) {
+        reasons = { ...reasons, [choice]: reasonForNew(reasons[choice], reason) };
+      } else if (reasons[choice] === undefined && reasonEdited(reason)) {
         const holder = await readFirst(qc, guidanceChangeQuery(base.held.change), MOVED_UNREAD);
         reasons = { ...reasons, [choice]: { from: holder.reason, text: reason.text } };
         shown = withReason(said, holder.reason);

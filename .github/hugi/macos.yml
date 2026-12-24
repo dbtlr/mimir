@@ -6,8 +6,8 @@ name: macOS (Hugi)
 # for GitHub's hosted macOS runners, which often do not arrive (MMR-1171). Hugi runs no pull request
 # opened by a bot, so a Dependabot change is first built on macOS by a prerelease. See dbtlr/hugi.
 #
-# The steps are the ones release.yml's build job runs on a pull request, for its macOS binary; change
-# both together. Hugi runs a job only when it has no needs.
+# The steps are the ones release.yml's build job runs on a pull request, for its macOS binary, except
+# the upload; change both together. Hugi runs a job only when it has no needs.
 on:
   pull_request:
 

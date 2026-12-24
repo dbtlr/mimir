@@ -424,9 +424,11 @@ export function nodeStatusWord(set: DerivationSet, node: Node): StatusWord {
 }
 
 /**
- * The nodes whose words {@link deriveWord} reads for `node`, in the order it
- * reads them. Ask for the next only once the last one's word is in the memo:
- * whether the walk goes on past a prerequisite depends on it.
+ * The nodes whose words {@link deriveWord} rests on for `node`: a container's
+ * children, an idle open-ended one included though the rollup leaves it out, and
+ * a task's container prerequisites as far as its walk goes. Ask for the next only
+ * once the last one's word is in the memo: whether the walk goes on past a
+ * prerequisite depends on it.
  */
 function* wordsRead(set: DerivationSet, node: Node): Generator<Node> {
   if (node.type !== 'task') {

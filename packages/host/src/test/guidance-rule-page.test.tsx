@@ -234,6 +234,26 @@ describe('Retire this rule', () => {
     expect(guidanceOpen).not.toHaveBeenCalled();
   });
 
+  it('takes a reason typed for a change that closed into a new one', async () => {
+    const picked = change({ drafts: [], id: 'MMR-c5', title: 'Trim the store rules' });
+    serve(rule({ versions: [V1] }), [picked]);
+    await openRetire();
+    fireEvent.change(why(), { target: { value: 'Nothing reads it.' } });
+    const picker = screen.getByRole('combobox', { name: 'Change' });
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole('option', { name: /Trim the store rules/u }));
+    await waitFor(() => expect(why()).toHaveValue(picked.reason));
+    fireEvent.change(why(), { target: { value: 'The guides say it.' } });
+    const newer = { ...V1, version: 2, wording: 'Settled since.' };
+    serve(rule({ current_version: 2, version: newer, versions: [newer, V1] }), [
+      { ...picked, lifecycle: 'approved' },
+    ]);
+    await save();
+    await screen.findByRole('region', { name: /was approved while you were writing/u });
+    expect(picker).toHaveTextContent('New change');
+    expect(why()).toHaveValue('Nothing reads it.\n\nThe guides say it.');
+  });
+
   it('shows a draft that moved on before it drops it', async () => {
     serve(heldRule);
     await openRetire();

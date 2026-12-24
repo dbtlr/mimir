@@ -229,6 +229,18 @@ export function destinationAfter(
   return before.held === null && change?.lifecycle === 'open' ? picked : NEW_CHANGE;
 }
 
+/**
+ * The reason a new change starts from once the change the reason was for has
+ * closed. One the operator typed for each is kept, the new change's own first.
+ */
+export function reasonForNew(own: TypedReason | undefined, closed: TypedReason): TypedReason {
+  if (own !== undefined && !reasonEdited(closed)) {
+    return own;
+  }
+  const typed = [own?.text ?? '', closed.text].filter((text) => !isBlankText(text));
+  return { from: '', text: [...new Set(typed)].join('\n\n') };
+}
+
 /** What moved, with the reason another change already gives, when the operator has typed one of their own. */
 export const withReason = (moved: Moved, reason: string): Moved => ({
   ...moved,

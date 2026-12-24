@@ -253,6 +253,21 @@ describe('a newer version, with an open change picked for the edit', () => {
     expect(picker()).toHaveTextContent('New change');
     expect(guidanceDraft).not.toHaveBeenCalled();
   });
+
+  it('keeps a reason typed for the closed change beside one typed for a new change', async () => {
+    serve([rule()], [PICKED]);
+    const { box } = await openSheet();
+    type(box, TYPED);
+    type(why(), 'It named one store.');
+    fireEvent.click(picker());
+    fireEvent.click(await screen.findByRole('option', { name: /Name every store/u }));
+    await waitFor(() => expect(why()).toHaveValue(REASON));
+    type(why(), 'Every store has one owner.');
+    serve([settled], [{ ...PICKED, lifecycle: 'approved' }]);
+    await press();
+    await screen.findByRole('region', { name: /was approved while you were writing/u });
+    expect(why()).toHaveValue('It named one store.\n\nEvery store has one owner.');
+  });
 });
 
 describe('a rule an open change holds', () => {
