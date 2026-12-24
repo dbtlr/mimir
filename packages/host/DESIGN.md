@@ -1845,7 +1845,8 @@ phone, full screen                      desktop, 640 panel
 - **A second commit** (**adopted (MMR-819)**). A form that creates may offer
   a second way to commit that also opens what it made (New task's Create &
   open). It is an outline button just before the commit and waits and holds
-  with it: on desktop Cancel, the second commit, then the commit; on a phone
+  with it: on desktop Cancel, the second commit, then the commit, with Cancel
+  on a row above the two where large text leaves one row too short; on a phone
   the two share the bottom bar, each half its width, or stack in that order
   where large text leaves one row too short for both. A form that files several
   in a row (Create another, a checkbox row at the end of the body) keeps the

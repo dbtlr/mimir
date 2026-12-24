@@ -343,39 +343,42 @@ export function FormSheet({
                     {cancelLabel}
                   </ActionButton>
                 )}
-                {secondaryCommit !== undefined && (
+                {/* The two that commit wrap as a pair, so Cancel is the one that moves off their row. */}
+                <div className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2">
+                  {secondaryCommit !== undefined && (
+                    <ActionButton
+                      ref={secondaryButton}
+                      size="form"
+                      variant="formOutline"
+                      aria-busy={busy}
+                      aria-describedby={note === undefined ? undefined : noteId}
+                      disabled={busy || disabled}
+                      onClick={sendSecondary}
+                      className="max-md:flex-1"
+                    >
+                      {secondaryCommit.label}
+                    </ActionButton>
+                  )}
                   <ActionButton
-                    ref={secondaryButton}
+                    ref={commitButton}
+                    type="submit"
                     size="form"
-                    variant="formOutline"
                     aria-busy={busy}
+                    aria-disabled={commitHeld === true ? true : undefined}
                     aria-describedby={note === undefined ? undefined : noteId}
                     disabled={busy || disabled}
-                    onClick={sendSecondary}
+                    onClick={({ clientX: x, clientY: y, detail }) => {
+                      // The sheet stays, so a double press's second would land on what comes next:
+                      // on Done, which stands where this button did. A key's click has no detail.
+                      if (stayOpenOnCommit && detail > 0) {
+                        dropSecondPress({ x, y });
+                      }
+                    }}
                     className="max-md:flex-1"
                   >
-                    {secondaryCommit.label}
+                    {commitLabel}
                   </ActionButton>
-                )}
-                <ActionButton
-                  ref={commitButton}
-                  type="submit"
-                  size="form"
-                  aria-busy={busy}
-                  aria-disabled={commitHeld === true ? true : undefined}
-                  aria-describedby={note === undefined ? undefined : noteId}
-                  disabled={busy || disabled}
-                  onClick={({ clientX: x, clientY: y, detail }) => {
-                    // The sheet stays, so a double press's second would land on what comes next:
-                    // on Done, which stands where this button did. A key's click has no detail.
-                    if (stayOpenOnCommit && detail > 0) {
-                      dropSecondPress({ x, y });
-                    }
-                  }}
-                  className="max-md:flex-1"
-                >
-                  {commitLabel}
-                </ActionButton>
+                </div>
               </div>
             </div>
           </form>
