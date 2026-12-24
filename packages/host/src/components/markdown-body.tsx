@@ -94,9 +94,9 @@ const HEADING_PROSE = cn(
  */
 const PHONE_HEADING_STEPS = cn(
   // One selector per level: an `:is()` list ties with the ladder's `[&_h3]` and loses on order.
-  'max-md:[&_h3]:text-[16px] max-md:[&_h3]:leading-6 max-md:[&_h3]:font-semibold max-md:[&_h3]:tracking-normal',
-  'max-md:[&_h4]:text-[16px] max-md:[&_h4]:leading-6 max-md:[&_h4]:font-semibold',
-  'max-md:[&_h5]:text-[15px] max-md:[&_h5]:leading-[22px] max-md:[&_h5]:font-semibold',
+  'max-md:[&_h3]:text-base max-md:[&_h3]:leading-6 max-md:[&_h3]:font-semibold max-md:[&_h3]:tracking-normal',
+  'max-md:[&_h4]:text-base max-md:[&_h4]:leading-6 max-md:[&_h4]:font-semibold',
+  'max-md:[&_h5]:text-[0.9375rem] max-md:[&_h5]:leading-[1.375rem] max-md:[&_h5]:font-semibold',
 );
 
 /**

@@ -74,7 +74,7 @@ export function ClosingStep({
                   <p className="text-pretty whitespace-pre-line text-ink-dim wrap-anywhere">
                     {stepHeading(question).heading}
                   </p>
-                  <p className="mt-1 text-[15px] leading-[22px] font-medium text-pretty whitespace-pre-line text-ink-bright wrap-anywhere">
+                  <p className="mt-1 text-[0.9375rem] leading-[1.375rem] font-medium text-pretty whitespace-pre-line text-ink-bright wrap-anywhere">
                     <OutcomeWord outcome={outcome} />
                     {outcome === 'answered' && choice.answer.trim()}
                   </p>

@@ -57,7 +57,7 @@ export function CheckStep({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-pretty text-ink-dim wrap-anywhere">{decision.question}</p>
-                  <p className="my-1 text-[15px] leading-[22px] font-medium text-pretty text-ink-bright wrap-anywhere">
+                  <p className="my-1 text-[0.9375rem] leading-[1.375rem] font-medium text-pretty text-ink-bright wrap-anywhere">
                     <Outcome confirmed={verdict === 'confirm'} />
                     {answerText(decision, selection)}
                   </p>

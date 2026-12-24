@@ -20,7 +20,7 @@ import { mergeClassName } from './class-name';
  * box, in ink-dim.
  */
 export const CONTROL_EDGE_CLASS =
-  'rounded-md border border-ink-faint bg-well-950 text-[15px] leading-[22px] text-ink-bright outline-none transition-colors aria-[invalid=true]:border-state-red not-data-[disabled]:not-aria-[invalid=true]:not-has-[[aria-invalid=true]]:hover:border-ink-dim focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-accent';
+  'rounded-md border border-ink-faint bg-well-950 text-[0.9375rem] leading-[1.375rem] text-ink-bright outline-none transition-colors aria-[invalid=true]:border-state-red not-data-[disabled]:not-aria-[invalid=true]:not-has-[[aria-invalid=true]]:hover:border-ink-dim focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-accent';
 
 /**
  * A disabled field is quiet, not faded, as a disabled commit is (DESIGN.md,

@@ -231,7 +231,7 @@ describe('artifact page tabs (MMR-815)', () => {
 
     await screen.findByRole('tab', { name: 'Content' });
     expect(within(screen.getByRole('tabpanel')).getByRole('article')).toHaveClass(
-      'max-md:[&_h3]:text-[16px]',
+      'max-md:[&_h3]:text-base',
     );
   });
 

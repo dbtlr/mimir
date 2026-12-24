@@ -227,7 +227,7 @@ export function ComboboxChips({
         TEXT_FIELD_CLASS,
         'flex min-h-11 flex-wrap items-center focus-within:border-accent has-[[aria-invalid=true]]:border-state-red',
         size === 'field'
-          ? 'gap-y-0 py-0 focus-within:outline-1 focus-within:outline-offset-0 focus-within:outline-solid focus-within:outline-accent md:gap-y-1.5 md:py-[5px]'
+          ? 'gap-y-0 py-0 focus-within:outline-1 focus-within:outline-offset-0 focus-within:outline-solid focus-within:outline-accent md:gap-y-1.5 md:py-[0.3125rem]'
           : 'gap-y-1 py-1.5 pr-10',
         className,
       )}
@@ -245,10 +245,10 @@ export function ComboboxChipsInput({
   return (
     <SdkComboboxInput
       className={mergeClassName(
-        'min-w-24 flex-1 bg-transparent text-[15px] text-ink-bright outline-none placeholder:text-ink-dim data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-dim',
+        'min-w-24 flex-1 bg-transparent text-[0.9375rem] text-ink-bright outline-none placeholder:text-ink-dim data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-dim',
         // The field box is 44 around this 32 input, with a 2px ring 2 outside it: the
         // scroll margin lets the browser's reveal of a focused input show all of that.
-        size === 'field' ? 'mx-0.5 h-8 scroll-my-3 leading-[22px]' : 'py-1',
+        size === 'field' ? 'mx-0.5 h-8 scroll-my-3 leading-[1.375rem]' : 'py-1',
         className,
       )}
       {...props}

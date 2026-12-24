@@ -160,7 +160,7 @@ export const FIELD_CHIP_REMOVE_CLASS =
   'relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-dim hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-md:after:absolute max-md:after:-inset-1.5 data-[disabled]:cursor-not-allowed';
 
 /** The editor of a form field: rows of 32 chips 44 apart on a phone and 38 from `md`, in a 44 field. */
-const FIELD_EDITOR_CLASS = 'min-h-11 py-0 leading-[44px] md:py-0.5 md:leading-[38px]';
+const FIELD_EDITOR_CLASS = 'min-h-11 py-0 leading-[2.75rem] md:py-0.5 md:leading-[2.375rem]';
 
 /** The x drawn in a chip's remove button (web.css, which would draw it, is not loaded). */
 export function ChipRemoveIcon({ className = 'size-3' }: { className?: string }) {
@@ -273,7 +273,7 @@ export function TokenInput({
         onBlur={() => commit(true)}
         className={cn(
           TEXT_FIELD_CLASS,
-          'min-h-11 py-2.5 leading-[26px] data-[empty]:before:text-ink-dim data-[empty]:before:content-[attr(aria-placeholder)]',
+          'min-h-11 py-2.5 leading-[1.625rem] data-[empty]:before:text-ink-dim data-[empty]:before:content-[attr(aria-placeholder)]',
           field && FIELD_EDITOR_CLASS,
           className,
         )}
