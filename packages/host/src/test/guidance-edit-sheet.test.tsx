@@ -61,6 +61,7 @@ const type = (field: HTMLElement, value: string) => {
   fireEvent.change(field, { target: { value } });
 };
 const why = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Why it’s changing' });
+const picker = () => screen.getByRole('combobox', { name: 'Change' });
 const saveButton = (name = 'Save draft') => screen.getByRole('button', { name });
 const press = async (name?: string) => {
   await waitFor(() => expect(saveButton(name)).toBeEnabled());
@@ -191,6 +192,66 @@ describe('a rule no change holds', () => {
     second.unmount();
     const { box } = await openSheet();
     expect(box).toHaveValue('Newer words.');
+  });
+});
+
+describe('a newer version, with an open change picked for the edit', () => {
+  const PICKED = change({ drafts: [], id: 'MMR-c4', title: 'Name every store' });
+  const { version } = rule();
+  const settled = rule({
+    current_version: 2,
+    version: version && { ...version, version: 2, wording: 'Settled since.' },
+  });
+  const typeInto = async () => {
+    serve([rule()], [PICKED]);
+    const { box } = await openSheet({ of: 'MMR-c4' });
+    await waitFor(() => expect(why()).toHaveValue(REASON));
+    type(box, TYPED);
+  };
+  const savesInto = async (name: string) => {
+    vi.mocked(guidanceDraft).mockResolvedValue(PICKED);
+    await press(name);
+    expect(guidanceDraft).toHaveBeenLastCalledWith({
+      data: {
+        draft: { action: 'reword', base_version: 2, rule: 'MMR-g7', wording: TYPED },
+        id: 'MMR-c4',
+      },
+    });
+    expect(guidanceOpen).not.toHaveBeenCalled();
+  };
+
+  it('stays in that change when the version settled before the save', async () => {
+    await typeInto();
+    serve([settled], [PICKED]);
+    await press();
+    await screen.findByRole('region', { name: 'This rule changed while you were writing' });
+    expect(picker()).toHaveTextContent('Name every store');
+    await savesInto('Save draft');
+  });
+
+  it('stays in that change when the host refuses the save for it', async () => {
+    await typeInto();
+    vi.mocked(guidanceDraft).mockImplementationOnce(async () => {
+      serve([settled], [PICKED]);
+      throw new MimirError('conflict', 'MMR-g7 is in force at v2, not v1');
+    });
+    await press();
+    await screen.findByRole('region', { name: 'This rule changed while you were writing' });
+    expect(picker()).toHaveTextContent('Name every store');
+    await savesInto('Save draft');
+  });
+
+  it('moves to a new change, and says so, when that change has closed too', async () => {
+    await typeInto();
+    serve([settled], [{ ...PICKED, lifecycle: 'approved' }]);
+    await press();
+    await expect(
+      screen.findByRole('region', {
+        name: '“Name every store” was approved while you were writing',
+      }),
+    ).resolves.toHaveTextContent('Settled since.');
+    expect(picker()).toHaveTextContent('New change');
+    expect(guidanceDraft).not.toHaveBeenCalled();
   });
 });
 

@@ -213,6 +213,22 @@ export function movedSince(
       };
 }
 
+/**
+ * The change the next save goes to once the rule moved: the one that holds the
+ * rule now, else the one the operator picked for a free rule while it is open.
+ */
+export function destinationAfter(
+  before: EditBase,
+  now: EditBase,
+  picked: string,
+  change: OtherChange | undefined,
+): string {
+  if (now.held !== null) {
+    return now.held.change;
+  }
+  return before.held === null && change?.lifecycle === 'open' ? picked : NEW_CHANGE;
+}
+
 /** What moved, with the reason another change already gives, when the operator has typed one of their own. */
 export const withReason = (moved: Moved, reason: string): Moved => ({
   ...moved,

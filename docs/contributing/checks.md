@@ -9,7 +9,11 @@ explains how the test stores stay isolated.
 ## Release binaries and native tests
 
 Pull requests run the complete ordinary suite once in Linux CI. The Release
-matrix runs `bun run test:native` on macOS ARM64, Linux x64, and Linux ARM64.
+matrix runs `bun run test:native` on Linux x64 and Linux ARM64. Hugi runs the
+same steps on macOS ARM64 in its own virtual machine, from
+`.github/hugi/macos.yml`, and posts the result as a commit status that merging
+does not require. It runs no pull request opened by a bot, so a Dependabot change
+is first tested on macOS by a prerelease.
 This subset covers native SQLite files and process races, installation receipts,
 filesystem permissions, Git subprocesses, process cleanup, and time-zone formatting.
 Tag and manually dispatched release runs keep the complete suite on each platform.

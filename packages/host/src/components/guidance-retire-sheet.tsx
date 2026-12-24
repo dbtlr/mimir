@@ -9,13 +9,14 @@ import { keptText } from './guidance-edit-kept';
 import {
   NEW_CHANGE,
   RETIRED_MEANWHILE,
+  destinationAfter,
   editBase,
   movedReason,
   movedSince,
   reasonEdited,
   withReason,
 } from './guidance-edit-model';
-import type { EditBase, Moved, TypedReasons } from './guidance-edit-model';
+import type { EditBase, Moved, OtherChange, TypedReasons } from './guidance-edit-model';
 import {
   ChangeFields,
   HELD_NOTE,
@@ -122,9 +123,9 @@ function RetireForm({
     setMoved((last) => ({ said, turn: (last?.turn ?? 0) + 1 }));
   };
 
-  const stopOn = async (now: EngineRule, said: Moved): Promise<never> => {
+  const stopOn = async (now: EngineRule, said: Moved, named?: OtherChange): Promise<never> => {
     const next = editBase(now) ?? { ...base, held: null };
-    const choice = next.held?.change ?? NEW_CHANGE;
+    const choice = destinationAfter(base, next, form.choice, named);
     let { reasons } = form;
     let shown = said;
     if (choice !== form.choice && reasons[choice] === undefined) {
@@ -171,9 +172,8 @@ function RetireForm({
       if (done !== undefined) {
         return done;
       }
-      const said = movedSince(base, next, undefined);
-      if (said !== undefined) {
-        return stopOn(now, inPlaceOf(said, next));
+      if (movedSince(base, next, undefined) !== undefined) {
+        return settle();
       }
     }
     try {
@@ -225,7 +225,7 @@ function RetireForm({
       }
       throw new SaveStoppedError();
     }
-    return stopOn(now, inPlaceOf(said, next));
+    return stopOn(now, inPlaceOf(said, next), named);
   };
 
   return (

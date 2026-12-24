@@ -1,0 +1,59 @@
+name: macOS (Hugi)
+
+# The macOS check of a pull request. Hugi runs this job in a virtual machine on its own host and posts
+# `hugi / build (macos-latest, mimir-darwin-arm64)`, which is not a required check. GitHub runs only
+# the files directly in .github/workflows/, so it never runs this one, and a pull request never waits
+# for GitHub's hosted macOS runners, which often do not arrive (MMR-1171). Hugi runs no pull request
+# opened by a bot, so a Dependabot change is first built on macOS by a prerelease. See dbtlr/hugi.
+#
+# The steps are the ones release.yml's build job runs on a pull request, for its macOS binary; change
+# both together. Hugi runs a job only when it has no needs.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, asset: mimir-darwin-arm64 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test source
+        run: bun run test:native
+
+      # A pull request's binary reports the version a source build does.
+      - name: Stamp the build version
+        run: |
+          set -euo pipefail
+          version=$(bun -e 'import { VERSION } from "./packages/cli/src/version.ts"; console.log(VERSION)')
+          bun -e 'const file = "packages/cli/package.json"; const pkg = await Bun.file(file).json(); pkg.version = process.argv[1]; await Bun.write(file, JSON.stringify(pkg, null, 2) + "\n")' "$version"
+
+      - name: Compile
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          mkdir -p dist
+          bun run --cwd packages/cli loom build --release \
+            --target "bun-${ASSET#mimir-}" --out "$GITHUB_WORKSPACE/dist/$ASSET"
+
+      - name: Test compiled CLI and MCP
+        env:
+          MIMIR_SANDBOX_LIFECYCLE_TEST: '1'
+          MIMIR_TEST_BINARY: ${{ github.workspace }}/dist/${{ matrix.asset }}
+        run: bun test packages/sandbox/src/mcp-binding.integration.test.ts packages/sandbox/src/installation-runtime.integration.test.ts

@@ -42,6 +42,7 @@ export type DerivationSet = {
   /** Per-snapshot memo for the *raw* container word (pre open-ended coercion) —
    * feeds the transparency test without paying the child walk twice (MMR-204). */
   readonly rawMemo: Map<string, StatusWord>;
+  /** The nodes being derived now, for the loop guard and the depth limit. */
   readonly inFlight: Set<string>;
   /**
    * Visit every prerequisite, past the first unsettled one. A word needs only the
@@ -350,6 +351,18 @@ export function* walkInheritedDependents(
 }
 
 /**
+ * The prerequisite an edge names, or `undefined` when it gates nothing: the
+ * node is gone, or its project is archived. Archiving is a stronger "this is
+ * over" than abandoning, so it no longer gates downstream work. Without this, a
+ * live task depending into a newly-archived project would await a frozen, hidden
+ * prerequisite forever.
+ */
+function gatingPrereq(set: DerivationSet, prereqId: string): Node | undefined {
+  const prereq = set.nodeById.get(prereqId);
+  return prereq === undefined || set.archivedProjects.has(prereq.project_id) ? undefined : prereq;
+}
+
+/**
  * Walk a task's unsettled **effective** prerequisites — its own edges *and any
  * inherited from an ancestor* — lazily, in lineage order,
  * possibly repeating one reached through two ancestors. A dependency declared
@@ -360,18 +373,8 @@ export function* walkInheritedDependents(
 function* walkUnsettledPrereqs(set: DerivationSet, taskId: string): Generator<Node> {
   for (const ancestorId of lineageIds(set, taskId)) {
     for (const prereqId of set.prereqsByNode.get(ancestorId) ?? []) {
-      const prereq = set.nodeById.get(prereqId);
-      if (prereq === undefined) {
-        continue;
-      }
-      // A prereq in an archived project counts as settled — archiving is a
-      // stronger "this is over" than abandoning, so it no longer gates downstream
-      // work. Without this, a live task depending into a
-      // newly-archived project would await a frozen, hidden prerequisite forever.
-      if (set.archivedProjects.has(prereq.project_id)) {
-        continue;
-      }
-      if (!isPrereqSettled(set, prereq, ancestorId)) {
+      const prereq = gatingPrereq(set, prereqId);
+      if (prereq !== undefined && !isPrereqSettled(set, prereq, ancestorId)) {
         yield prereq;
       }
     }
@@ -398,7 +401,15 @@ export function hasUnsettledPrereq(set: DerivationSet, taskId: string): boolean 
   return !walkUnsettledPrereqs(set, taskId).next().done;
 }
 
-/** Project any node to its Status word: a task via its axes + readiness, a non-leaf via `interpret`. */
+/** How many nodes a derivation nests on the call stack, which holds several times as many. */
+const MAX_NESTED = 500;
+
+/**
+ * Project any node to its Status word: a task via its axes + readiness, a non-leaf via `interpret`.
+ *
+ * A chain of waits can be longer than the call stack is deep (MMR-1152), so past
+ * {@link MAX_NESTED} nodes the rest of it is derived by {@link deriveOnOwnStack}.
+ */
 export function nodeStatusWord(set: DerivationSet, node: Node): StatusWord {
   const cached = set.memo.get(node.id);
   if (cached !== undefined) {
@@ -409,6 +420,73 @@ export function nodeStatusWord(set: DerivationSet, node: Node): StatusWord {
     // makes it a diagnosable error (see DerivationCycleError).
     throw new DerivationCycleError(node.id);
   }
+  return set.inFlight.size < MAX_NESTED ? deriveWord(set, node) : deriveOnOwnStack(set, node);
+}
+
+/**
+ * The nodes whose words {@link deriveWord} reads for `node`, in the order it
+ * reads them. Ask for the next only once the last one's word is in the memo:
+ * whether the walk goes on past a prerequisite depends on it.
+ */
+function* wordsRead(set: DerivationSet, node: Node): Generator<Node> {
+  if (node.type !== 'task') {
+    yield* set.childrenByParent.get(node.id) ?? [];
+    return;
+  }
+  for (const via of lineageIds(set, node.id)) {
+    for (const prereqId of set.prereqsByNode.get(via) ?? []) {
+      const prereq = gatingPrereq(set, prereqId);
+      if (prereq === undefined) {
+        continue;
+      }
+      if (prereq.type !== 'task') {
+        yield prereq;
+      }
+      if (set.visitsEveryPrereq !== true && !isPrereqSettled(set, prereq, via)) {
+        return;
+      }
+    }
+  }
+}
+
+/**
+ * {@link deriveWord} for a node any depth down: each word it rests on is derived
+ * first, from a list and not by recursion. Slower than recursion, so only a
+ * chain past the limit takes it.
+ */
+function deriveOnOwnStack(set: DerivationSet, node: Node): StatusWord {
+  const frames = [{ node, reads: wordsRead(set, node) }];
+  set.inFlight.add(node.id);
+  try {
+    for (;;) {
+      const top = frames.at(-1);
+      if (top === undefined) {
+        throw invariant(`${node.id} was left underived`);
+      }
+      const read = top.reads.next();
+      if (read.done === true) {
+        const word = deriveWord(set, top.node);
+        frames.pop();
+        if (frames.length === 0) {
+          return word;
+        }
+      } else if (!set.memo.has(read.value.id)) {
+        if (set.inFlight.has(read.value.id)) {
+          throw new DerivationCycleError(read.value.id);
+        }
+        set.inFlight.add(read.value.id);
+        frames.push({ node: read.value, reads: wordsRead(set, read.value) });
+      }
+    }
+  } finally {
+    for (const frame of frames) {
+      set.inFlight.delete(frame.node.id);
+    }
+  }
+}
+
+/** One node's word, reading the words it rests on through {@link nodeStatusWord}. */
+function deriveWord(set: DerivationSet, node: Node): StatusWord {
   set.inFlight.add(node.id);
   try {
     let word: StatusWord;

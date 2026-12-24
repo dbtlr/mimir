@@ -115,11 +115,29 @@ export async function loadNodesForProjects(
  * of its own: the seam synthesizes one from the OWNING entity's
  * `created_at`, which is the fact the transfer document preserves.
  */
-function tagRecords(tags: readonly string[], createdAt: string): NodeTag[] {
-  return tags.map((tag) => ({ created_at: createdAt, tag }));
+/** Tag rows by the entity they are on, in row order, stamped by owner; an entity with no owner row is left out. */
+export function groupTags(
+  rows: readonly { entity_id: string; tag: string }[],
+  createdAtByEntity: ReadonlyMap<string, string>,
+): Map<string, NodeTag[]> {
+  const grouped = new Map<string, NodeTag[]>();
+  for (const { entity_id, tag } of rows) {
+    const created_at = createdAtByEntity.get(entity_id);
+    if (created_at === undefined) {
+      continue;
+    }
+    const tags = grouped.get(entity_id);
+    if (tags === undefined) {
+      grouped.set(entity_id, [{ created_at, tag }]);
+    } else {
+      // Appended in place: a copy for each row makes one record's many tags slow every read.
+      tags.push({ created_at, tag });
+    }
+  }
+  return grouped;
 }
 
-/** Group tag rows of one entity kind by entity, tag-sorted, stamped by owner. */
+/** The tags of one entity kind by entity, tag-sorted, stamped by owner. */
 async function tagsByEntity(
   ex: Executor,
   entityType: 'node' | 'project',
@@ -132,16 +150,7 @@ async function tagsByEntity(
     .orderBy('entity_id')
     .orderBy('tag')
     .execute();
-  const grouped = new Map<string, string[]>();
-  for (const row of rows) {
-    if (!createdAtByEntity.has(row.entity_id)) {
-      continue;
-    }
-    grouped.set(row.entity_id, [...(grouped.get(row.entity_id) ?? []), row.tag]);
-  }
-  return new Map(
-    [...grouped].map(([id, tags]) => [id, tagRecords(tags, createdAtByEntity.get(id) ?? '')]),
-  );
+  return groupTags(rows, createdAtByEntity);
 }
 
 /** The whole store's derivation inputs in one consistent projection. */

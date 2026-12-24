@@ -1,6 +1,6 @@
-# Hugi runs the macOS row of release.yml's build job in a virtual machine on its own host and posts
-# a commit status for it. A declared job may not have needs. See the job requirements in dbtlr/hugi.
+# Hugi runs the macOS check of a pull request in a virtual machine on its own host and posts a commit
+# status for it. GitHub never runs that file. A declared job may not have needs. See the job
+# requirements in dbtlr/hugi.
 lanes:
-  - workflow: release.yml
+  - workflow: .github/hugi/macos.yml
     jobs: [build]
-    matrix: { os: macos-latest }
