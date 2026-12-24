@@ -477,7 +477,7 @@ function PreviewContent({
           data-slot="preview-footer"
           data-continues={continues && !replyPinned ? '' : undefined}
           className={cn(
-            'relative z-10 grid shrink-0 gap-3 bg-well-850 frame-px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+            'relative z-10 grid shrink-0 gap-3 bg-well-850 frame-px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex md:flex-wrap md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
             CONTINUES_FOOT,
             // Under a pinned reply its buttons sit 16 below the help, with no line between. It
             // stands no taller than with its line, or unpinning would make room to pin again.

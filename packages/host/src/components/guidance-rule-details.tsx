@@ -104,9 +104,7 @@ function RuleRecordFacts({ rule, layout }: { rule: EngineRule; layout: FactsLayo
 }
 
 function Prose({ children }: { children: string }) {
-  return (
-    <p className="m-0 text-body leading-[23px] text-pretty wrap-anywhere text-ink">{children}</p>
-  );
+  return <p className="m-0 text-body text-pretty wrap-anywhere text-ink">{children}</p>;
 }
 
 /**

@@ -46,7 +46,7 @@ export function TextButton({ className, ...props }: ComponentProps<'button'>) {
     <button
       type="button"
       className={cn(
-        'relative rounded-sm text-meta leading-[23px] font-semibold text-accent-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40 max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-inset-y-[10.5px]',
+        'relative rounded-sm text-meta leading-[1.4375rem] font-semibold text-accent-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40 max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-inset-y-[10.5px]',
         className,
       )}
       {...props}
