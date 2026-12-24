@@ -176,7 +176,7 @@ function NewerPart({ label, children }: { label: string; children: ReactNode }) 
 function NewerLine({ label, children }: { label: string; children: string }) {
   return (
     <NewerPart label={label}>
-      <p className="m-0 text-body leading-[23px] text-ink">{children}</p>
+      <p className="m-0 text-body text-ink">{children}</p>
     </NewerPart>
   );
 }

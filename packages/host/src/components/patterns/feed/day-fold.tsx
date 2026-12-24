@@ -139,7 +139,7 @@ export function FinishedRow(
       </span>{' '}
       <span
         data-slot="finished-time"
-        className="shrink-0 font-mono text-meta leading-[22px] text-ink-dim"
+        className="shrink-0 font-mono text-meta leading-[1.375rem] text-ink-dim"
       >
         {props.time}
       </span>
@@ -213,7 +213,7 @@ function WideArtifactRow({ to, title, time, wide }: FinishedRowBase & { wide: Wi
         {named.length > 0 ? (
           <span
             data-slot="artifact-on"
-            className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 pl-4 text-meta leading-[22px] text-ink-dim"
+            className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 pl-4 text-meta leading-[1.375rem] text-ink-dim"
           >
             <span>On</span>{' '}
             <span className="min-w-0">
@@ -229,7 +229,9 @@ function WideArtifactRow({ to, title, time, wide }: FinishedRowBase & { wide: Wi
         ) : (
           <span aria-hidden />
         )}{' '}
-        <span className="text-right font-mono text-meta leading-[22px] text-ink-dim">{time}</span>
+        <span className="text-right font-mono text-meta leading-[1.375rem] text-ink-dim">
+          {time}
+        </span>
       </span>
     </Link>
   );

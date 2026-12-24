@@ -388,7 +388,7 @@ function Relations({
 export function TaskDescription({ text }: { text: string }) {
   const description = trimBlankLines(text);
   return description === '' ? (
-    <p className="text-body leading-[23px] text-ink">No description.</p>
+    <p className="text-body text-ink">No description.</p>
   ) : (
     <MarkdownBody breaks size="body" className="max-w-[70ch]">
       {description}
