@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import { externalRefText, isBareUrl } from '../lib/links';
-import { availableTransitions } from '../lib/transitions';
+import { availableTransitions, transitionLabel } from '../lib/transitions';
 import type { TransitionVerb, VerbSpec } from '../lib/transitions';
 import { MarkdownBody } from './markdown-body';
 import { FactMono } from './patterns/facts';
@@ -158,6 +158,12 @@ export function mainVerbs(node: EngineNode, desktop = false): VerbSpec[] {
 export function mainVerbLabel(v: VerbSpec, desktop = false): string {
   const label = v.verb === 'done' && !desktop ? 'Approve' : v.label;
   return v.needsReason ? `${label}…` : label;
+}
+
+/** What Mark done reads on this screen, where a sentence names it: Approve on a phone's review. */
+export function doneLabel(node: EngineNode, desktop: boolean): string {
+  const main = mainVerbs(node, desktop).find((v) => v.verb === 'done');
+  return main === undefined ? transitionLabel('done') : mainVerbLabel(main, desktop);
 }
 
 const HOLD_VERBS: ReadonlySet<TransitionVerb> = new Set(['park', 'block', 'unpark', 'unblock']);

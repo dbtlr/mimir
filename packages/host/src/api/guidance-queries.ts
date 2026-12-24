@@ -22,7 +22,7 @@ import {
  * change that alters a persisted read's key or data shape here; it is part of
  * the persister's buster (lib/persist.ts).
  */
-export const GUIDANCE_CACHE_VERSION = 1;
+export const GUIDANCE_CACHE_VERSION = 2;
 
 export type EngineRules = EngineOutput<'guidanceRules'>;
 export type EngineRuleRow = EngineRules['rules'][number];

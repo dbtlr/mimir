@@ -1,18 +1,22 @@
 import type { EngineNode, EngineOutput, EngineTree, Grooming } from '@mimir/contract';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
+import { guidanceRulesQuery } from '../api/guidance-queries';
 import { useClearing } from '../api/node-mutations';
 import { browserTimeZone } from '../api/queries';
+import { cn } from '../lib/cn';
 import { dayAndTime } from '../lib/day-folds';
 import { useFocusHandoff } from '../lib/focus-main';
 import { visibleGrooming } from '../lib/grooming';
 import { externalRefText } from '../lib/links';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
+import { ruleLink } from '../lib/record-url';
 import { STATE_MARKS } from '../lib/state-marks';
-import { heldStart, heldStartReason, reliesOn } from '../lib/task-standing';
+import { bannerStanding, heldReason, reliesOn } from '../lib/task-standing';
 import type { TaskGuidance } from '../lib/task-standing';
 import { absoluteTime, ago } from '../lib/time';
 import type { HistoryEntry, NodeAnnotation } from '../lib/timeline';
@@ -404,8 +408,9 @@ export function TaskDescription({ text }: { text: string }) {
 }
 
 /**
- * A task's Work tab: the state's banner, else the one that says why Start is
- * held (MMR-1108), then the Groom with agent card before the task is groomed
+ * A task's Work tab: the state's banner, then the one that says what waits for
+ * a check against the rules (MMR-1108), which yields to a state's banner until
+ * the work has started (MMR-1110), then the Groom with agent card before the task is groomed
  * (it takes a state banner's place, but follows a question, since an agent can
  * still look for the answer, and the held Start's); the description at reading width; then a
  * hairline, and what it depends on and what it blocks.
@@ -432,10 +437,12 @@ export function TaskWork({
   const banner = bannerOf(node, annotations);
   const reply = useTaskReply(node);
   const unsent = useRef<HTMLElement>(null);
-  const standing = heldStart(node);
-  // A question takes the one place, also while the note that asks it loads.
-  const shown =
-    banner === undefined && visibleGrooming(node) !== 'needs_answers' ? standing : undefined;
+  const standing = bannerStanding(node);
+  const waits = node.lifecycle === 'todo' || node.lifecycle === 'queued';
+  // Before the work starts one banner shows, and a question takes the place also while the note
+  // that asks it loads. Once it has started, the check follows the state's own banner.
+  const yields = waits && (banner !== undefined || visibleGrooming(node) === 'needs_answers');
+  const shown = yields ? undefined : standing;
   const checkBanner = useRef<HTMLElement>(null);
   // A check made elsewhere takes the banner away, and the focus it held.
   useFocusHandoff({ block: checkBanner, present: shown !== undefined });
@@ -443,21 +450,25 @@ export function TaskWork({
     if (checkBanner.current !== null) {
       pointAtBanner(checkBanner.current);
     } else if (standing !== undefined) {
-      toast.info(heldStartReason(standing));
+      toast.info(heldReason('Start', standing));
     }
   });
   return (
     <div className="flex flex-col gap-6">
       {reply?.answers === false && <UnsentReplyBanner ref={unsent} task={reply.task} />}
-      {stateBanner(node, annotations, margin, unsent)}
-      {shown !== undefined && (
-        <TaskCheckBanner
-          ref={checkBanner}
-          node={node}
-          standing={shown}
-          check={check}
-          clearing={clearing}
-        />
+      {(banner !== undefined || shown !== undefined) && (
+        <div className="flex flex-col gap-3">
+          {stateBanner(node, annotations, margin, unsent)}
+          {shown !== undefined && (
+            <TaskCheckBanner
+              ref={checkBanner}
+              node={node}
+              standing={shown}
+              check={check}
+              clearing={clearing}
+            />
+          )}
+        </div>
       )}
       {(banner === undefined || banner === 'question') && (
         <GroomWithAgentCard node={node} offline={offline} />
@@ -609,13 +620,33 @@ export function FactTime({ at, mono = false }: { at: Date; mono?: boolean }) {
   return mono ? <FactMono>{time}</FactMono> : time;
 }
 
+/** One exception that stands: the rule the task departs from, by its title once the rules are read, and why. */
+function ExceptionFact({
+  exception: { reason, rule },
+}: {
+  exception: TaskGuidance['exceptions'][number];
+}) {
+  const rules = useQuery(guidanceRulesQuery(projectKeyOf(rule)));
+  return (
+    <Fact label="Exception">
+      {/* Over the reason, whose line would take the target's lower edge; the reason's own links are over it in turn. */}
+      <Link {...ruleLink(rule)} className={cn(FACT_LINK_CLASS, 'relative')}>
+        {rules.data?.rules.find(({ id }) => id === rule)?.title ?? rule}
+      </Link>
+      <p className="mt-1 text-pretty text-ink [&_a]:relative">
+        <LinkifiedText>{reason}</LinkifiedText>
+      </p>
+    </Fact>
+  );
+}
+
 /** One of Details' groups: a section of the tab below 1024, or a group of the margin from 1024. */
 type TaskGroup = { title: string; body: ReactNode };
 
 /**
  * What Details holds, in its groups: Status (the status, its signals, and
  * grooming before it starts), Guidance (when it was last checked against the
- * rules, and how many it relies on; none before its first check), Record (its
+ * rules, how many it relies on, and each exception that stands; none before its first check), Record (its
  * parent, dates, and external ref), and Run, which a task that never ran has none of. In the margin (from
  * 1024, MMR-980) Status leaves out the status and grooming, which the
  * header's status line and chip show, and is
@@ -695,6 +726,9 @@ function taskGroups(
             <FactTime at={guidance.check.at} mono />
           </Fact>
           <Fact label="Relies on">{reliesOn(guidance.check)}</Fact>
+          {guidance.exceptions.map((exception) => (
+            <ExceptionFact key={exception.rule} exception={exception} />
+          ))}
         </Facts>
       ),
       title: 'Guidance',

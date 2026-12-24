@@ -46,6 +46,7 @@ test('a delivery records an attempt beside its phase, and updates replace its te
       declined: [],
       journal: { artifacts: [], scratchpad: null },
       limitations: [],
+      rule_changes: [],
     };
     expect(updated.agreement).toBeNull();
     expect(updated.time_cap_minutes).toBeNull();
@@ -53,6 +54,7 @@ test('a delivery records an attempt beside its phase, and updates replace its te
     const {
       follow_ups: _followUps,
       limitations: _limitations,
+      rule_changes: _ruleChanges,
       declined: _declined,
       journal: _journal,
       ...listed

@@ -11,8 +11,8 @@ import { documentSource } from '../transfer-source';
 import type { DB } from './schema';
 import { createSqlStore } from './store';
 
-/** What a read of the board's tasks returns, and how many statements it ran. */
-async function listed(db: Kysely<DB>) {
+/** What `read` answers from the board, and how many statements it ran. */
+async function counting<T>(db: Kysely<DB>, read: (engine: LocalEngine) => Promise<T>) {
   let queries = 0;
   const counted = db.withPlugin({
     transformQuery: ({ node }) => node,
@@ -22,9 +22,14 @@ async function listed(db: Kysely<DB>) {
       return Promise.resolve(result);
     },
   });
-  const engine = new LocalEngine(createSqlStore(counted, sqliteDialect));
-  const { items } = await engine.list({ project: 'GDN' });
-  return { queries, states: items.map(({ guidance }) => guidance?.state) };
+  const answer = await read(new LocalEngine(createSqlStore(counted, sqliteDialect)));
+  return { answer, queries };
+}
+
+/** What a list of the board's tasks says of each, and how many statements it ran. */
+async function listed(db: Kysely<DB>) {
+  const { answer, queries } = await counting(db, (engine) => engine.list({ project: 'GDN' }));
+  return { queries, states: answer.items.map(({ guidance }) => guidance?.state) };
 }
 
 test('a list derives how 200 tasks stand in as many queries as for one', async () => {
@@ -81,4 +86,36 @@ test('a list derives how 200 tasks stand in as many queries as for one', async (
     await small.close();
     await large.close();
   }
+});
+
+test('a delivery reads how 40 staged members stand in as many queries as for one', async () => {
+  const counts = [];
+  for (const size of [1, 40]) {
+    const { close, db, store } = await sqliteInstance();
+    try {
+      const e = new LocalEngine(store);
+      await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+      await e.create({ parent: 'GDN', title: 'Plan', type: 'initiative' });
+      await e.create({ parent: 'GDN-1', title: 'Phase', type: 'phase' });
+      const tasks = Array.from({ length: size }, (_, index) => `GDN-${String(index + 3)}`);
+      for (const title of tasks) {
+        await e.create({ parent: 'GDN-2', title, type: 'task' });
+      }
+      const { id } = await e.deliveryCreate({ phase: 'GDN-2', title: 'Run' });
+      await db
+        .updateTable('node')
+        .set({ lifecycle: 'staged' })
+        .where('type', '=', 'task')
+        .execute();
+      const rules = { drafts: [addingRule('one')], project: 'GDN', reason: 'r', title: 't' };
+      await e.guidanceOpen({ ...rules, session: 's' });
+      await approveGuidanceChange({ store }, 'GDN-c1');
+      const { answer, queries } = await counting(db, (engine) => engine.getDelivery({ id }));
+      expect(answer.rule_changes.map(({ task }) => task)).toEqual(tasks);
+      counts.push(queries);
+    } finally {
+      await close();
+    }
+  }
+  expect(counts).toEqual([13, 13]);
 });

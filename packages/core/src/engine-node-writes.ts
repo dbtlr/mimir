@@ -285,7 +285,9 @@ async function uniformEngine(store: Store, verb: UniformVerb, input: unknown) {
     args.startExpectation === undefined ? undefined : { startExpectation: args.startExpectation },
   );
   if (!('key' in result)) {
-    return nodeEcho(store, result.id);
+    const { rule_changes } = result;
+    const node = await nodeEcho(store, result.id);
+    return rule_changes === undefined ? node : engineViews.done.parse({ ...node, rule_changes });
   }
   const echo = await projectEcho(store, result);
   // The archive just landed, so what it freed is computed against the settled state.

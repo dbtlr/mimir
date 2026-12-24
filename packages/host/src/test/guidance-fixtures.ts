@@ -162,6 +162,19 @@ export const taskCheck = (): NonNullable<TaskGuidance['check']> => ({
   session: 'grooming',
 });
 
+/** An exception from a rule that stands, granted by the task's second check. */
+export const taskException = (
+  over: Partial<TaskGuidance['exceptions'][number]> = {},
+): TaskGuidance['exceptions'][number] => ({
+  at: AT,
+  caller: 'console',
+  check: 2,
+  reason: 'The old path stays until MMR-40.',
+  rule: 'MMR-g7',
+  version: 1,
+  ...over,
+});
+
 /** How a task stands: out of date by one reworded rule. */
 export const taskGuidanceRead = (over: Partial<TaskGuidance> = {}): TaskGuidance => ({
   changes: [ruleChange()],

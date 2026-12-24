@@ -390,7 +390,7 @@ describe('desktop Work shows each task once', () => {
     expect(within(next).queryByRole('button', { name: TITLE })).toBeNull();
     expect(within(next).getByRole('button', { name: 'Add the SQLite dialect' })).toBeVisible();
     // The head counts Ready to start, the list See all opens, which still holds the task.
-    expect(within(next).getByRole('heading', { level: 2 })).toHaveTextContent(/2 can start/u);
+    expect(within(next).getByRole('heading', { level: 2 })).toHaveTextContent(/2 ready/u);
     await waitFor(() => {
       expect(mentions(panel)).toHaveLength(1);
     });

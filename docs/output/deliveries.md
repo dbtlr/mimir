@@ -194,6 +194,15 @@ event line with the event's `id` in brackets. The `json` view:
   such as a pipe), the arrow prints as `->` and both dashes as `-`. `ids`
   prints the delivery id.
 
+### Rules that changed on a delivery
+
+`get KEY-dN` and the `deliveryUpdate` echo carry `rule_changes`: each staged member that
+[no check covers](task-checks.md#on-a-delivery) against the rules as they are. `land`
+answers with the same field for the tasks it finished, and records it as the `reason` of
+its history row. A list of deliveries leaves it out. Records output prints a
+`Rules no check covered` heading, then a line for each task, such as
+`AUR-3: AUR-g1 reworded, AUR-g4 new` or `AUR-5: never checked`, and nothing when it is empty.
+
 ### Delivery follow-ups
 
 `get KEY-dN` and the `deliveryUpdate` echo carry `follow_ups`, in insertion

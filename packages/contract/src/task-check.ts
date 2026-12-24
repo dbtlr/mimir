@@ -62,6 +62,24 @@ export function taskStandingWords({
   ].join(', ');
 }
 
+/**
+ * One accepted task and what no check of it covered: it was never checked, with no `rules`,
+ * or it is outdated by the rules that changed since its check.
+ */
+export const taskRuleChangesSchema = () =>
+  z.strictObject({
+    rules: z.array(z.strictObject({ change: z.enum(RULE_CHANGE_VALUES), rule: z.string() })),
+    state: z.enum(['never_checked', 'outdated']),
+    task: z.string(),
+  });
+export type TaskRuleChanges = z.output<ReturnType<typeof taskRuleChangesSchema>>;
+
+/** What no check of a task covered, in words: each changed rule with its change, or that none was made. */
+export const ruleChangesWords = ({ rules, state }: TaskRuleChanges): string =>
+  state === 'never_checked'
+    ? 'never checked'
+    : rules.map(({ change, rule }) => `${rule} ${change}`).join(', ');
+
 /** The answer of `taskGuidance`, `checkTask`, and `exceptTask` over one instant codec. */
 function taskGuidanceView<T extends z.ZodType>(instant: T) {
   const rule = z.strictObject({

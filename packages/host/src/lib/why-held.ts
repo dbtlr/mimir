@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 
 /*
- * A press on a held Start asks its task's Work tab to show why. The banner that
+ * A press on a held control asks its task's Work tab to show why. The banner that
  * says so can be out of sight (another tab, a preview, the inspector), so the
  * request waits until that tab shows, then is taken once. Module state, as the
  * walkthrough's return is: the control that asks can unmount on the way.
@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent } from 'react';
 let asked: string | undefined;
 const listeners = new Set<() => void>();
 
-/** Ask the task `id`'s Work tab why Start is held, now or once it shows. */
+/** Ask the task `id`'s Work tab why a control is held, now or once it shows. */
 export function askWhyHeld(id: string): void {
   asked = id;
   for (const listener of listeners) {

@@ -5,6 +5,7 @@ import { toast } from '../components/patterns/notice';
 import { isConflict } from './errors';
 import {
   checkTask,
+  exceptTask,
   guidanceAnswer,
   guidanceApprove,
   guidanceDecline,
@@ -143,5 +144,12 @@ export const useDeclineChange = (options?: GuidanceWriteOptions) =>
 export const useCheckTask = (options?: GuidanceWriteOptions) =>
   useGuidanceWrite<EngineInput<'checkTask'>, Awaited<ReturnType<typeof checkTask>>>(
     checkTask,
+    options,
+  );
+
+/** Let a task depart from the rules named, as it was read: only the operator can. */
+export const useExceptTask = (options?: GuidanceWriteOptions) =>
+  useGuidanceWrite<EngineInput<'exceptTask'>, Awaited<ReturnType<typeof exceptTask>>>(
+    exceptTask,
     options,
   );

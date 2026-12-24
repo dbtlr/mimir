@@ -57,6 +57,7 @@ export function deliveryPageFixture(): ConsoleOutput<'deliveryPage'> {
       members: ['MMR-3'],
       phase: 'MMR-2',
       project_key: 'MMR',
+      rule_changes: [],
       seq: 3,
       session: null,
       time_cap_minutes: 120,

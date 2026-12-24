@@ -302,7 +302,7 @@ describe('the scoped Work tab (MMR-727)', () => {
     expect(heads).toStrictEqual([
       expect.stringMatching(/^Needs you/),
       'Now 2',
-      'Up next 4 can start',
+      'Up next 4 ready',
       'Shipped this week 3',
       'When you have a minute',
       'Initiatives 4',

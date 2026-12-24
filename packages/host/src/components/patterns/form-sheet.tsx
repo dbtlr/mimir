@@ -544,26 +544,36 @@ export function FormMultiRecordPicker({
 /**
  * A lone checkbox row ("Plan first"): 44 tall on a phone and 36 from `md` up,
  * its extra height pulled back so its text sits 24 below the control above.
+ * With a `detail`, it is one row of a list of records (the rules an exception
+ * departs from, MMR-1110): its label wraps, the detail is under it, and the box
+ * stays on the first line.
  */
 export function FormCheckRow({
   label,
+  detail,
   checked,
   onCheckedChange,
   disabled,
 }: {
   label: string;
+  /** A line under the label that tells two apart, as a record's ID. */
+  detail?: ReactNode;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
 }) {
   const id = useId();
   const busy = useFormSheetBusy();
+  const listed = detail !== undefined;
   return (
     <div
       {...BLOCK_PROPS}
       className={cn(
         BLOCK_PROPS.className,
-        '-my-[0.6875rem] flex min-h-11 items-center gap-3 md:-my-[0.4375rem] md:min-h-9',
+        'flex gap-3',
+        listed
+          ? 'items-start'
+          : '-my-[0.6875rem] min-h-11 items-center md:-my-[0.4375rem] md:min-h-9',
       )}
     >
       <Checkbox
@@ -573,10 +583,17 @@ export function FormCheckRow({
         onCheckedChange={(next) => {
           onCheckedChange(next === true);
         }}
-        className="bg-well-950"
+        className={cn('bg-well-950', listed && 'mt-[0.6875rem]')}
       />
-      <label htmlFor={id} className="text-[0.9375rem] leading-[1.375rem] text-ink-bright">
+      <label
+        htmlFor={id}
+        className={cn(
+          'text-[0.9375rem] leading-[1.375rem] text-ink-bright',
+          listed && 'min-w-0 flex-1 py-2 text-pretty wrap-anywhere',
+        )}
+      >
         {label}
+        {listed && <span className="block text-meta leading-5 text-ink-dim"> {detail}</span>}
       </label>
     </div>
   );

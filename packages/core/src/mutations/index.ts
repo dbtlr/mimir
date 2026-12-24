@@ -12,7 +12,7 @@ export {
   startTask,
   submitTask,
 } from './lifecycle';
-export type { StartExpectation } from './lifecycle';
+export type { CompletedTask, StartExpectation } from './lifecycle';
 export { groomTasks } from './grooming';
 export { blockTask, parkTask, unblockTask, unparkTask } from './hold';
 // The resume-handle machinery (MMR-320) is internal to the mutation verbs — only

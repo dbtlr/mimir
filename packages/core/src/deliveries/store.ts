@@ -8,6 +8,7 @@ import type {
 } from '@mimir/contract';
 
 import { validation } from '../errors';
+import type { Standing } from '../guidance/task-standing';
 import type { StoreWriter } from '../store';
 import type { SinceSources } from './since';
 
@@ -28,8 +29,11 @@ export type MemberTransition = {
  */
 export type JournalSize = { history: number; transitions: number };
 
+/** A delivery with how each staged member stands against the rules, in member order, from one snapshot. */
+export type DeliveryRead = StoredDelivery & { staged: ReadonlyMap<string, Standing> };
+
 /** A delivery with its history and members, and the size of its Journal, all from one snapshot. */
-export type PageRead = { delivery: StoredDelivery; size: JournalSize };
+export type PageRead = { delivery: DeliveryRead; size: JournalSize };
 
 /**
  * The delivery storage seam: one attempt to deliver a
@@ -151,8 +155,8 @@ export type DeliveryStore = {
   /** Allocate the next `KEY-dN` seq and write the delivery, born `agreed` with
    * hold `none`, joining the selected eligible phase tasks atomically. */
   create: (input: DeliveryCreate) => Promise<StoredDelivery>;
-  /** One delivery with its history, or `undefined` when absent. */
-  load: (key: string, seq: number) => Promise<StoredDelivery | undefined>;
+  /** One delivery with its history and its staged members' standings, or `undefined` when absent. */
+  load: (key: string, seq: number) => Promise<DeliveryRead | undefined>;
   /** Deliveries stopped on the operator across active projects, as rows only: empty history and members. */
   listStopped: () => Promise<StoredDelivery[]>;
   /** A project's deliveries with their history, seq ascending. */

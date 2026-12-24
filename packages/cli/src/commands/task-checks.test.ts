@@ -70,9 +70,10 @@ beforeAll(async () => {
   await approveGuidanceChange(fixture, 'MMR-c1');
   image = fixture.image();
 });
-beforeEach(async () => {
+/** Serve the board a copied image holds, from here on. */
+async function serve(from: Uint8Array): Promise<void> {
   await fixture.close();
-  fixture = await createTestStore(image);
+  fixture = await createTestStore(from);
   engine = new InterruptedEngine(fixture.store.withCaller('device:laptop'));
   app = createApp({
     git: {
@@ -82,6 +83,9 @@ beforeEach(async () => {
     },
     work: engineWork(() => Promise.resolve(engine)),
   });
+}
+beforeEach(async () => {
+  await serve(image);
   const { guidance_number, text } = await readForCheck(engine, 'MMR-3');
   read = ['--guidance', String(guidance_number), '--text', text];
 });
@@ -208,8 +212,81 @@ test('start of a task that needs a check says why and what to do, and exits 1', 
       'MMR-3 needs a check against the rules before start: never checked',
     ),
   });
-  expect(stderr).toContain('read how MMR-3 stands with get (column or view guidance)');
+  expect(stderr).toContain(
+    'read how MMR-3 stands with get (column or view guidance), compare the title and description it gives',
+  );
   expect((await engine.getNode({ id: 'MMR-3' })).lifecycle).toBe('todo');
+});
+
+const held = (verb: string) =>
+  `MMR-3 needs a check against the rules before ${verb}: rules changed since its check: MMR-g3 new`;
+
+test('stage and done are refused by a rule that changed, and a staged done says what it left', async () => {
+  const checked = async () => {
+    const { guidance_number, text } = await readForCheck(engine, 'MMR-3');
+    const values = ['--guidance', String(guidance_number), '--text', text];
+    await run('check', 'MMR-3', ...values, '--session', 's-1');
+  };
+  const approve = async (title: string) => {
+    const change = { drafts: [adding(title)], project: 'MMR', reason: 'r', title };
+    await approveGuidanceChange(
+      fixture,
+      (await engine.guidanceOpen({ ...change, session: 's' })).id,
+    );
+  };
+  await checked();
+  await run('start', 'MMR-3');
+  await approve('Three');
+  const done = await run('done', 'MMR-3');
+  expect([done.exitCode, done.stderr]).toEqual([1, expect.stringContaining(held('done'))]);
+  await run('submit', 'MMR-3');
+  const stage = await run('stage', 'MMR-3');
+  expect([stage.exitCode, stage.stderr]).toEqual([1, expect.stringContaining(held('stage'))]);
+  await checked();
+  expect(await json('stage', 'MMR-3')).not.toHaveProperty('rule_changes');
+  await approve('Four');
+  const before = fixture.image();
+  const finished = await run('done', 'MMR-3');
+  expect(finished.exitCode).toBe(0);
+  expect(finished.stdout).toEndWith('\nRules no check covered\nMMR-3: MMR-g4 new\n');
+
+  await serve(before);
+  expect(await json('done', 'MMR-3')).toMatchObject({
+    lifecycle: 'done',
+    rule_changes: [
+      { rules: [{ change: 'new', rule: 'MMR-g4' }], state: 'outdated', task: 'MMR-3' },
+    ],
+  });
+});
+
+test('get and land of a delivery print what no check covers, in records and in JSON', async () => {
+  await engine.guidanceOpen({
+    drafts: [{ action: 'reword', base_version: 1, rule: 'MMR-g1', wording: 'Do it now.' }],
+    project: 'MMR',
+    reason: 'r',
+    session: 's',
+    title: 'Later',
+  });
+  await run('create', 'delivery', 'Run', '--phase', 'MMR-2', '--agreement', 'a');
+  await run('start', 'MMR-d1');
+  await run('check', 'MMR-3', ...read, '--session', 's-1');
+  for (const verb of ['start', 'submit', 'stage']) {
+    await run(verb, 'MMR-3');
+  }
+  await run('submit', 'MMR-d1');
+  await approveGuidanceChange(fixture, 'MMR-c2');
+  const shown = '\nRules no check covered\nMMR-3: MMR-g1 reworded\n';
+  const rule_changes = [
+    { rules: [{ change: 'reworded', rule: 'MMR-g1' }], state: 'outdated', task: 'MMR-3' },
+  ];
+  const before = fixture.image();
+  expect((await run('get', 'MMR-d1')).stdout).toContain(shown);
+  expect(await json('get', 'MMR-d1')).toMatchObject({ rule_changes });
+  const landed = (await run('land', 'MMR-d1')).stdout;
+  expect(landed).toContain(shown);
+  expect(landed).toContain('milestone -> landed by device:laptop - rules no check covered: MMR-3');
+  await serve(before);
+  expect(await json('land', 'MMR-d1')).toMatchObject({ lifecycle: 'landed', rule_changes });
 });
 
 test('list says which tasks are not checked, and filters by it', async () => {

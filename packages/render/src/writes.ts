@@ -2,11 +2,12 @@
  * The text a write prints: the record it wrote under a one-line note of what
  * happened, or, for a write with no record to echo, a success line.
  */
-import type { NodeView } from '@mimir/contract';
+import type { NodeView, TaskRuleChanges } from '@mimir/contract';
 
 import { renderRecords, renderTable } from './node';
 import { okLine, warnGlyph } from './presentation';
 import type { Presentation } from './presentation';
+import { uncoveredText } from './task-guidance';
 
 /** A written record, its note, and how the views render it. */
 export type NodeReceipt = {
@@ -14,10 +15,16 @@ export type NodeReceipt = {
   /** The note above the styled views, glyphed when they render; absent for none. */
   note: string | undefined;
   presentation: Presentation;
+  /** What no check covered, when the write finished a staged task. */
+  rule_changes?: readonly TaskRuleChanges[] | undefined;
 };
 
 const withNote = (receipt: Readonly<NodeReceipt>, body: string): string =>
-  receipt.note === undefined ? body : `${okLine(receipt.presentation, receipt.note)}\n${body}`;
+  [
+    ...(receipt.note === undefined ? [] : [okLine(receipt.presentation, receipt.note)]),
+    body,
+    ...uncoveredText(receipt.rule_changes),
+  ].join('\n');
 
 /** A written record's `records` text, under its note. */
 export const nodeEchoRecords = (receipt: Readonly<NodeReceipt>): string =>

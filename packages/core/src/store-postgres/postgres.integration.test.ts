@@ -582,6 +582,7 @@ lane('delivery records round-trip through the socket-backed store', async () => 
         limitations: _limitations,
         declined: _declined,
         journal: _journal,
+        rule_changes: _ruleChanges,
         ...listed
       } = updated;
       expect(await engine.deliveries({ project: 'DEL' })).toEqual([listed]);

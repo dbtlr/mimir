@@ -8,7 +8,7 @@ import type { Kysely, Transaction } from 'kysely';
 
 import { ENDED_TASK_LIFECYCLES, joinable, joinDelivery } from '../deliveries/membership';
 import { assertLiveDelivery, isTerminalDelivery } from '../deliveries/store';
-import type { DeliveryStore, StoredDelivery } from '../deliveries/store';
+import type { DeliveryRead, DeliveryStore, StoredDelivery } from '../deliveries/store';
 import { notFound, validation } from '../errors';
 import type { StoreExport } from '../export';
 import { renderDeliveryRef } from '../ids';
@@ -22,6 +22,7 @@ import { readSinceSources } from './delivery-since';
 import type { StoreDialect } from './dialect';
 import { MAX_SEQ, nextSeq } from './next-seq';
 import type { DB, DeliveryRow, Executor } from './schema';
+import { loadTaskStandings } from './task-checks';
 import { createSqlWriter } from './writer';
 
 /**
@@ -111,6 +112,32 @@ async function storedOf(
     rows.filter((row) => !isTerminalDelivery(row.lifecycle)).map((row) => row.id),
   );
   return rows.map((row) => toStored(row, histories.get(row.id) ?? [], members.get(row.id) ?? []));
+}
+
+/** One delivery with how its staged members stand, all as `ex` sees them. */
+async function readDelivery(
+  ex: Executor,
+  dialect: StoreDialect,
+  id: string,
+): Promise<DeliveryRead | undefined> {
+  const row = await ex.selectFrom('delivery').selectAll().where('id', '=', id).executeTakeFirst();
+  const delivery = row === undefined ? undefined : (await storedOf(ex, dialect, [row]))[0];
+  if (delivery === undefined) {
+    return undefined;
+  }
+  const staged = await ex
+    .selectFrom('node')
+    .select('id')
+    .where('delivery', '=', id)
+    .where('lifecycle', '=', 'staged')
+    .orderBy('seq')
+    .execute();
+  const tasks = staged.map((task) => task.id);
+  const standings =
+    tasks.length === 0
+      ? new Map<string, never>()
+      : await loadTaskStandings(ex, dialect, delivery.key, tasks);
+  return { ...delivery, staged: standings };
 }
 
 /** A delivery's entries in number order. */
@@ -249,25 +276,13 @@ export function createSqlDeliveryStore(
       return rows.map((row) => toStored(row, []));
     },
     load(key, seq) {
-      return dialect.snapshot(db, async (tx) => {
-        const row = await tx
-          .selectFrom('delivery')
-          .selectAll()
-          .where('id', '=', stemOf(key, seq))
-          .executeTakeFirst();
-        return row === undefined ? undefined : (await storedOf(tx, dialect, [row]))[0];
-      });
+      return dialect.snapshot(db, (tx) => readDelivery(tx, dialect, stemOf(key, seq)));
     },
 
     memberTransitions: (key, seq) => readMemberTransitions(db, dialect, stemOf(key, seq)),
     pageRead(key, seq) {
       return dialect.snapshot(db, async (tx) => {
-        const row = await tx
-          .selectFrom('delivery')
-          .selectAll()
-          .where('id', '=', stemOf(key, seq))
-          .executeTakeFirst();
-        const delivery = row === undefined ? undefined : (await storedOf(tx, dialect, [row]))[0];
+        const delivery = await readDelivery(tx, dialect, stemOf(key, seq));
         return delivery === undefined
           ? undefined
           : { delivery, size: await journalSizeOf(tx, dialect, delivery.history) };

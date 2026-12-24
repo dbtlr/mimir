@@ -111,6 +111,12 @@ If review finds a problem, run `mimir return AUR-8 "Missing integration coverage
 before marking it done. Make the change and submit again. For a group of
 tasks on one branch, [stage them in a delivery](deliveries.md).
 
+In a project with rules in force, `stage`, and `done` on a task that is not staged, are
+refused when the task was never checked or a rule changed since its check. Compare the task
+and the finished work with the rules, and
+[check the task](../output/task-checks.md#record-a-check). With a check and no changed rule,
+there is nothing more to do.
+
 Use `abandon` when work is no longer worth completing. Use `reopen` only when a
 terminal decision was wrong, not when new follow-up work appears.
 

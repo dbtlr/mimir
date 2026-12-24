@@ -1,18 +1,18 @@
 import { MimirError } from '@mimir/contract';
 import type { EngineNode } from '@mimir/contract';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 
-import { checkTask, taskGuidance } from '../api/fns/guidance';
+import { checkTask, exceptTask, guidanceRules, taskGuidance } from '../api/fns/guidance';
 import { getNode, start } from '../api/fns/nodes';
 import { toast } from '../components/patterns/notice';
 import type { TaskGuidance } from '../lib/task-standing';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineTree } from './engine-fixtures';
-import { ruleChange, taskGuidanceRead } from './guidance-fixtures';
+import { ruleChange, ruleRow, taskException, taskGuidanceRead } from './guidance-fixtures';
 import { engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
@@ -36,6 +36,18 @@ vi.mock('../components/patterns/notice', async (orig) => ({
   toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
 }));
 
+/** How long the commit stays held after a reading is drawn: no time, but where a case is about the pause. */
+const pause = vi.hoisted(() => ({ ms: 0 }));
+vi.mock('../components/patterns/feed/double-press', async (orig) => ({
+  // oxlint-disable-next-line typescript/consistent-type-imports
+  ...(await orig<typeof import('../components/patterns/feed/double-press')>()),
+  get DOUBLE_PRESS_MS() {
+    return pause.ms;
+  },
+}));
+/** Longer than a case runs. */
+const NEVER_OVER = 600_000;
+
 const OUTDATED = { edited: false, rules_changed: 1, state: 'outdated' } as const;
 const EDITED = { edited: true, rules_changed: 0, state: 'outdated' } as const;
 const CURRENT = { edited: false, rules_changed: 0, state: 'current' } as const;
@@ -52,6 +64,8 @@ async function openTask(node: EngineNode, client = quietClient()) {
 }
 
 beforeEach(() => {
+  pause.ms = 0;
+  onlineManager.setOnline(true);
   serveBrowse();
   serveViews();
   serveShell({
@@ -112,43 +126,53 @@ test('a start the host refuses reads the task again, and its Start is then held 
   expect(start).toHaveBeenCalledOnce();
 });
 
-test('clearing reads the standing first and the task after it, shows what moved, and sends that standing', async () => {
-  vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ text: 'old' }));
-  await openTask(task(OUTDATED));
-  const clear = await screen.findByRole('button', { name: 'This doesn’t affect it…' });
-  await waitFor(() => {
-    expect(clear).not.toHaveAttribute('aria-disabled');
-  });
-  const standing = Promise.withResolvers<TaskGuidance>();
-  vi.mocked(taskGuidance).mockReturnValue(standing.promise);
-  vi.mocked(getNode).mockClear();
-  vi.mocked(getNode).mockResolvedValue({ ...task(OUTDATED), title: 'Add the PostgreSQL dialect' });
+test.each([
+  ['This doesn’t affect it…', checkTask],
+  ['Make an exception…', exceptTask],
+])(
+  '%s shows and sends one read: the words in it, and never those of the task read beside it',
+  async (opens, send) => {
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ text: 'old' }));
+    await openTask(task(OUTDATED));
+    const open = await screen.findByRole('button', { name: opens });
+    await waitFor(() => {
+      expect(open).not.toHaveAttribute('aria-disabled');
+    });
+    const standing = Promise.withResolvers<TaskGuidance>();
+    vi.mocked(taskGuidance).mockReturnValue(standing.promise);
+    vi.mocked(getNode).mockResolvedValue({
+      ...task(OUTDATED),
+      title: 'Add a dialect nobody checks',
+    });
 
-  await userEvent.click(clear);
+    await userEvent.click(open);
 
-  const dialog = await screen.findByRole('dialog', { name: 'Clear the check?' });
-  await userEvent.type(within(dialog).getByRole('textbox'), 'Same store.');
-  const commit = within(dialog).getByRole('button', { name: 'This doesn’t affect it' });
-  expect(commit).toHaveAttribute('aria-disabled', 'true');
-  expect(getNode).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Same store.');
+    const commit = within(dialog).getAllByRole('button').at(-1)!;
+    expect(commit).toHaveAttribute('aria-disabled', 'true');
 
-  standing.resolve(taskGuidanceRead({ text: 'new' }));
+    standing.resolve(taskGuidanceRead({ text: 'new', title: 'Add the PostgreSQL dialect' }));
 
-  const moved = await within(dialog).findByRole('list', { name: 'What moved' });
-  expect(moved).toHaveTextContent('PostgreSQL');
-  expect(commit).not.toHaveAttribute('aria-disabled');
-  vi.mocked(checkTask).mockResolvedValue(taskGuidanceRead({ changes: [], state: 'current' }));
-  await userEvent.click(commit);
-  expect(checkTask).toHaveBeenCalledWith({
-    data: { guidance_number: 3, id: 'MMR-417', reason: 'Same store.', text: 'new' },
-  });
-});
+    const moved = await within(dialog).findByRole('list', { name: 'What moved' });
+    expect(moved).toHaveTextContent('PostgreSQL');
+    await waitFor(() => {
+      expect(commit).not.toHaveAttribute('aria-disabled');
+    });
+    expect(dialog).not.toHaveTextContent('nobody checks');
+    vi.mocked(send).mockResolvedValue(taskGuidanceRead({ changes: [], state: 'current' }));
+    await userEvent.click(commit);
+    expect(send).toHaveBeenCalledWith({
+      data: expect.objectContaining({ guidance_number: 3, id: 'MMR-417', text: 'new' }),
+    });
+  },
+);
 
 test('a refusal that names nothing on screen still keeps the words and takes the new reading', async () => {
   vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ text: 'old' }));
   await openTask(task(OUTDATED));
   await userEvent.click(await screen.findByRole('button', { name: 'This doesn’t affect it…' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Clear the check?' });
+  const dialog = await screen.findByRole('dialog', { name: 'Clear this task to start?' });
   await userEvent.type(within(dialog).getByRole('textbox'), 'Same store.');
   const commit = within(dialog).getByRole('button', { name: 'This doesn’t affect it' });
   await waitFor(() => {
@@ -161,9 +185,6 @@ test('a refusal that names nothing on screen still keeps the words and takes the
   await within(dialog).findByText(/^This moved while you were writing/u);
   expect(within(dialog).getByRole('textbox')).toHaveValue('Same store.');
   vi.mocked(checkTask).mockResolvedValue(taskGuidanceRead({ changes: [], state: 'current' }));
-  // A press at once was meant for the reading before.
-  await userEvent.click(commit);
-  expect(checkTask).toHaveBeenCalledTimes(1);
   await waitFor(() => {
     expect(commit).toBeEnabled();
   });
@@ -199,7 +220,7 @@ async function go(router: Awaited<ReturnType<typeof openTask>>['router'], path: 
 
 async function openClearing() {
   await userEvent.click(await screen.findByRole('button', { name: 'This doesn’t affect it…' }));
-  return screen.findByRole('dialog', { name: 'Clear the check?' });
+  return screen.findByRole('dialog', { name: 'Clear this task to start?' });
 }
 
 describe('what the clearing dialog lists', () => {
@@ -255,11 +276,9 @@ describe('what the clearing dialog lists', () => {
     vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [second] }));
     await openTask({ ...task(OUTDATED), description: 'Write the file.\n\nThen say so.' });
     await screen.findByRole('list', { name: 'Changed rules' });
-    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [], edited: true }));
-    vi.mocked(getNode).mockResolvedValue({
-      ...task(EDITED),
-      description: 'Write the file. Then say so.',
-    });
+    vi.mocked(taskGuidance).mockResolvedValue(
+      taskGuidanceRead({ changes: [], description: 'Write the file. Then say so.', edited: true }),
+    );
 
     const dialog = await openClearing();
 
@@ -267,6 +286,36 @@ describe('what the clearing dialog lists', () => {
     const [rule, text] = within(moved).getAllByRole('listitem');
     expect(rule).toHaveTextContent('Import a file as one changeNo longer changed');
     expect(text).toHaveTextContent('Only its layout changed. The words are the same.');
+  });
+
+  it('an exception granted since, by its rule’s title and with its reason, and one that ended', async () => {
+    const ended = taskException({ rule: 'MMR-g8' });
+    // The rule of the one that ended is retired, so only a read of every rule names it.
+    const retired = ruleRow({ id: 'MMR-g8', state: 'retired', title: 'Name the row' });
+    vi.mocked(guidanceRules).mockImplementation(({ data }) =>
+      Promise.resolve({
+        guidance_number: 3,
+        rules: data.state === 'all' ? [ruleRow(), retired] : [ruleRow()],
+      }),
+    );
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ exceptions: [ended] }));
+    await openTask(task(OUTDATED));
+    await screen.findByRole('list', { name: 'Changed rules' });
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ exceptions: [taskException()] }));
+
+    const dialog = await openClearing();
+
+    const moved = await within(dialog).findByRole('list', { name: 'What moved' });
+    await waitFor(() => {
+      expect(
+        within(moved)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toStrictEqual([
+        'One board across clientsException grantedThe old path stays until MMR-40.',
+        'Name the rowException ended',
+      ]);
+    });
   });
 
   it('nothing it could not read, and tells the operator to keep their words', async () => {
@@ -283,6 +332,294 @@ describe('what the clearing dialog lists', () => {
       );
     });
   });
+});
+
+/** Opens the exception dialog over a task whose rules changed so, once its reading is in. */
+async function openException(changes: TaskGuidance['changes'], client = quietClient()) {
+  vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes }));
+  await openTask(task({ ...OUTDATED, rules_changed: changes.length }), client);
+  await userEvent.click(await screen.findByRole('button', { name: 'Make an exception…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Make an exception?' });
+  const commit = within(dialog).getByRole('button', { name: 'Make an exception' });
+  await waitFor(() => {
+    expect(commit).not.toHaveAttribute('aria-disabled');
+  });
+  const ticks = () =>
+    within(dialog)
+      .getAllByRole('checkbox')
+      .map((box) => [box.getAttribute('aria-checked'), box.closest('li')?.textContent]);
+  return { commit, dialog, ticks };
+}
+
+describe('an exception', () => {
+  const FIRST = ruleChange();
+  const SECOND = ruleChange({ now: { ...FIRST.now!, title: 'Name the row' }, rule: 'MMR-g2' });
+  const RETIRED = ruleChange({ change: 'retired', fields: [], now: null, rule: 'MMR-g3' });
+
+  it('is not offered when every changed rule was retired', async () => {
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [RETIRED] }));
+    await openTask(task(OUTDATED));
+    await screen.findByRole('list', { name: 'Changed rules' });
+    expect(screen.queryByRole('button', { name: 'Make an exception…' })).toBeNull();
+  });
+
+  it('starts with a single rule ticked', async () => {
+    const { ticks } = await openException([FIRST, RETIRED]);
+    expect(ticks()).toStrictEqual([['true', 'Import a file as one change MMR-g1']]);
+  });
+
+  it('needs a rule and a reason, says the unticked ones are covered, and sends the reading shown', async () => {
+    const { commit, dialog, ticks } = await openException([FIRST, SECOND]);
+    expect(ticks().map(([checked]) => checked)).toStrictEqual(['false', 'false']);
+    await userEvent.type(within(dialog).getByRole('textbox'), 'The old path stays.');
+    expect(commit).toBeDisabled();
+    const [first, second] = within(dialog).getAllByRole('checkbox');
+    await userEvent.click(first!);
+    expect(commit).toBeEnabled();
+    expect(dialog).toHaveTextContent('The rules you leave unticked are recorded as fitting.');
+    await userEvent.click(second!);
+    expect(dialog).not.toHaveTextContent('unticked');
+    await userEvent.click(second!);
+    await userEvent.clear(within(dialog).getByRole('textbox'));
+    expect(commit).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole('textbox'), 'It stays.');
+    vi.mocked(exceptTask).mockResolvedValue(taskGuidanceRead({ changes: [], state: 'current' }));
+    await userEvent.click(commit);
+    expect(exceptTask).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        departs_from: ['MMR-g1'],
+        guidance_number: 3,
+        id: 'MMR-417',
+        reason: 'It stays.',
+        text: taskGuidanceRead().text,
+      },
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('keeps the ticks and the words over a refusal, and never ticks a rule that came with it', async () => {
+    const { commit, dialog, ticks } = await openException([FIRST]);
+    await userEvent.type(within(dialog).getByRole('textbox'), 'It stays.');
+    vi.mocked(exceptTask).mockRejectedValueOnce(new MimirError('conflict', 'it moved'));
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [FIRST, SECOND] }));
+    await userEvent.click(commit);
+
+    const moved = await within(dialog).findByRole('list', { name: 'What moved' });
+    expect(moved).toHaveTextContent('Name the row');
+    expect(ticks().map(([checked]) => checked)).toStrictEqual(['true', 'false']);
+    expect(within(dialog).getByRole('textbox')).toHaveValue('It stays.');
+    expect(dialog).toHaveTextContent('This task may depart from the rules you pick');
+  });
+
+  it('has nothing left to send once no changed rule is in force', async () => {
+    const { commit, dialog } = await openException([FIRST]);
+    await userEvent.type(within(dialog).getByRole('textbox'), 'It stays.');
+    vi.mocked(exceptTask).mockRejectedValueOnce(new MimirError('conflict', 'it moved'));
+    vi.mocked(taskGuidance).mockResolvedValue(
+      taskGuidanceRead({ changes: [{ ...RETIRED, rule: 'MMR-g1' }] }),
+    );
+    await userEvent.click(commit);
+
+    await within(dialog).findByText(
+      'No changed rule in force is left to depart from. Copy your words if you want them.',
+    );
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    expect(commit).toBeDisabled();
+  });
+});
+
+/** How many checks and exceptions were sent. */
+const sends = () =>
+  vi.mocked(checkTask).mock.calls.length + vi.mocked(exceptTask).mock.calls.length;
+
+describe('the reading in the dialog', () => {
+  const A = ruleChange();
+  const B = ruleChange({
+    before: null,
+    change: 'new',
+    now: { ...A.now!, title: 'Never name a board' },
+    relation: null,
+    rule: 'MMR-g9',
+  });
+  const CHECKED = taskGuidanceRead({ changes: [], state: 'current' });
+  const NO_LONGER = /^This task no longer waits for a check/u;
+  const refusal = new MimirError('conflict', 'it moved');
+  const dropped = new TypeError('Failed to fetch');
+
+  const press = { check: 'This doesn’t affect it…', exception: 'Make an exception…' } as const;
+  /** Opens a dialog and answers it with its commit, without waiting for the opening read. */
+  async function openAsking(makes: keyof typeof press) {
+    await userEvent.click(await screen.findByRole('button', { name: press[makes] }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'It stays.');
+    // By its place: its words follow the reading.
+    const commit = within(dialog).getAllByRole('button').at(-1)!;
+    return { commit, dialog };
+  }
+  /** Opens a dialog over a page that shows rule A, and waits until it can send. */
+  async function readyToSend(makes: keyof typeof press) {
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [A] }));
+    const client = quietClient();
+    await openTask(task(OUTDATED), client);
+    const asking = await openAsking(makes);
+    await waitFor(() => {
+      expect(asking.commit).not.toHaveAttribute('aria-disabled');
+    });
+    return { ...asking, client };
+  }
+
+  it.each(['check', 'exception'] as const)(
+    'takes no press after the opening read is drawn (%s), and never ticks the rule it brought',
+    async (makes) => {
+      vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [A] }));
+      await openTask(task(OUTDATED));
+      await screen.findByRole('list', { name: 'Changed rules' });
+      vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [B] }));
+      pause.ms = NEVER_OVER;
+
+      const { commit, dialog } = await openAsking(makes);
+
+      const moved = await within(dialog).findByRole('list', { name: 'What moved' });
+      expect(moved).toHaveTextContent('Never name a board');
+      expect(within(dialog).queryByRole('checkbox', { checked: true })).toBeNull();
+      expect(commit).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(commit);
+      expect(sends()).toBe(0);
+    },
+  );
+
+  it.each([
+    ['a refusal', 'check', refusal, /^This moved while you were writing/u],
+    ['a refusal', 'exception', refusal, /^This moved while you were writing/u],
+    ['a lost answer', 'check', dropped, /^Something moved since you last saw/u],
+    ['a lost answer', 'exception', dropped, /^Something moved since you last saw/u],
+  ] as const)('takes no press after %s brings one (%s)', async (_, makes, error, says) => {
+    const { commit, dialog } = await readyToSend(makes);
+    pause.ms = NEVER_OVER;
+    vi.mocked(checkTask).mockRejectedValue(error);
+    vi.mocked(exceptTask).mockRejectedValue(error);
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [A, B] }));
+
+    await userEvent.click(commit);
+
+    await within(dialog).findByText(says);
+    expect(within(dialog).getByRole('list', { name: 'What moved' })).toBeVisible();
+    expect(commit).toBeDisabled();
+    await userEvent.click(commit);
+    expect(sends()).toBe(1);
+  });
+
+  it.each(['check', 'exception'] as const)(
+    'holds the commit once an answer was lost and the send had landed (%s)',
+    async (makes) => {
+      const { commit, dialog } = await readyToSend(makes);
+      vi.mocked(checkTask).mockRejectedValue(dropped);
+      vi.mocked(exceptTask).mockRejectedValue(dropped);
+      vi.mocked(taskGuidance).mockResolvedValue(CHECKED);
+
+      await userEvent.click(commit);
+
+      await within(dialog).findByText(NO_LONGER);
+      expect(commit).toHaveAttribute('aria-disabled', 'true');
+      expect(within(dialog).getByRole('textbox')).toHaveValue('It stays.');
+    },
+  );
+
+  it('can send again after a lost answer that wrote nothing, and claims nothing of it', async () => {
+    const { commit, dialog } = await readyToSend('exception');
+    vi.mocked(exceptTask).mockRejectedValueOnce(dropped);
+    await userEvent.click(commit);
+    await waitFor(() => {
+      expect(commit).toBeEnabled();
+    });
+    expect(commit).not.toHaveAttribute('aria-disabled');
+    expect(within(dialog).queryByRole('status')).toBeNull();
+  });
+
+  it('holds the commit, and not the dialog, when the browser goes offline during a send', async () => {
+    const { commit, dialog } = await readyToSend('exception');
+    vi.mocked(exceptTask).mockImplementation(() => {
+      onlineManager.setOnline(false);
+      vi.mocked(taskGuidance).mockRejectedValue(dropped);
+      return Promise.reject(dropped);
+    });
+    await userEvent.click(commit);
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    });
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await within(dialog).findByText(/^Couldn’t read the task again/u);
+    expect(commit).toHaveAttribute('aria-disabled', 'true');
+    expect(within(dialog).getByRole('textbox')).toHaveValue('It stays.');
+  });
+
+  it('stays as it was through a poll, and a send names it', async () => {
+    const { client, commit, dialog } = await readyToSend('exception');
+    const before = dialog.textContent;
+    await poll(client, taskGuidanceRead({ changes: [A, B], guidance_number: 4, text: 'newer' }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { hidden: true, name: '2 rules have changed' }),
+      ).toBeVisible();
+    });
+    expect(dialog.textContent).toBe(before);
+    vi.mocked(exceptTask).mockResolvedValue(CHECKED);
+    await userEvent.click(commit);
+    expect(exceptTask).toHaveBeenCalledWith({
+      data: expect.objectContaining({ guidance_number: 3, text: taskGuidanceRead().text }),
+    });
+  });
+
+  it('is drawn as it lands, also offline, so coming back online shows nothing new', async () => {
+    vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [A] }));
+    await openTask(task(OUTDATED));
+    await screen.findByRole('list', { name: 'Changed rules' });
+    const late = Promise.withResolvers<TaskGuidance>();
+    vi.mocked(taskGuidance).mockReturnValue(late.promise);
+    const { dialog } = await openAsking('check');
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    late.resolve(taskGuidanceRead({ changes: [A, B] }));
+    const moved = await within(dialog).findByRole('list', { name: 'What moved' });
+    expect(moved).toHaveTextContent('Never name a board');
+    expect(within(dialog).getByText(/^You’re offline/u)).toBeVisible();
+  });
+
+  it.each(['check', 'exception'] as const)(
+    'says a task checked meanwhile no longer waits (%s)',
+    async (makes) => {
+      vi.mocked(taskGuidance).mockResolvedValue(taskGuidanceRead({ changes: [A] }));
+      await openTask(task(OUTDATED));
+      await screen.findByRole('list', { name: 'Changed rules' });
+      vi.mocked(taskGuidance).mockResolvedValue(CHECKED);
+      const { dialog } = await openAsking(makes);
+      await within(dialog).findByText(NO_LONGER);
+      expect(dialog).not.toHaveTextContent('Each exception lasts');
+    },
+  );
+
+  it.each(['check', 'exception'] as const)(
+    'holds the commit once the task is done, however it stands (%s)',
+    async (makes) => {
+      const { commit, dialog } = await readyToSend(makes);
+      vi.mocked(checkTask).mockRejectedValue(refusal);
+      vi.mocked(exceptTask).mockRejectedValue(refusal);
+      vi.mocked(getNode).mockResolvedValue({
+        ...task(OUTDATED),
+        lifecycle: 'done',
+        status: 'done',
+      });
+      await userEvent.click(commit);
+      await within(dialog).findByText(NO_LONGER);
+      expect(commit).toHaveAttribute('aria-disabled', 'true');
+      expect(dialog).not.toHaveTextContent('Each exception lasts');
+    },
+  );
 });
 
 describe('the sheet of changed words', () => {

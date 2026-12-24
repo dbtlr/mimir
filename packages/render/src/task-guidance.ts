@@ -9,14 +9,26 @@ import type {
   TaskGuidanceState,
   TaskGuidanceView,
   TaskRuleChange,
+  TaskRuleChanges,
 } from '@mimir/contract';
-import { taskStandingWords } from '@mimir/contract';
+import { ruleChangesWords, taskStandingWords } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
 import { byWhom, clauses, fieldLines, versioned } from './guidance';
 import type { Field } from './guidance';
 import { bold } from './presentation';
 import type { Presentation } from './presentation';
+
+/** What no check covered on accepted tasks, a line for each, or nothing when checks covered it all. */
+export const uncoveredText = (found: readonly TaskRuleChanges[] = []): string[] =>
+  found.length === 0
+    ? []
+    : [
+        [
+          'Rules no check covered',
+          ...found.map((each) => `${each.task}: ${ruleChangesWords(each)}`),
+        ].join('\n'),
+      ];
 
 /** The states that carry no words of their own in a list. */
 const QUIET_WORDS: Record<Exclude<TaskGuidanceState, 'never_checked' | 'outdated'>, string> = {

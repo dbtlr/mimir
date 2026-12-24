@@ -371,7 +371,8 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async deliveryLand(input: EngineInput<'deliveryLand'>) {
     refuseDecisionOrBriefInput(input);
     const args = parseStoredInput(engineSchemas.deliveryLand.input, input);
-    return decodeDelivery(await transitionDelivery(this.store, 'land', args));
+    const { rule_changes = [], ...landed } = await transitionDelivery(this.store, 'land', args);
+    return { ...decodeDelivery(landed), rule_changes };
   }
 
   async deliveryAbandon(input: EngineInput<'deliveryAbandon'>) {

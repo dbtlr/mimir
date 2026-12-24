@@ -606,7 +606,7 @@ const TASK_STATUS: CatalogTool = {
       'done',
       'completed',
       {},
-      '. Claims the work is complete and verified. A delivery member finishes when its delivery lands',
+      '. Claims the work is complete and verified. A delivery member finishes when its delivery lands. Refused while the task was never checked against the rules or a rule changed since: get it with view guidance, compare it and the finished work with the rules, then use check_task. A staged task is not refused, and the answer names what no check covered',
     ),
     park: operation('park', {
       example: { id: 'ENG-12', reason: 'After the release' },
@@ -621,7 +621,12 @@ const TASK_STATUS: CatalogTool = {
       '. Only corrects a wrong end; new work is a new task',
     ),
     return: taskVerb('return', 'returned', { reason: 'Add a test for empty cells' }),
-    stage: taskVerb('stage', 'staged', {}),
+    stage: taskVerb(
+      'stage',
+      'staged',
+      {},
+      '. Refused while the task was never checked against the rules or a rule changed since: get it with view guidance, compare it and the finished work with the rules, then use check_task',
+    ),
     start: taskVerb(
       'start',
       'started',
@@ -1070,7 +1075,7 @@ const DELIVERY: CatalogTool = {
     }),
     land: operation('deliveryLand', {
       example: { id: 'ENG-d1' },
-      says: `Claim it reached the main branch ${deliveryMove('land')}. Every member must be staged, and each becomes done.`,
+      says: `Claim it reached the main branch ${deliveryMove('land')}. Every member must be staged, and each becomes done. The answer names each task that no check covers against the rules as they are; get shows the same before you land it.`,
       text: deliveryText,
     }),
     limitation: operation('deliveryLimitation', {

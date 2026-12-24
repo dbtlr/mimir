@@ -105,7 +105,9 @@ branch that a later pull request lands:
 
 - `stage <id>` — `under_review → staged`. Only an `under_review` task can be
   staged; any other refuses, naming `submit` when the task was never submitted
-  (`todo`, `queued`, or `in_progress`). Handles stay on the task.
+  (`todo`, `queued`, or `in_progress`). Handles stay on the task. A task
+  never checked against the rules, or with a rule changed since its check, is
+  refused too, and so is `done` on a task that is not staged.
 - `done <id>` — the code reached `main` (`staged → done`).
 - `return <id> "what to change"` — the accepted work needs rework after all
   (`staged → in_progress`, back at the bottom of the rankable set).

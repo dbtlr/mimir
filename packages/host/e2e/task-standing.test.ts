@@ -241,7 +241,7 @@ test('clearing the check takes the reason, frees Start, and leaves focus on the 
   await expect(banner).toContainText('The description has changed.');
   const button = banner.getByRole('button', { name: 'It still fits the rules…' });
   await button.click();
-  const dialog = page.getByRole('dialog', { name: 'Clear the check?' });
+  const dialog = page.getByRole('dialog', { name: 'Clear this task to start?' });
   const commit = dialog.getByRole('button', { name: 'It still fits the rules' });
   await expect(commit).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -271,7 +271,7 @@ test('a check refused because a rule and the text moved keeps the words, shows w
   await bannerOf(page, '2 rules have changed')
     .getByRole('button', { name: 'None of these affect it…' })
     .click();
-  const dialog = page.getByRole('dialog', { name: 'Clear the check?' });
+  const dialog = page.getByRole('dialog', { name: 'Clear this task to start?' });
   await dialog.getByRole('textbox').fill('A spreadsheet has no rows to skip.');
   await fixture.settleRule('TSH', 'Name the sheet that failed');
   await fixture.edit(twoChanged, { title: 'Import a spreadsheet or a sheet' });
@@ -303,7 +303,7 @@ test('after a refusal, neither a held Enter nor a second press in half a second 
   await page.setViewportSize(DESKTOP);
   await open(page, fixture, twoChanged);
   await page.getByRole('button', { name: 'None of these affect it…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Clear the check?' });
+  const dialog = page.getByRole('dialog', { name: 'Clear this task to start?' });
   const commit = dialog.getByRole('button', { name: 'None of these affect it' });
   const moved = dialog.getByRole('list', { name: 'What moved' });
   await dialog.getByRole('textbox').fill('Because.');
@@ -349,7 +349,7 @@ test('a title edited after the page loaded shows before the reason is sent, and 
   await expect(button).not.toHaveAttribute('aria-disabled');
   await fixture.edit(edited, { title: 'Say which rows were left out' });
   await button.click();
-  const dialog = page.getByRole('dialog', { name: 'Clear the check?' });
+  const dialog = page.getByRole('dialog', { name: 'Clear this task to start?' });
   const moved = dialog.getByRole('list', { name: 'What moved' });
   await expect(moved.getByRole('listitem')).toHaveCount(1);
   await expect(moved.locator('[data-mark="added"]')).toContainText('left out');
@@ -403,7 +403,7 @@ test('at 200% text the banner, its rows, and the dialog wrap inside a phone and 
     const button = banner.getByRole('button', { name: 'None of these affect it…' });
     expect((await boxOf(button)).right).toBeLessThanOrEqual(room.right);
     await button.click();
-    const dialog = page.getByRole('dialog', { name: 'Clear the check?' });
+    const dialog = page.getByRole('dialog', { name: 'Clear this task to start?' });
     expect(await pastTheSides(dialog)).toBe(0);
     const commit = dialog.getByRole('button', { name: 'None of these affect it' });
     await commit.scrollIntoViewIfNeeded();

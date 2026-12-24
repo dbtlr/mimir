@@ -2,7 +2,7 @@ import type { TaskGuidance } from './task-standing';
 
 /*
  * The reading each task's sheet of changed words last showed, which a clear is
- * compared with. Module state, as a request to show why Start is held is: the
+ * compared with. Module state, as a request to show why a control is held is: the
  * operator can read a rule, look at another page, and clear the check later.
  */
 
