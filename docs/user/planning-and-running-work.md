@@ -81,7 +81,8 @@ design.
 
 `next` keeps its rank order and shows each todo task's grooming state in its
 rows. `--eq grooming:groomed` narrows the queue to work that is ready to pick
-up. Grooming never gates `start`. If a task you already started hits a
+up. Grooming never gates `start`. In a project with rules in force, `start` needs a
+[check of the task](../output/task-checks.md#record-a-check) against them. If a task you already started hits a
 question, block it with `mimir block <id> --on you "the question"`. Editing a description
 leaves the state alone, so re-groom a task whose edit changed what it asks.
 

@@ -12,6 +12,7 @@ import type { StoreDialect } from './dialect';
 import { nextSeq } from './next-seq';
 import { storedProse } from './prose';
 import type { DB, NodeUpdate, ProjectUpdate } from './schema';
+import { loadTaskStanding } from './task-checks';
 import { loadWorkingSet, toNode, toProject } from './working-set';
 
 /**
@@ -305,6 +306,7 @@ export function createSqlWriter(
         .executeTakeFirst();
       return row === undefined ? undefined : toProject(row, dialect);
     },
+    loadTaskStanding: (id) => loadTaskStanding(tx, id),
     loadWorkingSet: () => loadWorkingSet(tx, dialect),
     async readNextSection(entityType, entityId) {
       // The two `next_*` columns on the transaction itself: read-your-writes is

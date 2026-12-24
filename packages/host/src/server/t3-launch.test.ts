@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MimirError } from '@mimir/contract';
-import type { BriefPiece } from '@mimir/contract';
+import type { BriefPiece, TaskStanding } from '@mimir/contract';
 import { parseSecretKey, sealSecret } from '@mimir/core';
 
 import { createT3Adapter, T3_SECRET_NAME } from './t3';
@@ -107,6 +107,7 @@ type FakeTask = {
   session: string | null;
   host: string | null;
   branch: string | null;
+  guidance?: TaskStanding;
 };
 
 const todo = (id: string, project = 'MMR'): FakeTask => ({
@@ -843,6 +844,25 @@ describe('step 3: the launch call', () => {
         workspaceStrategy: { branch: 'mmr-1/launch', type: 'worktree' },
       },
     ]);
+  });
+
+  test.each([
+    [
+      'never_checked',
+      'Work MMR-1. Check it against the project’s rules before you start it: mimir get MMR-1 --col guidance',
+    ],
+    [
+      'outdated',
+      'Work MMR-1. Check it against the project’s rules before you start it: mimir get MMR-1 --col guidance',
+    ],
+    ['current', 'Work MMR-1.'],
+    ['nothing_to_check', 'Work MMR-1.'],
+  ] as const)('queues a task that is %s, and opens with what it needs', async (state, message) => {
+    const guidance = { edited: false, rules_changed: 0, state };
+    const h = harness({ tasks: [{ ...todo('MMR-1'), guidance }] });
+    expect(await h.launch()).toEqual(launched());
+    expect(h.stub.launches[0]?.message).toBe(message);
+    expect(h.fake.nodes.get('MMR-1')?.lifecycle).toBe('queued');
   });
 
   test('the workspace strategy is root, or a worktree with its branch only when one is named', async () => {

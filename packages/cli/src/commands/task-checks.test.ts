@@ -200,6 +200,18 @@ test('a check of a task that was edited is refused, and exits 1', async () => {
   expect(stderr).toContain('text is not what a read of MMR-3 gives now');
 });
 
+test('start of a task that needs a check says why and what to do, and exits 1', async () => {
+  const { exitCode, stderr } = await run('start', 'MMR-3');
+  expect({ exitCode, stderr }).toEqual({
+    exitCode: 1,
+    stderr: expect.stringContaining(
+      'MMR-3 needs a check against the rules before start: never checked',
+    ),
+  });
+  expect(stderr).toContain('read how MMR-3 stands with get (column or view guidance)');
+  expect((await engine.getNode({ id: 'MMR-3' })).lifecycle).toBe('todo');
+});
+
 test('list says which tasks are not checked, and filters by it', async () => {
   expect((await run('list')).stdout).toMatch(/MMR-3 .* Task · not checked$/m);
   expect(await json('list', '--eq', 'guidance:never_checked')).toMatchObject({

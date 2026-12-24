@@ -10,7 +10,7 @@ import { notATask } from '../guidance/refusals';
 import type { GuidanceWriter, RuleText, TaskFacts, TaskReadOptions } from '../guidance/store';
 import { latestOf, standingExceptions, textFingerprint } from '../guidance/task-check-rules';
 import { countInForce, replacedBy, standingOf, versionInForce } from '../guidance/task-standing';
-import type { LatestCheck, NetChange, SettledRule } from '../guidance/task-standing';
+import type { LatestCheck, NetChange, SettledRule, Standing } from '../guidance/task-standing';
 import { parseRuleRef } from '../ids';
 import { inLists, insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
@@ -243,8 +243,13 @@ const loadRulesInForce = (ex: Executor, project: string): Promise<TaskFacts['inF
     )
     .execute();
 
-/** Everything a standing of one task is derived from, or undefined when there is no such node. */
-export async function loadTaskFacts(ex: Executor, id: string): Promise<TaskFacts | undefined> {
+type StandingFacts = Omit<TaskFacts, 'inForce'> & { project: string };
+
+/**
+ * Everything a standing of one task is derived from, or undefined when no active project
+ * has such a node.
+ */
+async function loadStandingFacts(ex: Executor, id: string): Promise<StandingFacts | undefined> {
   const node = await ex
     .selectFrom('node')
     .innerJoin('project', 'project.key', 'node.project_key')
@@ -279,10 +284,22 @@ export async function loadTaskFacts(ex: Executor, id: string): Promise<TaskFacts
       Object.assign(check, { rules: rulesOf({ node_id, number: check.number }) }),
     ),
     guidance_number,
-    inForce: await loadRulesInForce(ex, project_key),
+    project: project_key,
     rules: (await loadSettledRules(ex, project_key)).get(project_key) ?? [],
     task: { ...task, description: storedProse(description) },
   };
+}
+
+/** How one task stands, as `ex` sees it, or undefined when no active project has such a node. */
+export async function loadTaskStanding(ex: Executor, id: string): Promise<Standing | undefined> {
+  const facts = await loadStandingFacts(ex, id);
+  return facts && standingOf(facts.rules, latestOf(facts));
+}
+
+/** The facts of a task's standing, with the words a read or a check of it covers. */
+async function loadTaskFacts(ex: Executor, id: string): Promise<TaskFacts | undefined> {
+  const facts = await loadStandingFacts(ex, id);
+  return facts && { ...facts, inForce: await loadRulesInForce(ex, facts.project) };
 }
 
 /** The texts in force before and after each change, by rule and version. */

@@ -8,6 +8,7 @@ import type { Engine, EngineInput, EngineOutput } from '@mimir/contract';
  */
 
 type Methods =
+  | 'checkTask'
   | 'create'
   | 'done'
   | 'guidanceAnswer'
@@ -20,7 +21,8 @@ type Methods =
   | 'guidanceSendBack'
   | 'guidanceStartCheck'
   | 'seedCreate'
-  | 'start';
+  | 'start'
+  | 'taskGuidance';
 type GuidanceEngine = Pick<Engine, Methods>;
 type Change = EngineOutput<'guidanceOpen'>;
 type Draft = EngineInput<'guidanceDraft'>['draft'];
@@ -266,6 +268,8 @@ export async function seedGuidanceConsole({
     ],
   );
   const moved = await task('Move the numbered decisions into the guides');
+  const { guidance_number, text } = await agent.taskGuidance({ id: moved });
+  await agent.checkTask({ guidance_number, id: moved, session: WRITER, text });
   await agent.start({ id: moved });
   await operator.done({ id: moved });
   const redirects = await task('Point old decision links at the guides');

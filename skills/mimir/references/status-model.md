@@ -29,7 +29,8 @@ Queued work is nonterminal and leaves `ready`, `next`, and overview's next list;
 it appears in `list --status queued`.
 
 - `start <id>` accepts `todo` or `queued` and moves to `in_progress` while
-  preserving an established main identity. The main agent supplies its main
+  preserving an established main identity. It is refused while the task needs a
+  check against the rules, and so is `reopen` of an abandoned task. The main agent supplies its main
   flags; a distinct whole-task owner supplies `--worker-session` and optionally
   `--worker-harness` when known. Helper agents leave task identity alone.
   Starting queued work preserves a worker preassigned with `update`. It keeps

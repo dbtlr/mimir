@@ -312,8 +312,11 @@ version, or a retired rule does not, and every answer labels it as such.
 A task's title and description are what an agent builds from, so each task records when
 they were last compared with the rules in force. A read of an unfinished task that needs a
 check says `not checked`, how many rules changed, or that the task was edited since its
-check. A list row with none of these needs no check; `search` and `status` never say. Check
-a task when you groom it or pick it up, after its last edit:
+check. A list row with none of these needs no check; `search` and `status` never say.
+
+`start` is refused until the check holds, and so is `reopen` of an abandoned task. Whoever
+picks a task up checks it, after its last edit and before `start`. A task keeps its place in
+`next` until then: leave the ones you are not taking unchecked, unless you are grooming them.
 
 1. Read how it stands: `get` with `view` `guidance`, or `mimir get KEY-12 --col guidance`.
    It gives the task's title and description, the exceptions that stand, the words of each
@@ -326,8 +329,13 @@ a task when you groom it or pick it up, after its last edit:
    the check is refused because a rule, the text, or an exception moved on, go back to
    step 1.
 
-When the task does not fit, edit it until it does, then start again at step 1. When its
-fit is unclear, set its grooming to `needs_answers` with the question.
+When the task does not fit, edit it until it does, groom it again, and go back to step 1.
+When its fit is unclear, leave it unchecked and set its grooming to `needs_answers` with the
+question.
+
+To judge many changes, you can give the task and the changed rules to a fresh reader that
+only reports which rules the task breaks and why. Where an access grant is set up, give it a
+`read` grant, which can record nothing. The result is yours to record, as above.
 
 ```sh
 mimir check KEY-12 --guidance 149 --text 5f0c2a9be1d47730 --relies-on KEY-g5

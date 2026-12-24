@@ -1,4 +1,5 @@
-import type { Engine } from '@mimir/contract';
+import { taskStandingWords } from '@mimir/contract';
+import type { Engine, TaskStanding } from '@mimir/contract';
 import { isDeliveryMember, openSecret, sealSecret, tryNormalizeRemote } from '@mimir/core';
 import type { HostSecretStore, SecretKey } from '@mimir/core';
 import { codePointLength, hasHiddenCharacters, isBlankText } from '@mimir/helpers';
@@ -389,6 +390,12 @@ type MessageSubject = { title: string; project: string };
 /** A new thread's request id, first message, and title. */
 type ThreadOpening = { clientRequestId: string; message: string; title: string };
 
+/** The first message of a launched task. The launch only queues it, and `start` needs a check. */
+const workMessage = (task: string, guidance: TaskStanding | undefined): string =>
+  guidance === undefined || taskStandingWords(guidance) === undefined
+    ? `Work ${task}.`
+    : `Work ${task}. Check it against the project’s rules before you start it: mimir get ${task} --col guidance`;
+
 /** The `t3_thread_launch` arguments for a checked choice and the thread's opening. */
 function launchArguments(input: T3LaunchChoiceRequest, opening: ThreadOpening) {
   const { branch, type } = input.workspace;
@@ -734,7 +741,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
       input,
       opening: {
         clientRequestId: `mimir:${input.task}:${input.attempt}`,
-        message: `Work ${input.task}.`,
+        message: workMessage(input.task, task.guidance),
         title: `${input.task} ${task.title}`,
       },
       remote,
