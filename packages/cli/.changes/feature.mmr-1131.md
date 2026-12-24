@@ -1,2 +1,0 @@
-- Add Settings › Access grants to the console: list the access grants, create one at the read, write, or manage level, and revoke one. After you create a grant, the page shows its token once, with the command that connects Claude Code or Codex and the URL for another client (MMR-1131).
-- Change the head of Settings › Devices on a phone: Enter a code stays beside the title, and the subtitle sits under them (MMR-1131).

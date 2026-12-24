@@ -14,6 +14,350 @@ cuts them into a new release section at each release.
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
+## v0.35.0 - 2026-12-24
+
+### Breaking Changes
+
+- Add the Engine method `createOutline`, which files phases, tasks, and the dependencies between them under one existing initiative or phase, all or nothing. Entries refer to each other by temporary names, and the answer maps each name to its new ID. A refusal lists every problem in the outline, and `preview` returns the outline as it would be filed without writing it. A write grant may use it inside its projects. [File a phase with its tasks in one call](../../docs/output/writes.md#file-a-phase-with-its-tasks-in-one-call) describes the input and the answer (MMR-1144).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface and Engine clients that mirror the method table, which gain the mutation `createOutline`. No CLI command changes.
+
+**Why.** Filing a phase took one call for each record, because each needs an ID an earlier call returned. A client that cannot script those calls could not file one, and an interruption left the phase half-filed.
+
+**Before and after.**
+
+```ts
+// Before: each call waits for an ID from the one before it.
+const phase = await engine.create({ parent: 'AUR-1', title: 'Import', type: 'phase' });
+const schema = await engine.create({ parent: phase.id, title: 'Write the schema', type: 'task' });
+const loader = await engine.create({ parent: phase.id, title: 'Load the rows', type: 'task' });
+await engine.depend({ id: loader.id, on: [schema.id] });
+
+// After: one call.
+await engine.createOutline({
+  entries: [
+    { name: 'import', title: 'Import', type: 'phase' },
+    { name: 'schema', parent: 'import', title: 'Write the schema', type: 'task' },
+    { dependsOn: ['schema'], name: 'loader', parent: 'import', title: 'Load the rows', type: 'task' },
+  ],
+  parent: 'AUR-1',
+});
+```
+
+**Steps.**
+
+1. Update the host before its clients: an older host has no `createOutline`. The change is additive, so older clients keep working and the minimum client version stays.
+2. Add `createOutline` to each implementation of the Engine interface, and treat it as a write wherever your client separates reads from writes.
+
+**Validation.** Call `createOutline` with `preview: true` and check that the answer lists your entries and the board is unchanged.
+
+- Keep a discarded scratchpad on record instead of deleting it. It leaves `scratch list`, the overview, and its delivery's `journal`, refuses every later write, and `scratch get` still reads it. A reason is stored whenever one is given (MMR-1139).
+- Add `discarded_at` and `discard_reason` to `scratch get` (`discardedAt` and `discardReason` on the Engine's scratchpad) (MMR-1139).
+- Carry each scratchpad's discard in the transfer document, now version 23. An export from 0.34.0 or earlier imports with every pad live (MMR-1139).
+
+### Migration
+
+**Affected surface.** Engine, CLI, and MCP clients of scratchpads, both stores, and transfer documents.
+
+**Why.** Discard erased the journal and agenda, and the reason it asked for.
+
+**Before and after.**
+
+```sh
+mimir scratch discard "$id" --expected-updated-at "$stamp" --reason "dead end"
+mimir scratch get "$id"
+# before: not found
+# after:  the pad, with its discarded at and discard reason
+```
+
+**Steps.**
+
+1. Update the host before its paired clients. Migration 0037 adds the columns, and stored pads stay live. The fields are additive, so the minimum client version stays. A client that was not updated reads a discarded pad without the two new fields.
+2. Upgrade the destination before you import an export from this release. An earlier release refuses it.
+
+**Validation.** Discard a scratchpad with a reason, then run `mimir scratch get <id>` and check that the reason shows.
+
+- Replace the six preview tools at the host's `/mcp` endpoint with 20 that cover everything an access grant allows: finding and reading work, filing it one record or one outline at a time, moving tasks, and keeping notes, seeds, decisions, deliveries, guidance, artifacts, and scratchpads. `help` explains each tool and action. A read grant gets the eight tools that read (MMR-1098).
+- Change the endpoint's answers from JSON to the readable text the CLI prints. A refusal keeps its `failure` object with the code, the message, and the hints (MMR-1098).
+- Refuse a seed promotion that names existing work with `--link` and also gives a title, description, priority, size, or tags. Those fields were ignored (MMR-1098).
+- Change the hints for a missing project, an archived project, a brief, a record read as the wrong kind, and refused delivery, decision, and seed writes, so that they name only what the caller can do or say that the operator must act (MMR-1098).
+
+### Migration
+
+**Affected surface.** Agents and scripts that call the host's `/mcp` endpoint, which 0.34.0 added as a preview, and scripts that pass `promote --link` with a new task's fields. `mimir mcp` moves to the same tools (MMR-1100).
+
+**Why.** The preview could start a task but not finish one, file work, or record a decision.
+
+**Before and after.**
+
+```json
+{ "name": "start", "arguments": { "id": "ENG-12" } }
+{ "name": "annotate", "arguments": { "id": "ENG-12", "content": "Empty cells parse as null." } }
+```
+
+```json
+{ "name": "task_status", "arguments": { "action": "start", "id": "ENG-12" } }
+{ "name": "note", "arguments": { "action": "annotate", "id": "ENG-12", "content": "Empty cells parse as null." } }
+```
+
+`projects`, `overview`, `next`, and `get` keep their names.
+
+**Steps.**
+
+1. Update the host.
+2. Reconnect each remote agent, so that it lists the new tools.
+3. In a script that calls the endpoint, use `task_status` and `note` as above, and read the answer's text in place of `structuredContent`.
+4. Drop the new task's fields from `promote --link`, and change the linked task with `update`, or its tags with `tag`.
+
+**Validation.** Connect with a write grant, list the tools, and check that there are 20.
+
+- Replace the tools of `mimir mcp`, one for each CLI command, with the host's 20. `mimir mcp` is now a thin stdio bridge: it passes each request to the paired host with the machine's pairing, so it needs no access grant, and an existing registration with Claude Code or Codex keeps working. It tells the agent which project its clone is bound to. When the machine is not paired, or the host is down, too old, or has revoked the pairing, the agent reads the remedy from the one tool still listed, `help` (MMR-1100).
+- Remove the inbox, its marks, and briefs from the tools an agent on a paired machine gets. They stay in the CLI and the console (MMR-1100).
+- Add the host endpoint `/device/mcp`, which serves the same tools as `/mcp` to a paired device's token alone, with the authority of a `manage` access grant. The history rows its changes create carry `device:<name>`. `/mcp` still admits access grants alone, so a proxy that forwards `/mcp` needs no change and admits no device token. Keep `/device/mcp` on the private network, as `/trpc` (MMR-1100).
+
+### Migration
+
+**Affected surface.** Agents that use `mimir mcp`, and prompts, allowlists, and scripts that name its tools. If a paired machine reaches the host through a proxy that forwards named paths, add `/device/mcp` beside `/trpc`.
+
+**Why.** Two sets of tools taught agents two ways to do the same thing, and the larger one filled their context with one definition for each command.
+
+**Before and after.**
+
+```json
+{ "name": "start", "arguments": { "id": "ENG-12", "worker-session": "s-1" } }
+{ "name": "create_task", "arguments": { "title": "Parse quoted cells", "parent": "ENG-2" } }
+{ "name": "next", "arguments": {} }
+```
+
+```json
+{ "name": "task_status", "arguments": { "action": "start", "id": "ENG-12", "workerSession": "s-1" } }
+{ "name": "create", "arguments": { "type": "task", "title": "Parse quoted cells", "parent": "ENG-2" } }
+{ "name": "next", "arguments": { "project": "ENG" } }
+```
+
+[What the agent can do](../../docs/guides/remote-mcp.md#what-the-agent-can-do) lists every tool and action.
+
+**Steps.**
+
+1. Update the host first. A 0.34.0 host refuses the new `mimir mcp`.
+2. Update the CLI on each paired machine, run `mimir skills install`, and start new agent sessions. The registration stays as it is.
+3. In a client's allowlist or a prompt, replace the old tool names, such as `mcp__mimir__start` with `mcp__mimir__task_status`.
+4. If you added a `mimir` server to a client by hand and it runs something else, run `mimir mcp install --force`.
+
+To go back, install the earlier CLI on that machine and run its `mimir skills install`. The registration is the same, and the new host still serves it.
+
+**Validation.** List the `mimir` tools in Claude Code and Codex, and check that there are 20.
+
+- Add guidance: what a project has settled for all of its work, kept as rules (`KEY-gN`) with frozen, numbered versions. Agents and the operator revise rules through a change (`KEY-cN`), which holds one draft for each rule it touches, and no draft alters the version in force. A project starts with no rules (MMR-1103).
+- Add the MCP tool `guidance`, which opens a change, saves its drafts, and withdraws it. An edit of a change names its session. A save made over an older draft, a rule drafted over an older version, and a title or reason edited over an older one are each refused with the newer text. `get` reads a rule or a change, and `list` takes the kinds `rules` and `changes` (MMR-1103, MMR-1151).
+- Add rules and changes to `mimir get`: `mimir get KEY-gN` and `mimir get KEY-cN` (MMR-1103).
+- Carry guidance in the transfer document. An export from an earlier release imports with none (MMR-1103).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface and Engine clients that mirror the method table, both stores, and transfer documents. No CLI command, flag, or output field is removed.
+
+**Why.** What a project had settled lived in documents that Mimir could not version, and nothing kept a proposed edit apart from the text in force.
+
+**Before and after.**
+
+```ts
+// New Engine methods; none is renamed or removed.
+const change = await engine.guidanceOpen({
+  drafts: [
+    {
+      action: 'add',
+      applies_to: 'Every parser.',
+      kind: 'principle',
+      title: 'Keep cells whole',
+      why: 'Readers copy them.',
+      wording: 'Never trim a cell.',
+    },
+  ],
+  project: 'AUR',
+  reason: 'Two parsers trimmed cells',
+  session: 's-91',
+  title: 'Whole cells',
+});
+await engine.getGuidanceChange({ id: change.id });
+```
+
+[Rules and changes](../../docs/output/guidance.md) describes each method, its input, and its answer.
+
+**Steps.**
+
+1. Export the store with the version you run now, and keep the export. Migration 0039 adds the guidance tables, and a 0.34 host then refuses the database. Mimir never downgrades one.
+2. Update the host before its clients: an older host has no guidance methods. The change is additive, so older clients keep working and the minimum client version stays.
+3. Add the guidance methods to each implementation of the Engine interface. `getGuidanceRule`, `getGuidanceChange`, `guidanceRules`, and `guidanceChanges` are reads, and the others this entry adds are writes.
+4. Upgrade the destination before you import an export from this release. An earlier release refuses it. A 0.34 export cannot carry guidance, so going back to that version loses the rules and changes made since.
+
+**Validation.** With a write grant or a paired device, call `guidance` with `action` `open`, then run `mimir get` on the change it returns and check that it shows your draft.
+
+- Add checks of a guidance change. A fresh agent session reads a change's exact text, tries it on cases, and records what it found, through the `start_check` and `finish_check` actions of the MCP tool `guidance`. The `answer` action settles a finding as fixed or left open with a reason. A session that edited a change cannot check it, and a check is finished only by the session that started it, through the same grant or device (MMR-1104, MMR-1151).
+- Add the operator's rulings on a guidance change that is checked and has an answer to every finding. `mimir approve KEY-cN --revision N --checks N` puts every rule in the change in force at once, and `mimir return KEY-cN "why" --revision N` sends it back for a new check. `mimir decline KEY-cN "why" --revision N` ends a change in any open state. A ruling on text that has changed since you read it is refused with what changed. Access grants, `mimir mcp`, and the host's own agent runs cannot rule (MMR-1104).
+- Add where a change stands, its checks, and the changes approved since to `mimir get KEY-cN` and the MCP tools `get` and `list`. A change that awaits the operator cannot be withdrawn (MMR-1104).
+- Add the inbox kind `guidance_change`, for a change that awaits your ruling. It counts in Needs you, its badge starts on, and its push starts off. `mimir read` and `mimir dismiss` take a change's ID (MMR-1104).
+- Carry checks and guidance numbers in the transfer document (MMR-1104).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface, Engine clients that mirror the method table, code that matches on an inbox or needs-you `kind`, both stores, and transfer documents. No CLI command, flag, or output field is removed, and `return` and `decline` on a task or a delivery are unchanged.
+
+**Why.** An agent's draft of a rule needed a second reader, and then a decision by the operator on exactly the text that was read.
+
+**Before and after.**
+
+```sh
+# New in this release; nothing is renamed or removed.
+mimir get AUR-c1
+mimir approve AUR-c1 --revision 4 --checks 2
+```
+
+[Rules and changes](../../docs/output/guidance.md) describes each method, its input, its answer, and its refusals.
+
+**Steps.**
+
+1. Export the store with the version you run now, and keep the export. Migration 0040 adds the check tables and the guidance numbers, and an older host then refuses the database. Mimir never downgrades one.
+2. Update the host before its clients: an older host has none of the new methods. Older clients keep working, and the minimum client version stays. They print the new inbox kind by its name.
+3. After the host update, select **Refresh now** in every open console. Reloading the page can keep the earlier build, and once a change awaits your ruling, that build's Home and Inbox show an error and its Needs you page leaves the change out. If they already fail, open `/settings/about` and refresh from its footer.
+4. Add `guidanceStartCheck`, `guidanceFinishCheck`, `guidanceAnswer`, `guidanceApprove`, and `guidanceSendBack` to each implementation of the Engine interface, and handle the kind `guidance_change` in `inbox`, `console.inbox`, and the `needsYou` rows of `console.review` and the work reports.
+5. Upgrade the destination before you import an export from this release. An earlier release refuses it.
+
+**Validation.** Open a guidance change and check it from a second session with a clean result. Run `mimir inbox` and check that the change is listed, then approve it with the numbers `mimir get` prints and check that `mimir get` on its rule reads `in force`.
+
+- Add the Engine query `guidanceSearch`, which finds a project's rules in force by words, and with `history: true` only its replaced versions, retired rules, and drafts (MMR-1105).
+- Add `kind` `rules` and `rule_history` to the MCP tool `search`. Without `kind` it searches the same records as before (MMR-1105).
+- Filter the list of rules with `related` and `replaces`. The Engine query `guidanceRules` returns `{ guidance_number, rules }` (MMR-1105).
+- Add the project's guidance number to `mimir get KEY-gN` and the MCP tool `get`. With `history`, a rule also gives the reason for each version, the change that retired it, and the rules it took over from (MMR-1105).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface and Engine clients that mirror the method table. No CLI command or flag changes.
+
+**Why.** An agent could not find the rules that apply to its work without reading every one, and had no way to search what they used to say without mistaking it for what they say now.
+
+**Before and after.**
+
+```ts
+// New in this release; nothing is renamed or removed.
+const { guidance_number, rules } = await engine.guidanceRules({ project: 'AUR' });
+const { hits } = await engine.guidanceSearch({ project: 'AUR', query: 'trim cells' });
+```
+
+[Rules and changes](../../docs/output/guidance.md) describes each method, its input, and its answer.
+
+**Steps.**
+
+1. Update the host before its clients: an older host has no `guidanceSearch`. Older clients keep working, and the minimum client version stays.
+2. Add `guidanceSearch` to each implementation of the Engine interface. It is a read.
+3. Read the rows of `guidanceRules` from `rules` in its answer.
+
+**Validation.** With a read grant, call `search` with `kind` `rules` and a word from a rule in force, and check that the answer names the rule with its version.
+
+- Answer a task blocked on you from the console. _Reply…_ on its card opens the preview, where the reply is optional: _Reply and unblock_ clears the block and saves your words on the task, and _Unblock_ clears it without any. The task's page, the focus queue and the Tasks inspector take the same reply, and _Unblock…_ in More takes one for a block on others (MMR-959).
+- Tell the T3 thread that waited on a block once the console clears it, on a host set up for T3. The message names the task and never carries the reply; when T3 does not take it, the reply is still saved and a notice says what you can do. The CLI and the MCP tools clear a block without telling a thread (MMR-959).
+- Take an optional reply on `mimir unblock <id> [reply…]`, on the `unblock` MCP action, and as `reason` on the Engine method `unblock`. `mimir get <id> --col history` shows it on the row that cleared the block (MMR-959).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface and Engine clients that mirror its input schemas: `unblock` gains the optional `reason`. Older clients and scripts need no change.
+
+**Why.** An answer to a block had nowhere to go: clearing it took no words, so the answer went into a separate note or a chat the next agent could not read.
+
+**Before and after.**
+
+```sh
+# Before: two writes, and nothing ties the answer to the block.
+mimir annotate AUR-15 "Use SQLite."
+mimir unblock AUR-15
+
+# After: one write.
+mimir unblock AUR-15 "Use SQLite."
+```
+
+**Steps.**
+
+1. Update the host before its clients: an older host does not know `reason` on `unblock`. The minimum client version stays.
+2. Accept the optional `reason` in each implementation of the Engine interface, and save it on the history row that clears the block.
+
+**Validation.** Run `mimir unblock` with a reply on a blocked task, then check that `mimir get <id> --col history` shows the words on the newest hold row.
+
+- Read a project's rules in the console, under **Guidance**. Each rule has a page with its wording, what it applies to, why it exists, and its history. Edit its wording, propose a rule, or retire one, and nothing changes until you approve it (MMR-1106).
+- Rule on a guidance change from its page. _Review the rule_ (or _rules_) reads you each one beside what it says now, then what the check found, then asks for your call: approve it, send it back, or decline it. When the wording moves while you read, nothing is approved and you see what changed. A change in Needs you, the inbox, or a push opens its page (MMR-1106).
+- Send a change to an agent for its check from the console, on a host set up for T3, with a message you can edit first. Without T3, copy the message (MMR-1106).
+- Add follow-ups to a guidance change: the tasks of its project, and the seeds on any board, that it calls for. The `follow_ups` action of the MCP tool `guidance` links and unlinks them in every state of the change. A link gates nothing and needs no new check (MMR-1106).
+- Add `harness` and `host` to the `start_check` action, so a check says where its session runs (MMR-1106).
+- Show a change's follow-ups, and where each check ran, in `mimir get KEY-cN` and the MCP tool `get` (MMR-1106).
+- Carry follow-ups, and where each check ran, in the transfer document, now version 23. Every earlier version still imports (MMR-1106).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface, Engine clients that mirror the method table, code that reads a guidance change, both stores, and transfer documents. No CLI command, flag, or output field is removed.
+
+**Why.** An approved rule often calls for work, and nothing tied that work to the change. Nor could the operator find the agent session that checked it.
+
+**Before and after.**
+
+```ts
+// New in this release; nothing is renamed or removed.
+await engine.guidanceStartCheck({ harness: 't3', host: 'env-1', id: 'AUR-c1', session: 's-92' });
+const { follow_ups } = await engine.guidanceFollowUps({ follow_ups: ['AUR-12'], id: 'AUR-c1' });
+```
+
+[Rules and changes](../../docs/output/guidance.md) describes the method, its input, its answer, and its refusals.
+
+**Steps.**
+
+1. Export the store with the version you run now, and keep the export. Migration 0041 adds the link table and two columns, and an older host then refuses the database. Mimir never downgrades one.
+2. Update the host before its clients: an older host has no `guidanceFollowUps`. Older clients keep working, and the minimum client version stays.
+3. Add `guidanceFollowUps` to each implementation of the Engine interface. It is a write. Every answer that holds a change has `follow_ups`, and each of its checks has `harness` and `host`, null when the check named neither.
+4. Upgrade the destination before you import an export from this release. An earlier release refuses it.
+
+**Validation.** With a write grant, call `guidance` with `action` `follow_ups`, a change, and a task of its project. Then run `mimir get` on the change and check that it prints a `follow-up:` line with the task.
+
+### Features
+
+- Add a third access-grant level for an agent that runs the board: `mimir-host grant <name> --access manage`. It takes no `--project`, because it covers every project on the host, archived ones and ones created later included. It can do everything a write grant can, create, archive, and restore projects, and change a project's name, remote, pin, and brief setting. It is still refused the inbox and briefs. At `/mcp`, `create`, `edit`, and `task_status` list these actions for a manage grant only. `mimir-host grants` shows `every project` for it, and `{"every":true}` as its `projects` in JSON. Migration 0038 changes the table and keeps every stored grant (MMR-1133).
+- Change the hints of a refused project action and of a write to an archived project, so that they name a paired device and a manage grant as remedies beside the operator (MMR-1133).
+
+- Add Settings › Access grants to the console: list the access grants, create one at the read, write, or manage level, and revoke one. After you create a grant, the page shows its token once, with the command that connects Claude Code or Codex and the URL for another client (MMR-1131).
+- Change the head of Settings › Devices on a phone: Enter a code stays beside the title, and the subtitle sits under them (MMR-1131).
+
+### Fixes
+
+- Fix a dependency loop that broke every read of a project: filing the first task of a phase or initiative is refused when that container waits on work that already waits on it. `create`, `promote --parent`, and `createOutline` say which container is involved and store nothing (MMR-1147).
+- Fix `depend` accepting a dependency that closes such a loop behind another open prerequisite, which broke those reads once that prerequisite finished (MMR-1147).
+
+- Fix `mimir inbox` and `mimir inbox -f ids` printing a delivery's id for a decisions entry whose last decision was settled while the inbox was being read. That id names the delivery's stopped entry, so `dismiss` with it dismissed the stop. The inbox now leaves such an entry out, for every reader (MMR-1135).
+
+- Fix a push that was never sent when the host's first read of the inbox failed at start: the next check that succeeds now sends a push for each entry that began since the host started, and stays silent about the older ones (MMR-1134).
+
+- Keep 0.34.0-next.32 published after later releases, so the version the CLI names for exporting an old local board stays installable (MMR-1146).
+
+- Fix the `next` table to show the compact columns `--col` names, such as dependency IDs and tags, as `list` does, and to report a usage error pointing to `-f records` for long columns such as history (MMR-1036). Before, the table left those columns out without saying so.
+
+- Fix `get` to refuse a `--col` that an artifact, seed, delivery, decision, or brief cannot show, in every format, with a hint naming what the record accepts (MMR-856). An artifact accepts `content` and `tags`; the others accept none. Before, the column was ignored, except for a node column in an artifact table, so a script that passes one to such a record now exits 2 until it drops it.
+
+- Fix a store import that refused a whole export because a live scratchpad held a line break in an agenda item or a superseded reason, an unclosed code fence, or CRLF text. An export refused for this reason imports once the host is updated (MMR-1150).
+- Keep the sections of a frozen scratchpad in place when an entry leaves a code fence or raw HTML open, and keep the later lines of an agenda item inside it (MMR-1150).
+
+- Fix the focus queue putting keyboard focus on an action below the fold: every card now takes the focus itself, so Space scrolls it and a held key runs nothing. *Answer…* on a question is a few Tabs away rather than one Enter (MMR-1046).
+- Fix a long URL inside a sentence that made the focus queue and a blocked task's page scroll sideways on a phone (MMR-1046).
+- Fix a record's trail of ancestors that squeezed its middle steps to nothing as the page widened, or kept the old layout after the record moved to another parent (MMR-1038).
+- Fix keyboard focus lost when "…" opens the rest of a record's trail: it moves to the first ancestor shown (MMR-1039).
+- Fix keyboard focus left on the dialog when a write is refused: it returns to the button that sent it (MMR-1050).
+
+- Fix lines that overlapped or crowded their row in the console when the browser's text size is large, on task pages, finished work and artifact lists, and the last step of the decisions and question walkthroughs. A preview's **Open** button also stays inside the panel beside a long action (MMR-851).
+
+- Fix buttons cut off at the left of the console's desktop sheets when the browser's text size is large: **Clear** in a list's Filter sheet and **Cancel** in New task now stay whole, and the buttons wrap when one row is too short (MMR-855).
+- Fix the Filter sheet at a large text size: a row of choices such as **Show** no longer runs past the sheet for a moment as the text grows, and the end of the Seeds filter's scroll no longer cuts a label (MMR-855).
+
+- Fix form fields, their options, the tag field, checkbox labels, walkthrough answers and an artifact's headings on a phone in the console that kept their size when the browser's text size grew: they now scale with the text around them, and a growing text box still shows four whole lines (MMR-1041).
+
+- Keep every project's board fast and readable when one project, phase or task holds very many tags, or when phases wait on each other in a very long chain. Either could slow or fail reads of every project, and an access grant that writes to one project could cause it (MMR-1152).
+
 ## v0.34.0 - 2026-12-22
 
 ### Breaking Changes
