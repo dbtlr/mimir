@@ -1349,6 +1349,9 @@ test('the inspector’s Stage, Mark done and Send back… reach their statuses o
     list.locator(`[data-slot="feed-table-row"][data-key="${id}"] [data-slot="feed-table-status"]`);
 
   // Stage: the task stays live and staged, and focus moves from the leaving Stage to More.
+  await expect(
+    rowNamed('Retry push token registration when the app comes back online'),
+  ).toBeVisible();
   const closed = await anchors(list);
   const listBox = await boxOf(list);
   await rowNamed('Retry push token registration when the app comes back online').click();
