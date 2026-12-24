@@ -794,7 +794,7 @@ fifth, four segments with "Up next" among them.
 | --- | --- | --- | --- |
 | Side padding of a Form sheet or a Content sheet: header, body, footer | 20 | 32 | **adopted (MMR-743)** in `FormSheet` and `ContentSheet`: Drawer is `p-4` (16) at every width. An Action menu's sheet keeps its own rule: 44 rows across its width, its heading on the rows' 20 inset, ending in a Cancel row that a separator sets apart from the last group (MMR-911) |
 | Header | 20 top and bottom after `env(safe-area-inset-top)`: 68 tall with a title alone, 92 with a context line. The close's 44 hit area centers on the title line | 28 top, 20 bottom; the close's 36 hit area centers on the title line | **adopted (MMR-743)** |
-| Body | 24 top, 32 bottom; the bottom padding is in px, as the field gap is, so the end of the scroll still rests cleanly at a large text size | 32 top, 40 bottom, likewise in px | **adopted (MMR-743)** |
+| Body | 24 top, 32 bottom. In the Form and Filter sheets the bottom padding is in px, as the 24 a rest keeps under the header is, so at a large text size the end of the scroll rests cleanly wherever the last field fits the body with both; the gap drawn between fields is in rem and grows | 32 top, 40 bottom, the bottom likewise in px | **adopted (MMR-743)** |
 | Footer | 12 top, 12 + `env(safe-area-inset-bottom)` bottom | 16 top, 16 + `env(safe-area-inset-bottom)` bottom, which is 16 but on a phone held sideways; the buttons wrap, rows 8 apart, where large text leaves one row too short | **adopted (MMR-743)**; the desktop inset **adopted (MMR-947)** |
 | Sides under a notch | the side padding above plus `env(safe-area-inset-left)` and `env(safe-area-inset-right)`, in the header, body, and footer; the ground and hairlines still run to both edges | the right inset only, since the panel's left edge stands away from the screen's (The frame's side insets) | **adopted (MMR-947)** |
 | Footer note | one line, 13/20 `ink-dim`, directly above the full-width commit inside the bottom bar, 8 above it | left of the footer, vertically centred on Cancel and the commit, at least 16 clear of Cancel; at least 160 wide, so where large text leaves the buttons too little room they take the row under it together | **adopted (MMR-743)**: today in the body; the source keeps it in the footer row |
@@ -807,7 +807,8 @@ fifth, four segments with "Up next" among them.
 Header and footer are separated from the body by a `line` hairline, and both
 stay put while the body scrolls. Nothing below a form's commit row scrolls.
 
-The preview panel keeps these sides and the body's padding, but has its own
+The preview panel keeps these sides and the body's padding, all of it in rem,
+so it grows with the text, but has its own
 width, scrim, header, footer, edges, and phone height: see Feed blocks,
 Preview panel.
 
@@ -1381,7 +1382,7 @@ The Filter sheet:
 | Fields | Show, one choice (a radio group): the presets, then "Every live task". Status, Priority, Size, and Tag, each several (checkboxes). Status offers the Show option's statuses, each with its mark, all checked when Show changes. Tag shows five pills, and those checked, then "N more". Sort, a Segmented Control (Up next, Recent, Priority, Oldest; A form), absent for finished work. Up next is queue order, the rank order Up next shows: ranked tasks first by rank, then the tasks with no rank in Recent's order, so on a view with no ranked task it reads as Recent. Ready to start (`show=ready`) opens on Up next, and every other view on Recent; a default sort leaves `sort` out of the URL, so Up next's See all and Home's Ready to start door both open in queue order | same; the desktop Tasks toolbar's Sort menu offers the same four in that order, and opening it puts the highlight on the checked row | **adopted (MMR-724)**; Up next **adopted (MMR-944)**: no sort reproduced the queue order, so the list Up next's See all opened scattered the tasks Up next had shown |
 | Fields, Seeds | Show, five segments sized to their labels (All, To triage, To resolve, Parked, Settled; see A form), then Kind, several (Idea, Bug, Feature, in sentence case as the seed form names them) | same | **adopted (MMR-725)** |
 | Fields, Artifacts | Kind, one choice: "Any kind", the fixed kinds as words (Session summary, Spec, Plan, Mock, Investigation, Report, Spike, Audit, Verification), then any `kind:` tag the loaded rows show; one pill per kind, which filters by one tag spelling (the server-side union is seed MMR-s125) | same | **adopted (MMR-725)** |
-| Footer | a `line` hairline above; Clear (the form outline) and the commit (the one solid), each 44 tall, sharing the row in equal halves, 12 apart; 12 top, 12 + the home-indicator inset below | Clear then the commit at the right, content width, 12 apart, the commit on a row under Clear where large text leaves one row too short for both; 16 top and bottom | **adopted (MMR-724)** |
+| Footer | a `line` hairline above; Clear (the form outline) and the commit (the one solid), each 44 tall, sharing the row in equal halves, 12 apart, or each on a full row, 8 apart, where large text leaves one row too short for both; 12 top, 12 + the home-indicator inset below | Clear then the commit at the right, content width, 12 apart, the commit on a row under Clear where large text leaves one row too short for both; 16 top and bottom | **adopted (MMR-724)** |
 | Commit | names what it will show, "Show 5 tasks" (singular at one), counted with the list's own read ("Show 6 seeds" from the seeds the list holds, counting what its count line leads with; "Show 35 artifacts" from a count read, MMR-725); nothing applies before it. While a changed draft's count loads it reads "Show tasks". With no status checked it reads "Show 0 tasks" and is disabled; a filter no task matches also reads "Show 0 tasks" but applies | same | **adopted (MMR-724)** |
 
 #### Record header
@@ -1845,7 +1846,8 @@ phone, full screen                      desktop, 640 panel
   a second way to commit that also opens what it made (New task's Create &
   open). It is an outline button just before the commit and waits and holds
   with it: on desktop Cancel, the second commit, then the commit; on a phone
-  the two share the bottom bar, each half its width. A form that files several
+  the two share the bottom bar, each half its width, or stack in that order
+  where large text leaves one row too short for both. A form that files several
   in a row (Create another, a checkbox row at the end of the body) keeps the
   sheet open after the commit and clears the draft for the next. New task
   keeps the selected Type and Parent. The second commit still closes the sheet.

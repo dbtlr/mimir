@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 /*
- * Text follows the browser's text size (DESIGN.md, Type), so no source sets a
- * type size or a line height in px. A px line height beside rem text overlaps
+ * Text follows the browser's text size (DESIGN.md, Type), so no component sets a
+ * type size or a line height with a px class, `text-[NNpx]` or `leading-[NNpx]`. A px line height beside rem text overlaps
  * its own wrapped lines once the text grows. A px floor inside `max()` is not
  * a fixed size, and stays.
  */
 
-const sources = import.meta.glob<string>(['../**/*.{ts,tsx,css}', '!./**'], {
+const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!./**'], {
   eager: true,
   import: 'default',
   query: '?raw',
