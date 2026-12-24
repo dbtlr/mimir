@@ -11,16 +11,18 @@ import {
   deliveryJournal,
   deliveryStanding,
   memberFolds,
+  runIsOver,
   runMembers,
   runTime,
 } from '../lib/delivery-run';
 import type { JournalEntry } from '../lib/delivery-run';
 import { followUpRow } from '../lib/follow-up';
-import { artifactLink } from '../lib/record-url';
+import { artifactLink, nodeLink } from '../lib/record-url';
 import { latestMoveFirst } from '../lib/scoped-work';
 import { STATE_MARKS, statusMark } from '../lib/state-marks';
 import { STATUS_META } from '../lib/status';
 import { t3ThreadLink } from '../lib/t3-link';
+import { standingLabel } from '../lib/task-standing';
 import { ago } from '../lib/time';
 import { shippedTime } from '../lib/work-page';
 import { NeedsYouUnread } from './deck-unread';
@@ -32,6 +34,7 @@ import { NoteBody } from './node-timeline';
 import { OpenInT3 } from './open-in-t3';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
 import { DayFolds } from './patterns/feed/day-fold';
+import { RowGroup } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ThreadDot, ThreadEvent, ThreadMark } from './patterns/feed/thread';
 import { ListFold, ListFolds } from './patterns/list-page';
@@ -100,6 +103,54 @@ function HoldBanner({ delivery: d }: { delivery: EngineDelivery }) {
   );
 }
 
+/**
+ * The staged tasks that no check covers against the rules as they are
+ * (MMR-1110), each a door to its page, where the check banner waits. The
+ * landing never waits for them.
+ */
+function UncheckedTasks({
+  found,
+  members,
+}: {
+  found: DeliveryRead['delivery']['rule_changes'];
+  members: DeliveryRead['members'];
+}) {
+  if (found.length === 0) {
+    return null;
+  }
+  const titles = new Map(members.map(({ id, title }) => [id, title]));
+  const one = found.length === 1;
+  return (
+    <StateBanner
+      title={
+        one ? '1 staged task needs a check' : `${String(found.length)} staged tasks need a check`
+      }
+    >
+      <BannerText>
+        No check covers {one ? 'this task' : 'these tasks'} against the rules as they are now. This
+        doesn’t hold up the landing, but it’s best to check {one ? 'it' : 'them'} before the merge.
+      </BannerText>
+      <div className="mt-4 -mb-3 border-t border-line">
+        <RowGroup
+          label="Staged tasks to check"
+          rows={found.map(({ rules, state, task }) => ({
+            count: 1,
+            detail: {
+              id: task,
+              text: standingLabel({ edited: false, rules_changed: rules.length, state }),
+            },
+            id: task,
+            name: titles.get(task) ?? task,
+            shows: { kind: 'none' },
+            to: nodeLink(task),
+            uncut: true,
+          }))}
+        />
+      </div>
+    </StateBanner>
+  );
+}
+
 /** The mark before a checklist item's text, by its state. */
 const ITEM_MARK = { checked: '✓', dropped: '−', open: '○' } as const;
 
@@ -137,18 +188,24 @@ function FollowUps({ rows }: { rows: DeliveryRead['followUps'] }) {
 }
 
 /**
- * Work: the hold's banner, then Home's sections with the run as their scope:
+ * Work: the hold's banner, the staged tasks that need a check, then Home's sections with the run as their scope:
  * Needs you (its decisions' bundle and its stop), Now (its members in
  * flight), and Follow-ups.
  */
 export function DeliveryWork({ read, offline }: { read: DeliveryRead; offline: boolean }) {
   const { delivery: d, decisions, now, followUps } = read;
   const review = useQuery(reviewQuery());
+  const unchecked = runIsOver(d) ? [] : d.rule_changes;
   const scope = useMemo(() => [d.id, ...decisions.map((x) => x.id)], [d.id, decisions]);
   return (
     <div className="flex flex-col">
       {/* A flex column keeps both margins: Needs you below sets the 32 between them. */}
-      <HoldBanner delivery={d} />
+      {(d.hold !== 'none' || unchecked.length > 0) && (
+        <div className="flex flex-col gap-3">
+          <HoldBanner delivery={d} />
+          <UncheckedTasks found={unchecked} members={read.members} />
+        </div>
+      )}
       {review.data === undefined ? (
         <NeedsYouUnread failed={review.isError} />
       ) : (

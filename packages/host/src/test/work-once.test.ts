@@ -128,7 +128,7 @@ describe('each task once', () => {
     });
 
     expect(ids(once.next.cards)).toStrictEqual(['MMR-23', 'MMR-24']);
-    // "N can start" counts the Tasks list's Ready to start, which See all opens and never subtracts.
+    // "N ready" counts the Tasks list's Ready to start, which See all opens and never subtracts.
     expect(once.next.total).toBe(5);
   });
 

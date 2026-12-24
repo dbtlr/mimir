@@ -125,14 +125,15 @@ const latestNumbers = (ex: Executor) =>
     .select((eb) => ['node_id', eb.fn.max('number').as('number')])
     .as('latest');
 
-/** The rules the latest checks named among `rules`, by the task. */
+/** The rules the latest checks named, by the task: of some rules, or of some tasks. */
 async function namedInLatest(
   ex: Executor,
   dialect: StoreDialect,
-  rules: readonly string[],
+  of: 'node_id' | 'rule_id',
+  ids: readonly string[],
 ): Promise<Map<string, Set<string>>> {
   const named = new Map<string, Set<string>>();
-  for (const chunk of inLists(rules, dialect.maxParameters)) {
+  for (const chunk of inLists(ids, dialect.maxParameters)) {
     for (const { node_id, rule_id } of await ex
       .selectFrom('task_check_rule as named')
       .innerJoin(latestNumbers(ex), (on) =>
@@ -141,7 +142,7 @@ async function namedInLatest(
           .onRef('latest.number', '=', 'named.number'),
       )
       .select(['named.node_id', 'named.rule_id'])
-      .where('named.rule_id', 'in', chunk)
+      .where(`named.${of}`, 'in', chunk)
       .execute()) {
       named.set(node_id, (named.get(node_id) ?? new Set()).add(rule_id));
     }
@@ -150,7 +151,7 @@ async function namedInLatest(
 }
 
 /**
- * The latest check of every task that has one, with whether the task's text was edited
+ * The latest check of each of `tasks`, or of every task, that has one, with whether the task's text was edited
  * since. The texts come back only when they are not the same bytes, so a board that holds
  * its checks costs no second copy of its descriptions.
  */
@@ -158,8 +159,9 @@ export async function loadLatestChecks(
   ex: Executor,
   dialect: StoreDialect,
   settled: ReadonlyMap<string, readonly SettledRule[]>,
+  tasks?: readonly string[],
 ): Promise<Map<string, LatestCheck>> {
-  const rows = await ex
+  const query = ex
     .selectFrom('task_check as read')
     .innerJoin(latestNumbers(ex), (on) =>
       on.onRef('latest.node_id', '=', 'read.node_id').onRef('latest.number', '=', 'read.number'),
@@ -178,14 +180,21 @@ export async function loadLatestChecks(
         eb.case().when(differs).then(eb.ref('node.title')).end().as('title'),
         eb.case().when(differs).then(text('node')).end().as('description'),
       ];
-    })
-    .execute();
-  // Which rules a check named matters to the count of changes only for a retirement that
-  // has no guidance number, which an import can carry.
+    });
+  const rows = [];
+  for (const chunk of tasks === undefined ? [undefined] : inLists(tasks, dialect.maxParameters)) {
+    const some = chunk === undefined ? query : query.where('read.node_id', 'in', chunk);
+    rows.push(...(await some.execute()));
+  }
+  // The rules a check named come first among the changes of the tasks asked for. For a whole
+  // board, whose changes are only counted, a name matters only for a retirement that has no
+  // guidance number, which an import can carry.
   const unnumbered = [...settled.values()]
     .flat()
     .flatMap(({ id, retired }) => (retired?.in === null ? [id] : []));
-  const named = await namedInLatest(ex, dialect, unnumbered);
+  const named = await (tasks === undefined
+    ? namedInLatest(ex, dialect, 'rule_id', unnumbered)
+    : namedInLatest(ex, dialect, 'node_id', tasks));
   return new Map(
     rows.map((row) => [
       row.node_id,
@@ -243,13 +252,11 @@ const loadRulesInForce = (ex: Executor, project: string): Promise<TaskFacts['inF
     )
     .execute();
 
-type StandingFacts = Omit<TaskFacts, 'inForce'> & { project: string };
-
 /**
  * Everything a standing of one task is derived from, or undefined when no active project
  * has such a node.
  */
-async function loadStandingFacts(ex: Executor, id: string): Promise<StandingFacts | undefined> {
+async function loadTaskFacts(ex: Executor, id: string): Promise<TaskFacts | undefined> {
   const node = await ex
     .selectFrom('node')
     .innerJoin('project', 'project.key', 'node.project_key')
@@ -284,22 +291,26 @@ async function loadStandingFacts(ex: Executor, id: string): Promise<StandingFact
       Object.assign(check, { rules: rulesOf({ node_id, number: check.number }) }),
     ),
     guidance_number,
-    project: project_key,
+    inForce: await loadRulesInForce(ex, project_key),
     rules: (await loadSettledRules(ex, project_key)).get(project_key) ?? [],
     task: { ...task, description: storedProse(description) },
   };
 }
 
-/** How one task stands, as `ex` sees it, or undefined when no active project has such a node. */
-export async function loadTaskStanding(ex: Executor, id: string): Promise<Standing | undefined> {
-  const facts = await loadStandingFacts(ex, id);
-  return facts && standingOf(facts.rules, latestOf(facts));
-}
-
-/** The facts of a task's standing, with the words a read or a check of it covers. */
-async function loadTaskFacts(ex: Executor, id: string): Promise<TaskFacts | undefined> {
-  const facts = await loadStandingFacts(ex, id);
-  return facts && { ...facts, inForce: await loadRulesInForce(ex, facts.project) };
+/**
+ * How each of some tasks of a project stands, as `ex` sees them, in the order given and in
+ * as many queries for many as for one.
+ */
+export async function loadTaskStandings(
+  ex: Executor,
+  dialect: StoreDialect,
+  project: string,
+  tasks: readonly string[],
+): Promise<Map<string, Standing>> {
+  const settled = await loadSettledRules(ex, project);
+  const checks = await loadLatestChecks(ex, dialect, settled, tasks);
+  const rules = settled.get(project) ?? [];
+  return new Map(tasks.map((id) => [id, standingOf(rules, checks.get(id))]));
 }
 
 /** The texts in force before and after each change, by rule and version. */

@@ -7,6 +7,7 @@ import {
   createTestStore,
   pairTestDevice,
   approveGuidanceChange,
+  checkTaskAsRead,
   WINDOW_VERSION,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
@@ -332,6 +333,45 @@ test('a task is checked with the values its read shows, and no client can grant 
   expect((await refusal(reader, 'task_status', starting)).code).toBe('validation');
   expect(await engine.taskGuidance({ id })).toMatchObject({ checks: 3, exceptions: [] });
   expect(await call(writer, 'task_status', starting)).toContain('in_progress');
+});
+
+test('stage and done over MCP are held by a changed rule, and a landing names what it left', async () => {
+  const parent = (await engine.create({ parent: 'ENG', title: 'Accept', type: 'initiative' })).id;
+  const phase = (await engine.create({ parent, title: 'Phase', type: 'phase' })).id;
+  const { id } = await engine.create({ parent: phase, title: 'Read a TSV', type: 'task' });
+  const first = await openChange();
+  await approveGuidanceChange(fixture, first.change);
+  await checkTaskAsRead(engine, id);
+  const { id: delivery } = await engine.deliveryCreate({ agreement: 'a', phase, title: 'Run' });
+  await engine.deliveryStart({ id: delivery });
+  const move = (action: string) => ({ action, id });
+  await call(writer, 'task_status', move('start'));
+  await call(writer, 'task_status', move('submit'));
+  const second = await openChange();
+  await approveGuidanceChange(fixture, second.change);
+  const held = (rule: string, verb: string) => ({
+    code: 'conflict',
+    message: `${id} needs a check against the rules before ${verb}: rules changed since its check: ${rule} new`,
+  });
+  expect(await refusal(device, 'task_status', move('stage'))).toMatchObject(
+    held(second.rule, 'stage'),
+  );
+  await checkTaskAsRead(engine, id);
+  await call(writer, 'task_status', move('stage'));
+  const third = await openChange();
+  await approveGuidanceChange(fixture, third.change);
+  const left = `\nRules no check covered\n${id}: ${third.rule} new\n`;
+  expect(await call(reader, 'get', { id: delivery })).toContain(left);
+  await engine.deliverySubmit({ id: delivery });
+  expect(await call(writer, 'delivery', { action: 'land', id: delivery })).toContain(left);
+
+  const alone = await engine.create({ parent: phase, title: 'Alone', type: 'task' });
+  const finishing = { action: 'done', id: alone.id };
+  expect((await refusal(writer, 'task_status', finishing)).message).toBe(
+    `${alone.id} needs a check against the rules before done: never checked`,
+  );
+  await checkTaskAsRead(engine, alone.id);
+  expect(await call(writer, 'task_status', finishing)).not.toContain('no check covered');
 });
 
 test('a check says where it runs, and the work a closed change calls for is linked and unlinked', async () => {

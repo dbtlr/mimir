@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { BLOCK_OWNER_VALUES } from './enums';
+import { taskRuleChangesSchema } from './task-check';
 
 export const DELIVERY_LIFECYCLE_VALUES = [
   'agreed',
@@ -125,12 +126,19 @@ export const deliveryDetailViewSchema = deliveryViewSchema.extend({
   follow_ups: z.array(followUpSchema),
   journal: deliveryJournalSchema,
   limitations: z.array(deliveryLimitationSchema),
+  /** Each staged member that no check covers against the rules as they are, in member order. */
+  rule_changes: z.array(taskRuleChangesSchema()),
 });
 export const deliveryDetailEngineSchema = deliveryEngineSchema.extend({
   declined: z.array(deliveryDeclinedSchema.extend({ created_at: z.date() })),
   follow_ups: z.array(followUpSchema.extend({ linked_at: z.date() })),
   journal: deliveryJournalSchema,
   limitations: z.array(deliveryLimitationSchema.extend({ created_at: z.date() })),
+  rule_changes: z.array(taskRuleChangesSchema()),
+});
+/** A landed delivery, with each task it finished that no check covered. */
+const deliveryLandedSchema = deliveryEngineSchema.extend({
+  rule_changes: z.array(taskRuleChangesSchema()),
 });
 export type DeliveryDetailView = z.output<typeof deliveryDetailViewSchema>;
 export type EngineDeliveryDetail = z.output<typeof deliveryDetailEngineSchema>;
@@ -350,7 +358,7 @@ export function deliverySchemas<P extends z.ZodType<string>>(project: P) {
     deliveryLand: {
       input: z.strictObject({ id: z.string() }),
       kind: 'mutation',
-      output: deliveryEngineSchema,
+      output: deliveryLandedSchema,
     },
     deliveryLimitation: {
       input: z.strictObject({ id: z.string(), text: z.string() }),

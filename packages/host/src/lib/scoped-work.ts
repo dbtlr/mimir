@@ -48,7 +48,7 @@ type Frontier = WorkReport['frontier'];
 /** Up next: the cards that can start, how many can, and the one row for what unlocks next. */
 export type UpNext = {
   cards: Frontier['runnable'];
-  /** Every task that can start, the head's "N can start". */
+  /** Every task that can start, the head's "N ready". */
   total: number;
   /** The prerequisite whose landing unlocks `count` tasks that wait on it alone. */
   unlocks?: { id: string; count: number };

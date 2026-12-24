@@ -5966,7 +5966,131 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema132"
+                "type": "object",
+                "properties": {
+                  "agreement": {
+                    "$ref": "#/$defs/__schema19"
+                  },
+                  "block_owner": {
+                    "$ref": "#/$defs/__schema20"
+                  },
+                  "branch": {
+                    "$ref": "#/$defs/__schema21"
+                  },
+                  "created_at": {
+                    "$ref": "#/$defs/__schema22"
+                  },
+                  "external_ref": {
+                    "$ref": "#/$defs/__schema23"
+                  },
+                  "harness": {
+                    "$ref": "#/$defs/__schema24"
+                  },
+                  "hold": {
+                    "$ref": "#/$defs/__schema25"
+                  },
+                  "hold_reason": {
+                    "$ref": "#/$defs/__schema26"
+                  },
+                  "host": {
+                    "$ref": "#/$defs/__schema27"
+                  },
+                  "id": {
+                    "$ref": "#/$defs/__schema28"
+                  },
+                  "lifecycle": {
+                    "$ref": "#/$defs/__schema29"
+                  },
+                  "phase": {
+                    "$ref": "#/$defs/__schema30"
+                  },
+                  "project_key": {
+                    "$ref": "#/$defs/__schema31"
+                  },
+                  "seq": {
+                    "$ref": "#/$defs/__schema32"
+                  },
+                  "session": {
+                    "$ref": "#/$defs/__schema33"
+                  },
+                  "time_cap_minutes": {
+                    "$ref": "#/$defs/__schema34"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/__schema35"
+                  },
+                  "updated_at": {
+                    "$ref": "#/$defs/__schema36"
+                  },
+                  "elapsed_minutes": {
+                    "$ref": "#/$defs/__schema37"
+                  },
+                  "history": {
+                    "$ref": "#/$defs/__schema38"
+                  },
+                  "members": {
+                    "$ref": "#/$defs/__schema39"
+                  },
+                  "rule_changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "change": {
+                                "type": "string",
+                                "enum": ["new", "reworded", "retired"]
+                              },
+                              "rule": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["change", "rule"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["never_checked", "outdated"]
+                        },
+                        "task": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["rules", "state", "task"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "agreement",
+                  "block_owner",
+                  "branch",
+                  "created_at",
+                  "external_ref",
+                  "harness",
+                  "hold",
+                  "hold_reason",
+                  "host",
+                  "id",
+                  "lifecycle",
+                  "phase",
+                  "project_key",
+                  "seq",
+                  "session",
+                  "time_cap_minutes",
+                  "title",
+                  "updated_at",
+                  "elapsed_minutes",
+                  "history",
+                  "members",
+                  "rule_changes"
+                ],
+                "additionalProperties": false
               }
             },
             "required": ["kind", "schema"],
@@ -7069,7 +7193,207 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema46"
+                "type": "object",
+                "properties": {
+                  "abandonReason": {
+                    "$ref": "#/$defs/__schema47"
+                  },
+                  "annotations": {
+                    "$ref": "#/$defs/__schema48"
+                  },
+                  "archivedAt": {
+                    "$ref": "#/$defs/__schema49"
+                  },
+                  "artifactCount": {
+                    "$ref": "#/$defs/__schema50"
+                  },
+                  "artifacts": {
+                    "$ref": "#/$defs/__schema51"
+                  },
+                  "blockOwner": {
+                    "$ref": "#/$defs/__schema52"
+                  },
+                  "branch": {
+                    "$ref": "#/$defs/__schema53"
+                  },
+                  "briefed": {
+                    "$ref": "#/$defs/__schema54"
+                  },
+                  "children": {
+                    "$ref": "#/$defs/__schema55"
+                  },
+                  "completedAt": {
+                    "$ref": "#/$defs/__schema60"
+                  },
+                  "createdAt": {
+                    "$ref": "#/$defs/__schema17"
+                  },
+                  "decisions": {
+                    "$ref": "#/$defs/__schema61"
+                  },
+                  "delivery": {
+                    "$ref": "#/$defs/__schema62"
+                  },
+                  "deps": {
+                    "$ref": "#/$defs/__schema63"
+                  },
+                  "description": {
+                    "$ref": "#/$defs/__schema64"
+                  },
+                  "distribution": {
+                    "$ref": "#/$defs/__schema65"
+                  },
+                  "externalRef": {
+                    "$ref": "#/$defs/__schema67"
+                  },
+                  "finishedAt": {
+                    "$ref": "#/$defs/__schema68"
+                  },
+                  "grooming": {
+                    "$ref": "#/$defs/__schema69"
+                  },
+                  "guidance": {
+                    "$ref": "#/$defs/__schema70"
+                  },
+                  "harness": {
+                    "$ref": "#/$defs/__schema71"
+                  },
+                  "history": {
+                    "$ref": "#/$defs/__schema72"
+                  },
+                  "hold": {
+                    "$ref": "#/$defs/__schema73"
+                  },
+                  "holdReason": {
+                    "$ref": "#/$defs/__schema74"
+                  },
+                  "home": {
+                    "$ref": "#/$defs/__schema75"
+                  },
+                  "host": {
+                    "$ref": "#/$defs/__schema76"
+                  },
+                  "id": {
+                    "$ref": "#/$defs/__schema77"
+                  },
+                  "ignoredWaits": {
+                    "$ref": "#/$defs/__schema78"
+                  },
+                  "items": {
+                    "$ref": "#/$defs/__schema79"
+                  },
+                  "lastActivityAt": {
+                    "$ref": "#/$defs/__schema80"
+                  },
+                  "lastRun": {
+                    "$ref": "#/$defs/__schema81"
+                  },
+                  "leafCounts": {
+                    "$ref": "#/$defs/__schema82"
+                  },
+                  "lede": {
+                    "$ref": "#/$defs/__schema83"
+                  },
+                  "lifecycle": {
+                    "$ref": "#/$defs/__schema84"
+                  },
+                  "next": {
+                    "$ref": "#/$defs/__schema85"
+                  },
+                  "open_ended": {
+                    "$ref": "#/$defs/__schema86"
+                  },
+                  "parent": {
+                    "$ref": "#/$defs/__schema87"
+                  },
+                  "pinned": {
+                    "$ref": "#/$defs/__schema88"
+                  },
+                  "priority": {
+                    "$ref": "#/$defs/__schema89"
+                  },
+                  "remote": {
+                    "$ref": "#/$defs/__schema90"
+                  },
+                  "seedCounts": {
+                    "$ref": "#/$defs/__schema91"
+                  },
+                  "session": {
+                    "$ref": "#/$defs/__schema92"
+                  },
+                  "size": {
+                    "$ref": "#/$defs/__schema93"
+                  },
+                  "status": {
+                    "$ref": "#/$defs/__schema94"
+                  },
+                  "summary": {
+                    "$ref": "#/$defs/__schema95"
+                  },
+                  "tags": {
+                    "$ref": "#/$defs/__schema96"
+                  },
+                  "target": {
+                    "$ref": "#/$defs/__schema97"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/__schema98"
+                  },
+                  "type": {
+                    "$ref": "#/$defs/__schema99"
+                  },
+                  "updatedAt": {
+                    "$ref": "#/$defs/__schema17"
+                  },
+                  "upstream": {
+                    "$ref": "#/$defs/__schema100"
+                  },
+                  "verdicts": {
+                    "$ref": "#/$defs/__schema101"
+                  },
+                  "workerHarness": {
+                    "$ref": "#/$defs/__schema102"
+                  },
+                  "workerSession": {
+                    "$ref": "#/$defs/__schema103"
+                  },
+                  "rule_changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "change": {
+                                "type": "string",
+                                "enum": ["new", "reworded", "retired"]
+                              },
+                              "rule": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["change", "rule"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": ["never_checked", "outdated"]
+                        },
+                        "task": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["rules", "state", "task"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["createdAt", "id", "parent", "status", "title", "type", "updatedAt"],
+                "additionalProperties": false
               }
             },
             "required": ["kind", "schema"],
@@ -8518,6 +8842,40 @@
               "required": ["created_at", "number", "text"],
               "additionalProperties": false
             }
+          },
+          "rule_changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "change": {
+                        "type": "string",
+                        "enum": ["new", "reworded", "retired"]
+                      },
+                      "rule": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["change", "rule"],
+                    "additionalProperties": false
+                  }
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["never_checked", "outdated"]
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "required": ["rules", "state", "task"],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -8545,7 +8903,8 @@
           "declined",
           "follow_ups",
           "journal",
-          "limitations"
+          "limitations",
+          "rule_changes"
         ],
         "additionalProperties": false
       },

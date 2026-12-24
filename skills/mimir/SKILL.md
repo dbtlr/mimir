@@ -348,6 +348,13 @@ check. A list row with none of these needs no check; `search` and `status` never
 picks a task up checks it, after its last edit and before `start`. A task keeps its place in
 `next` until then: leave the ones you are not taking unchecked, unless you are grooming them.
 
+`stage`, and `done` on a task that is not staged, are refused when a rule changed since the
+check, or when there is none. Compare the finished work with each changed rule, then check
+the task again as below. With no changed rule there is nothing more to do, and an edit of the
+text holds up neither. A rule can still change after `stage`: read the delivery before you
+merge, and check each task under `Rules no check covered`. `land`, and `done` on a staged
+task, then succeed and record what no check covered.
+
 1. Read how it stands: `get` with `view` `guidance`, or `mimir get KEY-12 --col guidance`.
    It gives the task's title and description, the exceptions that stand, the words of each
    rule that changed, and the `guidance_number` and `text` that a check names. For a task

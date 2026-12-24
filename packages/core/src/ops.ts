@@ -4,7 +4,7 @@ import { isMember } from '@mimir/helpers';
 
 import { invariant, validation } from './errors';
 import { parseSeedRef } from './ids';
-import type { Node, Project } from './model';
+import type { Project } from './model';
 import {
   abandonTask,
   archiveProject,
@@ -22,7 +22,7 @@ import {
   unblockTask,
   unparkTask,
 } from './mutations';
-import type { StartExpectation } from './mutations';
+import type { CompletedTask, StartExpectation } from './mutations';
 import type { HandleFields } from './mutations/handles';
 import { parkSeed, unparkSeed } from './seeds/intent';
 import type { Store } from './store';
@@ -46,7 +46,7 @@ import type { Store } from './store';
 
 /** The value a uniform verb's `run` yields — a work node (task) or a project row,
  * per the verb's {@link OpFact.subject}. The transport echoes the matching shape. */
-export type OpResult = Node | Project;
+export type OpResult = CompletedTask | Project;
 
 /**
  * One uniform verb's spec — the pure facts ({@link OpFact}) plus the `run`

@@ -540,3 +540,29 @@ test('opens the Deliveries tab its URL names', async () => {
     screen.findByRole('link', { name: /Deliver the console/ }),
   ).resolves.toBeInTheDocument();
 });
+
+test.each([
+  [
+    1,
+    'No check covers this task against the rules as they are now. This doesn’t hold up the landing, but it’s best to check it before the merge.',
+  ],
+  [
+    2,
+    'No check covers these tasks against the rules as they are now. This doesn’t hold up the landing, but it’s best to check them before the merge.',
+  ],
+])(
+  '%i staged tasks without a check are named with no cause and no promise to land',
+  async (count, says) => {
+    const read = deliveryPageFixture();
+    // One was staged before the board had task checks, so no rule changed.
+    read.delivery.rule_changes = [
+      { rules: [], state: 'never_checked' as const, task: 'MMR-3' },
+      { rules: [], state: 'never_checked' as const, task: 'MMR-5' },
+    ].slice(0, count);
+    vi.mocked(deliveryPage).mockResolvedValue(read);
+    await open();
+    const banner = await screen.findByRole('region', { name: /need(s)? a check$/u });
+    expect(banner).toHaveTextContent(says);
+    expect(within(banner).getAllByRole('link')[0]).toHaveTextContent('Not checked');
+  },
+);

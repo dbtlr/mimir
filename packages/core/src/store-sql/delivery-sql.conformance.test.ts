@@ -12,6 +12,8 @@ import { bootPglite, createEmptyPglite, createPgliteTestStore } from '../store-p
 import { sqliteDialect } from '../store-sqlite/dialect';
 import { createBunSqliteDialect } from '../store-sqlite/driver';
 import { createSqliteTestStore } from '../store-sqlite/testing';
+import { approveGuidanceChange, checkTaskAsRead } from '../testing/guidance';
+import { addingRule } from '../testing/guidance-board';
 import { readMemberTransitions } from './delivery-member-transitions';
 import type { StoreDialect } from './dialect';
 import { MIGRATIONS } from './migrations';
@@ -318,6 +320,51 @@ describe.each(backends)('delivery console page snapshot ($name)', (backend) => {
     }
   });
 });
+
+test.each(backends)(
+  'the read and the land of a delivery name what no check covers, in member order ($name)',
+  async ({ make }) => {
+    const f = await make();
+    try {
+      const e = new LocalEngine(f.store);
+      await e.create({ key: 'DEL', name: 'Deliveries', type: 'project' });
+      await e.create({ parent: 'DEL', title: 'Plan', type: 'initiative' });
+      await e.create({ parent: 'DEL-1', title: 'Phase', type: 'phase' });
+      // Ten members, so that an order by id as text would show.
+      const tasks = Array.from({ length: 10 }, (_, index) => `DEL-${String(index + 3)}`);
+      for (const title of tasks) {
+        await e.create({ parent: 'DEL-2', title, type: 'task' });
+      }
+      const { id } = await e.deliveryCreate({ agreement: 'a', phase: 'DEL-2', title: 'Run' });
+      await e.deliveryStart({ id });
+      const approve = async (name: string) => {
+        const rule = { drafts: [addingRule(name)], project: 'DEL', reason: 'r', title: name };
+        const change = await e.guidanceOpen({ ...rule, session: 's' });
+        await approveGuidanceChange(f, change.id);
+      };
+      await approve('one');
+      for (const task of tasks) {
+        await checkTaskAsRead(e, task);
+        await e.start({ id: task });
+        await e.submit({ id: task });
+        await e.stage({ id: task });
+      }
+      await approve('two');
+      await checkTaskAsRead(e, 'DEL-4');
+      await e.deliverySubmit({ id });
+      const read = (await e.getDelivery({ id })).rule_changes;
+      expect(read.map(({ task }) => task)).toEqual(tasks.filter((task) => task !== 'DEL-4'));
+      expect(read[0]).toEqual({
+        rules: [{ change: 'new', rule: 'DEL-g2' }],
+        state: 'outdated',
+        task: 'DEL-3',
+      });
+      expect((await e.deliveryLand({ id })).rule_changes).toEqual(read);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 test.each(backends)(
   '0031 assigns existing stops and their history to you ($name)',

@@ -263,6 +263,19 @@ export class PwaFixture {
     return { reason: check?.reason ?? null, state };
   }
 
+  /** Check a task as it reads now, as another session does: with an exception from `except`, or relying on `relies_on`. */
+  async check(
+    id: string,
+    { except, relies_on }: { except?: { reason: string; rule: string }; relies_on?: string[] },
+  ): Promise<void> {
+    const engine = this.engine();
+    const { guidance_number, text } = await engine.taskGuidance({ id });
+    const read = { guidance_number, id, relies_on, session: 'elsewhere', text };
+    await (except === undefined
+      ? engine.checkTask(read)
+      : engine.exceptTask({ ...read, departs_from: [except.rule], reason: except.reason }));
+  }
+
   /** Edit a task's title or description, as another session does. */
   async edit(id: string, fields: { description?: string; title?: string }): Promise<void> {
     await this.engine().update({ id, ...fields });
@@ -409,8 +422,30 @@ export class PwaFixture {
   }
 
   /** Move a task through one verb on the host's Engine, so a list holds more than one status. */
-  async move(verb: 'start' | 'submit' | 'park' | 'done', id: string): Promise<void> {
+  async move(
+    verb: 'start' | 'submit' | 'stage' | 'park' | 'done' | 'abandon',
+    id: string,
+  ): Promise<void> {
     await this.engine()[verb]({ id });
+  }
+
+  /** Start tasks and carry them to review, or on to `staged`. */
+  async accept(ids: readonly string[], to: 'under_review' | 'staged'): Promise<void> {
+    for (const id of ids) {
+      // oxlint-disable-next-line no-await-in-loop -- each verb follows the one before it
+      await this.move('start', id);
+      // oxlint-disable-next-line no-await-in-loop
+      await this.move('submit', id);
+      if (to === 'staged') {
+        // oxlint-disable-next-line no-await-in-loop
+        await this.move('stage', id);
+      }
+    }
+  }
+
+  /** Land a delivery at its milestone, which finishes its staged tasks. */
+  async land(id: string): Promise<void> {
+    await this.engine().deliveryLand({ id });
   }
 
   /** Move a record under another parent, as another session does. */

@@ -235,6 +235,39 @@ test('a task check and an exception cross the wire with Date instants and read b
   expect(await local.taskGuidance({ id: task.id })).toEqual(excepted);
 });
 
+const never = (task: string) => [{ rules: [], state: 'never_checked' as const, task }];
+
+test('what no check covered crosses the wire on a delivery, its landing, and a finished task', async () => {
+  await createProject(fixture.store, { key: 'UNC', name: 'Uncovered' });
+  const plan = await local.create({ parent: 'UNC', title: 'Plan', type: 'initiative' });
+  const phase = await local.create({ parent: plan.id, title: 'Phase', type: 'phase' });
+  const tasks: string[] = [];
+  for (const title of ['Member', 'Alone']) {
+    const { id } = await local.create({ parent: phase.id, title, type: 'task' });
+    tasks.push(id);
+  }
+  const [member = '', alone = ''] = tasks;
+  const { id } = await local.deliveryCreate({
+    agreement: 'a',
+    phase: phase.id,
+    tasks: [member],
+    title: 'Run',
+  });
+  await local.deliveryStart({ id });
+  for (const task of tasks) {
+    await local.start({ id: task });
+    await local.submit({ id: task });
+    await local.stage({ id: task });
+  }
+  await local.deliverySubmit({ id });
+  const drafts = [newRule('One')];
+  const change = { drafts, project: 'UNC', reason: 'Start', session: 'wire', title: 'Rules' };
+  await approveGuidanceChange(fixture, (await local.guidanceOpen(change)).id);
+  expect((await remote.getDelivery({ id })).rule_changes).toEqual(never(member));
+  expect((await remote.deliveryLand({ id })).rule_changes).toEqual(never(member));
+  expect((await remote.done({ id: alone })).rule_changes).toEqual(never(alone));
+});
+
 test('delivery lists, follow-ups, and since reads cross the wire with Date instants', async () => {
   await createProject(fixture.store, { key: 'LST', name: 'Lists' });
   const plan = await local.create({ parent: 'LST', title: 'Plan', type: 'initiative' });

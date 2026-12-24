@@ -68,8 +68,8 @@ type UniformShape<V extends UniformVerb> = { id: z.ZodString } & ReasonShape<V> 
   FieldsShape<V> &
   ChoiceShape<V> &
   (V extends 'start' ? { startExpectation: z.ZodOptional<typeof startExpectation> } : unknown);
-type UniformOutput<V extends UniformVerb> = V extends 'archive'
-  ? typeof engineViews.archive
+type UniformOutput<V extends UniformVerb> = V extends 'archive' | 'done'
+  ? (typeof engineViews)[V]
   : Fact<V> extends { seeds: true }
     ? z.ZodUnion<[typeof engineViews.node, typeof engineViews.seed]>
     : typeof engineViews.node;
@@ -89,10 +89,13 @@ export type UniformArgs = {
   startExpectation?: z.output<typeof startExpectation>;
 } & Partial<Record<HandleFieldArg, string | null>>;
 
-/** `archive` echoes the project plus what it released; a seed-taking verb may echo a seed. */
+/**
+ * `archive` echoes the project plus what it released, and `done` the task plus what no check
+ * covered; a seed-taking verb may echo a seed.
+ */
 function uniformOutput(verb: UniformVerb, fact: object) {
-  if (verb === 'archive') {
-    return engineViews.archive;
+  if (verb === 'archive' || verb === 'done') {
+    return engineViews[verb];
   }
   return 'seeds' in fact ? z.union([engineViews.node, engineViews.seed]) : engineViews.node;
 }

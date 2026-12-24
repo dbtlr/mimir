@@ -3,35 +3,71 @@ import type { EngineNode, EngineOutput, TaskStanding } from '@mimir/contract';
 
 import type { DetailPartsText } from '../components/patterns/feed/detail-text';
 import { FIELD_LABEL } from './guidance-review';
+import { transitionLabel } from './transitions';
+import type { TransitionVerb } from './transitions';
 import { wordingChange } from './wording-marks';
 
 /*
  * How a task stands against its project's rules, in the console's words
- * (DESIGN.md, Task page): the chip, why Start is held, the banner's text, and
- * what the sheet of changed words shows. A task that is current, or that has
+ * (DESIGN.md, Task page): the chip, why Start, Stage, Mark done or Reopen is
+ * held, the banner's text, and what the sheet of changed words shows. A task that is current, or that has
  * nothing to check, says nothing.
  */
 
 export type TaskGuidance = EngineOutput<'taskGuidance'>;
 export type RuleChange = TaskGuidance['changes'][number];
 type RuleVersion = NonNullable<RuleChange['now']>;
+type Exception = TaskGuidance['exceptions'][number];
 
 type Standing = Pick<EngineNode, 'guidance' | 'lifecycle' | 'type'>;
 
-/** How an unfinished task stands when a reader has to know it before they rely on the task. */
-export function openStanding(node: Standing): TaskStanding | undefined {
-  const { guidance, lifecycle, type } = node;
-  const finished = lifecycle === 'done' || lifecycle === 'abandoned';
-  if (type !== 'task' || finished || guidance === undefined) {
-    return undefined;
-  }
-  return guidance.state === 'never_checked' || guidance.state === 'outdated' ? guidance : undefined;
+/** The standing of a task that was never checked, or whose check is out of date. */
+function lacking({ guidance, type }: Standing): TaskStanding | undefined {
+  const lacks = guidance?.state === 'never_checked' || guidance?.state === 'outdated';
+  return type === 'task' && lacks ? guidance : undefined;
 }
 
-/** The standing that holds Start: the task has not started, and it was never checked, or its check is out of date. */
-export function heldStart(node: Standing): TaskStanding | undefined {
-  const waits = node.lifecycle === 'todo' || node.lifecycle === 'queued';
-  return waits ? openStanding(node) : undefined;
+/** The same, but not for an edit of the text alone, which holds nothing once the work has started. */
+function lackingARule(node: Standing): TaskStanding | undefined {
+  const standing = lacking(node);
+  return standing?.state === 'outdated' && standing.rules_changed === 0 ? undefined : standing;
+}
+
+const notStarted = ({ lifecycle }: Standing) => lifecycle === 'todo' || lifecycle === 'queued';
+
+/** How an unfinished task stands when a reader has to know it before they rely on the task. */
+export function openStanding(node: Standing): TaskStanding | undefined {
+  const finished = node.lifecycle === 'done' || node.lifecycle === 'abandoned';
+  return finished ? undefined : lacking(node);
+}
+
+/** The standing for which the Engine would refuse `verb` (docs/schema/task-checks.md, "Where a check is needed"). */
+export function heldVerb(node: Standing, verb: TransitionVerb): TaskStanding | undefined {
+  switch (verb) {
+    case 'start': {
+      return notStarted(node) ? lacking(node) : undefined;
+    }
+    case 'reopen': {
+      return node.lifecycle === 'abandoned' ? lacking(node) : undefined;
+    }
+    case 'stage':
+    case 'done': {
+      return node.lifecycle === 'staged' || node.lifecycle === 'done'
+        ? undefined
+        : lackingARule(node);
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/** The standing Work's check banner explains: it holds a verb of the task, or it can still be checked before the merge. */
+export function bannerStanding(node: Standing): TaskStanding | undefined {
+  if (node.lifecycle === 'done') {
+    return undefined;
+  }
+  return notStarted(node) || node.lifecycle === 'abandoned' ? lacking(node) : lackingARule(node);
 }
 
 const capitalize = (text: string) => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
@@ -55,14 +91,14 @@ export function standingTitle(standing: TaskStanding): string {
     : 'Edited since its check';
 }
 
-/** Why a held Start does nothing yet, for a control whose page may not show the banner. */
-export function heldStartReason(standing: TaskStanding): string {
+/** Why a held control does nothing yet, by its label, where the page may not show the banner. */
+export function heldReason(label: string, standing: TaskStanding): string {
   if (standing.state === 'never_checked') {
-    return 'Start is held: this task was never checked against the rules.';
+    return `${label} is held: this task was never checked against the rules.`;
   }
   return standing.rules_changed > 0
-    ? `Start is held: ${rulesHaveChanged(standing.rules_changed)} since this task was checked.`
-    : 'Start is held: this task was edited since its check.';
+    ? `${label} is held: ${rulesHaveChanged(standing.rules_changed)} since this task was checked.`
+    : `${label} is held: this task was edited since its check.`;
 }
 
 type Text = Pick<EngineNode, 'description' | 'title'>;
@@ -79,32 +115,108 @@ function editedTexts(node: Text, read: TaskGuidance | undefined): string {
   return title ? 'title' : 'description';
 }
 
-const WHO =
-  'An agent does that when it picks the task up, or you can clear the check here with a reason.';
-const PLACE = 'Its place in the queue stays the same.';
+type Lifecycle = EngineNode['lifecycle'];
 
-/** The banner's prose: that Start is held, until when, who does the check, and that its place holds. */
+const MARK_DONE = transitionLabel('done');
+
+/** The verbs a missing check holds, as the console labels them, or none on work already accepted. */
+function heldVerbs(lifecycle: Lifecycle, done: string): string | undefined {
+  switch (lifecycle) {
+    case 'todo':
+    case 'queued': {
+      return 'Start is';
+    }
+    case 'abandoned': {
+      return 'Reopen is';
+    }
+    case 'staged':
+    case 'done': {
+      return undefined;
+    }
+    default: {
+      return `Stage and ${done} are`;
+    }
+  }
+}
+
+const PLACE = 'Its place in the queue stays the same.';
+/** Who checks a task that waits to start, which an agent does as it picks the task up. */
+const PICKS_UP = `An agent does that when it picks the task up, or you can clear the check here with a reason. ${PLACE}`;
+/** Who checks one that has started, or was abandoned. */
+const CAN = 'An agent can do that, or you can clear the check here with a reason.';
+const ACCEPTED =
+  'Nothing is held. The work is accepted, and this is a chance to check it before the merge.';
+
+/** Every rule a task never checked is checked against, by their number once it is read. */
+function everyRule(read: TaskGuidance | undefined): string {
+  const rules = read?.rules_in_force;
+  if (rules === undefined) {
+    return 'every rule in force';
+  }
+  return rules === 1 ? 'the one rule in force' : `all ${String(rules)} rules in force`;
+}
+
+/** The banner's prose: what is held, until when, and who does the check. `done` is Mark done's label on this screen. */
 export function standingProse(
   standing: TaskStanding,
-  node: Text,
+  node: Text & Pick<EngineNode, 'lifecycle'>,
   read: TaskGuidance | undefined,
+  done = MARK_DONE,
 ): string {
+  const { lifecycle } = node;
+  const waits = lifecycle === 'todo' || lifecycle === 'queued';
+  const held = heldVerbs(lifecycle, done);
+  const started = lifecycle === 'in_progress' || lifecycle === 'under_review';
   if (standing.state === 'never_checked') {
-    const rules = read?.rules_in_force;
-    let every = 'every rule in force';
-    if (rules !== undefined) {
-      every = rules === 1 ? 'the one rule in force' : `all ${String(rules)} rules in force`;
+    const every = everyRule(read);
+    if (held === undefined) {
+      return `${ACCEPTED} An agent can do that.`;
     }
-    return `Start is held until an agent checks this against ${every}, which it does when it picks the task up. ${PLACE}`;
+    const until = `${held} held until an agent checks ${started ? 'the work' : 'this'} against ${every}`;
+    return waits ? `${until}, which it does when it picks the task up. ${PLACE}` : `${until}.`;
   }
+  const who = waits ? PICKS_UP : CAN;
   const texts = editedTexts(node, read);
   const have = texts === 'title and description' ? 'have' : 'has';
   if (standing.rules_changed === 0) {
-    return `The ${texts} ${have} changed. Start is held until the task is checked against the rules again. ${WHO} ${PLACE}`;
+    return `The ${texts} ${have} changed. ${held ?? 'Nothing is'} held until the task is checked against the rules again. ${who}`;
   }
-  const these = standing.rules_changed === 1 ? 'this is' : 'these are';
+  const one = standing.rules_changed === 1;
+  if (started || held === undefined) {
+    const too = standing.edited ? ` The ${texts} ${have} changed too.` : '';
+    return held === undefined
+      ? `${ACCEPTED}${too} ${who}`
+      : `${held} held until ${one ? 'this is' : 'these are'} checked against the work.${too} ${who}`;
+  }
   const edited = standing.edited ? `, whose ${texts} ${have} changed too` : '';
-  return `Start is held until ${these} checked against the task${edited}. ${WHO} ${PLACE}`;
+  return `${held} held until ${one ? 'this is' : 'these are'} checked against the task${edited}. ${who}`;
+}
+
+/** What the clearing dialog asks, by what the check would free. */
+export function clearingTitle(lifecycle: Lifecycle): string {
+  switch (lifecycle) {
+    case 'todo':
+    case 'queued': {
+      return 'Clear this task to start?';
+    }
+    case 'abandoned': {
+      return 'Clear this task to reopen?';
+    }
+    case 'staged':
+    case 'done': {
+      return 'Clear this task before the merge?';
+    }
+    default: {
+      return 'Clear this task to be accepted?';
+    }
+  }
+}
+
+/** What a check does with the operator's reason, and what it frees. */
+export function clearedProse(lifecycle: Lifecycle, done = MARK_DONE): string {
+  const held = heldVerbs(lifecycle, done);
+  const kept = 'Your reason is kept with the check';
+  return held === undefined ? `${kept}.` : `${kept}, and ${held} no longer held.`;
 }
 
 /** What clearing says, on its button (with "…") and on the dialog's commit, and what the reason is asked as. */
@@ -208,28 +320,36 @@ export function marksIn(changes: readonly RuleChange[]): ('added' | 'removed')[]
   return [...(added ? (['added'] as const) : []), ...(removed ? (['removed'] as const) : [])];
 }
 
-/** What a check was written against, as the page showed it: the read and the task's own text. */
-export type ShownCheck = { read: TaskGuidance; text: Text };
+/** What a check was written against, as the page showed it: the read, and the task's own text and lifecycle. */
+export type ShownCheck = Pick<EngineNode, 'lifecycle'> & { read: TaskGuidance; text: Text };
 
 /** What moved between two readings of a task, which refused a check of the first. */
 export type MovedCheck = {
-  /** It no longer waits for a check (an agent made one meanwhile), so nothing is left to clear. */
+  /** It takes no check now (an agent made one meanwhile, or it is done), so nothing is left to clear. */
   settled: boolean;
   /** The rules whose change is not what the first reading showed. */
   rules: RuleChange[];
   /** The rules the first reading showed that are no longer among the changed ones. */
   gone: RuleChange[];
+  /** The exceptions granted between the two, or granted again on other terms. */
+  granted: Exception[];
+  /** The ones that stood at the first reading, and whose rules have none at the second. */
+  ended: Exception[];
   /** The task's texts that were edited between the two. */
   texts: FieldChange[];
 };
 
 /** Whether the two readings differ in anything a reader can be shown. */
-export const hasMoved = ({ gone, rules, settled, texts }: MovedCheck): boolean =>
-  settled || rules.length + gone.length + texts.length > 0;
+export const hasMoved = ({ ended, gone, granted, rules, settled, texts }: MovedCheck): boolean =>
+  settled || rules.length + gone.length + granted.length + ended.length + texts.length > 0;
 
 /** Whether two readings hold one version in the same words: a restore can put other words under a number already read. */
 const sameVersion = (a: RuleVersion | null, b: RuleVersion | null): boolean =>
   a?.version === b?.version && RULE_TEXT_VALUES.every((text) => a?.[text] === b?.[text]);
+
+/** One exception by its terms: a restore can bring its check's number back with another reason. */
+const sameTerms = (a: Exception, b: Exception): boolean =>
+  a.rule === b.rule && a.check === b.check && a.reason === b.reason;
 
 export function movedSinceShown(was: ShownCheck, now: ShownCheck): MovedCheck {
   const shown = new Map(was.read.changes.map((change) => [change.rule, change]));
@@ -242,8 +362,11 @@ export function movedSinceShown(was: ShownCheck, now: ShownCheck): MovedCheck {
     },
   ];
   const listed = new Set(now.read.changes.map(({ rule }) => rule));
+  const [stood, stand] = [was.read.exceptions, now.read.exceptions];
   return {
+    ended: stood.filter(({ rule }) => !stand.some((each) => each.rule === rule)),
     gone: was.read.changes.filter(({ rule }) => !listed.has(rule)),
+    granted: stand.filter((each) => !stood.some((before) => sameTerms(before, each))),
     rules: now.read.changes.filter((change) => {
       const before = shown.get(change.rule);
       return (
@@ -252,7 +375,7 @@ export function movedSinceShown(was: ShownCheck, now: ShownCheck): MovedCheck {
         !sameVersion(before.now, change.now)
       );
     }),
-    settled: now.read.state !== 'outdated',
+    settled: now.lifecycle === 'done' || now.read.state !== 'outdated',
     texts: texts.filter(({ after, before }) => after !== before),
   };
 }

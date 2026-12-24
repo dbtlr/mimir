@@ -10,6 +10,7 @@ import type {
   DeliveryView,
   EngineInput,
   Lifecycle,
+  TaskRuleChanges,
 } from '@mimir/contract';
 
 import { assertBoardActive } from '../archive-lock';
@@ -17,10 +18,11 @@ import type { DerivationSet } from '../derive';
 import { deriveSet } from '../derive';
 import { blankProse, notFound, projectNotFound, validation } from '../errors';
 import { describeFollowUps } from '../follow-ups';
+import { uncovered, uncoveredReason } from '../guidance/rule-changes';
 import { parseIdentity, renderArtifactRef, renderDeliveryRef } from '../ids';
 import type { Node, Project } from '../model';
 import { normalizeHandle } from '../mutations/handles';
-import { completeTaskInTransaction } from '../mutations/lifecycle';
+import { completeTaskInTransaction, uncoveredIn } from '../mutations/lifecycle';
 import { identityNoun } from '../project-only';
 import { rankAppender } from '../rank';
 import type { Store } from '../store';
@@ -31,6 +33,7 @@ import type {
   DeliveryStatePatch,
   DeliveryCreate,
   DeliveryPatch,
+  DeliveryRead,
   NewDeliveryFinding,
   StoredDelivery,
 } from './store';
@@ -185,7 +188,7 @@ export async function createDelivery(
  */
 async function detailOf(
   store: Store,
-  stored: StoredDelivery,
+  { staged, ...stored }: DeliveryRead,
   snapshot?: DerivationSet,
 ): Promise<DeliveryDetailView> {
   const id = renderDeliveryRef(stored);
@@ -220,6 +223,7 @@ async function detailOf(
         ? [{ created_at: entry.created_at, number: entry.number, text: entry.text }]
         : [],
     ),
+    rule_changes: uncovered(staged),
   };
 }
 
@@ -405,17 +409,21 @@ function reasonOf(verb: DeliveryVerb, id: string, given: string | undefined): st
   return reason;
 }
 
-/** Apply a delivery claim and its member effects in the write snapshot that guards them. */
+/**
+ * Apply a delivery claim and its member effects in the write snapshot that guards them. A
+ * `land` answers, and records as its reason, what no check of the tasks it finished covered.
+ */
 export async function transitionDelivery(
   store: Store,
   verb: DeliveryVerb,
   input: { id: string; reason?: string; on?: BlockOwner },
-): Promise<DeliveryView> {
+): Promise<DeliveryView & { rule_changes?: TaskRuleChanges[] }> {
   const { key, seq } = requireDeliveryRef(input.id);
-  return viewOf(
+  let landed: { rule_changes?: TaskRuleChanges[] } = {};
+  const view = viewOf(
     await store.deliveries.transact(key, seq, async (delivery, w) => {
       const { id } = input;
-      const reason = reasonOf(verb, id, input.reason);
+      let reason = reasonOf(verb, id, input.reason);
       const patch: DeliveryStatePatch = {};
       const history: NewDeliveryHistory[] = [];
       const log = (
@@ -512,6 +520,9 @@ export async function transitionDelivery(
             `set the delivery of a task to ${id}, then submit and stage it`,
           );
         }
+        const rule_changes = await uncoveredIn(w, key, members);
+        landed = { rule_changes };
+        reason = uncoveredReason(rule_changes);
         for (const task of members) {
           await completeTaskInTransaction(w, task);
         }
@@ -530,4 +541,5 @@ export async function transitionDelivery(
       return { history, patch };
     }),
   );
+  return { ...view, ...landed };
 }

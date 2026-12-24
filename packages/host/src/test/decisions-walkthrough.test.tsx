@@ -92,6 +92,7 @@ function page(list: Decision[] = decisions()): Page {
       members: ['MMR-3', 'MMR-4'],
       phase: 'MMR-2',
       project_key: 'MMR',
+      rule_changes: [],
       seq: 3,
       session: null,
       time_cap_minutes: null,

@@ -53,11 +53,13 @@ export type ReasonProps = {
   /** One commit, or two where the dialog offers two answers. */
   commits: ReasonCommit[];
   /**
-   * Further controls under the text box; they decide `commitDisabled` and disable while busy.
-   * A Choice pattern only (UI SDK Radio), never raw inputs. No feature passes
-   * any today.
+   * Further controls between the description and the text box, which the words then explain;
+   * they decide `commitDisabled` and disable while busy. A Choice pattern only, never raw
+   * inputs: the rules an exception departs from (MMR-1110).
    */
   children?: ReactNode;
+  /** Opens on the first of those controls, which the operator answers before the words, in place of the text box. */
+  controlsFirst?: boolean;
   /** Disables every commit for a reason beyond the text, such as offline or a missing choice. */
   commitDisabled?: boolean;
   /**
@@ -101,6 +103,7 @@ export function Reason({
   required = false,
   commits,
   children,
+  controlsFirst = false,
   commitDisabled = false,
   commitHeld = false,
   closeOnCommit = true,
@@ -137,6 +140,7 @@ export function Reason({
           label={label}
           required={required}
           commits={commits}
+          controlsFirst={controlsFirst}
           commitDisabled={commitDisabled}
           commitHeld={commitHeld}
           closeOnCommit={closeOnCommit}
@@ -162,6 +166,7 @@ function ReasonBody({
   required,
   commits,
   children,
+  controlsFirst,
   commitDisabled,
   commitHeld,
   closeOnCommit,
@@ -173,6 +178,7 @@ function ReasonBody({
 }: Pick<ReasonProps, 'title' | 'description' | 'lead' | 'label' | 'children' | 'onType'> & {
   required: boolean;
   commits: ReasonCommit[];
+  controlsFirst: boolean;
   commitDisabled: boolean;
   commitHeld: boolean;
   closeOnCommit: boolean;
@@ -189,6 +195,11 @@ function ReasonBody({
       <DialogTitle>{title}</DialogTitle>
       {lead}
       {description !== undefined && <DialogDescription>{description}</DialogDescription>}
+      {children !== undefined && (
+        <fieldset disabled={busy} className="min-w-0">
+          {children}
+        </fieldset>
+      )}
       <Field>
         {/* Visible while you type, as a placeholder was not (MMR-1023). */}
         <FieldLabel className="flex items-baseline">
@@ -197,7 +208,9 @@ function ReasonBody({
         </FieldLabel>
         <Textarea
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- a Reason dialog opens on its text box
-          autoFocus
+          autoFocus={!controlsFirst}
+          // UI SDK opens on the first control unless one is marked, so controls above the box would take it.
+          data-autofocus={children !== undefined && !controlsFirst ? '' : undefined}
           value={text}
           readOnly={busy}
           onChange={(event) => {
@@ -206,11 +219,6 @@ function ReasonBody({
           }}
         />
       </Field>
-      {children !== undefined && (
-        <fieldset disabled={busy} className="min-w-0">
-          {children}
-        </fieldset>
-      )}
       <DialogFooter className={cn('flex-wrap', roomy && 'gap-3')}>
         <DialogClose disabled={busy} render={<ActionButton size={size} variant="outline" />}>
           Cancel

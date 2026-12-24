@@ -70,6 +70,9 @@ names `land`, and the others list the verbs a delivery takes.
 `land KEY-dN` ends a milestone attempt. It requires at least one staged member,
 every live member staged, and no hold on the delivery or any member. It
 completes every staged task atomically, clearing and logging task handles.
+A rule that changed after a member was staged never refuses it: `rule_changes` in the
+answer, and the reason in the delivery's history, name each task no check covered. `get
+KEY-dN` shows the same list before the merge, so check those tasks first.
 Landed tasks retain their delivery reference.
 
 `abandon KEY-dN "reason"` ends any non-terminal attempt and releases all live

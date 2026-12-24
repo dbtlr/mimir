@@ -312,7 +312,7 @@ function lacking(hold: GuidanceHold): string {
 export const checkNeeded = (id: string, verb: CheckedVerb, hold: GuidanceHold) =>
   conflict(
     `${id} needs a check against the rules before ${verb}: ${lacking(hold)}`,
-    `read how ${id} stands with get (column or view guidance), compare the title and description it gives with the rules, and record a check with check, or check_task over MCP`,
+    `read how ${id} stands with get (column or view guidance), compare the title and description it gives, and any work already done, with the rules, and record a check with check, or check_task over MCP`,
   );
 
 const readAgain = (id: string): string => `read how ${id} stands again before checking it`;

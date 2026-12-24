@@ -15,7 +15,7 @@ import {
   STATUS_WORD_VALUES,
   TRANSITION_KIND_VALUES,
 } from './enums';
-import { taskStandingSchema } from './task-check';
+import { taskRuleChangesSchema, taskStandingSchema } from './task-check';
 
 export const nodeRefSchema = z.object({
   id: z.string(),
@@ -238,6 +238,8 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
         title: z.string(),
       }),
     ),
+    /** A finished task; one that was staged says what no check of it covered. */
+    done: node.extend({ rule_changes: z.array(taskRuleChangesSchema()).optional() }),
     node,
     nodeSet: setSchema(node),
     nodes: z.array(node),

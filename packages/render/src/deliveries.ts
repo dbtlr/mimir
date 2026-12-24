@@ -4,10 +4,13 @@ import { formatInstant } from '@mimir/helpers';
 import { byCaller, followUpLine, hangingIndent } from './node';
 import { arrow } from './presentation';
 import type { Presentation } from './presentation';
+import { uncoveredText } from './task-guidance';
 
 /** A delivery as a verb echoes it (no lists) or `get` reads it (with them). */
 export type DeliveryShown = DeliveryView &
-  Partial<Pick<DeliveryDetailView, 'declined' | 'journal' | 'limitations' | 'follow_ups'>>;
+  Partial<
+    Pick<DeliveryDetailView, 'declined' | 'journal' | 'limitations' | 'follow_ups' | 'rule_changes'>
+  >;
 
 /** The `journal` line: the live pad's UUID, then the frozen journals' ids; null when it has neither. */
 function journalLine(journal: DeliveryDetailView['journal']): string | null {
@@ -22,7 +25,8 @@ function journalLine(journal: DeliveryDetailView['journal']): string | null {
  * A delivery's complete record and its history; plain output keeps to ASCII glyphs.
  * A multi-line value or reason hangs under where it began, as a task record's does.
  * A read that carries the lists prints each non-empty one a line per entry, then
- * the `journal` line when it has a pad or a frozen journal.
+ * the `journal` line when it has a pad or a frozen journal. What no check covered on its
+ * staged members, or on the tasks a land finished, comes before the lists.
  */
 export function renderDelivery(delivery: DeliveryShown, p: Presentation): string {
   const {
@@ -30,6 +34,7 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
     limitations = [],
     declined = [],
     follow_ups = [],
+    rule_changes,
     journal,
     ...fields
   } = delivery;
@@ -53,6 +58,7 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
       .join('\n'),
     ...follow_ups.map(followUpLine),
     ...(journalText === null ? [] : [journalText]),
+    ...uncoveredText(rule_changes),
     ...(limitations.length
       ? [`Limitations\n${limitations.map((e) => entry(e.number, e.created_at, e.text)).join('\n')}`]
       : []),

@@ -114,6 +114,19 @@ or **It still fits the rules…** after an edit, and give the reason. If another
 rule or the task's text changes while you write, nothing is sent. You keep your
 words and see what moved, and can send them again.
 
+A rule can also change after a task has started. **Stage** and **Mark done**
+(**Approve** on a phone) are then held until the task is checked again, and so
+is **Reopen** on an abandoned task. The **Work** tab says what is held and
+offers the same choices, but none on a task that was never checked: an agent
+makes its first check. On a staged task nothing is held, because its work is
+accepted. An edit of the task's text holds only **Start** and **Reopen**.
+
+When one task should break a changed rule, choose **Make an exception…**, pick
+the rule, and give the reason. The exception lasts until that rule changes or a
+later check relies on it, and no other task is affected. The rules you do not pick are recorded as fitting.
+The task shows each exception in its details, under **Guidance**. An agent that
+reaches the board through an access grant cannot make one.
+
 ## Settings
 
 Open **… → Settings**. **Appearance** sets the theme for this browser.

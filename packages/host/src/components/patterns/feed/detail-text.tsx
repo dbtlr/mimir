@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 
-/** A detail set as parts: a leading word, a record's ID, then plain text ("Reworded · MMR-g5 · This task relies on it"). */
-export type DetailPartsText = { word: string; id: string; text: string };
+/** A detail set as parts: a leading word if it has one, a record's ID, then plain text ("Reworded · MMR-g5 · This task relies on it"). */
+export type DetailPartsText = { word?: string; id: string; text: string };
 
 /**
- * A detail's three parts on a 13 / 20 line: the word in 500 `ink`, the ID in
+ * A detail's parts on a 13 / 20 line: the word in 500 `ink`, the ID in
  * mono, the text. Each part wraps whole. A "·" stands before every part, in 20
  * of room that the line pulls back past its own left edge and clips, so a part
  * that starts a line starts on that edge with no dot.
@@ -13,9 +13,11 @@ export function DetailParts({ word, id, text }: DetailPartsText) {
   return (
     <span className="block overflow-hidden">
       <span className="-ml-5 block">
-        <Part>
-          <b className="font-medium text-ink">{word}</b>
-        </Part>
+        {word !== undefined && (
+          <Part>
+            <b className="font-medium text-ink">{word}</b>
+          </Part>
+        )}
         <Part>
           <span className="font-mono [font-size-adjust:var(--mono-adjust)]">{id}</span>
         </Part>

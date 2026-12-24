@@ -250,12 +250,11 @@ const notice = (line: string, presentation: Presentation): string =>
 /** The record a write left, under what the write did to it. */
 export const nodeWritten =
   (did: string): Text<EngineNode> =>
-  (output, { presentation }) =>
-    nodeEchoRecords({
-      node: intentEncoders.node.parse(output),
-      note: `${did} ${output.id}`,
-      presentation,
-    });
+  (output, { presentation }) => {
+    // Only `done` on a staged task answers with `rule_changes`.
+    const { rule_changes, ...node } = intentEncoders.done.parse(output);
+    return nodeEchoRecords({ node, note: `${did} ${node.id}`, presentation, rule_changes });
+  };
 
 export const seedWritten =
   (did: string): Text<EngineOutput<'seedCreate'>> =>

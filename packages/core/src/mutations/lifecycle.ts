@@ -1,6 +1,9 @@
+import type { TaskRuleChanges } from '@mimir/contract';
+
 import { leaveOnAbandon, refuseMember, refuseMemberDone } from '../deliveries/membership';
 import { conflict, validation } from '../errors';
 import { checkNeeded } from '../guidance/refusals';
+import { uncovered, uncoveredReason } from '../guidance/rule-changes';
 import { guidanceHold } from '../guidance/task-standing';
 import type { CheckedVerb } from '../guidance/task-standing';
 import { RELEASED_HOLD } from '../hold-release';
@@ -47,13 +50,27 @@ async function logTerminalRelease(w: StoreWriter, task: Node): Promise<void> {
  * Refuse a verb that needs a check of the task it moves (docs/schema/task-checks.md). It
  * reads the rules in the verb's transaction, so an approval lands wholly before or after.
  */
-async function requireCheck(w: StoreWriter, verb: CheckedVerb, { id }: Node): Promise<void> {
-  const standing = await w.loadTaskStanding(id);
+async function requireCheck(w: StoreWriter, verb: CheckedVerb, task: Node): Promise<void> {
+  const { id, project_id } = task;
+  const standing = (await w.loadTaskStandings(project_id, [id])).get(id);
   const hold = standing === undefined ? null : guidanceHold(verb, standing);
   if (hold !== null) {
     throw checkNeeded(id, verb, hold);
   }
 }
+
+/** What no check covers on accepted tasks of one project, in the transaction that finishes them. */
+export const uncoveredIn = async (
+  w: StoreWriter,
+  project: string,
+  tasks: readonly Node[],
+): Promise<TaskRuleChanges[]> =>
+  uncovered(
+    await w.loadTaskStandings(
+      project,
+      tasks.map(({ id }) => id),
+    ),
+  );
 
 /** The exact task state a caller used to decide whether ambient main identity could be filled. */
 export type StartExpectation = Pick<Node, 'lifecycle' | 'harness' | 'session'>;
@@ -201,6 +218,7 @@ export async function stageTask(store: Store, id: string): Promise<Node> {
         unsubmitted ? 'submit the task for review first' : undefined,
       );
     }
+    await requireCheck(w, 'stage', task);
     await w.updateNode(id, { lifecycle: 'staged', rank: null });
     await logTransition(w, {
       from_value: 'under_review',
@@ -238,19 +256,36 @@ export async function returnTask(store: Store, id: string, reason?: string): Pro
   });
 }
 
-export async function completeTask(store: Store, id: string): Promise<Node> {
+/** A finished task; one that was staged says what no check of it covered. */
+export type CompletedTask = Node & { rule_changes?: TaskRuleChanges[] };
+
+/**
+ * Finish a task. One that was never staged needs a check, because nothing else accepted it.
+ * A staged one is accepted already, so a rule that changed since is recorded and not refused.
+ */
+export async function completeTask(store: Store, id: string): Promise<CompletedTask> {
   return store.transact(async (w) => {
     const task = await requireTask(w, id);
     if (task.lifecycle === 'done' || task.lifecycle === 'abandoned') {
       throw validation(`task is already ${task.lifecycle}`);
     }
     await refuseMemberDone(w, task);
-    return completeTaskInTransaction(w, task);
+    if (task.lifecycle !== 'staged') {
+      await requireCheck(w, 'done', task);
+      return completeTaskInTransaction(w, task);
+    }
+    const rule_changes = await uncoveredIn(w, task.project_id, [task]);
+    const done = await completeTaskInTransaction(w, task, uncoveredReason(rule_changes));
+    return { ...done, rule_changes };
   });
 }
 
 /** Complete a task already checked by done or by the atomic delivery land. */
-export async function completeTaskInTransaction(w: StoreWriter, task: Node): Promise<Node> {
+export async function completeTaskInTransaction(
+  w: StoreWriter,
+  task: Node,
+  reason: string | null = null,
+): Promise<Node> {
   const id = task.id;
   const patch: NodePatch = {
     ...RELEASED_HOLD,
@@ -266,6 +301,7 @@ export async function completeTaskInTransaction(w: StoreWriter, task: Node): Pro
     handles,
     kind: 'lifecycle',
     node_id: id,
+    reason,
     to_value: 'done',
   });
   await stamp(w, id);

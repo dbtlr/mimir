@@ -27,7 +27,7 @@ import {
 import type { Part, Parts, ShippedBreakdown, UpNext } from '../lib/scoped-work';
 import { STATUS_META } from '../lib/status';
 import { allTasksLink, presetLink } from '../lib/task-list';
-import { heldStart, heldStartReason, openStanding } from '../lib/task-standing';
+import { heldReason, heldVerb, openStanding } from '../lib/task-standing';
 import { relativeTime } from '../lib/time';
 import { useMediaQuery } from '../lib/use-media-query';
 import { askWhyHeld } from '../lib/why-held';
@@ -113,7 +113,7 @@ function UnlocksRow({ unlocks }: { unlocks: NonNullable<UpNext['unlocks']> }) {
 
 /**
  * Up next: the tasks that can start now as cards whose one action is Start,
- * three at most, under "N can start" and a See all into the Tasks list's
+ * three at most, under "N ready" and a See all into the Tasks list's
  * Ready to start, which lists the same tasks (MMR-792), then the one row for
  * what unlocks next. With no card to show, that row alone keeps the
  * section, under a head with no count and no See all.
@@ -168,7 +168,7 @@ function UpNextCards({
   useFocusHandoff({ block, to: quiet });
   const byId = new Map(next.cards.map((row) => [row.task.id, row]));
   const cards: ListCard[] = next.cards.map((row) => {
-    const standing = heldStart(row.task);
+    const standing = heldVerb(row.task, 'start');
     const start: CardAction = {
       // A write on the task from its own controls holds Start too (MMR-1018).
       held: writing.has(row.task.id),
@@ -186,7 +186,7 @@ function UpNextCards({
       standing === undefined
         ? start
         : {
-            heldFor: `${heldStartReason(standing)} Opens the task.`,
+            heldFor: `${heldReason('Start', standing)} Opens the task.`,
             kind: 'navigate',
             label: 'Start',
             name: `Start ${row.task.id}`,
@@ -215,7 +215,7 @@ function UpNextCards({
         sections={[
           {
             cards,
-            count: `${next.total.toLocaleString('en-US')} can start`,
+            count: `${next.total.toLocaleString('en-US')} ready`,
             footer: unlocks === undefined ? undefined : <div className="mt-3">{unlocks}</div>,
             key: 'up-next',
             seeAll,
