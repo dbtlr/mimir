@@ -150,7 +150,7 @@ export function SelectItem({
   return (
     <SdkSelectItem
       className={mergeClassName(
-        'flex min-h-9 cursor-default items-center justify-between gap-3 rounded-md px-3 text-[15px] leading-[22px] text-ink outline-none select-none group-data-[presentation=sheet]/select:min-h-11',
+        'flex min-h-9 cursor-default items-center justify-between gap-3 rounded-md px-3 text-[0.9375rem] leading-[1.375rem] text-ink outline-none select-none group-data-[presentation=sheet]/select:min-h-11',
         'data-[highlighted]:bg-line data-[highlighted]:text-ink-bright data-[selected]:text-ink-bright',
         // A phone's bottom list opened by a tap marks the chosen row with its tick alone; the
         // highlight is for the keyboard there, and a press shows as the row is held.

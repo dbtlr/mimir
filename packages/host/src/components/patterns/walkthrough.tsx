@@ -737,13 +737,13 @@ export function WalkthroughChoices({
               aria-labelledby={textId}
               aria-describedby={hasDetail ? detailId : undefined}
               // The row draws the focus ring, so the radio's own would frame inside a frame.
-              className="mt-[3px] focus-visible:outline-none"
+              className="mt-[0.1875rem] focus-visible:outline-none"
             />
             <span className="flex min-w-0 flex-col gap-1">
               <span
                 id={textId}
                 className={cn(
-                  'flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[15px] leading-[22px] wrap-anywhere',
+                  'flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[0.9375rem] leading-[1.375rem] wrap-anywhere',
                   chosen ? 'text-ink-bright' : 'text-ink',
                 )}
               >
@@ -808,7 +808,7 @@ export function WalkthroughNote({
       value={value}
       readOnly={busy}
       onChange={(event) => onChange(event.target.value)}
-      className={box ? 'max-h-[198px] min-h-22' : undefined}
+      className={box ? 'max-h-[calc(12.25rem+2px)] min-h-22' : undefined}
     />
   );
   if (!shown) {

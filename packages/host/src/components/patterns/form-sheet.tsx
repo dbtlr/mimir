@@ -580,7 +580,7 @@ export function FormCheckRow({
       {...BLOCK_PROPS}
       className={cn(
         BLOCK_PROPS.className,
-        '-my-[11px] flex min-h-11 items-center gap-3 md:-my-[7px] md:min-h-9',
+        '-my-[0.6875rem] flex min-h-11 items-center gap-3 md:-my-[0.4375rem] md:min-h-9',
       )}
     >
       <Checkbox
@@ -592,7 +592,7 @@ export function FormCheckRow({
         }}
         className="bg-well-950"
       />
-      <label htmlFor={id} className="text-[15px] leading-[22px] text-ink-bright">
+      <label htmlFor={id} className="text-[0.9375rem] leading-[1.375rem] text-ink-bright">
         {label}
       </label>
     </div>

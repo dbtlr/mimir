@@ -24,9 +24,11 @@ export function Textarea({ className, grow = false, ...props }: TextareaProps) {
       {...props}
       className={mergeClassName(
         TEXT_FIELD_CLASS,
-        'py-2.5 leading-[22px]',
+        'py-2.5 leading-[1.375rem]',
         // Three lines (88) to start, in a form; it grows by dragging its corner.
-        grow ? 'max-h-[110px] min-h-11 resize-none overflow-y-auto' : 'min-h-22 resize-y',
+        grow
+          ? 'max-h-[calc(6.75rem+2px)] min-h-11 resize-none overflow-y-auto'
+          : 'min-h-22 resize-y',
         className,
       )}
     />

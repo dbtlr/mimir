@@ -101,7 +101,7 @@ function PickerRow({ record }: { record: PickerRecord }) {
     <ComboboxItem
       value={record.id}
       label={record.title}
-      className="min-h-9 text-[15px] leading-[22px] max-md:min-h-11"
+      className="min-h-9 text-[0.9375rem] leading-[1.375rem] max-md:min-h-11"
     >
       <span className="min-w-12 shrink-0 font-mono text-ink-dim [font-size-adjust:var(--mono-adjust)]">
         {record.id}
@@ -381,7 +381,7 @@ export function MultiRecordPicker({
           'gap-1 border-ink-faint bg-well-800 p-1 light:shadow-menu',
           records.length > 0 && !searching && 'min-h-37 md:min-h-32',
           // Six and a half rows, or five and a half of a phone's: the cut one says the list goes on.
-          openOnPress && 'max-h-[min(255px,var(--available-height))]',
+          openOnPress && 'max-h-[min(15.9375rem,var(--available-height))]',
         )}
       >
         <ComboboxEmpty>
