@@ -13,7 +13,8 @@ projects. Use one grant per agent, so
 history shows which agent changed the state, parent, or dependencies of a record, and
 you can revoke one without stopping the others. Other edits, such as to a title,
 a description, tags, or notes, leave no row that names the grant. Every edit to
-[guidance](../schema/guidance.md#guidance_history) leaves one.
+[guidance](../schema/guidance.md#guidance_history) leaves one, and a check of a task
+keeps the grant's name.
 
 A paired device is different: it reaches the whole board, with your inbox and
 briefs. [Pair a device](pairing.md) for your own CLI, and grant access to an agent
@@ -99,6 +100,8 @@ tools cover everything its level allows.
 | Read or change anything in another project, including filing a seed there | No | No | It covers them all |
 | Check a guidance change | No | Yes | Yes |
 | Approve, send back, or decline a guidance change | No | No | No |
+| [Check a task](../schema/task-checks.md) against the rules | No | Yes | Yes |
+| Let a task depart from a rule | No | No | No |
 | Use the inbox and its marks, or read briefs | No | No | No |
 | Use the console's own views | No | No | No |
 
@@ -115,6 +118,10 @@ agent can run `mimir`, only its instructions hold it back: the shipped `mimir` s
 says that an agent never approves, sends back, or declines a change unless you ask.
 History names the device, not who typed the command. An agent that must not be able to
 rule needs a grant on a machine that is not paired.
+
+An exception, which lets one task depart from a rule, is the operator's in the same way.
+You grant one from the console or with [`mimir except`](../output/task-checks.md#record-a-check)
+on a paired device, and the same skill tells an agent to leave it to you.
 
 A check names the agent session that made it, and a session that edited a change
 cannot check it. The session is what the agent says it is. Mimir does not prove it.

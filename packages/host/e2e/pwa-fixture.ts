@@ -18,6 +18,8 @@ import { runHostCli } from '../scripts/host-cli';
 import { pairFixtureDevice } from '../scripts/pairing-client';
 import { seedGuidanceConsole } from './guidance-board';
 import type { GuidanceBoard } from './guidance-board';
+import { seedTaskCheckBoard } from './task-check-board';
+import type { TaskCheckBoard } from './task-check-board';
 
 export const HOST_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -247,6 +249,23 @@ export class PwaFixture {
   async guidance(key: string, name: string): Promise<GuidanceBoard> {
     const engine = this.engine();
     return seedGuidanceConsole({ agent: engine, key, name, operator: engine });
+  }
+
+  /** File a project with one task in each way a task can stand against the rules, by its id. */
+  async taskChecks(key: string, name: string): Promise<TaskCheckBoard> {
+    const engine = this.engine();
+    return seedTaskCheckBoard({ agent: engine, key, name, operator: engine });
+  }
+
+  /** How a task stands against the rules, as the host's Engine reads it now. */
+  async standing(id: string): Promise<{ reason: string | null; state: string }> {
+    const { check, state } = await this.engine().taskGuidance({ id });
+    return { reason: check?.reason ?? null, state };
+  }
+
+  /** Edit a task's title or description, as another session does. */
+  async edit(id: string, fields: { description?: string; title?: string }): Promise<void> {
+    await this.engine().update({ id, ...fields });
   }
 
   /** Put a new rule in force through a checked change, and answer its id. */

@@ -9,7 +9,12 @@ import type { StoreExport } from './export';
 import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, sqliteInstance, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
-import { approveGuidanceChange, checkGuidanceChange, cleanCase } from './testing/guidance';
+import {
+  approveGuidanceChange,
+  checkGuidanceChange,
+  cleanCase,
+  readForCheck,
+} from './testing/guidance';
 import { addingRule, seedGuidanceBoard } from './testing/guidance-board';
 import { documentSource } from './transfer-source';
 import { parseTransferDocument } from './transfer-validate';
@@ -65,7 +70,7 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
   });
 
   test('the document states every rule, change, link and log row in its order', () => {
-    expect(document.schema_version).toBe(23);
+    expect(document.schema_version).toBe(24);
     expect(document.projects.map(({ counters, key }) => [key, counters])).toMatchObject([
       ['GDN', { guidance_change: 7, guidance_rule: 10 }],
       ['OTH', { guidance_change: 1, guidance_rule: 1 }],
@@ -175,6 +180,14 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
       title: 't',
     });
     expect([next.id, next.drafts[0]?.rule]).toEqual(['GDN-c8', 'GDN-g11']);
+  });
+
+  test('a check names the same text on an import, whatever order the document lists rules in', async () => {
+    const to = await target(make);
+    const guidance_rules = document.guidance_rules.toReversed();
+    await to.store.import(documentSource({ ...document, guidance_rules }), fresh);
+    const read = await readForCheck(new LocalEngine(to.store), 'GDN-3');
+    expect(read).toEqual(await readForCheck(new LocalEngine(source.store), 'GDN-3'));
   });
 
   test('a resume skips the records present and writes the ones that are not, previewed first', async () => {

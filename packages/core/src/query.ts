@@ -1,4 +1,9 @@
-import { DATE_OP_VALUES, NODE_TYPE_VALUES, STATUS_WORD_VALUES } from '@mimir/contract';
+import {
+  DATE_OP_VALUES,
+  NODE_TYPE_VALUES,
+  STATUS_WORD_VALUES,
+  TASK_GUIDANCE_STATE_VALUES,
+} from '@mimir/contract';
 import type { DateOp, FieldFilter, QueryOp, ValueWarning } from '@mimir/contract';
 
 import { dateFilterWindow, withinWindow } from './dates';
@@ -27,7 +32,8 @@ type FieldSpec = {
 
 /**
  * The structural (identity/topology) query fields — id, parent, type, the tag
- * pseudo-field, the derived `status` word, and the timestamps. These are NOT in
+ * pseudo-field, the derived `status` word, how a task stands against the rules
+ * (`guidance`), and the timestamps. These are NOT in
  * the data-plane field spec: they are what makes a node a node, or a
  * derived/timestamp value, so they stay bespoke here. `description` is
  * deliberately absent (MMR-162): it is body prose read per node, not a
@@ -37,6 +43,7 @@ type FieldSpec = {
 const STRUCTURAL_QUERY_FIELDS: Record<string, FieldSpec> = {
   completed_at: { kind: 'date' },
   created_at: { kind: 'date' },
+  guidance: { kind: 'enum', values: TASK_GUIDANCE_STATE_VALUES },
   id: { kind: 'string' },
   parent: { kind: 'string' },
   status: { kind: 'enum', values: STATUS_WORD_VALUES },

@@ -37,6 +37,7 @@ import {
   nodeStatusWord,
   statusOf,
   statusOfProject,
+  taskStanding,
 } from '../derive';
 import { notFound, projectNotFound, validation } from '../errors';
 import { canonicalSetOrder } from '../export';
@@ -260,6 +261,9 @@ function toQueryRow(
   };
   if (needed.has('id')) {
     values.id = node.id;
+  }
+  if (needed.has('guidance')) {
+    values.guidance = node.type === 'task' ? taskStanding(set, node).state : null;
   }
   if (needed.has('parent')) {
     const parent = node.parent_id === null ? undefined : set.nodeById.get(node.parent_id);

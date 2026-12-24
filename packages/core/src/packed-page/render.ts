@@ -16,11 +16,14 @@ import type {
 type Titled = { id: string; title: string };
 type Parent = Titled & { parent_id: string | null };
 type Updated = Titled & { updated_at: string };
+/** How an unfinished task stands against the rules, or null when there is nothing to say. */
+type Standing = { standing: string | null };
 type Ready = Parent &
+  Standing &
   Pick<Node, 'created_at' | 'grooming' | 'priority' | 'size' | 'updated_at'> & {
     description: string | null;
   };
-type Held = Parent & { at: string; reason: string | null };
+type Held = Parent & Standing & { at: string; reason: string | null };
 type Container = Parent &
   Updated & {
     childCount: number;
@@ -54,7 +57,7 @@ export type PackedPageRows = {
   ready: readonly Ready[];
   seeds: PackedPageList<PackedPageSeed>;
   sessions: PackedPageList<PackedPageSession>;
-  stale: readonly (Updated & { status: StatusWord })[];
+  stale: readonly (Updated & Standing & { status: StatusWord })[];
   parentTitles?: ReadonlyMap<string, string>;
 };
 
@@ -103,6 +106,10 @@ function quoted(value: string, limit: number, indent: string): string {
     .map((paragraph) => `${indent}> ${flat(paragraph)}`)
     .join(`\n${indent}>\n`);
 }
+
+/** A task's standing against the rules as a clause of its line, or nothing. */
+const standingClause = ({ standing }: Standing): string =>
+  standing === null ? '' : `; ${standing}`;
 
 /** A status tally, largest count first. */
 function distributionText(distribution: Distribution): string {
@@ -268,6 +275,9 @@ export function renderPackedPage(rows: PackedPageRows, options: RenderOptions): 
               ? `awaiting; last changed ${aged(row.at)}`
               : `${row.status} since ${aged(row.at)}`,
           ];
+          if (row.standing !== null) {
+            bits.push(row.standing);
+          }
           if (row.parent_id !== null) {
             bits.push(`parent ${row.parent_id}`);
           }
@@ -289,7 +299,7 @@ export function renderPackedPage(rows: PackedPageRows, options: RenderOptions): 
       parked: list(rows.parked, 'parked tasks', 'No parked tasks.', (row) => {
         const was =
           row.lifecycle === null || row.lifecycle === 'todo' ? '' : `; was ${row.lifecycle}`;
-        return `- ${row.id} ${excerpt(row.title, excerpts.label)}: parent ${parent(row.parent_id)}; parked since ${aged(row.at)}${was}; reason: ${reason(row.reason) || 'no reason recorded'}`;
+        return `- ${row.id} ${excerpt(row.title, excerpts.label)}: parent ${parent(row.parent_id)}; parked since ${aged(row.at)}${was}${standingClause(row)}; reason: ${reason(row.reason) || 'no reason recorded'}`;
       }),
       parkedSeeds: list(rows.parkedSeeds, 'parked seeds', 'None.', (row) => {
         const who = row.requester === null ? '' : `; requested by ${row.requester}`;
@@ -298,7 +308,7 @@ export function renderPackedPage(rows: PackedPageRows, options: RenderOptions): 
       }),
       ready: list(rows.ready, 'ready tasks', 'The ready queue is empty.', (row, index) => {
         const description = limits.ready === 0 ? '' : excerpt(row.description, limits.ready);
-        return `- #${index + 1} ${row.id} ${excerpt(row.title, excerpts.label)}: ${row.priority ?? 'no priority'}, ${row.size ?? 'no size'}, ${row.grooming ?? 'grooming unknown'}; parent ${parent(row.parent_id)}; created ${day(row.created_at)}; updated ${aged(row.updated_at)}${field('Description', description)}`;
+        return `- #${index + 1} ${row.id} ${excerpt(row.title, excerpts.label)}: ${row.priority ?? 'no priority'}, ${row.size ?? 'no size'}, ${row.grooming ?? 'grooming unknown'}${standingClause(row)}; parent ${parent(row.parent_id)}; created ${day(row.created_at)}; updated ${aged(row.updated_at)}${field('Description', description)}`;
       }),
       seeds: list(rows.seeds, 'untriaged seeds', 'No untriaged seeds.', (row) => {
         const who = row.requester === null ? '' : `; requested by ${row.requester}`;
@@ -316,7 +326,7 @@ export function renderPackedPage(rows: PackedPageRows, options: RenderOptions): 
         'stale tasks',
         'No stale tasks.',
         (row) =>
-          `- ${row.id} ${excerpt(row.title, excerpts.label)}: ${row.status}; last updated ${aged(row.updated_at)}`,
+          `- ${row.id} ${excerpt(row.title, excerpts.label)}: ${row.status}; last updated ${aged(row.updated_at)}${standingClause(row)}`,
       ),
     };
   }

@@ -7,6 +7,7 @@ import {
   guidanceChanges,
   guidanceRules,
   guidanceSearch,
+  taskGuidance,
 } from './fns/guidance';
 
 /*
@@ -102,6 +103,13 @@ export const guidanceChangeHistoryQuery = (id: string) =>
   queryOptions({
     queryFn: () => getGuidanceChange({ data: { history: true, id } }),
     queryKey: ['guidance', 'change', id, 'history'],
+  });
+
+/** How a task stands against the rules: its latest check, and the exact words that changed since. */
+export const taskGuidanceQuery = (id: string) =>
+  queryOptions({
+    queryFn: () => taskGuidance({ data: { id } }),
+    queryKey: ['guidance', 'task', id],
   });
 
 /** The most rules one search shows, which is the most the Engine answers. */

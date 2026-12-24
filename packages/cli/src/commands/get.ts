@@ -12,7 +12,9 @@ import {
   encodeDeliverySince,
   guidanceEncoders,
   intentEncoders,
+  taskGuidanceEncoder,
 } from '@mimir/contract';
+import type { TaskGuidanceView } from '@mimir/contract';
 import { recordsOf, tableOf } from '@mimir/render';
 import type { ExpandedRow, Presentation } from '@mimir/render';
 
@@ -71,16 +73,30 @@ function sinceOf(ports: Ports, id: string, since: string | undefined): Date | un
   return parseSince(ports.grammar, since);
 }
 
+/** `--history` adds a task's every check, so it goes with the column that reads them. */
+function checkHistory(columns: readonly string[], history: boolean): void {
+  if (history && !columns.includes('guidance')) {
+    throw new MimirUsageError(
+      "--history adds every check of a task's guidance, so it takes --col guidance",
+      "for a node's transition log, use --col history",
+    );
+  }
+}
+
+type ReadOptions = {
+  columns: readonly string[];
+  history: boolean;
+  presentation: Presentation;
+  since: Date | undefined;
+};
+
 /** Read the record `id` names. Only the Engine reads work state. */
 async function readRecord(
   ports: Ports,
   id: string,
-  cols: readonly string[],
-  presentation: Presentation,
-  since?: Date,
+  { columns, history, presentation, since }: ReadOptions,
 ): Promise<GetValue> {
   const kind = ports.grammar.idKind(id);
-  const columns = splitColumns(cols);
   // Checked before the store opens: a wrong invocation never opens it.
   checkRecordColumns(id, kind, columns);
   if (kind === 'brief') {
@@ -133,18 +149,33 @@ async function readRecord(
   // the column only expands the records line. It is read off the list before the
   // facet parser, which would refuse it.
   const expandItems = columns.includes('items');
+  // Nor is `guidance`: every task carries how it stands, and the column adds the whole read.
+  const wantStanding = columns.includes('guidance');
   // Parsed before the store opens: a wrong invocation never opens it.
   const facets = parseFacets(
-    columns.filter((col) => col !== 'items'),
+    columns.filter((col) => col !== 'items' && col !== 'guidance'),
     'get',
   );
   const engine = await ports.engine();
-  const node = intentEncoders.node.parse(
+  let node = intentEncoders.node.parse(
     await engine.getNode({
       facets: facets.length > 0 ? [...new Set([...CHEAP_FACETS, ...facets])] : undefined,
       id,
     }),
   );
+  let standing: TaskGuidanceView | undefined;
+  if (wantStanding && node.type === 'task') {
+    standing = taskGuidanceEncoder.parse(await engine.taskGuidance({ history, id }));
+    const { changes, description, edited, state, title } = standing;
+    // The standing's own words, never those of the node's read: they are what `text` covers, so
+    // the check this answer prints is of the text it shows.
+    node = {
+      ...node,
+      description,
+      guidance: { edited, rules_changed: changes.length, state },
+      title,
+    };
+  }
   // `annotations` and `artifacts` are always read, so only the raw `--col` list
   // says to expand them.
   const expand = new Set<ExpandedRow>([
@@ -157,8 +188,12 @@ async function readRecord(
     kind: 'node',
     node,
     presentation,
+    standing,
     tableColumns: facets,
-    wire: ports.wire.node(node),
+    wire:
+      standing === undefined
+        ? ports.wire.node(node)
+        : { ...ports.wire.node(node), guidance: { ...node.guidance, ...standing } },
   };
 }
 
@@ -176,6 +211,10 @@ export function getCommand(ports: Ports) {
           },
           { command: 'get MMR-16 --col history', note: 'add the transition log in records format' },
           { command: 'get MMR-16 --col annotations', note: 'expand annotation bodies' },
+          {
+            command: 'get MMR-16 --col guidance',
+            note: 'how the task stands against the rules, with the words that changed',
+          },
           { command: 'get MMR-a1 --col content', note: "an artifact's frozen body" },
           { command: 'get MMR-s1', note: 'a seed, with its description' },
           { command: 'get MMR-d1', note: 'a delivery, with its history' },
@@ -202,12 +241,21 @@ export function getCommand(ports: Ports) {
         'INSTANT',
       ),
     )
+    .option('history', {
+      description: 'With --col guidance: every check of the task, with the text each one read.',
+      type: 'boolean',
+    })
     .option('ascii', asciiOption)
     .result<GetValue>({ views })
     .views({ records: views.records }, { default: 'records' })
     .action(async ({ args, host, options, out }) => {
       const presentation = presentationOf(host, options.ascii);
       const since = sinceOf(ports, args.id, options.since);
-      await out.results(await readRecord(ports, args.id, options.col, presentation, since));
+      const columns = splitColumns(options.col);
+      const { history } = options;
+      checkHistory(columns, history);
+      await out.results(
+        await readRecord(ports, args.id, { columns, history, presentation, since }),
+      );
     });
 }

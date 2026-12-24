@@ -20,6 +20,8 @@ import {
   SEED_KIND_VALUES,
   SEED_LIFECYCLE_VALUES,
   SIZE_VALUES,
+  TASK_CHECK_OUTCOME_VALUES,
+  TASK_CHECK_RELATION_VALUES,
   TRANSITION_KIND_VALUES,
   deliveryRecordSchema,
   deliveryHistorySchema,
@@ -346,6 +348,7 @@ export const transferSchema = z.object({
       z.literal(20),
       z.literal(21),
       z.literal(22),
+      z.literal(23),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -390,6 +393,28 @@ export const transferSchema = z.object({
     }),
   ),
   tags: z.array(z.object({ entity_id: text, entity_type: z.enum(['node', 'project']), tag: text })),
+  task_checks: z.array(
+    z.object({
+      at: text,
+      caller: requiredCaller,
+      description: nullableText,
+      guidance_number: integer,
+      number: positive,
+      outcome: z.enum(TASK_CHECK_OUTCOME_VALUES),
+      reason: nullableText,
+      rules: z.array(
+        z.object({
+          granted_in: positive.nullable(),
+          relation: z.enum(TASK_CHECK_RELATION_VALUES),
+          rule: text,
+          version: positive,
+        }),
+      ),
+      session: nullableText,
+      task: text,
+      title: text,
+    }),
+  ),
   transitions: z.array(
     z.object({
       at: text,
@@ -448,8 +473,13 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
+/** Version 23, written before the checks of a task (MMR-1108). */
+export const transferSchemaBeforeTaskChecks = transferSchema.extend({
+  task_checks: before((): StoreExport['task_checks'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Version 22, written before a change linked its work and a check said where it ran (MMR-1106). */
-export const transferSchemaBeforeFollowUps = transferSchema.extend({
+export const transferSchemaBeforeFollowUps = transferSchemaBeforeTaskChecks.extend({
   guidance_changes: z.array(changeBeforeFollowUps),
 }) satisfies z.ZodType<StoreExport>;
 

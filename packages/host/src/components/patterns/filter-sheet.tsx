@@ -11,7 +11,13 @@ import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { firstViewEnd } from './resting-body';
-import { SHEET_FOOTER_CLASS, SheetBody, SheetClose, measureRests } from './sheet-chrome';
+import {
+  PINNED_SHEET_CLASS,
+  SHEET_FOOTER_CLASS,
+  SheetBody,
+  SheetClose,
+  measureRests,
+} from './sheet-chrome';
 
 /*
  * The Filter sheet (DESIGN.md, List page): a list
@@ -72,9 +78,7 @@ export function FilterSheet({
       <DrawerContent
         size="content"
         finalFocus={returnTo}
-        // On a phone the grip sits 12 from the top and the edge over the scrim is the
-        // sheet seam, as on the preview's bottom sheet (DESIGN.md, Sheet seam).
-        className="gap-0 overflow-hidden p-0 data-[side=bottom]:border-sheet-seam data-[side=bottom]:pt-4 data-[side=bottom]:pb-0 light:data-[side=bottom]:elevation-sheet-up"
+        className={cn(PINNED_SHEET_CLASS, 'overflow-hidden')}
       >
         <header
           data-slot="filter-sheet-header"

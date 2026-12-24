@@ -25,6 +25,7 @@ import {
   canonicalSetOrder,
   canonicalStringOrder,
 } from './export';
+import { taskCheckFaults } from './guidance/task-check-validate';
 import { guidanceFaults } from './guidance/validate';
 import {
   isSeedRef,
@@ -45,6 +46,7 @@ import {
   transferSchemaBeforeChecks,
   transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
+  transferSchemaBeforeTaskChecks,
 } from './transfer-schema';
 
 /**
@@ -188,7 +190,10 @@ function schemaOf(version: number) {
   if (version < 22) {
     return transferSchemaBeforeChecks;
   }
-  return version < 23 ? transferSchemaBeforeFollowUps : transferSchema;
+  if (version < 23) {
+    return transferSchemaBeforeFollowUps;
+  }
+  return version < 24 ? transferSchemaBeforeTaskChecks : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
@@ -268,7 +273,7 @@ function recordNameOf(table: string, row: unknown, index: number): string {
         return id;
       }
     }
-    for (const name of ['id', 'key', 'stem', 'entity_id', 'node_id']) {
+    for (const name of ['id', 'key', 'stem', 'entity_id', 'node_id', 'task']) {
       const value = fields.get(name);
       if (typeof value === 'string' && !value.includes('\u0000')) {
         return value;
@@ -416,6 +421,7 @@ function assertReferences(document: StoreExport): void {
       })),
       seeds: document.seeds.map((seed) => ({ id: renderSeedRef(seed) })),
     }),
+    ...taskCheckFaults(document),
     ...followUpFaults(
       document.delivery_follow_ups,
       deliveryProjects,

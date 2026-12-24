@@ -119,6 +119,8 @@ test('resolveEntityToken rejects unknown project/node and malformed tokens', asy
     nodes: [],
     projectTags: new Map(),
     projects: [],
+    settledRules: new Map(),
+    taskChecks: new Map(),
   });
   await expectMimirError('not_found', async () => resolveEntityTokenInSet(set, 'ZZZ'));
   await expectMimirError('not_found', async () => resolveEntityTokenInSet(set, 'MMR-99'));

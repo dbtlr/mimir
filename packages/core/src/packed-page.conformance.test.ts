@@ -5,6 +5,8 @@ import { LocalEngine } from './engine';
 import { packedPageOf } from './packed-page';
 import type { Store } from './store';
 import { sqliteOnly, errorOf, sharedSeededStore, sqliteInstance } from './testing/conformance';
+import { approveGuidanceChange, checkTaskAsRead } from './testing/guidance';
+import { addingRule } from './testing/guidance-board';
 import { documentSource } from './transfer-source';
 
 const longDescription = `${'A useful detail. '.repeat(150)}End of description.`;
@@ -350,6 +352,44 @@ describe('packed page derivation', () => {
     expect(listedIds(section(markdown, 'Going cold'))).toEqual([ids.readyA.id, ids.blocked.id]);
     expect(line(markdown, ids.delivery.id)).toContain(': agreed; 1 task: 1 ready;');
   });
+});
+
+test('each unfinished task that is not current says so on its line, and a finished one does not', async () => {
+  const fixture = await sqliteInstance();
+  try {
+    const { store } = fixture;
+    const e = new LocalEngine(store);
+    await e.create({ key: 'BRD', name: 'Board', type: 'project' });
+    await e.create({ parent: 'BRD', title: 'Plan', type: 'initiative' });
+    await e.create({ parent: 'BRD-1', title: 'Phase', type: 'phase' });
+    for (const title of ['Ready', 'Checked', 'Started', 'Parked', 'Done']) {
+      await e.create({ parent: 'BRD-2', title, type: 'task' });
+    }
+    await e.start({ id: 'BRD-5' });
+    await e.park({ id: 'BRD-6' });
+    await e.start({ id: 'BRD-7' });
+    await e.done({ id: 'BRD-7' });
+    const page = async () => (await e.packedPage({ project: 'BRD', timeZone: 'UTC' })).markdown;
+    expect(await page()).not.toContain('not checked');
+
+    await e.guidanceOpen({
+      drafts: [addingRule('one')],
+      project: 'BRD',
+      reason: 'The first rule',
+      session: 'author',
+      title: 'Start',
+    });
+    await approveGuidanceChange(fixture, 'BRD-c1');
+    await checkTaskAsRead(e, 'BRD-4');
+    const markdown = await page();
+    const said = ['BRD-4', 'BRD-5', 'BRD-6', 'BRD-7'].map((id) =>
+      line(markdown, id).includes('; not checked'),
+    );
+    expect(said).toEqual([false, true, true, false]);
+    expect(section(markdown, 'Ready to start')).toMatch(/ BRD-3 .*, not_groomed; not checked;/u);
+  } finally {
+    await fixture.close();
+  }
 });
 
 test('the core read takes a smaller budget and refuses a missing or unknown time zone', async () => {

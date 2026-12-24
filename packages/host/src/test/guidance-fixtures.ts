@@ -6,6 +6,7 @@ import type {
   EngineRule,
   EngineRuleRow,
 } from '../api/guidance-queries';
+import type { RuleChange, TaskGuidance } from '../lib/task-standing';
 
 /*
  * Guidance as the Engine answers it, one record at a time. Each builder is a
@@ -124,5 +125,56 @@ export const ruleRow = (over: Partial<EngineRuleRow> = {}): EngineRuleRow => ({
   state: 'in_force',
   tags: [],
   title: 'One board across clients',
+  ...over,
+});
+
+const ruleVersion = (version: number, wording: string): NonNullable<RuleChange['now']> => ({
+  applies_to: 'Every importer',
+  title: 'Import a file as one change',
+  version,
+  why: 'Half an import reads like a finished one.',
+  wording,
+});
+
+/** A rule the task relied on, reworded since its check. */
+export const ruleChange = (over: Partial<RuleChange> = {}): RuleChange => ({
+  before: ruleVersion(1, 'Write a whole file in one transaction.'),
+  change: 'reworded',
+  fields: ['wording'],
+  kind: 'architecture',
+  now: ruleVersion(2, 'Write a whole file in one batch.'),
+  relation: 'relies_on',
+  replaced_by: null,
+  replaces: null,
+  rule: 'MMR-g1',
+  ...over,
+});
+
+/** A task's latest check, by an agent. */
+export const taskCheck = (): NonNullable<TaskGuidance['check']> => ({
+  at: AT,
+  caller: 'device:laptop',
+  guidance_number: 2,
+  number: 1,
+  outcome: 'fits',
+  reason: null,
+  rules: [{ granted_in: null, relation: 'relies_on', rule: 'MMR-g1', version: 1 }],
+  session: 'grooming',
+});
+
+/** How a task stands: out of date by one reworded rule. */
+export const taskGuidanceRead = (over: Partial<TaskGuidance> = {}): TaskGuidance => ({
+  changes: [ruleChange()],
+  check: taskCheck(),
+  checks: 1,
+  description: null,
+  edited: false,
+  exceptions: [],
+  guidance_number: 3,
+  rules_in_force: 5,
+  state: 'outdated',
+  task: 'MMR-417',
+  text: '5f0c2a9be1d47730',
+  title: 'Add the SQLite dialect',
   ...over,
 });

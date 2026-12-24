@@ -222,6 +222,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.artifacts.input, value))
       .output(engineSchemas.artifacts.output)
       .query(({ input }) => engine.artifacts(input)),
+    checkTask: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.checkTask.input, value))
+      .output(engineSchemas.checkTask.output)
+      .mutation(({ input }) => engine.checkTask(input)),
     confirm: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.confirm.input, value))
       .output(engineSchemas.confirm.output)
@@ -352,6 +356,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.deliveryUpdate.input, value))
       .output(engineSchemas.deliveryUpdate.output)
       .mutation(({ input }) => engine.deliveryUpdate(input)),
+    exceptTask: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.exceptTask.input, value))
+      .output(engineSchemas.exceptTask.output)
+      .mutation(({ input }) => engine.exceptTask(input)),
     getArtifact: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.getArtifact.input, value))
       .output(engineSchemas.getArtifact.output)
@@ -594,6 +602,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.status.input, value))
       .output(engineSchemas.status.output)
       .query(({ input }) => engine.status(input)),
+    taskGuidance: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.taskGuidance.input, value))
+      .output(engineSchemas.taskGuidance.output)
+      .query(({ input }) => engine.taskGuidance(input)),
     tree: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.tree.input, value))
       .output(engineSchemas.tree.output)

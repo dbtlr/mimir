@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 
 import { cn } from '../../../lib/cn';
-import { ActionButton, actionButtonVariants } from '../../ui/action-button';
+import { ActionButton, HeldWhy, actionButtonVariants } from '../../ui/action-button';
 import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle, useDrawerSide } from '../../ui/drawer';
 import { CloseIcon } from '../../ui/icons';
 import { Skeleton } from '../../ui/skeleton';
@@ -40,6 +40,12 @@ export type PreviewAction = {
    * focusable and `aria-disabled`, and a press does nothing (MMR-721).
    */
   disabled?: boolean;
+  /**
+   * Why the action is held for something other than the console (a task whose
+   * check is out of date). It wears the held look and says this to a screen
+   * reader, and a press runs `onAction`, which leads to the reason (MMR-1108).
+   */
+  heldFor?: string;
   /** A write that runs in place: the preview stays open while it is in flight (MMR-721). */
   keepsOpen?: boolean;
 };
@@ -122,6 +128,8 @@ export type Preview = {
   project?: ReactNode;
   age?: string;
   title: string;
+  /** Chips under the title, 8 below it, 4 apart: how a task stands against the rules (MMR-1108). */
+  chips?: ReactNode;
   /**
    * Why the item is here. A task's preview has one only when its card waits on
    * the operator (the needs-you set); a seed's, a bundle's, and a stopped
@@ -430,6 +438,7 @@ function PreviewContent({
   onClose: () => void;
 }) {
   const { action, reply } = preview;
+  const heldId = useId();
 
   // The title takes focus on every open, a touch's included. UI SDK before 0.1.0-beta.18
   // focused the drawer itself on a touch's open; this effect does not rely on either.
@@ -461,6 +470,11 @@ function PreviewContent({
           >
             {preview.title}
           </DrawerTitle>
+          {preview.chips !== undefined && (
+            <div data-slot="preview-chips" className="mt-2 flex flex-wrap gap-1">
+              {preview.chips}
+            </div>
+          )}
           <button
             type="button"
             aria-label="Close preview"
@@ -500,7 +514,10 @@ function PreviewContent({
               size="form"
               variant="action"
               aria-label={action.name}
-              aria-disabled={action.disabled === true ? true : undefined}
+              aria-disabled={
+                action.disabled === true || action.heldFor !== undefined ? true : undefined
+              }
+              aria-describedby={action.heldFor === undefined ? undefined : heldId}
               onClick={(event) => {
                 if (action.disabled === true) {
                   return;
@@ -515,6 +532,7 @@ function PreviewContent({
               {action.label}
             </ActionButton>
           )}
+          {action?.heldFor !== undefined && <HeldWhy id={heldId}>{action.heldFor}</HeldWhy>}
           {reply?.button}
         </div>
       )}

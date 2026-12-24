@@ -40,6 +40,10 @@ export const orderedFollowUps = (ids: readonly string[]): string[] =>
       sequence(a) - sequence(b),
   );
 
+/** The rules a task check names, by their sequence, in every answer and export. */
+export const orderedByRule = <Row extends { rule: string }>(rows: readonly Row[]): Row[] =>
+  rows.toSorted((a, b) => sequence(a.rule) - sequence(b.rule));
+
 /** Exported sources in the order {@link orderedLinks} gives them. */
 export const orderedSources = (sources: readonly ExportedGuidanceSource[]) =>
   sources.toSorted((a, b) => bySource(a.task ?? a.artifact ?? '', b.task ?? b.artifact ?? ''));

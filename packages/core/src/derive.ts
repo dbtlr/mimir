@@ -2,6 +2,8 @@ import type { StatusWord } from '@mimir/contract';
 
 import { isDeliveryMember } from './deliveries/membership';
 import { MimirError, invariant } from './errors';
+import { standingOf } from './guidance/task-standing';
+import type { Standing } from './guidance/task-standing';
 import { parseId } from './ids';
 import type { Node, Project } from './model';
 import { interpret, tally, taskStatus } from './status';
@@ -184,6 +186,11 @@ export function findNodeInSet(set: DerivationSet, id: string): Node | undefined 
  * The by-key sibling of {@link findNodeInSet}. */
 export function findProjectInSet(set: DerivationSet, key: string): Project | undefined {
   return set.projectByKey.get(key);
+}
+
+/** How a task stands against its project's rules, off the same snapshot as its status. */
+export function taskStanding({ ws }: DerivationSet, task: Node): Standing {
+  return standingOf(ws.settledRules.get(task.project_id) ?? [], ws.taskChecks.get(task.id));
 }
 
 /** Terminal = a decided end state. `abandoned` counts as terminal (and never freezes a parent). */

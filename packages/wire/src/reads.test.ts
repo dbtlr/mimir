@@ -22,6 +22,7 @@ import {
   errorOf,
   pairTestDevice,
   approveGuidanceChange,
+  checkTaskAsRead,
   WINDOW_VERSION,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
@@ -36,6 +37,7 @@ let remote: RemoteEngine;
 let ids: {
   archivedPad: string;
   artifact: string;
+  checked: string;
   initiative: string;
   ready: string;
   scratchpad: string;
@@ -64,7 +66,10 @@ beforeAll(async () => {
   await annotate(store, started.id, 'Evidence');
   await startTask(store, started.id, { session: 'reads-test' });
   const elsewhere = await createInitiative(store, { projectId: 'OTH', title: 'Elsewhere' });
-  await createTask(store, { parentId: elsewhere.id, title: 'Ready read elsewhere' });
+  const checked = await createTask(store, {
+    parentId: elsewhere.id,
+    title: 'Ready read elsewhere',
+  });
   const artifact = await attachArtifact(store, {
     content: 'Frozen body',
     linkNodeIds: [started.id],
@@ -89,6 +94,7 @@ beforeAll(async () => {
   ids = {
     archivedPad: archivedPad.id,
     artifact: artifact.renderedId,
+    checked: checked.id,
     initiative: initiative.id,
     ready: ready.id,
     scratchpad: pad.id,
@@ -126,6 +132,7 @@ beforeAll(async () => {
     title: 'Rule on reads',
   });
   await approveGuidanceChange(fixture, 'OTH-c1');
+  await checkTaskAsRead(local, checked.id);
   await updateProject(store, 'OTH', { briefed: true });
   await local.saveBrief({
     brief: {
@@ -379,6 +386,13 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     check: (status) =>
       expect(status.distribution).toEqual({ awaiting: 1, in_progress: 1, ready: 1 }),
     input: () => ({ id: ids.initiative }),
+  },
+  taskGuidance: {
+    check: (standing) => {
+      expect(standing).toMatchObject({ check: { number: 1 }, state: 'current' });
+      expect(standing.history?.[0]?.at).toBeInstanceOf(Date);
+    },
+    input: () => ({ history: true, id: ids.checked }),
   },
   tree: {
     check: (tree) => {

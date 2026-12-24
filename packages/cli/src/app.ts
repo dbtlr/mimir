@@ -115,6 +115,7 @@ import { seedsCommand } from './commands/seeds';
 import { statusCommand } from './commands/status';
 import { storeCommand } from './commands/store';
 import { tagCommand, untagCommand } from './commands/tag';
+import { checkVerb, exceptVerb } from './commands/task-checks';
 import { treeCommand } from './commands/tree';
 import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
@@ -882,6 +883,8 @@ export function createApp(source: CliSource) {
       .command(limitationVerb(ports))
       .command(declineVerb(ports))
       .command(approveVerb(ports))
+      .command(checkVerb(ports))
+      .command(exceptVerb(ports))
       // MMR-551: structure and node writes.
       .command(createCommand(ports))
       .command(updateCommand(ports))

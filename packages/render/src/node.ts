@@ -2,7 +2,7 @@
  * The styled node views, `table` (compact rows) and `records` (labeled
  * fields).
  */
-import { HANDLE_FIELD_KEYS } from '@mimir/contract';
+import { HANDLE_FIELD_KEYS, isTerminalLifecycle, taskStandingWords } from '@mimir/contract';
 import type {
   AnnotationView,
   DepsFacet,
@@ -43,14 +43,35 @@ export function statusCell(status: StatusWord, width: number, plain: boolean): s
   return color(`${plain ? style.ascii : style.icon} ${status.padEnd(width)}`, style.color, plain);
 }
 
+/** The `parts` that are present, a middle dot apart. */
+export const dotted = (...parts: readonly (string | undefined)[]): string =>
+  parts.filter((part) => part !== undefined).join(' · ');
+
 /** The grooming word a row shows: only a `todo` task reads it. */
 const groomingCell = (n: NodeView): string =>
   n.lifecycle === 'todo' && n.grooming !== undefined ? n.grooming : '';
 
+/** How an unfinished task stands against the rules, when that is not simply current. */
+export const standingWords = ({ guidance, lifecycle }: NodeView): string | undefined =>
+  guidance === undefined || lifecycle === undefined || isTerminalLifecycle(lifecycle)
+    ? undefined
+    : taskStandingWords(guidance);
+
+/** {@link standingWords} for a record; one read alone also says when a task is current. */
+const standingField = (node: NodeView, listed: boolean): string | undefined =>
+  standingWords(node) ??
+  (!listed &&
+  node.guidance?.state === 'current' &&
+  node.lifecycle !== undefined &&
+  !isTerminalLifecycle(node.lifecycle)
+    ? 'current'
+    : undefined);
+
 /**
  * One line per task: id, status cell, priority, grooming, parent, title, aligned
  * over `items`, with the lede and compact facets on dim lines below. The grooming
- * column appears only when some row has a state to show. `items` is non-empty.
+ * column appears only when some row has a state to show. How a task stands against the
+ * rules follows its title, apart from the grooming word. `items` is non-empty.
  * Every padded column is ASCII by construction (ids, since project keys are
  * `[A-Z]`, and fixed vocabulary), so it pads by length; the title comes last.
  */
@@ -66,7 +87,7 @@ export function taskRows(
   const projected = [...new Set(columns)];
   return items.map((n) => {
     const grooming = groomW === 0 ? '' : `${groomingCell(n).padEnd(groomW)}   `;
-    const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${oneLine(n.title)}`;
+    const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${dotted(oneLine(n.title), standingWords(n))}`;
     const details = [
       ...ignoredWaitsPairs(n).map(([label, value]) => `${label} ${value}`),
       // A parent's title in `home` may span lines in records.
@@ -309,7 +330,7 @@ const ignoredWaitsPairs = (node: NodeView): [string, string][] => {
 };
 
 /** The bare fields a node shows when set, in display order. */
-function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
+function fieldPairs(node: NodeView, p: Presentation, listed: boolean): [string, string][] {
   const isContainer = node.type !== 'task';
   const pairs: [string, string][] = [
     ['type', node.type],
@@ -330,6 +351,7 @@ function fieldPairs(node: NodeView, p: Presentation): [string, string][] {
     ['size', node.size],
     ['lifecycle', node.lifecycle],
     ['grooming', node.grooming],
+    ['guidance', standingField(node, listed)],
     ['hold', node.hold],
     ['hold reason', node.holdReason],
     ['abandon reason', node.abandonReason],
@@ -451,14 +473,16 @@ function facetPairs(
  * `records`: a bold id header and aligned `label  value` rows, bare fields then
  * facets, and a container's onward hint on a terminal. `expand` holds the rows
  * `--col` named: by default the annotations, items, and artifacts rows are
- * counts, and an expanded row lists each entry on its own line.
+ * counts, and an expanded row lists each entry on its own line. `listed` marks a
+ * record printed among others, which leaves out that a task is current.
  */
 export function renderRecords(
   node: NodeView,
   p: Presentation,
   expand: ReadonlySet<ExpandedRow> = new Set(),
+  listed = false,
 ): string {
-  const pairs = [...fieldPairs(node, p), ...facetPairs(node, p, expand)];
+  const pairs = [...fieldPairs(node, p, listed), ...facetPairs(node, p, expand)];
   const labelW = Math.max(...pairs.map(([label]) => label.length));
   const lines = [bold(node.id, p.plain), ...pairs.map(([l, v]) => recordRow(l, v, labelW))];
   const hint = onwardHint(node, p);

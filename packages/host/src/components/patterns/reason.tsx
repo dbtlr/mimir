@@ -15,6 +15,7 @@ import {
 } from '../ui/dialog';
 import { Field, FieldLabel, FieldOptional } from '../ui/field';
 import { Textarea } from '../ui/textarea';
+import { ignoreHeldEnter } from './feed/deliberate-open';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
@@ -22,6 +23,8 @@ import { useOpening } from './opening';
 /** One answer a Reason dialog offers. */
 export type ReasonCommit = {
   label: string;
+  /** Names the commit when its label can change while the dialog is open, so its button keeps focus. */
+  key?: string;
   /**
    * Runs with the trimmed text. A promise holds the dialog open until it
    * settles. It must not reopen this dialog before it returns.
@@ -85,7 +88,8 @@ export type ReasonProps = {
  * commit. A dialog offers one commit, or two where it has two answers. A
  * commit that ends something wears the destructive variant. The dialog opens
  * on the text box and holds while a commit is pending; a failed commit keeps
- * the dialog and the text, and focus returns to the commit.
+ * the dialog and the text, and focus returns to the commit, which a key still
+ * held from the press before never presses again.
  */
 export function Reason({
   open,
@@ -213,12 +217,15 @@ function ReasonBody({
         </DialogClose>
         {commits.map((entry) => (
           <ActionButton
-            key={entry.label}
+            key={entry.key ?? entry.label}
             size={size}
             variant={entry.variant}
+            // A label that is a sentence wraps where large text leaves one line too short.
+            className={roomy ? 'max-w-full py-2 whitespace-normal' : undefined}
             aria-busy={busy}
             aria-disabled={commitHeld ? true : undefined}
             disabled={busy || commitDisabled || (required && trimmed === '')}
+            onKeyDown={ignoreHeldEnter}
             onClick={(event) => {
               if (commitHeld) {
                 return;

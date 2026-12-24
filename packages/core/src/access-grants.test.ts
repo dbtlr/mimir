@@ -10,7 +10,7 @@ import type { Store } from './store';
 import { sqliteDialect } from './store-sqlite/dialect';
 import { createSqliteTestStore } from './store-sqlite/testing';
 import { errorOf } from './testing/conformance';
-import { cleanCase } from './testing/guidance';
+import { approveGuidanceChange, checkTaskAsRead, cleanCase } from './testing/guidance';
 import { addingRule } from './testing/guidance-board';
 import { documentSource } from './transfer-source';
 
@@ -171,7 +171,16 @@ describe('access grants', () => {
   test('a fresh import is refused when its history names a grant the target holds, revoked or not', async () => {
     const from = await fixture();
     // One grant for each kind of history row, for a check, and for an answer.
-    const names = ['answerer', 'checker', 'ci:deploy', 'decider', 'guide', 'judge', 'seeder'];
+    const names = [
+      'answerer',
+      'checker',
+      'ci:deploy',
+      'decider',
+      'guide',
+      'judge',
+      'seeder',
+      'tasker',
+    ];
     for (const name of names) {
       await from.grants.create({ ...reviewer, access: 'write', name });
     }
@@ -198,6 +207,8 @@ describe('access grants', () => {
       title: 't',
     });
     await checkedByGrants(from.store, 'ENG-c1');
+    await approveGuidanceChange(from, 'ENG-c1');
+    await checkTaskAsRead(as('tasker'), 'ENG-3');
     await as('judge').start({ id: 'ENG-3' });
     const document = await from.store.export();
 
@@ -215,7 +226,7 @@ describe('access grants', () => {
       ).toMatchObject({
         code: 'validation',
         message:
-          'the document has history written by a grant whose name this host already holds: answerer, checker, ci:deploy, decider, guide, judge, seeder',
+          'the document has history written by a grant whose name this host already holds: answerer, checker, ci:deploy, decider, guide, judge, seeder, tasker',
       });
     }
     expect((await to.store.export()).projects.map(({ key }) => key)).toEqual(['BBB']);

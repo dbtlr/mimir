@@ -23,6 +23,8 @@ export * from './decision';
 
 export * from './guidance';
 
+export * from './task-check';
+
 export * from './checklist';
 
 export * from './daily-brief';

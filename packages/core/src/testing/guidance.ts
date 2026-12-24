@@ -1,4 +1,4 @@
-import type { EngineInput } from '@mimir/contract';
+import type { Engine, EngineInput } from '@mimir/contract';
 
 import { LocalEngine } from '../engine';
 import type { Store } from '../store';
@@ -36,3 +36,16 @@ export async function approveGuidanceChange(
     settled_checks,
   });
 }
+
+/** The two values a check names, as `engine` reads them now. */
+export async function readForCheck(engine: Pick<Engine, 'taskGuidance'>, id: string) {
+  const { guidance_number, text } = await engine.taskGuidance({ id });
+  return { guidance_number, id, text };
+}
+
+/** Check a task as it stands, from a session unless the engine is the console's. */
+export const checkTaskAsRead = async (
+  engine: Pick<Engine, 'checkTask' | 'taskGuidance'>,
+  id: string,
+  more: Partial<Omit<EngineInput<'checkTask'>, 'id'>> = { session: 'checker' },
+) => engine.checkTask({ ...(await readForCheck(engine, id)), ...more });

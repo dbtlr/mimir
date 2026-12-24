@@ -75,6 +75,11 @@ const OPERATORS_RULING: RefusedRule = {
     "a ruling on a guidance change (approve, send back, or decline) is the operator's; withdraw takes a change back before it awaits one",
 };
 
+const OPERATORS_EXCEPTION: RefusedRule = {
+  refused:
+    "an exception, which lets one task depart from a rule, is the operator's; check_task records that a task fits",
+};
+
 const byId = (input: { id: string }): Names => [input.id];
 const byIds = (input: { ids: string[] }): Names => input.ids;
 const byProject = (input: { project: string }): Names => [input.project];
@@ -196,6 +201,10 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   },
   attach: { names: (input) => [input.project, ...(input.links ?? [])], redact: asArtifact },
   block: onNode,
+  checkTask: {
+    names: (input) => [input.id, ...(input.relies_on ?? [])],
+    redact: unchanged,
+  },
   confirm: onRecord,
   create: {
     manages: ({ type }) => (type === 'project' ? 'create a project' : undefined),
@@ -241,6 +250,7 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   },
   depend: { names: (input) => [input.id, ...input.on], redact: asNode },
   done: onNode,
+  exceptTask: OPERATORS_EXCEPTION,
   getArtifact: { names: byId, redact: asArtifact },
   getBrief: OPERATORS_BRIEFS,
   getDecision: onRecord,
@@ -352,6 +362,7 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   status: onRecord,
   submit: onNode,
   tag: { names: byIds, redact: unchanged },
+  taskGuidance: onRecord,
   tree: { names: byId, redact: asTree },
   triage: { names: (input) => [input.board], redact: (scope, output) => scope.triage(output) },
   unarchive: { ...onNode, manages: () => 'restore a project' },

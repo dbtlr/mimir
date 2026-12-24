@@ -1,7 +1,7 @@
 import { isPlainClick } from '../../../lib/plain-click';
 
 /** How long after an item's press its double press may follow: the longest usual system setting. */
-const DOUBLE_PRESS_MS = 500;
+export const DOUBLE_PRESS_MS = 500;
 
 /** How far, in CSS pixels, a double press's second press may land from its first. */
 const DOUBLE_PRESS_SLOP = 8;

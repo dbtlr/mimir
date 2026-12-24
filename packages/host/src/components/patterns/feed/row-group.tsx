@@ -5,6 +5,8 @@ import { cn } from '../../../lib/cn';
 import { STATE_MARKS } from '../../../lib/state-marks';
 import { cardVariants } from '../../ui/card';
 import { StateMark } from '../../ui/state-mark';
+import { DetailParts } from './detail-text';
+import type { DetailPartsText } from './detail-text';
 import { EntryRow } from './entry-row';
 import type { RowGroupEntry } from './entry-row';
 import { FEED_FOCUS_RING } from './link';
@@ -22,8 +24,16 @@ export type RowGroupCount =
 
 export type { RowGroupEntry } from './entry-row';
 
+/**
+ * Where a row leads: a link's destination, or a press that opens a dialog (a
+ * sheet of what changed, MMR-1108). A row with neither is plain, not a door.
+ */
+type RowGroupLead =
+  | { to?: FeedLink | undefined; onPress?: undefined }
+  | { onPress: () => void; to?: undefined };
+
 /** One row in a row group: an optional key, a name, its count, and where it leads, if anywhere. */
-export type RowGroupRow = {
+export type RowGroupRow = RowGroupLead & {
   /** A project key, set in mono in its own column; rows that share one set an `id`. */
   key?: string;
   /** The row's identity when its name or key may repeat (a record ID), unique within the group; never shown. */
@@ -35,16 +45,17 @@ export type RowGroupRow = {
   shows?: RowGroupCount;
   /**
    * A line under the name, 13 / 20 ink-dim: what waits behind the door ("4
-   * pieces, written 07:02", MMR-869). A row with one sets its key, name, and
-   * chevron on the name's first line.
+   * pieces, written 07:02", MMR-869), or its parts: a word, an ID, then text
+   * (`DetailParts`). A row with one sets its key, name, and chevron on the
+   * name's first line.
    */
-  detail?: string;
+  detail?: string | DetailPartsText;
+  /** The name shows whole, however many lines it takes, where a cut one would hide what holds the work. */
+  uncut?: boolean;
   /** The name set back to ink-dim: a project with nothing live, or an archived one. */
   setBack?: boolean;
   /** The row's figures under the group's columns, in their order; shown from `md` up. */
   figures?: readonly number[];
-  /** The row's destination; a row without one is a plain row, not a link. */
-  to?: FeedLink;
   /**
    * A mark before the name in a 16 column, from the feature: a part's status
    * dot and its status in words for a screen reader (MMR-727).
@@ -90,7 +101,9 @@ export type RowGroupColumns = {
  * status dot), and `after` closes the group, inside its frame, with what is
  * set apart from its rows (a Lane fold of the finished parts).
  *
- * A door's `detail` is a line under its name (MMR-869). An entry (`kind:
+ * A door's `detail` is a line under its name (MMR-869). A door may take a press
+ * in place of a link, its detail as parts, and its name `uncut` (MMR-1108): a
+ * task's changed rules, each opening the sheet of changed words. An entry (`kind:
  * 'entry'`, MMR-1124), the inbox's option, is a work item in place of a door:
  * it opens its preview, so the group sits in a `FeedPreview`, and it can carry
  * its own Dismiss. Focus leaves with an entry by the console's rule, for which
@@ -130,8 +143,7 @@ export function RowGroup({
   // A plain row lines its count up with the doors' counts only when the group has doors.
   const besideDoors =
     columns === undefined &&
-    ((more !== undefined && more.count > 0) ||
-      shown.some((row) => !isEntry(row) && row.to !== undefined));
+    ((more !== undefined && more.count > 0) || shown.some((row) => !isEntry(row) && isDoor(row)));
   const items = (
     <>
       {shown.map((row) => (
@@ -143,7 +155,7 @@ export function RowGroup({
       ))}
       {more !== undefined && more.count > 0 && (
         <li>
-          <Door row={more} to={more.to} layout={layout} more />
+          <Door row={more} layout={layout} more />
         </li>
       )}
     </>
@@ -179,6 +191,8 @@ export function RowGroup({
 
 const isEntry = (row: RowGroupRow | RowGroupEntry): row is RowGroupEntry => 'kind' in row;
 
+const isDoor = (row: RowGroupRow) => row.to !== undefined || row.onPress !== undefined;
+
 /** One row as what it is: an entry, a door, or with no destination a plain row. */
 function GroupRow({
   row,
@@ -192,10 +206,10 @@ function GroupRow({
   if (isEntry(row)) {
     return <EntryRow entry={row} />;
   }
-  return row.to === undefined ? (
-    <PlainRow row={row} layout={layout} besideDoors={besideDoors} />
+  return isDoor(row) ? (
+    <Door row={row} layout={layout} />
   ) : (
-    <Door row={row} to={row.to} layout={layout} />
+    <PlainRow row={row} layout={layout} besideDoors={besideDoors} />
   );
 }
 
@@ -397,12 +411,12 @@ function RowText({
         </>
       )}
       {row.detail === undefined ? (
-        <Name name={row.name} ink={ink} balance={columns !== undefined} grow />
+        <Name name={row.name} ink={ink} balance={columns !== undefined} grow uncut={row.uncut} />
       ) : (
         <span className="flex min-w-0 flex-1 flex-col">
-          <Name name={row.name} ink={ink} balance={false} grow={false} />{' '}
+          <Name name={row.name} ink={ink} balance={false} grow={false} uncut={row.uncut} />{' '}
           <span data-slot="row-detail" className="text-meta leading-5 text-pretty text-ink-dim">
-            {row.detail}
+            {typeof row.detail === 'string' ? row.detail : <DetailParts {...row.detail} />}
           </span>
         </span>
       )}
@@ -427,23 +441,27 @@ function RowText({
   );
 }
 
-/** A row's name, two lines at most; it takes the row's spare width unless a detail line's column holds it. */
+/** A row's name, two lines at most unless it is `uncut`; it takes the row's spare width unless a detail line's column holds it. */
 function Name({
   name,
   ink,
   balance,
   grow,
+  uncut = false,
 }: {
   name: string;
   ink: string;
   balance: boolean;
   grow: boolean;
+  uncut?: boolean | undefined;
 }) {
   return (
     <span
+      data-slot="row-name"
       className={cn(
+        'min-w-0 text-title font-medium wrap-anywhere',
         // The clamp sits on an unpadded box, so no part of a third line shows.
-        'line-clamp-2 min-w-0 text-title font-medium wrap-anywhere',
+        uncut ? 'text-pretty' : 'line-clamp-2',
         grow && 'flex-1',
         balance && 'md:text-balance',
         ink,
@@ -474,29 +492,21 @@ function PlainRow({
   );
 }
 
-function Door({
-  row,
-  to,
-  layout,
-  more = false,
-}: {
-  row: RowGroupRow;
-  to: FeedLink;
-  layout: Layout;
-  more?: boolean;
-}) {
-  return (
-    <Link
-      {...to}
-      className={cn(
-        // -mx-1 with px-1: the text sits on the column's edge while the hover
-        // fill and focus ring reach 4 past it; the hairlines stay in the column.
-        rowBox(layout, row),
-        'group -mx-1 rounded-md px-1 text-ink-bright no-underline',
-        'transition-colors hover:bg-well-800',
-        FEED_FOCUS_RING,
-      )}
-    >
+/**
+ * A row that leads somewhere: a link, or a button when it takes a press. The
+ * button spans what the link's block box does, the column and 4 past each side.
+ */
+function Door({ row, layout, more = false }: { row: RowGroupRow; layout: Layout; more?: boolean }) {
+  const className = cn(
+    // -mx-1 with px-1: the text sits on the column's edge while the hover
+    // fill and focus ring reach 4 past it; the hairlines stay in the column.
+    rowBox(layout, row),
+    'group -mx-1 rounded-md px-1 text-ink-bright no-underline',
+    'transition-colors hover:bg-well-800',
+    FEED_FOCUS_RING,
+  );
+  const children = (
+    <>
       <RowText row={row} layout={layout} more={more} />
       <svg
         aria-hidden="true"
@@ -511,6 +521,24 @@ function Door({
       >
         <path d="M5 3l4 4-4 4" />
       </svg>
+    </>
+  );
+  const { onPress } = row;
+  if (onPress !== undefined) {
+    return (
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onPress}
+        className={cn(className, 'w-[calc(100%+--spacing(2))] cursor-pointer text-left')}
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <Link {...row.to} className={className}>
+      {children}
     </Link>
   );
 }

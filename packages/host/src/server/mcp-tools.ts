@@ -47,6 +47,8 @@ import {
   seedsText,
   statusText,
   taggedText,
+  taskCheckedText,
+  taskGuidanceText,
   tasksText,
   treeText,
   triageText,
@@ -259,8 +261,8 @@ const RECORD_KINDS: ReadonlySet<string> = new Set([
 
 /** Which read an id asks for: ids name their own kind. */
 function pickRecord({ id, since, view }: Args): string {
-  if (view === 'status') {
-    return 'status';
+  if (view === 'status' || view === 'guidance') {
+    return view;
   }
   if (typeof id !== 'string') {
     return 'work';
@@ -280,12 +282,12 @@ const GET: CatalogTool = {
     draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
     history:
-      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read.',
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task.',
     id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
     version: 'Rule: an earlier version’s number.',
-    view: 'status for only the status and the counts under it.',
+    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force.',
   },
   name: 'get',
   operations: {
@@ -312,6 +314,13 @@ const GET: CatalogTool = {
       example: { id: 'ENG-d1' },
       says: 'ENG-d1: a delivery with its members, findings, and history.',
       text: deliveryText,
+      zoned: true,
+    }),
+    guidance: operation('taskGuidance', {
+      example: { id: 'ENG-12', view: 'guidance' },
+      picks: { view: { enum: ['guidance'], type: 'string' } },
+      says: 'With view guidance: the title and description a check of the task covers, what it was last checked against, the words of each rule that changed since, and the numbers its next check names.',
+      text: taskGuidanceText,
       zoned: true,
     }),
     guidance_change: operation('getGuidanceChange', {
@@ -889,19 +898,24 @@ const GUIDANCE: CatalogTool = {
     findings: 'Each problem you found, as text; an empty list for none.',
     follow_ups:
       'Tasks of the project, or seeds on any board, to link as work the change calls for.',
+    guidance_number: 'The guidance number get gave with view guidance.',
     harness: 'Your agent program, such as claude-code; t3 from a T3 thread.',
     host: 'Machine you run on; from a T3 thread, its T3CODE_ENVIRONMENT_ID.',
-    id: 'Change, such as ENG-c1; for edit_rule, a rule, such as ENG-g1.',
+    id: 'Change, such as ENG-c1; for edit_rule, a rule, such as ENG-g1; for check_task, a task, such as ENG-12.',
     kind: 'What the rule is about.',
     project: PROJECT,
-    reason: 'Why the rules change, why it is withdrawn, or why a finding is left open.',
+    reason:
+      'Why the rules change, why it is withdrawn, or why a finding is left open. check_task: a note on why the task fits.',
     relate: 'Rules to link as related.',
+    relies_on:
+      'Rules in force that shaped the task. Omit to keep the ones its last check named; an empty list names none.',
     revision: 'The change’s revision as you read it.',
     rule: 'Rule to take out.',
     session:
       'Required: your session id; from a T3 thread, its T3CODE_THREAD_ID. A session that edited a change cannot check it, and only the one that started a check finishes it, through the same grant or device.',
     source: 'Tasks and artifacts to add as where it came from.',
     tag: 'Tags to add.',
+    text: 'The text value get gave with view guidance.',
     title: 'One line.',
     unfollow_ups: 'Follow-up links to remove.',
     unrelate: 'Related rules to unlink.',
@@ -910,7 +924,7 @@ const GUIDANCE: CatalogTool = {
   },
   name: 'guidance',
   notes:
-    'A draft is never in force until the operator approves its change, which first needs a finished check and an answer to every finding. Approving a change, sending it back, and declining it are the operator’s: no tool does them.',
+    'A draft is never in force until the operator approves its change, which first needs a finished check and an answer to every finding. Approving a change, sending it back, and declining it are the operator’s, and so is an exception that lets a task depart from a rule: no tool does them.',
   operations: {
     answer: operation('guidanceAnswer', {
       example: {
@@ -923,6 +937,17 @@ const GUIDANCE: CatalogTool = {
       },
       says: 'Answer a finding, once. A finding with no answer keeps the change from the operator, whichever check found it.',
       text: changeText,
+    }),
+    check_task: operation('checkTask', {
+      example: {
+        guidance_number: 149,
+        id: 'ENG-12',
+        relies_on: ['ENG-g1'],
+        session: 's-91',
+        text: '5f0c2a9be1d47730',
+      },
+      says: 'Record that a task’s title and description fit every rule in force, once you have compared them. Refused when a rule, the text, or an exception moved on since you read it. A task that does not fit is not recorded: groom it, or ask the operator for an exception.',
+      text: taskCheckedText,
     }),
     draft: operation('guidanceDraft', {
       example: {
@@ -999,7 +1024,7 @@ const GUIDANCE: CatalogTool = {
   },
   selector: 'action',
   summary:
-    'Draft and check changes to the project’s rules: what it has settled for all of its work.',
+    'Draft and check changes to the project’s rules: what it has settled for all of its work. Also check a task against them.',
 };
 
 const DELIVERY: CatalogTool = {

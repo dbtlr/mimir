@@ -16,10 +16,15 @@ import type {
   GuidanceSearchView,
   GuidanceSnapshot,
   GuidanceVersionView,
+  Lifecycle,
+  TaskCheckView,
+  TaskRuleChange,
+  TaskGuidanceView,
 } from '@mimir/contract';
 
 import type { ChangeLogRow } from './changed-since';
 import type { CheckFacts, Standing } from './state';
+import type { SettledRule } from './task-standing';
 
 /** What a draft proposes. A `retire` draft carries no text and no `replaces`. */
 export type DraftText = {
@@ -91,6 +96,23 @@ export type FoundRules = Omit<GuidanceSearchView, 'hits'> & {
 
 export type RuleReadOptions = Omit<EngineInput<'getGuidanceRule'>, 'id'>;
 export type ChangeReadOptions = Omit<EngineInput<'getGuidanceChange'>, 'id'>;
+/** A settled version of a rule, with its words. */
+export type RuleText = NonNullable<TaskRuleChange['now']>;
+
+export type TaskReadOptions = Omit<EngineInput<'taskGuidance'>, 'id'>;
+
+/** Everything one task's standing is derived from, and every check of it. */
+export type TaskFacts = {
+  /** The title and description are as a read returns them. */
+  task: { id: string; title: string; description: string | null; lifecycle: Lifecycle | null };
+  guidance_number: number;
+  /** The rules of the project that have a version, in the order a list has. */
+  rules: readonly SettledRule[];
+  /** The words of the rules in force. */
+  inForce: readonly (RuleText & { rule: string })[];
+  /** Newest first, each with the text it read. */
+  checks: readonly TaskCheckView[];
+};
 
 /** What a source id names: a task or an artifact is one, another node type is not. */
 export type SourceRecord = 'artifact' | 'initiative' | 'phase' | 'task';
@@ -121,6 +143,10 @@ export type GuidanceWriter = {
   ) => Promise<{ after: string[]; before: string[] }>;
   /** The record a source id names in this project, or undefined when there is none. */
   sourceRecord: (id: string) => Promise<SourceRecord | undefined>;
+  /** Refuses a container; undefined when there is no such node. */
+  loadTask: (id: string) => Promise<TaskFacts | undefined>;
+  /** Record a check with the rules it names, and stamp its task. */
+  insertTaskCheck: (task: string, check: Omit<TaskCheckView, 'caller'>) => Promise<void>;
 
   /** Allocate the next change id and insert the change, open at revision 1. */
   insertChange: (row: { at: string; reason: string; title: string }) => Promise<string>;
@@ -194,6 +220,7 @@ export type GuidanceWriter = {
   /** The change or the rule as this transaction leaves it: what the write answers. */
   readChange: (id: string) => Promise<GuidanceChangeView | undefined>;
   readRule: (id: string) => Promise<GuidanceRuleView | undefined>;
+  readTask: (id: string) => Promise<TaskGuidanceView | undefined>;
 };
 
 export type GuidanceStore = {
@@ -213,6 +240,8 @@ export type GuidanceStore = {
   readRule: (id: string, options?: RuleReadOptions) => Promise<GuidanceRuleView | undefined>;
   /** Undefined when the change does not exist or its project is archived. */
   readChange: (id: string, options?: ChangeReadOptions) => Promise<GuidanceChangeView | undefined>;
+  /** How a task stands. Undefined when there is none or its project is archived. */
+  readTask: (id: string, options?: TaskReadOptions) => Promise<TaskGuidanceView | undefined>;
   listRules: (input: EngineInput<'guidanceRules'>) => Promise<GuidanceRulesView>;
   searchRules: (search: RuleSearch) => Promise<FoundRules>;
   listChanges: (input: EngineInput<'guidanceChanges'>) => Promise<GuidanceChangeRow[]>;

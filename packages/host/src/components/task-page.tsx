@@ -12,9 +12,12 @@ import { externalRefText } from '../lib/links';
 import { trimBlankLines } from '../lib/preview-text';
 import { projectKeyOf } from '../lib/project-key';
 import { STATE_MARKS } from '../lib/state-marks';
+import { heldStart, heldStartReason, reliesOn } from '../lib/task-standing';
+import type { TaskGuidance } from '../lib/task-standing';
 import { absoluteTime, ago } from '../lib/time';
 import type { HistoryEntry, NodeAnnotation } from '../lib/timeline';
 import { verdictSummary } from '../lib/verdict';
+import { useWhyHeld } from '../lib/why-held';
 import { GroomWithAgentCard } from './agent-card';
 import { LinkifiedText } from './linkified-text';
 import { MarkdownBody } from './markdown-body';
@@ -23,6 +26,7 @@ import { ExternalRef, holdLabel, prerequisiteRows } from './node-record';
 import { OpenInT3 } from './open-in-t3';
 import { FACT_LINK_CLASS, Fact, FactMono, Facts } from './patterns/facts';
 import type { FactsLayout } from './patterns/facts';
+import { toast } from './patterns/notice';
 import { MarginGroup } from './patterns/record-margin';
 import {
   BannerActions,
@@ -30,9 +34,12 @@ import {
   BannerLabel,
   BannerText,
   StateBanner,
+  pointAtBanner,
 } from './patterns/state-banner';
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
+import { TaskCheckBanner } from './task-check';
+import type { TaskCheckRead, TaskClearing } from './task-check';
 import { TaskReplyButton, TaskReplyField, replyTaskOf, useTaskReply } from './task-reply';
 import type { ReplyTask, ShownReply } from './task-reply';
 import { Badge } from './ui/badge';
@@ -397,19 +404,25 @@ export function TaskDescription({ text }: { text: string }) {
 }
 
 /**
- * A task's Work tab: the state's banner, or the Groom with agent card in its
- * place before the task is groomed (under the banner when that is a question,
- * since an agent can still look for the answer); the description at reading width; then a
+ * A task's Work tab: the state's banner, else the one that says why Start is
+ * held (MMR-1108), then the Groom with agent card before the task is groomed
+ * (it takes a state banner's place, but follows a question, since an agent can
+ * still look for the answer, and the held Start's); the description at reading width; then a
  * hairline, and what it depends on and what it blocks.
  */
 export function TaskWork({
   node,
   annotations,
+  check,
+  clearing,
   offline,
   margin = false,
 }: {
   node: EngineNode;
   annotations: readonly NodeAnnotation[];
+  /** How the task stands against the rules, read whole. */
+  check: TaskCheckRead;
+  clearing: TaskClearing;
   offline: boolean;
   /** Work sits beside the record margin (from 1024, MMR-980), which holds what Details holds. */
   margin?: boolean;
@@ -419,10 +432,33 @@ export function TaskWork({
   const banner = bannerOf(node, annotations);
   const reply = useTaskReply(node);
   const unsent = useRef<HTMLElement>(null);
+  const standing = heldStart(node);
+  // A question takes the one place, also while the note that asks it loads.
+  const shown =
+    banner === undefined && visibleGrooming(node) !== 'needs_answers' ? standing : undefined;
+  const checkBanner = useRef<HTMLElement>(null);
+  // A check made elsewhere takes the banner away, and the focus it held.
+  useFocusHandoff({ block: checkBanner, present: shown !== undefined });
+  useWhyHeld(node.id, () => {
+    if (checkBanner.current !== null) {
+      pointAtBanner(checkBanner.current);
+    } else if (standing !== undefined) {
+      toast.info(heldStartReason(standing));
+    }
+  });
   return (
     <div className="flex flex-col gap-6">
       {reply?.answers === false && <UnsentReplyBanner ref={unsent} task={reply.task} />}
       {stateBanner(node, annotations, margin, unsent)}
+      {shown !== undefined && (
+        <TaskCheckBanner
+          ref={checkBanner}
+          node={node}
+          standing={shown}
+          check={check}
+          clearing={clearing}
+        />
+      )}
       {(banner === undefined || banner === 'question') && (
         <GroomWithAgentCard node={node} offline={offline} />
       )}
@@ -578,8 +614,9 @@ type TaskGroup = { title: string; body: ReactNode };
 
 /**
  * What Details holds, in its groups: Status (the status, its signals, and
- * grooming before it starts), Record (its parent, dates, and external ref),
- * and Run, which a task that never ran has none of. In the margin (from
+ * grooming before it starts), Guidance (when it was last checked against the
+ * rules, and how many it relies on; none before its first check), Record (its
+ * parent, dates, and external ref), and Run, which a task that never ran has none of. In the margin (from
  * 1024, MMR-980) Status leaves out the status and grooming, which the
  * header's status line and chip show, and is
  * left out with nothing else to hold, and Record leaves out the external ref
@@ -589,6 +626,7 @@ function taskGroups(
   node: EngineNode,
   tree: EngineTree | undefined,
   scratchpads: readonly ScratchpadRow[],
+  guidance: TaskGuidance | undefined,
   layout: FactsLayout,
 ): TaskGroup[] {
   const margin = layout === 'margin';
@@ -649,6 +687,19 @@ function taskGroups(
   if (statusFacts.length > 0) {
     groups.push({ body: <Facts layout={layout}>{statusFacts}</Facts>, title: 'Status' });
   }
+  if (guidance?.check != null) {
+    groups.push({
+      body: (
+        <Facts layout={layout}>
+          <Fact label="Checked">
+            <FactTime at={guidance.check.at} mono />
+          </Fact>
+          <Fact label="Relies on">{reliesOn(guidance.check)}</Fact>
+        </Facts>
+      ),
+      title: 'Guidance',
+    });
+  }
   groups.push({
     body: (
       <Facts layout={layout}>
@@ -695,14 +746,17 @@ export function TaskDetails({
   node,
   tree,
   scratchpads,
+  guidance,
 }: {
   node: EngineNode;
   tree: EngineTree | undefined;
   scratchpads: readonly ScratchpadRow[];
+  /** The task's standing, once read; none in a project with no rules. */
+  guidance: TaskGuidance | undefined;
 }) {
   return (
     <div className="flex flex-col">
-      {taskGroups(node, tree, scratchpads, 'column').map((group) => (
+      {taskGroups(node, tree, scratchpads, guidance, 'column').map((group) => (
         <DetailsSection key={group.title} title={group.title}>
           {group.body}
         </DetailsSection>
@@ -719,14 +773,17 @@ export function TaskMargin({
   node,
   tree,
   scratchpads,
+  guidance,
 }: {
   node: EngineNode;
   tree: EngineTree | undefined;
   scratchpads: readonly ScratchpadRow[];
+  /** The task's standing, once read; none in a project with no rules. */
+  guidance: TaskGuidance | undefined;
 }) {
   return (
     <>
-      {taskGroups(node, tree, scratchpads, 'margin').map((group) => (
+      {taskGroups(node, tree, scratchpads, guidance, 'margin').map((group) => (
         <MarginGroup key={group.title} title={group.title}>
           {group.body}
         </MarginGroup>

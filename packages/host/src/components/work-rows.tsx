@@ -16,6 +16,7 @@ import { GroomingBadge } from './grooming-chip';
 import { AttentionLead } from './needs-you-cards';
 import { guidanceChangeWords } from './needs-you-deck-model';
 import { SizeBadge, StaleBadge } from './signal-badges';
+import { StandingChip } from './standing-chip';
 import { actionButtonVariants } from './ui/action-button';
 import { StatusMark } from './ui/state-mark';
 
@@ -37,17 +38,18 @@ const DECISION_LINK = `inline-flex items-center justify-center font-mono text-me
 /** The attention violet belongs to the rows that need the operator. */
 const ATTENTION_RULE = 'border-l-2 border-attention pl-2';
 
-/** A row's trailing chips: grooming (while it still reads one), size, and stale. */
+/** A row's trailing chips: grooming (while it still reads one), how it stands against the rules, size, and stale. */
 export function RowTail({
   row,
   grooming = visibleGrooming(row.task),
 }: {
-  row: { task: Groomable & Pick<EngineNode, 'size'>; stale: boolean };
+  row: { task: Groomable & Pick<EngineNode, 'guidance' | 'size'>; stale: boolean };
   grooming?: Grooming;
 }) {
   return (
     <>
       {grooming !== undefined && <GroomingBadge state={grooming} />}
+      <StandingChip node={row.task} />
       {row.task.size != null && <SizeBadge size={row.task.size} />}
       {row.stale && <StaleBadge />}
     </>

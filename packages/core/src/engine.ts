@@ -10,6 +10,7 @@ import {
   intentViews,
   parseEngineInput,
   storedTags,
+  taskGuidanceIntentView,
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
@@ -68,6 +69,7 @@ import {
   sendBackGuidance,
   withdrawGuidance,
 } from './guidance/rulings';
+import { checkTask, exceptTask, readTaskStanding } from './guidance/task-checks';
 import {
   buildArtifactDetail,
   getArtifact,
@@ -266,6 +268,21 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async guidanceAnswer(input: EngineInput<'guidanceAnswer'>) {
     const args = parseStoredInput(engineSchemas.guidanceAnswer.input, input);
     return guidanceIntentViews.change.parse(await answerGuidanceFinding(this.store, args));
+  }
+
+  async taskGuidance(input: EngineInput<'taskGuidance'>) {
+    const args = parseStoredInput(engineSchemas.taskGuidance.input, input);
+    return taskGuidanceIntentView.parse(await readTaskStanding(this.store, args));
+  }
+
+  async checkTask(input: EngineInput<'checkTask'>) {
+    const args = parseStoredInput(engineSchemas.checkTask.input, input);
+    return taskGuidanceIntentView.parse(await checkTask(this.store, args));
+  }
+
+  async exceptTask(input: EngineInput<'exceptTask'>) {
+    const args = parseStoredInput(engineSchemas.exceptTask.input, input);
+    return taskGuidanceIntentView.parse(await exceptTask(this.store, args));
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {

@@ -50,6 +50,7 @@ const BASE_COLUMN_NAMES = [
   'priority',
   'size',
   'lifecycle',
+  'guidance',
   'hold',
   'target',
   'created',

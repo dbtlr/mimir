@@ -272,7 +272,7 @@ test('no grant and no paired device can rule on a change, and each that writes c
       expect(await refusal(client, 'guidance', { action, revision: 1, ...closing })).toEqual({
         code: 'validation',
         hints: [
-          'action is one of: answer, draft, edit_change, edit_rule, finish_check, follow_ups, open, remove, start_check, withdraw',
+          'action is one of: answer, check_task, draft, edit_change, edit_rule, finish_check, follow_ups, open, remove, start_check, withdraw',
         ],
         message: `guidance has no action "${action}"`,
       });
@@ -282,6 +282,43 @@ test('no grant and no paired device can rule on a change, and each that writes c
       `${change} · withdrawn · `,
     );
   }
+});
+
+test('a task is checked with the values its read shows, and no client can grant it an exception', async () => {
+  const phase = await engine.create({
+    parent: (await engine.create({ parent: 'ENG', title: 'Plan', type: 'initiative' })).id,
+    title: 'Phase',
+    type: 'phase',
+  });
+  const { id } = await engine.create({
+    description: 'Keep each row.',
+    parent: phase.id,
+    title: 'Read a CSV',
+    type: 'task',
+  });
+  const { change, rule } = await openChange();
+  await approveGuidanceChange(fixture, change);
+
+  for (const client of [writer, manager, device]) {
+    const read = await call(client, 'get', { id, view: 'guidance' });
+    // The words that `text` covers come with it, so nobody has to read the task beside it.
+    expect(read).toContain('\ntitle: Read a CSV\ndescription: Keep each row.\n');
+    const named = /^guidance_number: (\d+)\ntext: (\S+)$/m.exec(read);
+    const values = { guidance_number: Number(named?.[1]), id, text: named?.[2] };
+    const checking = { action: 'check_task', ...values, relies_on: [rule], session: 's-3' };
+    expect(await call(client, 'guidance', checking)).toStartWith(`${id} · current\n`);
+    expect((await refusal(client, 'guidance', { ...checking, text: 'older' })).code).toBe(
+      'conflict',
+    );
+    for (const attempt of [
+      { ...checking, action: 'except_task' },
+      { ...checking, departs_from: [rule] },
+    ]) {
+      expect((await refusal(client, 'guidance', attempt)).code).toBe('validation');
+    }
+  }
+  expect(await call(reader, 'get', { id, view: 'guidance' })).toContain(`relies_on: ${rule} v1`);
+  expect(await engine.taskGuidance({ id })).toMatchObject({ checks: 3, exceptions: [] });
 });
 
 test('a check says where it runs, and the work a closed change calls for is linked and unlinked', async () => {

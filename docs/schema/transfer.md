@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 23. Import
-  accepts versions 1 through 23.
+  independently of the database schema. Export writes version 24. Import
+  accepts versions 1 through 24.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -52,6 +52,7 @@ for commands.
 | `guidance_changes` | Changes with their `guidance_number`, their drafts, removed ones included, their checks with cases, findings, and snapshots, and their `follow_ups`, ordered by project and change sequence |
 | `guidance_relations` | Pairs of related rules, the lower sequence first |
 | `guidance_history` | Guidance history rows in insertion order |
+| `task_checks` | Each task's checks with the text they read and the rules they named, ordered by project, task sequence, then number |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
 | `bodySections` | Project and node descriptions and direction, including whether direction is present |
 | `transitions` | Transition log and session handles |
@@ -156,6 +157,21 @@ use canonical UTC instants. The page read cannot follow the save.
 A brief holds at most four pieces and uses the seven defined themes.
 Each piece has both action fields or neither. Empty briefs need a read
 mark. Import skips the writer’s length, prose ID, and citation checks.
+
+Version 24 carries [task checks](task-checks.md). An older document imports with none, so
+each of its tasks reads `never_checked` in a project with a rule in force. The check of
+callers covers each task check's `caller`, and so do the refusals of a grant name that a
+document or the store already credits. Import refuses, and `mimir-host doctor` reports:
+
+- a check of a missing node or one that is not a task, and checks that skip a number;
+- a `guidance_number` below 1 or above its project's;
+- a blank reason or session, an `exception` that has no reason or grants no departure, and
+  a `fits` check that grants one;
+- a departure whose `granted_in` names no `exception` check of the task, a later one, or one
+  that did not grant that rule, and a `relies_on` with a `granted_in`;
+- a missing rule, one named twice in a check, one in another project, a version the rule
+  does not have, and one that was not in force at the check's guidance number;
+- an instant that is not canonical UTC.
 
 ## Ordering and validation
 

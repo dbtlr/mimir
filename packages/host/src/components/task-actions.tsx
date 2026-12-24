@@ -1,6 +1,6 @@
 import type { EngineNode, EngineTree } from '@mimir/contract';
 import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 import { taskWrites, useTransition } from '../api/node-mutations';
@@ -10,6 +10,7 @@ import { cn } from '../lib/cn';
 import { useBrowserOnline } from '../lib/connectivity';
 import { useFocusHandoff } from '../lib/focus-main';
 import { projectKeyOf } from '../lib/project-key';
+import { heldStart, heldStartReason, standingLabel } from '../lib/task-standing';
 import { transitionLabel } from '../lib/transitions';
 import type { VerbSpec } from '../lib/transitions';
 import { useMediaQuery } from '../lib/use-media-query';
@@ -22,7 +23,7 @@ import { T3LaunchSettingsHost, canLaunchOnT3, useT3LaunchEntries } from './t3-la
 import { TaskEditSheet } from './task-edit-sheet';
 import { TaskReplyButton } from './task-reply';
 import type { ShownReply } from './task-reply';
-import { ActionButton } from './ui/action-button';
+import { ActionButton, HeldWhy } from './ui/action-button';
 import type { ActionButtonProps } from './ui/action-button';
 
 /*
@@ -42,13 +43,29 @@ type TaskActionModel = {
   offline: boolean;
   /** A write to this task is pending: the main actions hold, keeping focus. */
   pending: boolean;
-  fire: (verb: VerbSpec) => void;
+  /** Why Start is held until the task is checked against the rules (MMR-1108). */
+  startHeld: string | undefined;
+  fire: (verb: VerbSpec, from?: HTMLElement) => void;
   more: ActionMenuEntry[];
   /** More's button, kept through its unmount, where focus goes when a pressed action leaves. */
   moreRef: RefObject<HTMLButtonElement | null>;
   setMore: (button: HTMLButtonElement | null) => void;
   overlays: ReactNode;
 };
+
+/** More's Start while it is held: the row says why in place, and does nothing. */
+function heldStartRow(why: string): ActionMenuAction {
+  return {
+    disabled: true,
+    key: 'start',
+    kind: 'action',
+    label: (
+      <span className="flex flex-col py-1">
+        Start <span className="text-meta leading-5">Held: {why}</span>
+      </span>
+    ),
+  };
+}
 
 /** A verb as a More row: its label, with "…" when it asks for a reason first. */
 function verbRow(
@@ -83,9 +100,12 @@ function useTaskActions({
   offline: hostOffline,
   leaveTo,
   onReplying,
+  onWhyHeld,
   sent,
 }: {
   node: EngineNode;
+  /** Shows why Start is held, from the button pressed. */
+  onWhyHeld: (from: HTMLElement) => void;
   /** The board, for the edit sheet's parent choices; `read` reads it once Edit opens. */
   tree: EngineTree | undefined | 'read';
   offline: boolean;
@@ -145,7 +165,14 @@ function useTaskActions({
   const sendable = () =>
     !hostOffline && onlineManager.isOnline() && qc.isMutating(taskWrites(id)) === 0;
 
-  const fire = (v: VerbSpec) => {
+  const standing = heldStart(node);
+  const fire = (v: VerbSpec, from?: HTMLElement) => {
+    if (v.verb === 'start' && standing !== undefined) {
+      if (from !== undefined) {
+        onWhyHeld(from);
+      }
+      return;
+    }
     if (!sendable()) {
       return;
     }
@@ -178,7 +205,14 @@ function useTaskActions({
         },
       },
     ],
-    [...grouped.status.map((v) => verbRow(v, held, fire)), ...t3],
+    [
+      ...grouped.status.map((v) =>
+        v.verb === 'start' && standing !== undefined
+          ? heldStartRow(standingLabel(standing).toLowerCase())
+          : verbRow(v, held, fire),
+      ),
+      ...t3,
+    ],
     grouped.holds.map((v) => verbRow(v, held, fire)),
     grouped.abandon.map((v) => verbRow(v, held, fire, true)),
   ]);
@@ -254,6 +288,7 @@ function useTaskActions({
         moreRef.current = button;
       }
     },
+    startHeld: standing && heldStartReason(standing),
   };
 }
 
@@ -267,8 +302,9 @@ function focusable(element: Element | null | undefined): HTMLElement | null {
 }
 
 /**
- * A main action. While a write to its task is pending it holds with
- * `aria-disabled`, so focus stays on it; when it leaves holding focus (the
+ * A main action. While a write to its task is pending, or its Start waits for
+ * a check, it holds with `aria-disabled`, so focus stays on it; a press on the
+ * held Start leads to the reason, which describes it too; when it leaves holding focus (the
  * write moved the task on), More takes the focus.
  */
 function MainAction({
@@ -286,20 +322,26 @@ function MainAction({
 }) {
   const button = useRef<HTMLButtonElement>(null);
   useFocusHandoff({ block: button, to: model.moreRef });
+  const whyId = useId();
+  const why = verb.verb === 'start' ? model.startHeld : undefined;
   return (
-    <ActionButton
-      ref={button}
-      size={size}
-      variant={variant}
-      disabled={model.offline}
-      aria-disabled={model.pending ? true : undefined}
-      aria-haspopup={verb.needsReason ? 'dialog' : undefined}
-      onClick={() => {
-        model.fire(verb);
-      }}
-    >
-      {label}
-    </ActionButton>
+    <>
+      <ActionButton
+        ref={button}
+        size={size}
+        variant={variant}
+        disabled={model.offline}
+        aria-disabled={model.pending || why !== undefined ? true : undefined}
+        aria-describedby={why === undefined ? undefined : whyId}
+        aria-haspopup={verb.needsReason ? 'dialog' : undefined}
+        onClick={(event) => {
+          model.fire(verb, event.currentTarget);
+        }}
+      >
+        {label}
+      </ActionButton>
+      {why !== undefined && <HeldWhy id={whyId}>{why}</HeldWhy>}
+    </>
   );
 }
 
@@ -313,8 +355,9 @@ export function useTaskHeaderActions(
   node: EngineNode,
   tree: EngineTree | undefined,
   offline: boolean,
+  onWhyHeld: () => void,
 ): { actions: ReactNode; overlays: ReactNode } {
-  const model = useTaskActions({ node, offline, tree });
+  const model = useTaskActions({ node, offline, onWhyHeld, tree });
   return {
     actions: (
       <>
@@ -366,6 +409,8 @@ type InspectorActionsProps = {
   reply?: ShownReply;
   /** Told the task while a reply to it is typed in More's Unblock…, and null after. */
   onReplying?: (id: string | null) => void;
+  /** Opens the task's page, which shows why Start is held, from the button pressed. */
+  onWhyHeld: (from: HTMLElement) => void;
   /** The inspection told of each write sent, so it can keep or move the selection (MMR-976). */
   sent?: (key: string) => (succeeded: boolean) => void;
 };
@@ -394,10 +439,19 @@ function InspectorActions({
   offline,
   leaveTo,
   onReplying,
+  onWhyHeld,
   reply,
   sent,
 }: InspectorActionsProps) {
-  const model = useTaskActions({ leaveTo, node, offline, onReplying, sent, tree: 'read' });
+  const model = useTaskActions({
+    leaveTo,
+    node,
+    offline,
+    onReplying,
+    onWhyHeld,
+    sent,
+    tree: 'read',
+  });
   const main = reply?.answers === true ? [] : model.main;
   return (
     <>

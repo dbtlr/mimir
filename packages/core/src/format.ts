@@ -135,6 +135,9 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.grooming !== undefined) {
     wire.grooming = node.grooming;
   }
+  if (node.guidance !== undefined) {
+    wire.guidance = node.guidance;
+  }
   if (node.hold !== undefined) {
     wire.hold = node.hold;
   }

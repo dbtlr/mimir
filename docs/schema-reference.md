@@ -20,6 +20,7 @@ Each supplies its own SQL statements and encodings.
 | [Supporting records](schema/records.md) | Artifacts and links, Seeds and their history, Scratchpads, tags, briefs, inbox entries, inbox kind settings, and access grants |
 | [Deliveries and decisions](schema/deliveries.md) | Membership, answers, options, history, findings, follow-ups, and journals |
 | [Guidance](schema/guidance.md) | Rules, their settled versions, changes, drafts, checks, links, and history |
+| [Task checks](schema/task-checks.md) | What a task was checked against, exceptions, how a task stands, and the verbs that need a check |
 | [Closed vocabularies](#closed-vocabularies) | Allowed column values and derived statuses |
 | [Schema version and migrations](schema/migrations.md) | Database versions, upgrade order, constraints, and diagnostics |
 | [Transfer document](schema/transfer.md) | Portable JSON collections, defaults for older versions, and import checks |
@@ -101,6 +102,8 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `guidance_draft.state`                  | `held`, `removed`, `closed`                                |
 | `guidance_finding.answer`               | `fixed`, `left_open` (null until answered)                 |
 | `guidance_history.kind`                 | `lifecycle`, `member`, `draft`, `field`, `sent_back`       |
+| `task_check.outcome`                    | `fits`, `exception`                                        |
+| `task_check_rule.relation`              | `relies_on`, `departs_from`                                |
 | `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags; a guidance rule's are in `guidance_tag`) |
 | `project.key`                           | two to four uppercase letters                              |
 

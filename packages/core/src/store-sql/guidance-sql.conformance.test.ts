@@ -8,14 +8,14 @@ import { bootPglite } from '../store-postgres/testing';
 import { sqliteDialect } from '../store-sqlite/dialect';
 import { backends, errorOf } from '../testing/conformance';
 import type { Instance } from '../testing/conformance';
-import { approveGuidanceChange, checkGuidanceChange } from '../testing/guidance';
+import { approveGuidanceChange, checkGuidanceChange, checkTaskAsRead } from '../testing/guidance';
 import type { StoreDialect } from './dialect';
 import { createSqlStore } from './store';
 
 /*
  * The guidance rules each database decides: the one held draft of a rule, what a
  * write that loses it is told, that an approval lands whole or not at all, and the
- * order and filters of the two lists. The
+ * order and filters of the two lists, and which texts read alike to a task check. The
  * rules JavaScript decides are in `../guidance-verbs.conformance.test.ts`.
  */
 
@@ -427,5 +427,91 @@ describe.each(backends)('the guidance search ($name)', ({ make }) => {
     const middle = await e.getGuidanceRule({ history: true, id: 'GDN-g6' });
     expect(middle.retired_by).toEqual({ change: 'GDN-c3', reason: 'Why Newest' });
     expect(middle.lineage?.map(({ id }) => id)).toEqual(['GDN-g5']);
+  });
+});
+
+describe.each(backends)('what a task check compares ($name)', ({ make }) => {
+  let f: Instance;
+  let e: LocalEngine;
+
+  // GDN-3 to GDN-14 are checked at 1, twelve of them so that numbers sort as numbers.
+  beforeAll(async () => {
+    f = await make();
+    e = new LocalEngine(f.store);
+    await e.create({ key: 'GDN', name: 'Guidance', type: 'project' });
+    await e.create({ parent: 'GDN', title: 'Plan', type: 'initiative' });
+    await e.create({ parent: 'GDN-1', title: 'Phase', type: 'phase' });
+    await opening(e, [adding('Trim'), adding('Keep'), adding('Gone')]);
+    await approveGuidanceChange(f, 'GDN-c1');
+    for (const title of ['One', 'Two']) {
+      await e.create({ description: 'Body', parent: 'GDN-2', title, type: 'task' });
+    }
+    for (let made = 0; made < 11; made += 1) {
+      await checkTaskAsRead(e, 'GDN-3', { relies_on: ['GDN-g3'], session });
+    }
+    await checkTaskAsRead(e, 'GDN-4');
+  });
+  afterAll(async () => {
+    await f.close();
+  });
+
+  const nodes = async () =>
+    (await e.list({ project: 'GDN' })).items.map(({ guidance, id }) => [
+      id,
+      guidance?.state,
+      guidance?.edited,
+      guidance?.rules_changed,
+    ]);
+  const rewordKeep = async (base_version: number, title: string) => {
+    const { id } = await opening(e, [{ action: 'reword', base_version, rule: 'GDN-g2', title }]);
+    await approveGuidanceChange(f, id);
+  };
+
+  test('a text differs by its case or its accents, and not once it is back', async () => {
+    const outdated = [
+      ['GDN-3', 'outdated', false, 1],
+      ['GDN-4', 'outdated', false, 1],
+    ];
+    await rewordKeep(1, 'keep');
+    expect(await nodes()).toEqual(outdated);
+    await rewordKeep(2, 'Keép');
+    expect(await nodes()).toEqual(outdated);
+    await rewordKeep(3, 'Keep');
+    expect((await nodes()).map(([, state]) => state)).toEqual(['current', 'current']);
+    await e.update({ id: 'GDN-4', title: 'two' });
+    expect(await nodes()).toEqual([
+      ['GDN-3', 'current', false, 0],
+      ['GDN-4', 'outdated', true, 0],
+    ]);
+  });
+
+  test('a description stored with whitespace around it reads as the check did', async () => {
+    await f.db
+      .updateTable('node')
+      .set({ description: '\n Body\t', title: 'Two' })
+      .where('id', '=', 'GDN-4')
+      .execute();
+    expect((await nodes())[1]).toEqual(['GDN-4', 'current', false, 0]);
+    expect((await e.taskGuidance({ id: 'GDN-4' })).state).toBe('current');
+  });
+
+  test('the eleventh check is the latest, and a retirement with no number counts for it', async () => {
+    expect(await e.taskGuidance({ id: 'GDN-3' })).toMatchObject({
+      check: { number: 11 },
+      checks: 11,
+    });
+    // An import can retire a rule and bring no change that did.
+    await f.db
+      .updateTable('guidance_rule')
+      .set({ retired_at: '2026-01-01T00:00:00.000Z' })
+      .where('id', '=', 'GDN-g3')
+      .execute();
+    expect(await nodes()).toEqual([
+      ['GDN-3', 'outdated', false, 1],
+      ['GDN-4', 'current', false, 0],
+    ]);
+    expect((await e.taskGuidance({ id: 'GDN-3' })).changes).toMatchObject([
+      { change: 'retired', relation: 'relies_on', rule: 'GDN-g3' },
+    ]);
   });
 });

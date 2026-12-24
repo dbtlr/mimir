@@ -17,6 +17,7 @@ import type {
 } from './enums';
 import type { ExecutionHandles } from './fields';
 import type { ValueWarning } from './query';
+import type { TaskStanding } from './task-check';
 
 /**
  * The projection DTOs — the shape the intent layer produces and the CLI/MCP/UI
@@ -419,6 +420,8 @@ export type NodeView = {
   lifecycle?: Lifecycle;
   /** The stored grooming judgment — task-only. */
   grooming?: Grooming;
+  /** How the task stands against its project's rules, apart from its grooming. */
+  guidance?: TaskStanding;
   hold?: Hold;
   holdReason?: string | null;
   /** Who can clear the block — set only while `hold` is `blocked`. */

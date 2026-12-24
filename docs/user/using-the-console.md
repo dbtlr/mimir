@@ -96,6 +96,24 @@ For a single project, [open its Work page](console-projects.md).
 Use **Brief** to review observations about the project. An unread brief
 appears in the [inbox](#the-inbox), not under **Needs you**.
 
+### When Start is held
+
+A project can have [rules its work follows](../output/guidance.md). Start is
+held on a task that was never checked against them, or whose rules or text
+changed after its check. A chip on the task says which: _Not checked_,
+_2 rules changed_, or _Edited since its check_. The task stays ready and keeps
+its place in the queue. An agent makes the check when it picks the task up.
+
+To see why Start is held, open the task. Its **Work** tab lists each rule that
+changed. On a task that is ready, selecting **Start** leads there too. On any
+other task, the **…** menu gives the reason under **Start**. Select a rule to
+read its exact words, with what was added and removed marked.
+
+If the change does not matter to the task, choose **None of these affect it…**,
+or **It still fits the rules…** after an edit, and give the reason. If another
+rule or the task's text changes while you write, nothing is sent. You keep your
+words and see what moved, and can send them again.
+
 ## Settings
 
 Open **… → Settings**. **Appearance** sets the theme for this browser.

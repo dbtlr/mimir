@@ -42,20 +42,20 @@ const CHANGE_STATE_WORDS: Record<GuidanceChangeState, string> = {
   withdrawn: 'withdrawn',
 };
 
-type Field = readonly [name: string, value: string | readonly string[] | null | undefined];
+export type Field = readonly [name: string, value: string | readonly string[] | null | undefined];
 
 /** One line per field that holds something; a further line of a value hangs under its first. */
-const fieldLines = (fields: readonly Field[]): string[] =>
+export const fieldLines = (fields: readonly Field[]): string[] =>
   fields.flatMap(([name, value]) => {
     const text = typeof value === 'string' ? value : (value ?? []).join(', ');
     return text === '' ? [] : [hangingIndent(`${name}: `, text)];
   });
 
-const clauses = (...parts: (string | undefined)[]): string =>
+export const clauses = (...parts: (string | undefined)[]): string =>
   parts.filter((part) => part !== undefined).join(' · ');
 
 /** An id, with the version of it that is meant. */
-const versioned = (id: string, version: number | null): string =>
+export const versioned = (id: string, version: number | null): string =>
   version === null ? id : `${id} v${String(version)}`;
 
 const heldBy = (change: string | null): string | null =>
@@ -140,7 +140,7 @@ function draftText(
 }
 
 /** The client a row was written through, and the agent session it named. */
-const byWhom = (caller: string | null, session: string | null): string =>
+export const byWhom = (caller: string | null, session: string | null): string =>
   `${byCaller(caller)}${session === null ? '' : `, session ${oneLine(session)}`}`;
 
 const inChange = ({ change_id }: GuidanceHistory): string =>

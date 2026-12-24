@@ -5,6 +5,7 @@ import { Kysely, sql } from 'kysely';
 
 import { createInitiative, createPhase, createProject, createTask } from '../../create';
 import { LocalEngine } from '../../engine';
+import { canonicalStringOrder } from '../../export';
 import { queueTask } from '../../mutations';
 import type { Store } from '../../store';
 import { postgresDialect } from '../../store-postgres/index';
@@ -582,6 +583,49 @@ describe.each(arms)('$name', (arm) => {
     },
   );
 
+  // The faults themselves are rows of guidance/task-check-validate.test.ts.
+  testOnSqlite(
+    `${arm.name}: doctor reports a task check fault that export keeps and import refuses`,
+    async () => {
+      const f = await arm.make();
+      const target = await arm.make();
+      try {
+        await seedGuidanceBoard(f);
+        await arm.unconstrained(f.db, [
+          "UPDATE task_check SET session = '' WHERE number = 1",
+          "UPDATE task_check SET node_id = 'GDN-9' WHERE number = 3",
+          "UPDATE task_check_rule SET version = 7 WHERE number = 2 AND relation = 'departs_from'",
+        ]);
+        const { findings } = await f.doctor.diagnose(undefined);
+        expect(new Set(findings.map((row) => row.code))).toEqual(new Set(['invalid-task-check']));
+        expect(
+          findings
+            .toSorted((a, b) => canonicalStringOrder(a.locator, b.locator))
+            .map((row) => [row.scopeKey, row.locator, row.message]),
+        ).toEqual([
+          ['GDN', 'task_check/GDN-3', 'has a rule row that names a missing check'],
+          ['GDN', 'task_check/GDN-3/1', 'session is blank'],
+          ['GDN', 'task_check/GDN-3/2', 'GDN-g2 has no v7'],
+          ['GDN', 'task_check/GDN-9', 'checks do not count up from 1 without a gap'],
+          ['GDN', 'task_check/GDN-9/3', 'names a missing task'],
+        ]);
+        const refusal = await refusalOf(
+          target.store.import(documentSource(await f.store.export()), {
+            dryRun: false,
+            mode: 'fresh',
+          }),
+        );
+        // No export holds a row whose check is gone, so import never meets it.
+        for (const { message, stem } of findings.filter((row) => row.stem !== 'GDN-3')) {
+          expect(refusal).toContain(`${stem} ${message}`);
+        }
+      } finally {
+        await f.close();
+        await target.close();
+      }
+    },
+  );
+
   testOnSqlite(
     `${arm.name}: a guidance counter below its highest rule or change reports counter-behind`,
     async () => {
@@ -631,6 +675,9 @@ describe.each(arms)('$name', (arm) => {
         // 0037 adds the discard columns; the step cannot add them twice.
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
+        // 0042 adds the task-check tables, which name the rules that 0039 adds.
+        await sql.raw('DROP TABLE task_check_rule').execute(f.db);
+        await sql.raw('DROP TABLE task_check').execute(f.db);
         // 0039 to 0041 add the guidance tables and counters; the steps cannot add them twice.
         for (const table of [
           'follow_up',
@@ -691,6 +738,7 @@ describe.each(arms)('$name', (arm) => {
             '0039_guidance',
             '0040_guidance_check',
             '0041_guidance_follow_up',
+            '0042_task_check',
           ],
           from: 21,
           to: SCHEMA_VERSION,

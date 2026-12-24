@@ -83,7 +83,7 @@ function WordingCard({
 }
 
 /** A field beside the wording, under the wording's card text. */
-function FieldText({ label, children }: { label: string; children: ReactNode }) {
+export function FieldText({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="mt-3">
       <p className="text-meta leading-5 font-semibold text-ink-dim">{label}</p>

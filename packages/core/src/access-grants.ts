@@ -223,10 +223,11 @@ const CALLER_TABLES = [
   'delivery_history',
   'guidance_history',
   'guidance_check',
+  'task_check',
 ] as const;
 
 /**
- * Whether any history row, guidance check, or answer to a finding names a grant
+ * Whether any history row, guidance check, task check, or answer to a finding names a grant
  * called `name` as its caller. A board
  * imported from another host brings that history without the grant's own row.
  */
