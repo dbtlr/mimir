@@ -131,10 +131,11 @@ It never goes down or returns to an earlier value, so restoring earlier wording
 gives a new revision.
 
 An edit of the change's `title` or `reason` names the `revision` it was made over.
-It is refused as a `conflict` that carries the newer text when a field it would
-change was itself edited after that revision, or when the change has not reached that
-revision. Any other edit since then, such as a draft saved beside it, does not refuse
-it. An edit that changes nothing is accepted and writes nothing.
+An edit that changes nothing is accepted, whatever revision it names, and writes
+nothing. Any other is refused as a `conflict` that carries the newer text when a field
+it would change was itself edited after that revision, or when the change has not
+reached that revision. Another edit since then, such as a draft saved beside it, does
+not refuse it.
 
 ## Checks
 
@@ -170,8 +171,8 @@ Keyed by `(change_id, number)`. Numbers count up from 1 in each change.
   wording was read there, and whether that is what the change intends.
 - `harness`, `host`, and `session` say where to find the agent that checks, as a task's
   [resume handles](work.md) do. They are declared when the check starts and never
-  change. Nothing depends on them, so a check that names neither is as good as one that
-  names both.
+  change. Nothing depends on `harness` or `host`, so a check that names neither is as good
+  as one that names both.
 - A finished check is never changed or finished again. A check that never finishes
   stays on record and counts for nothing.
 

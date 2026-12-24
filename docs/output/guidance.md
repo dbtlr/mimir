@@ -253,8 +253,8 @@ delivery.
 | Case | Code | The refusal says |
 | --- | --- | --- |
 | Another open change holds the rule | `conflict` | Which change, and how long it has been open. Its hint is to add the edit there or wait |
-| `edit` is older than the draft | `conflict` | The current `edit`, with the draft's full text in the hint |
-| `edit` is missing for a rule the change holds | `validation` | The same as an older `edit` |
+| `edit` is not the draft's current one | `conflict` | The current `edit`, with the draft's full text in the hint |
+| `edit` is missing for a rule the change holds | `validation` | The same as an `edit` that is not current |
 | `base_version` is not the version in force | `conflict` | The version in force, with its full text in the hint |
 | `base_version` is missing for a `reword` or a `retire` that joins a change | `validation` | The same as a `base_version` that is not in force |
 | `base_version` on any other draft | `validation` | Its hint is to leave it out |
@@ -284,3 +284,7 @@ delivery.
 A ruling that could be refused for more than one of these is refused for the first: the
 change is closed, the revision differs, the state does not allow it, or another check
 was settled.
+
+A draft of a rule that the change already holds is refused for its `edit` before its
+`base_version`. When two sessions add the same rule to one change, the second is therefore
+answered with the draft that the first one saved.
