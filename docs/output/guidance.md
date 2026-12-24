@@ -258,7 +258,7 @@ delivery.
 | `base_version` is not the version in force | `conflict` | The version in force, with its full text in the hint |
 | `base_version` is missing for a `reword` or a `retire` that joins a change | `validation` | The same as a `base_version` that is not in force |
 | `base_version` on any other draft | `validation` | Its hint is to leave it out |
-| A title or reason that was edited after the `revision` named, or a `revision` the change has not reached | `conflict` | The current `revision` and which of the two were edited, with the change's title and reason in the hint |
+| An edit that would change a title or reason that was edited after the `revision` it names, or any change over a `revision` the change has not reached | `conflict` | The current `revision` and which of the two were edited, with the change's title and reason in the hint |
 | The change is closed | `conflict` | Its lifecycle. Its hint is to open a new change |
 | A change's only rule is removed | `validation` | Its hint is to withdraw the change |
 | No `session`, or one from the console | `validation` | Which of the two it was |
