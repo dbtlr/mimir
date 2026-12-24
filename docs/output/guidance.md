@@ -174,7 +174,7 @@ rule. The answer carries each draft's `edit`, which the next save needs.
 | `guidanceDraft` | `id` (the change), `draft`, `session` |
 | `guidanceRemove` | `id` (the change), `rule`, `session` |
 | `guidanceEditRule` | `id` (the rule) and any of `kind`, `tag`, `untag`, `relate`, `unrelate`, `source`, `unsource` |
-| `guidanceEditChange` | `id` (the change), `title`, `reason`, or both, and `session` |
+| `guidanceEditChange` | `id` (the change), `revision` (the one that was read), `title`, `reason`, or both, and `session` |
 | `guidanceWithdraw` | `id` (the change), `reason` |
 | `guidanceFollowUps` | `id` (the change), and `follow_ups`, `unfollow_ups`, or both: the IDs of the tasks and seeds to link and unlink |
 | `guidanceStartCheck` | `id` (the change), `session`, and optional `harness` and `host` |
@@ -192,14 +192,22 @@ A `draft` is one of these:
 - **Draft a proposed rule again:** `action: "add"`, `rule`, and the fields that
   change, once no open change holds it. The rest start from its latest draft. Its
   kind, tags, and links stay as they are; `guidanceEditRule` changes them.
-- **Reword a rule:** `action: "reword"`, `rule`, and the fields that change. The rest
-  start from the version in force.
-- **Retire a rule:** `action: "retire"` and `rule`.
+- **Reword a rule:** `action: "reword"`, `rule`, `base_version`, and the fields that
+  change. The rest start from the version in force.
+- **Retire a rule:** `action: "retire"`, `rule`, and `base_version`.
 - **Save over a draft:** `rule`, `edit`, and the fields that change. `edit` is the
   number of the draft that was read, and it is required once the change holds the
   rule. `replaces: null` clears it. An `action` of `retire` or `reword` switches the
   draft: `retire` takes no other field and clears the text, and `reword` starts the
   fields it omits from the version in force.
+
+`base_version` is the number of the version in force that was read, the rule's
+`current_version`. It is required when a `reword` or a `retire` joins a change, in
+`guidanceOpen` and `guidanceDraft` alike. No other draft takes it: a new or proposed rule
+has no version, and a save over a draft names its `edit`.
+
+`guidanceEditChange` is refused when a field it would change was edited after the
+`revision` it names. An edit of anything else in the change since then does not refuse it.
 
 `guidanceOpen` writes the change and all its drafts, or nothing. `session` is
 required except from the console, which must leave it out
@@ -218,7 +226,8 @@ in any lifecycle and no `session`. The answer is the whole change, with its `rev
    `session` is the thread's ID, `harness` is `t3`, and `host` is the environment's ID.
    With all three, a console whose host has T3 Code set up links to the thread.
 2. The reader tries the drafts on cases, and reads the rules in force that they touch.
-3. `guidanceFinishCheck` records the cases and findings. A check of text that has since
+3. `guidanceFinishCheck` records the cases and findings. It takes the `session` that
+   started the check, through the same grant or device. A check of text that has since
    moved on is still recorded, and `current` is false.
 
 A case that was not read as intended needs at least one finding, so that the problem
@@ -244,8 +253,12 @@ delivery.
 | Case | Code | The refusal says |
 | --- | --- | --- |
 | Another open change holds the rule | `conflict` | Which change, and how long it has been open. Its hint is to add the edit there or wait |
-| `edit` is older than the draft | `conflict` | The current `edit`, with the draft's full text in the hint |
-| `edit` is missing for a rule the change holds | `validation` | The same as an older `edit` |
+| `edit` is not the draft's current one | `conflict` | The current `edit`, with the draft's full text in the hint |
+| `edit` is missing for a rule the change holds | `validation` | The same as an `edit` that is not current |
+| `base_version` is not the version in force | `conflict` | The version in force, with its full text in the hint |
+| `base_version` is missing for a `reword` or a `retire` that joins a change | `validation` | The same as a `base_version` that is not in force |
+| `base_version` on any other draft | `validation` | Its hint is to leave it out |
+| An edit that would change a title or reason that was edited after the `revision` it names, or any change over a `revision` the change has not reached | `conflict` | The current `revision` and which of the two were edited, with the change's title and reason in the hint |
 | The change is closed | `conflict` | Its lifecycle. Its hint is to open a new change |
 | A change's only rule is removed | `validation` | Its hint is to withdraw the change |
 | No `session`, or one from the console | `validation` | Which of the two it was |
@@ -258,7 +271,7 @@ delivery.
 | An approval names another number of `settled_checks` | `conflict` | Each check that was settled since. Its hint is to read the change again |
 | Withdraw a change that is `awaiting_operator` | `conflict` | Its hint is to ask the operator to decline it or send it back |
 | A check started by a session that edited the change, or by the console | `validation` | Which of the two it was. Its hint is to use a fresh session |
-| A check finished by another session | `validation` | The session that started it |
+| A check finished by another session, or through another grant or device | `validation` | The caller and the session that started it |
 | A check finished twice, or a finding answered twice | `conflict` | When it was finished or answered |
 | A case not read as intended, with no finding | `validation` | Which case |
 | `fixed` while the check's revision is still the change's | `validation` | Its hint is to edit the draft, or leave the finding open with a reason |
@@ -271,3 +284,7 @@ delivery.
 A ruling that could be refused for more than one of these is refused for the first: the
 change is closed, the revision differs, the state does not allow it, or another check
 was settled.
+
+A draft of a rule that the change already holds is refused for its `edit` before its
+`base_version`. When two sessions add the same rule to one change, the second is therefore
+answered with the draft that the first one saved.

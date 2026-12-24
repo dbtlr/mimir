@@ -184,7 +184,7 @@ describe('a leading-zero sequence is not an id', () => {
   });
 
   test('a padded id anywhere in a guidance draft is refused, naming the canonical id', () => {
-    const over = { action: 'reword', rule: 'MMR-g1' } as const;
+    const over = { action: 'reword', base_version: 1, rule: 'MMR-g1' } as const;
     for (const draft of [
       { ...over, rule: 'MMR-g01' },
       { ...over, replaces: 'MMR-g01' },

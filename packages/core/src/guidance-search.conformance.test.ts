@@ -62,8 +62,8 @@ describe.each(sqliteOnly)('guidance search ($name)', (backend) => {
     await opening([adding('Cells', 'aardvark'), adding('Rows', 'cobra')]);
     await approveGuidanceChange(f, 'GDN-c1');
     await opening([
-      { action: 'reword', rule: 'GDN-g1', wording: 'Keep the bison.' },
-      { action: 'retire', rule: 'GDN-g2' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g1', wording: 'Keep the bison.' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g2' },
       adding('Lines', 'dingo', { replaces: 'GDN-g2' }),
     ]);
     await approveGuidanceChange(f, 'GDN-c2');
@@ -74,7 +74,7 @@ describe.each(sqliteOnly)('guidance search ($name)', (backend) => {
     await opening([
       adding('Names', 'elk'),
       adding('Marks', 'heron'),
-      { action: 'reword', rule: 'GDN-g1', wording: 'Keep the ibis.' },
+      { action: 'reword', base_version: 2, rule: 'GDN-g1', wording: 'Keep the ibis.' },
     ]);
     await e.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g7', session });
     await opening([adding('Cells', 'bison'), adding('Away', 'cobra')], 'OTH');

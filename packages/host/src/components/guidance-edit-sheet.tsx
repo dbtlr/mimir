@@ -178,7 +178,7 @@ function EditForm({
 
   const send = async (from: Typed): Promise<EngineChange | undefined> => {
     let over = from;
-    // The contract guards the draft a change holds, not a rule that joins or has left one.
+    // Read first, to say what moved before a save that the host would refuse.
     const now = await readFirst(qc, guidanceRuleQuery(id));
     if (from.base.held !== null && now.held_by !== from.base.held.change) {
       return settle(from);

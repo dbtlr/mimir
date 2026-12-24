@@ -111,7 +111,7 @@ export function draftInput(
         why: text.why.trim(),
         wording: text.wording.trim(),
       }
-    : { action: 'reword', rule, ...words };
+    : { action: 'reword', base_version: base.version.version, rule, ...words };
 }
 
 /** What moved while the operator wrote, and what a save over it would replace. */

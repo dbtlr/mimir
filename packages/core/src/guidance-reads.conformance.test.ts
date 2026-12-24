@@ -40,15 +40,21 @@ describe.each(sqliteOnly)('guidance reads ($name)', (backend) => {
     setSystemTime(new Date(FIRST));
     await approveGuidanceChange(f, 'GDN-c1');
     await opening([
-      { action: 'reword', replaces: 'GDN-g2', rule: 'GDN-g1', title: 'First, again' },
-      { action: 'retire', rule: 'GDN-g2' },
+      {
+        action: 'reword',
+        base_version: 1,
+        replaces: 'GDN-g2',
+        rule: 'GDN-g1',
+        title: 'First, again',
+      },
+      { action: 'retire', base_version: 1, rule: 'GDN-g2' },
     ]);
     setSystemTime(new Date(SECOND));
     await approveGuidanceChange(f, 'GDN-c2');
     setSystemTime();
     await opening([adding('Third')]);
     await e.guidanceDecline({ id: 'GDN-c3', reason: 'No', revision: 1 });
-    await opening([{ action: 'reword', rule: 'GDN-g1', title: 'Drafted' }]);
+    await opening([{ action: 'reword', base_version: 2, rule: 'GDN-g1', title: 'Drafted' }]);
   });
   afterAll(async () => {
     await f.close();

@@ -104,8 +104,8 @@ beforeAll(async () => {
   const first = await checkGuidanceChange(fixture, 'GDN-c1');
   await operator.guidanceApprove({ id: 'GDN-c1', revision: first.revision, settled_checks: 1 });
   await opening([
-    { action: 'reword', rule: 'GDN-g1', wording: 'Do it well.' },
-    { action: 'retire', rule: 'GDN-g2' },
+    { action: 'reword', base_version: 1, rule: 'GDN-g1', wording: 'Do it well.' },
+    { action: 'retire', base_version: 1, rule: 'GDN-g2' },
     addingRule('four', { replaces: 'GDN-g2' }),
   ]);
   image = fixture.image();
@@ -193,7 +193,7 @@ describe('starting a check', () => {
     ['took a rule out', (session) => agent.guidanceRemove({ id: CHANGE, rule: 'GDN-g1', session })],
     [
       "edited the change's reason",
-      (session) => agent.guidanceEditChange({ id: CHANGE, reason: 'x', session }),
+      (session) => agent.guidanceEditChange({ id: CHANGE, reason: 'x', revision: 1, session }),
     ],
   ];
   test.each(edits)('is refused to a session that %s', async (_name, write) => {
@@ -287,7 +287,10 @@ describe('finishing a check', () => {
     [
       'another session',
       { session: 'other' },
-      { code: 'validation', message: `${CHANGE} check 1 was started by session reader` },
+      {
+        code: 'validation',
+        message: `${CHANGE} check 1 was started by device:laptop, session reader`,
+      },
     ],
     ['no session', { session: undefined }, { code: 'validation', hint: 'pass session' }],
     ['no cases', { cases: [] }, { code: 'validation' }],
@@ -308,6 +311,21 @@ describe('finishing a check', () => {
   test.each(refused)('is refused for %s', async (_name, more, expected) => {
     await start();
     expect(await refusal(() => finish(more))).toMatchObject(expected);
+  });
+
+  test('through another caller that gives its session is refused, and its own findings still land', async () => {
+    await start();
+    const writer = new LocalEngine(fixture.store.withCaller('grant:writer'));
+    const clean = { cases: [cleanCase], check: 1, findings: [], id: CHANGE, session: 'reader' };
+    expect(await refusal(() => writer.guidanceFinishCheck(clean))).toMatchObject({
+      code: 'validation',
+      message: `${CHANGE} check 1 was started by device:laptop, session reader`,
+    });
+    const finished = await finish({ findings: ['This disables CI'] });
+    expect(finished.checks[0]).toMatchObject({
+      caller: 'device:laptop',
+      findings: [{ text: 'This disables CI' }],
+    });
   });
 
   test('twice is refused, with when it finished', async () => {
@@ -432,7 +450,7 @@ describe('approving', () => {
   test('takes a change of one rule and one word, with no note', async () => {
     await agent.guidanceDecline({ id: CHANGE, reason: 'Start small', revision: 1 });
     const { id } = await agent.guidanceOpen({
-      drafts: [{ action: 'reword', rule: 'GDN-g3', wording: 'Do four.' }],
+      drafts: [{ action: 'reword', base_version: 1, rule: 'GDN-g3', wording: 'Do four.' }],
       project: 'GDN',
       reason: 'A typo',
       session: author,
@@ -489,7 +507,10 @@ describe('approving', () => {
   test('of another change leaves a check standing, and the read lists what was approved since', async () => {
     await check();
     const { id } = await agent.guidanceOpen({
-      drafts: [{ action: 'reword', rule: 'GDN-g3', title: 'Beside' }, addingRule('six')],
+      drafts: [
+        { action: 'reword', base_version: 1, rule: 'GDN-g3', title: 'Beside' },
+        addingRule('six'),
+      ],
       project: 'GDN',
       reason: 'r',
       session: author,
@@ -516,7 +537,7 @@ describe('approving', () => {
 test('two approvals at the same moment each take a number, and a second of one change is refused', async () => {
   await check();
   const { id } = await agent.guidanceOpen({
-    drafts: [{ action: 'reword', rule: 'GDN-g3', title: 'Beside' }],
+    drafts: [{ action: 'reword', base_version: 1, rule: 'GDN-g3', title: 'Beside' }],
     project: 'GDN',
     reason: 'r',
     session: author,
@@ -580,7 +601,7 @@ describe('a ruling', () => {
     const { revision } = await check();
     await edit();
     await agent.guidanceDraft({ draft: addingRule('five'), id: CHANGE, session: author });
-    await agent.guidanceEditChange({ id: CHANGE, reason: 'Else', session: author });
+    await agent.guidanceEditChange({ id: CHANGE, reason: 'Else', revision: 1, session: author });
     expect(await refusal(() => rule(revision))).toEqual({
       code: 'conflict',
       hint: `read ${CHANGE} again before ruling on it`,

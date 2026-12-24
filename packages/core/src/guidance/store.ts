@@ -61,6 +61,8 @@ export type StoredChange = Pick<
 
 /** A check as a write decides by it, without what it read or tried. */
 export type StoredCheck = Omit<CheckFacts, 'findings'> & {
+  /** Who started it, as the host verified them. */
+  caller: string | null;
   session: string;
   findings: { answered_at: string | null; number: number }[];
 };

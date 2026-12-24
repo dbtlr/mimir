@@ -94,7 +94,7 @@ describe('a rule no change holds', () => {
 
     expect(guidanceOpen).toHaveBeenCalledWith({
       data: {
-        drafts: [{ action: 'reword', rule: 'MMR-g7', wording: TYPED }],
+        drafts: [{ action: 'reword', base_version: 1, rule: 'MMR-g7', wording: TYPED }],
         project: 'MMR',
         reason: 'It named one store.',
         title: 'One board across clients',
@@ -115,7 +115,10 @@ describe('a rule no change holds', () => {
     await press();
 
     expect(guidanceDraft).toHaveBeenCalledWith({
-      data: { draft: { action: 'reword', rule: 'MMR-g7', wording: TYPED }, id: 'MMR-c4' },
+      data: {
+        draft: { action: 'reword', base_version: 1, rule: 'MMR-g7', wording: TYPED },
+        id: 'MMR-c4',
+      },
     });
     expect(guidanceEditChange).not.toHaveBeenCalled();
   });
@@ -142,6 +145,34 @@ describe('a rule no change holds', () => {
     ).resolves.toHaveTextContent('v2 is now in force');
     expect(box).toHaveValue(TYPED);
     expect(guidanceOpen).not.toHaveBeenCalled();
+  });
+
+  it('shows a version that settled as the save was on its way, and saves over it next', async () => {
+    serve([rule()], []);
+    const { box } = await openSheet();
+    type(box, TYPED);
+    type(why(), 'It named one store.');
+    const { version } = rule();
+    vi.mocked(guidanceOpen).mockImplementationOnce(async () => {
+      const settled = version && { ...version, version: 2, wording: 'Settled since.' };
+      serve([rule({ current_version: 2, version: settled })], []);
+      throw new MimirError('conflict', 'MMR-g7 is in force at v2, not v1');
+    });
+    await press();
+
+    await expect(
+      screen.findByRole('region', { name: 'This rule changed while you were writing' }),
+    ).resolves.toHaveTextContent('Settled since.');
+    expect(box).toHaveValue(TYPED);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    vi.mocked(guidanceOpen).mockResolvedValue(change());
+    await press();
+    expect(guidanceOpen).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({
+        drafts: [{ action: 'reword', base_version: 2, rule: 'MMR-g7', wording: TYPED }],
+      }),
+    });
   });
 
   it('keeps what was typed after the page was left with a save still out', async () => {
@@ -181,7 +212,7 @@ describe('a rule an open change holds', () => {
       data: { draft: { edit: 3, rule: 'MMR-g7', wording: TYPED }, id: 'MMR-c1' },
     });
     expect(guidanceEditChange).toHaveBeenCalledWith({
-      data: { id: 'MMR-c1', reason: 'It named one store.' },
+      data: { id: 'MMR-c1', reason: 'It named one store.', revision: 1 },
     });
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -231,6 +262,45 @@ describe('a rule an open change holds', () => {
     await press('Save over it');
     expect(guidanceEditChange).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a reason edited as the save was on its way', () => {
+  const MOVED = new MimirError('conflict', 'MMR-c1 is at revision 2, not 1: reason edited');
+  /** The host refuses the reason, and reads from then on show the change as `now`. */
+  const refuseReason = async (now: Partial<EngineChange>) => {
+    serve([heldRule()]);
+    const sheet = await openSheet();
+    await waitFor(() => expect(why()).toHaveValue(REASON));
+    type(why(), 'It named one store.');
+    vi.mocked(guidanceEditChange).mockImplementationOnce(async () => {
+      serve([heldRule()], [change({ revision: 2, ...now })]);
+      throw MOVED;
+    });
+    await press();
+    return sheet;
+  };
+
+  it('is shown beside the one typed, which the next press saves over it', async () => {
+    const { onClose } = await refuseReason({ reason: 'An agent said why.' });
+    await expect(
+      screen.findByRole('region', { name: /reason was edited while/u }),
+    ).resolves.toHaveTextContent('An agent said why.');
+    expect(why()).toHaveValue('It named one store.');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    vi.mocked(guidanceEditChange).mockResolvedValue(change());
+    await press('Save over it');
+    expect(guidanceEditChange).toHaveBeenLastCalledWith({
+      data: { id: 'MMR-c1', reason: 'It named one store.', revision: 2 },
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('is no conflict when it now reads as typed', async () => {
+    const { onClose } = await refuseReason({ reason: 'It named one store.' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 });
 
@@ -305,7 +375,7 @@ describe('a save that meets a newer draft', () => {
     await press();
     expect(guidanceOpen).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        drafts: [{ action: 'reword', rule: 'MMR-g7', wording: TYPED }],
+        drafts: [{ action: 'reword', base_version: 1, rule: 'MMR-g7', wording: TYPED }],
         reason: REASON,
       }),
     });
@@ -328,7 +398,7 @@ test('a rule taken out of its open change can be saved in another, its reason in
   await press();
   expect(guidanceOpen).toHaveBeenCalledWith({
     data: expect.objectContaining({
-      drafts: [{ action: 'reword', rule: 'MMR-g7', wording: TYPED }],
+      drafts: [{ action: 'reword', base_version: 1, rule: 'MMR-g7', wording: TYPED }],
       reason: 'It named one store.',
     }),
   });

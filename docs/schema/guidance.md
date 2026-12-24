@@ -103,6 +103,9 @@ names it, and keeps its number.
   names the holding change and how long it has been open.
 - A save names the `edit` it was made over. When the draft has moved on, the save
   is refused as a `conflict` that carries the newer text and its `edit`.
+- A `reword` or `retire` that joins a change names the `base_version` it was made
+  over. When another version is in force, it is refused as a `conflict` that carries
+  that version's text.
 - A save that changes nothing is accepted and writes nothing.
 - `replaces` names another rule in the project that is retired, or that the same
   change retires. While a held draft names a rule the change retires, that rule
@@ -126,6 +129,13 @@ A change's `revision` identifies the exact text and set of rules a reader saw.
 
 It never goes down or returns to an earlier value, so restoring earlier wording
 gives a new revision.
+
+An edit of the change's `title` or `reason` names the `revision` it was made over.
+An edit that changes nothing is accepted, whatever revision it names, and writes
+nothing. Any other is refused as a `conflict` that carries the newer text when a field
+it would change was itself edited after that revision, or when the change has not
+reached that revision. Another edit since then, such as a draft saved beside it, does
+not refuse it.
 
 ## Checks
 
@@ -161,8 +171,8 @@ Keyed by `(change_id, number)`. Numbers count up from 1 in each change.
   wording was read there, and whether that is what the change intends.
 - `harness`, `host`, and `session` say where to find the agent that checks, as a task's
   [resume handles](work.md) do. They are declared when the check starts and never
-  change. Nothing depends on them, so a check that names neither is as good as one that
-  names both.
+  change. Nothing depends on `harness` or `host`, so a check that names neither is as good
+  as one that names both.
 - A finished check is never changed or finished again. A check that never finishes
   stays on record and counts for nothing.
 
@@ -191,10 +201,16 @@ up from 1 in each check. Findings are written when the check finishes.
 
 ### Who may check
 
-A session that edited a change ([Sessions](#sessions)) cannot start a check of it. A check is finished by the
-session that started it. The console starts no check, because it has no session. The
-session is declared by its caller, not proved, so this stops an agent that checks its
-own work by habit and not one that gives another name.
+A session that edited a change ([Sessions](#sessions)) cannot start a check of it. The console starts no
+check, because it has no session. The session is declared by its caller, not proved, so
+this stops an agent that checks its own work by habit and not one that gives another name.
+
+A check is finished by the session that started it, through the same
+[caller](history.md#callers). The host verifies the caller, so one grant or device
+cannot finish a check that another started by giving its session's name. Sessions that
+share a grant or a device share a caller, and between them only the declared session
+tells. A session that starts a check through a grant cannot finish it from a paired
+device: it starts another check there.
 
 Several checks of one change can run at once, so a check that crashed never blocks
 the next.

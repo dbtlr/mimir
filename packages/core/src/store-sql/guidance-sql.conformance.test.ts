@@ -76,8 +76,8 @@ describe.each(backends)('one held draft ($name)', ({ make, name }) => {
 
   test('the database refuses a second one, and keeps any number that were let go', async () => {
     const { id } = await opening(e, [
-      { action: 'reword', rule: 'GDN-g1' },
-      { action: 'reword', rule: 'GDN-g2' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g2' },
     ]);
     const lost = await claim('GDN-c1', 'held').catch((error: unknown) => error);
     expect(dialect.isUniqueViolation(lost)).toBe(true);
@@ -96,14 +96,16 @@ describe.each(backends)('one held draft ($name)', ({ make, name }) => {
       write: async (db, fn) => {
         attempts += 1;
         if (attempts === 1) {
-          const winner = await opening(e, [{ action: 'reword', rule: 'GDN-g1' }]);
+          const winner = await opening(e, [{ action: 'reword', base_version: 1, rule: 'GDN-g1' }]);
           await claim(winner.id, 'held');
         }
         return dialect.write(db, fn);
       },
     };
     const loser = new LocalEngine(createSqlStore(f.db, raced));
-    const refused = await errorOf(opening(loser, [{ action: 'retire', rule: 'GDN-g1' }]));
+    const refused = await errorOf(
+      opening(loser, [{ action: 'retire', base_version: 1, rule: 'GDN-g1' }]),
+    );
     expect(refused).toMatchObject({
       code: 'conflict',
       message: expect.stringMatching(/^GDN-g1 is held by GDN-c\d+, opened just now$/),
@@ -132,9 +134,9 @@ describe.each(backends)('an approval ($name)', ({ make, name }) => {
     );
     await approveGuidanceChange(f, 'GDN-c1');
     await opening(e, [
-      { action: 'reword', rule: 'GDN-g1', wording: 'Else.' },
-      { action: 'reword', rule: 'GDN-g2', wording: 'Else.' },
-      { action: 'retire', rule: 'GDN-g3' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g1', wording: 'Else.' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g2', wording: 'Else.' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g3' },
       adding('four'),
     ]);
     await checkGuidanceChange(f, 'GDN-c2');
@@ -206,8 +208,8 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
     setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     await approveGuidanceChange(f, 'GDN-c1');
     await opening(e, [
-      { action: 'retire', rule: 'GDN-g1' },
-      { action: 'reword', rule: 'GDN-g2', title: 'rule 2, again' },
+      { action: 'retire', base_version: 1, rule: 'GDN-g1' },
+      { action: 'reword', base_version: 1, rule: 'GDN-g2', title: 'rule 2, again' },
     ]);
     setSystemTime(new Date('2026-02-01T00:00:00.000Z'));
     await approveGuidanceChange(f, 'GDN-c2');
@@ -216,11 +218,15 @@ describe.each(backends)('the guidance lists ($name)', ({ make }) => {
     await e.guidanceWithdraw({ id: 'GDN-c3', reason: 'later' });
     await opening(e, [{ action: 'add', rule: 'GDN-g11', title: 'newer words' }]);
     await e.guidanceDecline({ id: 'GDN-c4', reason: 'no', revision: 1 });
-    await opening(e, [{ action: 'reword', rule: 'GDN-g3' }, adding('gone'), adding('held')], 'b');
+    await opening(
+      e,
+      [{ action: 'reword', base_version: 1, rule: 'GDN-g3' }, adding('gone'), adding('held')],
+      'b',
+    );
     await e.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g12', session: 'a' });
     await e.guidanceRemove({ id: 'GDN-c5', rule: 'GDN-g3', session: 'b' });
     await e.guidanceDraft({
-      draft: { action: 'reword', rule: 'GDN-g3', title: 'not in force' },
+      draft: { action: 'reword', base_version: 1, rule: 'GDN-g3', title: 'not in force' },
       id: 'GDN-c5',
       session: 'c',
     });
@@ -319,7 +325,10 @@ describe.each(backends)('the guidance search ($name)', ({ make }) => {
     await approveGuidanceChange(f, 'GDN-c1');
     const takingOver = async (change: string, from: string, title: string) => {
       await e.guidanceOpen({
-        drafts: [{ action: 'retire', rule: from }, adding(title, { replaces: from })],
+        drafts: [
+          { action: 'retire', base_version: 1, rule: from },
+          adding(title, { replaces: from }),
+        ],
         project: 'GDN',
         reason: `Why ${title}`,
         session,
@@ -330,7 +339,15 @@ describe.each(backends)('the guidance search ($name)', ({ make }) => {
     await takingOver('GDN-c2', 'GDN-g5', 'Middle');
     await takingOver('GDN-c3', 'GDN-g6', 'Newest');
     await e.guidanceOpen({
-      drafts: [{ action: 'reword', replaces: 'GDN-g5', rule: 'GDN-g7', wording: 'Twice.' }],
+      drafts: [
+        {
+          action: 'reword',
+          base_version: 1,
+          replaces: 'GDN-g5',
+          rule: 'GDN-g7',
+          wording: 'Twice.',
+        },
+      ],
       project: 'GDN',
       reason: 'Why again',
       session,
@@ -376,7 +393,7 @@ describe.each(backends)('the guidance search ($name)', ({ make }) => {
       ['GDN-g7', 1, 'text'],
     ]);
     await e.guidanceOpen({
-      drafts: [{ action: 'reword', rule: 'GDN-g7', wording: 'Work once more.' }],
+      drafts: [{ action: 'reword', base_version: 2, rule: 'GDN-g7', wording: 'Work once more.' }],
       project: 'GDN',
       reason: 'r',
       session,

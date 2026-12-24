@@ -247,10 +247,11 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 1,
         rule: joining,
         wording: JOIN.replace('where to find the evidence.', 'where the evidence is.'),
       },
-      { action: 'retire', rule: numbered },
+      { action: 'retire', base_version: 1, rule: numbered },
       adding(
         {
           applies: 'Guides and references',
@@ -278,6 +279,7 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 1,
         rule: stepping,
         wording: STEP_AWAY.replace(
           'should be easy to find after a missed alert.',
@@ -306,9 +308,10 @@ export async function seedGuidanceConsole({
     'Only a host owns a board’s store',
     'Running a board without a host meant every rule had to hold in two places. The CLI becomes a client, and the host is the one owner.',
     [
-      { action: 'reword', rule: board, wording: ONE_OWNER },
+      { action: 'reword', base_version: 1, rule: board, wording: ONE_OWNER },
       {
         action: 'reword',
+        base_version: 1,
         rule: next,
         wording: NEXT_STEP.replace(
           'The board should be useful locally. Bringing it to more devices through a host should preserve what every reference and action means.',
@@ -358,7 +361,7 @@ export async function seedGuidanceConsole({
         },
         { replaces: readMark },
       ),
-      { action: 'retire', rule: readMark },
+      { action: 'retire', base_version: 1, rule: readMark },
     ],
   );
   const seed = await operator.seedCreate({
@@ -390,6 +393,7 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 1,
         rule: truth,
         wording: TRUTH.replace(
           'A task can be free to start and still need clarification.',
@@ -406,6 +410,7 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 1,
         rule: together,
         wording: TOGETHER.replace(
           'Keep the committed result visible and usable.',
@@ -423,6 +428,7 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 1,
         rule: authority,
         wording: `${AUTHORITY}\n- A run may read only the project it was started for.`,
       },
@@ -470,6 +476,7 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 1,
         rule: stepping,
         wording: STEP_AWAY.replace(
           'keep going. When work must wait, show what the answer will unblock.',
@@ -494,6 +501,7 @@ export async function seedGuidanceConsole({
     [
       {
         action: 'reword',
+        base_version: 2,
         rule: joining,
         wording: JOIN.replace('where to find the evidence.', 'where the evidence is.').replace(
           'Link to the full investigation.',

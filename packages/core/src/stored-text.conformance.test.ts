@@ -146,7 +146,11 @@ describe.each(sqliteOnly)('stored text ($name)', (backend) => {
       (e) => e.guidanceRemove({ id: 'NUL-c1', rule: 'NUL-g1', session: NUL }),
     ],
     ['guidance rule tag', 'tag[0]', (e) => e.guidanceEditRule({ id: 'NUL-g1', tag: [NUL] })],
-    ['guidance change title', 'title', (e) => e.guidanceEditChange({ id: 'NUL-c1', title: NUL })],
+    [
+      'guidance change title',
+      'title',
+      (e) => e.guidanceEditChange({ id: 'NUL-c1', revision: 1, title: NUL }),
+    ],
     ['withdraw reason', 'reason', (e) => e.guidanceWithdraw({ id: 'NUL-c1', reason: NUL })],
     [
       'guidance decline reason',

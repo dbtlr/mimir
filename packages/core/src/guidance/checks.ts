@@ -118,7 +118,8 @@ export function finishGuidanceCheck(
   }
   return store.guidance.write(ref, async (w) => {
     const check = await checkIn(w, await openChange(w, id), number);
-    if (check.session !== session) {
+    // Every read shows the session, so the caller the host verified has to match as well.
+    if (check.session !== session || check.caller !== store.guidance.caller) {
       throw othersCheck(id, check);
     }
     if (check.finished_at !== null) {

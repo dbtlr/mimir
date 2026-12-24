@@ -8,8 +8,11 @@ import {
   notHeld,
   proposedRule,
   retiredRule,
+  staleBase,
   staleEdit,
+  unnamedBase,
   unnamedEdit,
+  unusedBase,
 } from './refusals';
 import type { DraftText, StoredDraft, StoredRule } from './store';
 
@@ -69,6 +72,9 @@ export function newRule(input: GuidanceDraftInput): {
   }
   if (input.edit !== undefined) {
     throw validation('a new rule has no draft to save over', 'leave out edit, or name the rule');
+  }
+  if (input.base_version !== undefined) {
+    throw unusedBase('a new rule');
   }
   if (
     kind === undefined ||
@@ -153,6 +159,23 @@ export function planDraft(change: string, rule: StoredRule, input: GuidanceDraft
     : planSave(rule.draft, rule, input);
 }
 
+/** The version a joining draft is made over: the one in force, which its author must have read. */
+function baseOf({ current, id }: StoredRule, named: number | undefined): number | null {
+  if (current === null) {
+    if (named !== undefined) {
+      throw unusedBase(`${id} is proposed, so a draft of it`);
+    }
+    return null;
+  }
+  if (named === undefined) {
+    throw unnamedBase(id, current);
+  }
+  if (named !== current.version) {
+    throw staleBase(id, current, named);
+  }
+  return named;
+}
+
 function planJoin(change: string, rule: StoredRule, input: GuidanceDraftInput): DraftPlan {
   const { action } = input;
   if (input.edit !== undefined) {
@@ -161,7 +184,7 @@ function planJoin(change: string, rule: StoredRule, input: GuidanceDraftInput): 
   if (action === undefined) {
     throw notHeld(rule.id, change, 'pass an action to draft it here');
   }
-  const base_version = rule.current?.version ?? null;
+  const base_version = baseOf(rule, input.base_version);
   if (action === 'retire') {
     refuseTextOnRetire(input);
     return { base_version, content: RETIREMENT, kind: 'join' };
@@ -179,6 +202,9 @@ function planSave(prior: StoredDraft, rule: StoredRule, input: GuidanceDraftInpu
   }
   if (input.edit !== prior.edit) {
     throw staleEdit(prior, input.edit);
+  }
+  if (input.base_version !== undefined) {
+    throw unusedBase(`a save over the draft of ${rule.id}`);
   }
   const action = input.action ?? prior.action;
   if (action === 'retire') {

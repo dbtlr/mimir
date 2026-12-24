@@ -1070,7 +1070,7 @@ lane(
           await openGuidance(first, [other]),
         ] as const;
         for (let round = 0; round < 10; round += 1) {
-          const draft = { action: 'reword', rule: 'GDN-g1' } as const;
+          const draft = { action: 'reword', base_version: 1, rule: 'GDN-g1' } as const;
           const settled = await Promise.allSettled([
             first.guidanceDraft({ draft, id: changes[0].id, session: 's' }),
             second.guidanceDraft({ draft, id: changes[1].id, session: 's' }),

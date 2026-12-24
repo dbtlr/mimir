@@ -270,13 +270,16 @@ version, or a retired rule does not, and every answer labels it as such.
   `mimir get KEY-cN`.
 - **Propose an edit.** Rules change through a **change** (`KEY-cN`), which holds a
   draft for each rule it touches. Call the `guidance` tool with `open`, a title,
-  a reason, the `drafts`, and your `session` id. One open change holds a rule at
+  a reason, the `drafts`, and your `session` id. A draft that rewords or retires a
+  rule names the `base_version` you read, the version in force: when a newer one has
+  settled, the refusal gives its text. One open change holds a rule at
   a time: when another holds it, the refusal names that change, so add your edit
   there or wait.
 - **Save over a draft.** Read the change, then call `draft` with your `session`
   and a `draft` that has the `rule`, the `edit` number you read, and the fields
   that change. When the draft has moved on, the refusal gives the newer text:
-  work your edit into it and save over its `edit`.
+  work your edit into it and save over its `edit`. To change the title or reason, call
+  `edit_change` with the `revision` you read, which is refused the same way.
 - **Check a change from a fresh session.** A change reaches the operator only after a
   check of its exact text. The session that edited a change cannot check it, so hand the
   check to another one, and never pass another session's id as your own: Mimir cannot
@@ -286,6 +289,7 @@ version, or a retired rule does not, and every answer labels it as such.
   2. Try each draft on real cases, hard ones included. Read the rules in force it touches.
   3. `finish_check` records each case, how the wording read there, whether that is what
      the change intends, and each finding. An empty list of findings says there were none.
+     Only the session that started the check can finish it, through the same grant or device.
 - **Answer every finding** with `answer`: `fixed` once an edit dealt with it, or
   `left_open` with the reason the wording stays. Either session can answer. An edit to a
   draft, the set of rules, or the change's title or reason needs a new check. An edit to a

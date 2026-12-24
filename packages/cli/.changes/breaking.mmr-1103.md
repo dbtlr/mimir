@@ -1,5 +1,5 @@
 - Add guidance: what a project has settled for all of its work, kept as rules (`KEY-gN`) with frozen, numbered versions. Agents and the operator revise rules through a change (`KEY-cN`), which holds one draft for each rule it touches, and no draft alters the version in force. A project starts with no rules (MMR-1103).
-- Add the MCP tool `guidance`, which opens a change, saves its drafts, and withdraws it. An edit of a change names its session, and a save made over an older draft is refused with the newer text. `get` reads a rule or a change, and `list` takes the kinds `rules` and `changes` (MMR-1103).
+- Add the MCP tool `guidance`, which opens a change, saves its drafts, and withdraws it. An edit of a change names its session. A save made over an older draft, a rule drafted over an older version, and a title or reason edited over an older one are each refused with the newer text. `get` reads a rule or a change, and `list` takes the kinds `rules` and `changes` (MMR-1103, MMR-1151).
 - Add rules and changes to `mimir get`: `mimir get KEY-gN` and `mimir get KEY-cN` (MMR-1103).
 - Carry guidance in the transfer document. A document from an earlier release imports with none (MMR-1103).
 
