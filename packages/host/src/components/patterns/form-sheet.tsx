@@ -325,51 +325,58 @@ export function FormSheet({
                 <p
                   id={noteId}
                   className={cn(
-                    'basis-full text-meta leading-5 text-pretty md:mr-auto md:basis-auto md:pr-4',
+                    'basis-full text-meta leading-5 text-pretty md:min-w-40 md:flex-1 md:pr-4',
                     noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
                   )}
                 >
                   {note}
                 </p>
               )}
-              {desktop && (
-                <ActionButton size="form" variant="formOutline" disabled={busy} onClick={onClose}>
-                  {cancelLabel}
-                </ActionButton>
-              )}
-              {secondaryCommit !== undefined && (
+              {/* From `md` the buttons keep together: where the note leaves too little room, they
+                  take the row under it as one, rather than one of them dropping alone. */}
+              <div
+                data-slot="form-sheet-actions"
+                className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2"
+              >
+                {desktop && (
+                  <ActionButton size="form" variant="formOutline" disabled={busy} onClick={onClose}>
+                    {cancelLabel}
+                  </ActionButton>
+                )}
+                {secondaryCommit !== undefined && (
+                  <ActionButton
+                    ref={secondaryButton}
+                    size="form"
+                    variant="formOutline"
+                    aria-busy={busy}
+                    aria-describedby={note === undefined ? undefined : noteId}
+                    disabled={busy || disabled}
+                    onClick={sendSecondary}
+                    className="max-md:flex-1"
+                  >
+                    {secondaryCommit.label}
+                  </ActionButton>
+                )}
                 <ActionButton
-                  ref={secondaryButton}
+                  ref={commitButton}
+                  type="submit"
                   size="form"
-                  variant="formOutline"
                   aria-busy={busy}
+                  aria-disabled={commitHeld === true ? true : undefined}
                   aria-describedby={note === undefined ? undefined : noteId}
                   disabled={busy || disabled}
-                  onClick={sendSecondary}
+                  onClick={({ clientX: x, clientY: y, detail }) => {
+                    // The sheet stays, so a double press's second would land on what comes next:
+                    // on Done, which stands where this button did. A key's click has no detail.
+                    if (stayOpenOnCommit && detail > 0) {
+                      dropSecondPress({ x, y });
+                    }
+                  }}
                   className="max-md:flex-1"
                 >
-                  {secondaryCommit.label}
+                  {commitLabel}
                 </ActionButton>
-              )}
-              <ActionButton
-                ref={commitButton}
-                type="submit"
-                size="form"
-                aria-busy={busy}
-                aria-disabled={commitHeld === true ? true : undefined}
-                aria-describedby={note === undefined ? undefined : noteId}
-                disabled={busy || disabled}
-                onClick={({ clientX: x, clientY: y, detail }) => {
-                  // The sheet stays, so a double press's second would land on what comes next:
-                  // on Done, which stands where this button did. A key's click has no detail.
-                  if (stayOpenOnCommit && detail > 0) {
-                    dropSecondPress({ x, y });
-                  }
-                }}
-                className="max-md:flex-1"
-              >
-                {commitLabel}
-              </ActionButton>
+              </div>
             </div>
           </form>
         )}

@@ -90,18 +90,25 @@ function useWrapWhenCrowded(track: RefObject<HTMLDivElement | null>, enabled: bo
     if (!enabled || element === null || typeof ResizeObserver === 'undefined') {
       return undefined;
     }
+    const overflows = () => element.scrollWidth > element.clientWidth + 0.5;
     const decide = () => {
       element.removeAttribute('data-wrap');
-      if (element.scrollWidth > element.clientWidth + 0.5) {
+      if (overflows()) {
         element.setAttribute('data-wrap', '');
       }
     };
     decide();
-    // From the observer, decide on the next frame: toggling the wrap inside the callback
-    // resizes what it observes, which the browser reports as a ResizeObserver loop.
     let frame = 0;
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
+      // A row that has just outgrown its track (the text grew, a font arrived) wraps now, or
+      // this frame would draw it past the sheet. The wrap resizes what is observed, so the
+      // browser may report a ResizeObserver loop: it only means the rest is told next frame.
+      if (!element.hasAttribute('data-wrap') && overflows()) {
+        element.setAttribute('data-wrap', '');
+        return;
+      }
+      // Whether a wrapped row fits again can wait a frame, which keeps that report rare.
       frame = requestAnimationFrame(decide);
     });
     observer.observe(element);

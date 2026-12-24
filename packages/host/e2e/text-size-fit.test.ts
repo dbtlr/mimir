@@ -49,9 +49,10 @@ async function expectWhole(bar: Locator, names: readonly RegExp[]) {
     expect(box.right, String(name)).toBeLessThanOrEqual(room.right + 0.5);
     boxes.push(box);
   }
-  const [first, second] = boxes;
-  if (first !== undefined && second !== undefined) {
-    expect(first.right <= second.left || first.bottom <= second.top).toBe(true);
+  for (const [index, box] of boxes.entries()) {
+    for (const other of boxes.slice(index + 1)) {
+      expect(box.right <= other.left || box.bottom <= other.top).toBe(true);
+    }
   }
 }
 
@@ -119,4 +120,117 @@ test('prose and a row’s time keep their leading as the text doubles', async ({
     await expect(text).toBeVisible();
     expect(await lineOf(text), at).toEqual({ line: at16.line * 2, size: at16.size * 2 });
   }
+});
+
+/** A project's list page with its Filter sheet open and at rest. */
+async function openFilter(page: Page, origin: string, key: string, list: 'artifacts' | 'seeds') {
+  await page.goto(`${origin}/p/${key}/${list}`);
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Filter/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: `Filter ${list}` });
+  await atRest(sheet);
+  return sheet;
+}
+
+test('the desktop Filter sheet shows Clear and a long commit whole', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'TFF', name: 'Text size filter', type: 'project' });
+  for (let n = 1; n <= 12; n += 1) {
+    await fixture.attach({ content: 'x', project: 'TFF', title: `Report ${String(n)}` });
+  }
+  await textSize(page, DOUBLE);
+  await page.setViewportSize(DESKTOP);
+  const sheet = await openFilter(page, fixture.origin, 'TFF', 'artifacts');
+  await expect(sheet.getByRole('button', { name: 'Show 12 artifacts' })).toBeVisible();
+  await expectWhole(sheet.locator('[data-slot="filter-sheet-footer"]'), [/^Clear$/, /^Show 12/]);
+});
+
+test('the Seeds Filter’s Show wraps in the same frame as the text grows', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'TFS', name: 'Text size show', type: 'project' });
+  await page.setViewportSize({ height: 844, width: 390 });
+  const sheet = await openFilter(page, fixture.origin, 'TFS', 'seeds');
+  const show = sheet.getByRole('radiogroup', { name: 'Show' });
+  // How far the row runs past its track after each painted frame, by text size. A task queued
+  // from a frame's callback runs once that frame has been laid out and drawn.
+  await show.evaluate((track) => {
+    const drawn: { past: number; size: string }[] = [];
+    Object.assign(globalThis, { drawn });
+    const sample = () => {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          drawn.push({
+            past: track.scrollWidth - track.clientWidth,
+            size: getComputedStyle(document.documentElement).fontSize,
+          });
+        }, 0);
+        sample();
+      });
+    };
+    sample();
+  });
+  const drawnAt = (size: string) =>
+    page.evaluate(
+      (wanted) =>
+        (globalThis as unknown as { drawn: { past: number; size: string }[] }).drawn
+          .filter((frame) => frame.size === wanted)
+          .map((frame) => frame.past),
+      size,
+    );
+  await expect.poll(async () => (await drawnAt('16px')).length).toBeGreaterThan(2);
+  await textSize(page, DOUBLE);
+  await expect.poll(async () => (await drawnAt('32px')).length).toBeGreaterThan(5);
+  expect(Math.max(...(await drawnAt('32px')))).toBeLessThanOrEqual(0);
+  // It did have to wrap.
+  const tops = await show
+    .getByRole('radio')
+    .evaluateAll(
+      (radios) => new Set(radios.map((radio) => radio.getBoundingClientRect().top)).size,
+    );
+  expect(tops).toBeGreaterThan(1);
+});
+
+test('the Seeds Filter’s end of scroll cuts no label under the header', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'TFE', name: 'Text size end', type: 'project' });
+  await textSize(page, DOUBLE);
+  await page.setViewportSize({ height: 844, width: 390 });
+  const sheet = await openFilter(page, fixture.origin, 'TFE', 'seeds');
+  const body = sheet.locator('[data-slot="filter-sheet-body"]');
+  await body.hover();
+  await page.mouse.wheel(0, 4000);
+  const left = () => body.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  await expect.poll(left).toBeLessThan(1);
+  const kind = await boxOf(sheet.getByText('Kind', { exact: true }));
+  const top = (await boxOf(body)).top;
+  // A field gap below the header (DESIGN.md, Sheets), and the last pill clear of the footer.
+  expect(kind.top - top).toBeGreaterThanOrEqual(24 - 0.5);
+  const lastPill = await boxOf(sheet.locator('label > span').last());
+  expect((await boxOf(body)).bottom - lastPill.bottom).toBeGreaterThanOrEqual(32 - 0.5);
+});
+
+test('a desktop form’s footer shows all three of its buttons whole', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'TFN', name: 'Text size form', type: 'project' });
+  await textSize(page, DOUBLE);
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`${fixture.origin}/p/TFN/tasks`);
+  await page.getByRole('main').getByRole('button', { exact: true, name: 'New task' }).click();
+  const sheet = page.getByRole('dialog');
+  await atRest(sheet);
+  await expectWhole(sheet.locator('[data-slot="form-sheet-footer"]'), [
+    /^Cancel$/,
+    /^Create & open$/,
+    /^Create$/,
+  ]);
 });
