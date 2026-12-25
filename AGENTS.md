@@ -39,9 +39,9 @@ How well known the work is decides who drives:
 - Only the user moves work into delivery, for example with "ship it". Delivery
   opens with an agreement: write a task that says what will ship, what is still
   missing and who merges, then wait for the user's yes. A task they have
-  already agreed to needs no second one. After that, load
-  `autonomous-delivery`, or `build-run` for a whole phase. Until then the work
-  stays local, with no pull request or review panel.
+  already agreed to needs no second one. After that, start the task if it is
+  not started and load `autonomous-delivery`, or load `build-run` for a whole
+  phase. Until then the work stays local, with no pull request or review panel.
 - `work-together` is in this repository. When another skill named here is not
   installed, do what its row describes without it. Without
   `autonomous-delivery`, follow `finishing-work`.

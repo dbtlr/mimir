@@ -49,5 +49,5 @@ step 4, and nothing is finished or published before they give it.
    made, what was tried and ruled out, what is missing, and the check that
    proves it is done.
 4. **Get one agreement** on that task and on who merges.
-5. Finish what is missing, then load `autonomous-delivery`. When it is not
-   installed, follow `finishing-work`.
+5. **Start the task,** finish what is missing, then load
+   `autonomous-delivery`. When it is not installed, follow `finishing-work`.
