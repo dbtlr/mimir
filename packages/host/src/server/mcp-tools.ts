@@ -86,7 +86,7 @@ const TIME_ZONE =
   'IANA zone, such as Europe/Oslo, for printed times and bare dates. Without it, times are UTC and a bare date is refused.';
 const HANDLES = {
   branch: 'Git branch of the work.',
-  harness: 'Your agent program, such as claude-code or codex.',
+  harness: 'Your agent program, such as claude or codex.',
   host: 'Machine the work runs on.',
   session: 'Your session id, so someone can resume the work.',
 };
@@ -537,7 +537,8 @@ const EDIT: CatalogTool = {
     target: 'phase: date or milestone.',
     title: 'A short line.',
     upstream: 'task: seed it waits on.',
-    workerHarness: 'Program of a separate worker that owns the whole task.',
+    workerHarness:
+      'Program of a separate worker that owns the whole task, such as claude or codex.',
     workerSession: 'Session of that worker.',
   },
   name: 'edit',
@@ -581,7 +582,8 @@ const TASK_STATUS: CatalogTool = {
     reason: 'Why, for the next reader.',
     ...HANDLES,
     startExpectation: 'What you last read; the start is refused if the task changed since.',
-    workerHarness: 'Program of a separate worker that owns the whole task.',
+    workerHarness:
+      'Program of a separate worker that owns the whole task, such as claude or codex.',
     workerSession: 'Session of that worker.',
   },
   managed: {
@@ -905,7 +907,7 @@ const GUIDANCE: CatalogTool = {
     follow_ups:
       'Tasks of the project, or seeds on any board, to link as work the change calls for.',
     guidance_number: 'The guidance number get gave with view guidance.',
-    harness: 'Your agent program, such as claude-code; t3 from a T3 thread.',
+    harness: 'Your agent program, such as claude; t3 from a T3 thread.',
     host: 'Machine you run on; from a T3 thread, its T3CODE_ENVIRONMENT_ID.',
     id: 'Change, such as ENG-c1; for edit_rule, a rule, such as ENG-g1; for check_task, a task, such as ENG-12.',
     kind: 'What the rule is about.',
