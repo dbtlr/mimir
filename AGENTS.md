@@ -35,9 +35,11 @@ How well known the work is decides who drives:
 - When two rows fit, or none clearly does, take the one with less process.
 - A session that is working together stays that way when a task comes up. Read
   the task and carry on.
-- Delivery starts when the user says so, for example "ship it", or when they
-  agree to a task. Load `autonomous-delivery` then. Until that point the work
-  stays local, with no task, pull request, or review panel.
+- Only the user moves work into delivery, for example with "ship it". Delivery
+  opens with an agreement: write down what will ship and what is still missing,
+  then wait for the user's yes. A task they have already agreed to needs no
+  second one. Load `autonomous-delivery` after that. Until then the work stays
+  local, with no task, pull request, or review panel.
 - `work-together` is in this repository. When another skill named here is not
   installed, do what its row describes without it.
 

@@ -38,7 +38,8 @@ Use this when the user wants several approaches side by side.
 
 ## Move to delivery
 
-The user starts this, for example with "ship it".
+The user starts this, for example with "ship it". That asks for the agreement in
+step 4, and nothing is finished or published before they give it.
 
 1. **Keep the code.** Suggest a rebuild only for code that was built just to
    compare.
