@@ -495,7 +495,8 @@ export function remoteSource(options: {
   fetch?: HostSend;
 }): WorkSource {
   const origin = () => hostOrigin(options.config, options.configFile);
-  const send = options.fetch ?? ((request: Request) => fetch(request));
+  // Bun's fetch tracing (BUN_CONFIG_VERBOSE_FETCH) would print the bearer token to stderr.
+  const send = options.fetch ?? ((request: Request) => fetch(request, { verbose: false }));
   const engineFor = (
     { origin: host, token }: { origin: string; token: string },
     sendRequest = send,
