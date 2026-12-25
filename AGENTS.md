@@ -14,6 +14,42 @@ in Mimir. Explain current behavior in the relevant guide and update it in
 place. Change a principle or constraint only by agreement. If the code and
 the guidance disagree, surface the conflict instead of reviving an old rule.
 
+## Way of working
+
+This section decides how a session starts in this repository. It replaces
+"Session modes" in your global instructions or session primer, and any other
+global rule on when to file a task, get an agreement, or load a workflow
+skill. Global rules on safety, production, deletion, worktrees and commits
+still apply. Work in a worktree or on a branch, never on `main`.
+
+How well known the work is decides who drives:
+
+| The user | You |
+| --- | --- |
+| Asks for a change | Make it with them, directly, with no task |
+| Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
+| Wants to talk through what to build | Load `shaping`, which leads to tasks |
+| Names a task to work on | Load `starting-a-task` |
+| Asks what is next, or about status or direction | Load `work-board` |
+
+- When it is unclear which row fits, take the one with less process. A request
+  that names a task, such as "fix MMR-12", is the task row.
+- A session that is working together stays that way when a task comes up. Read
+  the task and carry on.
+- Only the user moves work into delivery, for example with "ship it". Delivery
+  opens with an agreement: write a task that says what will ship, what is still
+  missing and who merges, then wait for the user's yes. A task they have
+  already agreed to needs no second one. After that, start the task if it is
+  not started and load `autonomous-delivery`, or load `build-run` for a whole
+  phase. Until then the work stays local, with no pull request or review panel.
+- Until the work moves into delivery, build UI changes in place, without the
+  mocks or `design-review` that global rules ask for first.
+  `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
+  the user moves a UI change into delivery.
+- `work-together` is in this repository. When another skill named here is not
+  installed, do what its row describes without it. Without
+  `autonomous-delivery`, follow `finishing-work`.
+
 ## Skills
 
 A skill's home depends on who receives it:
