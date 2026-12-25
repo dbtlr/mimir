@@ -131,17 +131,17 @@ function ShellContent() {
           bar that overlays the page. */}
           <header
             ref={topBar}
-            className="z-20 flex items-center gap-2 border-b border-line bg-well-950 frame-px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 max-lg:frame-px-2 max-md:gap-1"
+            className="z-20 flex items-center gap-2 border-b border-line bg-well-950 frame-px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 max-lg:frame-px-2 max-md:flex-wrap max-md:gap-[4px] max-md:pr-[calc(8px+var(--frame-inset-right))] max-md:pl-[calc(8px+var(--frame-inset-left))] max-md:[&>button]:size-[44px]"
           >
             {context !== undefined && !desktop && <ProjectDrawer context={context} />}
             <WayLink
               link={{ to: '/' }}
-              className="flex min-h-11 items-center gap-2 rounded text-ink-bright focus-visible:outline-2 focus-visible:outline-accent max-md:ml-1 md:min-h-9"
+              className="flex min-h-11 items-center gap-2 rounded text-ink-bright focus-visible:outline-2 focus-visible:outline-accent max-md:ml-[4px] max-md:h-[44px] max-md:min-h-0 max-md:max-w-max max-md:min-w-[44px] max-md:flex-1 max-md:basis-[44px] max-md:flex-wrap max-md:content-start max-md:overflow-hidden max-md:gap-x-[8px] max-md:gap-y-0 max-md:before:mr-[-8px] max-md:before:h-[44px] max-md:before:w-0 max-md:before:content-[''] md:min-h-9"
             >
               <BrandMark />
               <span className="sr-only">Mimir</span>
             </WayLink>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1 max-md:gap-[4px] max-md:[&>button]:size-[44px]">
               {!sidebarShown && <TopBarJumpTo />}
               <AttentionAlert />
               <TopBarMore theme={theme} onToggleTheme={toggle} />

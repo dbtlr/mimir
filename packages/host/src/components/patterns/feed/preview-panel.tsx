@@ -7,6 +7,8 @@ import { ActionButton, HeldWhy, actionButtonVariants } from '../../ui/action-but
 import { Drawer, DrawerBackdrop, DrawerContent, DrawerTitle, useDrawerSide } from '../../ui/drawer';
 import { CloseIcon } from '../../ui/icons';
 import { Skeleton } from '../../ui/skeleton';
+import { headerPins } from '../header-pins';
+import type { PinRoom } from '../header-pins';
 import type { FinalFocus } from '../opener';
 import { restsOf, useRestingBody } from '../resting-body';
 import type { BlockExtent, MeasuredRests } from '../resting-body';
@@ -278,30 +280,6 @@ function wrapBackFromTitle(event: KeyboardEvent<HTMLElement>) {
     event.preventDefault();
     last.focus();
   }
-}
-
-/** The heights `headerPins` weighs, in px. */
-export type PinRoom = {
-  /** The room under the grip and above the footer, inside the cap. */
-  room: number;
-  /** The header's height. */
-  header: number;
-  /** The body's full height, its padding included, as it would scroll. */
-  body: number;
-  /** The least the body may show: its own padding and two lines of the lead. */
-  minBody: number;
-};
-
-/**
- * Whether the preview's header stays pinned above the scrolling body
- * (DESIGN.md, Preview panel, Height). It does while everything fits, and
- * while, pinned, it leaves the body at least `minBody`. Past that (a long
- * title at a large text size on a short viewport) the header scrolls with the
- * body, so the footer keeps its place whole. The room it weighs is the same
- * pinned or not, so the choice never flips back and forth.
- */
-export function headerPins({ room, header, body, minBody }: PinRoom): boolean {
-  return header + body <= room + 1 || room - header >= minBody;
 }
 
 /**
@@ -1004,14 +982,19 @@ function measureRests(element: HTMLElement): MeasuredRests {
       extents.push({ bottom: rect.bottom - origin, top: rect.top - origin });
     }
   }
-  const topPadding = Number.parseFloat(getComputedStyle(element).paddingTop);
-  const rests = restsOf(extents, false, Number.isNaN(topPadding) ? 0 : topPadding);
+  const rests = restsOf(extents, false, px(getComputedStyle(element).paddingTop));
+  // Unpinned, the scroller is the header's and the body's, and the padding is still the body's.
+  const body = element.querySelector('[data-slot="preview-body"]') ?? element;
   // The end of the scroll is a rest too, so the body adds no room past its padding.
+  const naturalEnd = element.scrollHeight - element.clientHeight;
   return {
     blocks,
+    endPadding: px(getComputedStyle(body).paddingBottom),
     extents,
+    naturalEnd,
     origin,
-    rests: [...rests, element.scrollHeight - element.clientHeight],
+    rests: [...rests, naturalEnd],
+    topPadding: 0,
   };
 }
 

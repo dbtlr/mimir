@@ -1,13 +1,14 @@
-import { useCallback } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
 import { DrawerDescription, DrawerTitle } from '../ui/drawer';
 import { CloseIcon } from '../ui/icons';
 import { BLOCK_SELECTOR } from './form-block';
-import { restsOf, useRestingBody } from './resting-body';
+import { headerPins } from './header-pins';
+import { FIELD_GAP, firstViewEnd, restsOf, useRestingBody } from './resting-body';
 import type { MeasuredRests } from './resting-body';
-import { SCROLLED_HEAD } from './scroll-cue';
+import { SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 
 /*
  * The chrome the Form sheet, the Filter sheet, and the Content sheet's reading
@@ -24,18 +25,26 @@ import { SCROLLED_HEAD } from './scroll-cue';
 export const PINNED_SHEET_CLASS =
   'gap-0 p-0 data-[side=bottom]:border-sheet-seam data-[side=bottom]:pt-4 data-[side=bottom]:pb-0 light:data-[side=bottom]:elevation-sheet-up';
 
-/** How far a negative margin on an element pulls its edge in, in px. */
-function pulled(element: Element | null, side: 'marginTop' | 'marginBottom'): number {
-  if (element === null) {
-    return 0;
-  }
-  const margin = Number.parseFloat(getComputedStyle(element)[side]);
-  return Number.isNaN(margin) ? 0 : Math.max(0, -margin);
+/** The px of a computed length, or `fallback` when it is not one (no layout). */
+function px(value: string, fallback = 0): number {
+  const parsed = Number.parseFloat(value);
+  return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+/** How far a negative margin on an element pulls its edge in, in px. */
+function pulled(element: Element | null, side: 'marginTop' | 'marginBottom'): number {
+  return element === null ? 0 : Math.max(0, -px(getComputedStyle(element)[side]));
+}
+
+/** A sheet body's own end padding, whatever room its scroll adds or takes. */
+const endPaddingOf = (body: Element): number =>
+  px(getComputedStyle(body).getPropertyValue('--sheet-body-end'), FIELD_GAP);
+
 /**
- * A sheet body's blocks (`BLOCK_SELECTOR`), measured in the body's scroll
- * space, and the rests they make.
+ * A sheet's blocks (`BLOCK_SELECTOR`), measured in the scroll space of
+ * `element`, and the rests they make. `element` is the body, or the scroller
+ * around it when the whole sheet scrolls: that scroll ends at the footer, which
+ * is a rest, so it takes no room.
  */
 export function measureRests(element: HTMLElement): MeasuredRests {
   const origin = element.getBoundingClientRect().top - element.scrollTop;
@@ -51,15 +60,25 @@ export function measureRests(element: HTMLElement): MeasuredRests {
       top: rect.top - origin + Math.max(pulled(block, 'marginTop'), pulled(first, 'marginTop')),
     };
   });
-  const content = element.lastElementChild;
+  const body = element.querySelector('[data-sheet-body]') ?? element;
+  const content = body.lastElementChild;
   const last = blocks.at(-1);
   const contentFollows =
     content !== null &&
     last !== undefined &&
     content.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom > 1;
-  const topPadding = Number.parseFloat(getComputedStyle(element).paddingTop);
-  const rests = restsOf(extents, contentFollows, Number.isNaN(topPadding) ? 0 : topPadding);
-  return { blocks, extents, origin, rests };
+  const topPadding = px(getComputedStyle(element).paddingTop);
+  const rests = restsOf(extents, contentFollows, topPadding);
+  const measured = { blocks, extents, origin, topPadding };
+  if (body !== element) {
+    const naturalEnd = element.scrollHeight - element.clientHeight;
+    // No bar stands under a field here, so one whole in view needs no clearance to stay.
+    return { ...measured, endPadding: 0, naturalEnd, rests: [...rests, naturalEnd] };
+  }
+  const endPadding = endPaddingOf(body);
+  const contentEnd = (content?.getBoundingClientRect().bottom ?? origin) - origin;
+  const naturalEnd = Math.round(contentEnd + endPadding) - element.clientHeight;
+  return { ...measured, endPadding, naturalEnd, rests };
 }
 
 /**
@@ -71,51 +90,199 @@ export function measureRests(element: HTMLElement): MeasuredRests {
  */
 const BODY_TOP_CLIP = 1;
 
-/** Point a ref the caller owns at the element it was given. */
-function holdElement(ref: RefObject<HTMLDivElement | null>, element: HTMLDivElement | null) {
-  ref.current = element;
+/** One field of one line, in rem: its 20 label, 8, and its 44 control. */
+const LEAST_FIELD = 4.5;
+
+/** The parts of a sheet that `useSheetPins` measures. */
+type SheetParts = Record<
+  'scroller' | 'header' | 'bodyRef' | 'footer',
+  RefObject<HTMLDivElement | null>
+>;
+
+/**
+ * Whether a sheet's header and footer stay put (DESIGN.md, Sheets, Large
+ * text): they do while they leave the body its least view, the gap a rest
+ * keeps, one field of one line, and the end padding. A sheet with no layout
+ * yet keeps them.
+ */
+function useSheetPins({ scroller, header, bodyRef, footer }: SheetParts): boolean {
+  const [pinned, setPinned] = useState(true);
+  useLayoutEffect(() => {
+    const room = scroller.current;
+    const head = header.current;
+    const fields = bodyRef.current;
+    const foot = footer.current;
+    const content = fields?.firstElementChild;
+    if (room === null || head === null || fields === null || foot === null || !content) {
+      return undefined;
+    }
+    const decide = () => {
+      if (head.offsetHeight === 0) {
+        setPinned(true);
+        return;
+      }
+      // A first view that ends early (`useFirstView`) shortens the sheet; the room is what it could take.
+      const cap = fields.style.maxHeight;
+      fields.style.maxHeight = '';
+      const available = room.clientHeight - foot.offsetHeight;
+      fields.style.maxHeight = cap;
+      const end = endPaddingOf(fields);
+      const rem = px(getComputedStyle(fields.ownerDocument.documentElement).fontSize);
+      setPinned(
+        headerPins({
+          body: px(getComputedStyle(fields).paddingTop) + content.clientHeight + end,
+          header: head.offsetHeight,
+          minBody: FIELD_GAP + LEAST_FIELD * rem + end,
+          room: available,
+        }),
+      );
+    };
+    decide();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(decide);
+    for (const part of [room, head, foot, content]) {
+      observer.observe(part);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [scroller, header, bodyRef, footer]);
+  return pinned;
 }
 
 /**
- * The scrolling body between a sheet's bars: 24 top, 32 bottom, and 20 sides
- * on a phone, 32, 40, and 32 from `md` up, its blocks 24 apart. It rests by
- * the Sheets rule (`useRestingBody`) over its blocks, and mounts with the
- * sheet's content, so it measures what is shown. The bottom padding is in px,
- * as the field gap it rests by is: at twice the text size a rem one pushed the
- * end of a short sheet's scroll past its last rest and cut a label.
+ * Ends the body of a sheet that fits its content a field gap below the last
+ * field that fits whole, when the fields run past the sheet's cap, so the
+ * first view never cuts a field at the footer and the next shows on scroll.
  */
-export function SheetBody({
+function useFirstView(bodyRef: RefObject<HTMLDivElement | null>, on: boolean) {
+  useLayoutEffect(() => {
+    const element = bodyRef.current;
+    if (element === null || !on || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const fit = () => {
+      // Measure the room the sheet gives the body uncapped, then cap it.
+      element.style.maxHeight = '';
+      const available = element.clientHeight;
+      const end =
+        element.scrollHeight > available
+          ? firstViewEnd(measureRests(element).extents, available)
+          : undefined;
+      element.style.maxHeight = end === undefined ? '' : `${String(end)}px`;
+    };
+    fit();
+    // A fit inside the observer's own callback resizes what it observes, which raises
+    // a ResizeObserver loop error, so the observer fits on the next frame.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    const content = element.firstElementChild;
+    if (content !== null) {
+      observer.observe(content);
+    }
+    const view = element.ownerDocument.defaultView;
+    view?.addEventListener('resize', fit);
+    // The sheet is sized to the visible viewport, which can change alone (a zoom, a bar).
+    view?.visualViewport?.addEventListener('resize', fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      view?.removeEventListener('resize', fit);
+      view?.visualViewport?.removeEventListener('resize', fit);
+      // A sheet that crosses `md` while open becomes a full-height panel, uncapped.
+      element.style.maxHeight = '';
+    };
+  }, [bodyRef, on]);
+}
+
+/**
+ * A sheet's header, its scrolling body, and its footer. The body is 24 top, 32
+ * bottom, and 20 sides on a phone, 32, 40, and 32 from `md` up, its blocks 24
+ * apart, and it rests by the Sheets rule (`useRestingBody`) over them. The
+ * bottom padding is in px, as the field gap it rests by is: at twice the text
+ * size a rem one pushed the end of a short sheet's scroll past its last rest
+ * and cut a label.
+ *
+ * The header and footer stay put while the body has its least view
+ * (`useSheetPins`); else the whole sheet scrolls. Only classes change between
+ * the two, so a field keeps its focus and its text.
+ */
+export function SheetFrame({
   body,
   slot,
-  scrollerRef,
+  header,
+  footer,
+  fitsContent = false,
   children,
 }: {
   body: RefObject<HTMLDivElement | null>;
   /** The body's `data-slot` ("form-sheet-body"). */
   slot: string;
-  /** The scroll cue's ref (`useScrollCue`), when the sheet's header or footer shows the cue. */
-  scrollerRef?: (body: HTMLDivElement | null) => void;
+  /** The header; a function is told whether text has scrolled under it (the scroll cue). */
+  header: ReactNode | ((scrolled: boolean) => ReactNode);
+  footer: ReactNode;
+  /** The sheet is as tall as its content, up to a cap (a phone's Filter sheet), so its first view ends between fields. */
+  fitsContent?: boolean;
   children: ReactNode;
 }) {
-  const room = useRestingBody({ body, measure: measureRests, topClip: BODY_TOP_CLIP });
-  const ref = useCallback(
-    (element: HTMLDivElement | null) => {
-      holdElement(body, element);
-      scrollerRef?.(element);
-    },
-    [body, scrollerRef],
-  );
+  const scroller = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  const pinned = useSheetPins({ bodyRef: body, footer: foot, header: head, scroller });
+  const scrolls = pinned ? body : scroller;
+  const topClip = pinned ? BODY_TOP_CLIP : 0;
+  const room = useRestingBody({
+    body: scrolls,
+    head: pinned ? undefined : head,
+    measure: measureRests,
+    topClip,
+  });
+  useFirstView(body, fitsContent && pinned);
+  const { attach, scrolled } = useScrollCue();
+  useLayoutEffect(() => {
+    attach(scrolls.current);
+  }, [attach, scrolls]);
   return (
     <div
-      ref={ref}
-      data-slot={slot}
-      style={{
-        clipPath: `inset(${String(BODY_TOP_CLIP)}px 0 0 0)`,
-        ...(room > 0 ? { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` } : {}),
-      }}
-      className="relative min-h-0 flex-1 overflow-y-auto frame-px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:32px] md:frame-px-8 md:pt-8 md:[--sheet-body-end:40px]"
+      ref={scroller}
+      data-slot="sheet-scroller"
+      data-pinned={pinned ? '' : undefined}
+      className={cn('flex min-h-0 flex-1 flex-col', pinned ? 'overflow-hidden' : 'overflow-y-auto')}
     >
-      <div className="flex flex-col gap-6">{children}</div>
+      <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+        <div ref={head} className="shrink-0">
+          {typeof header === 'function' ? header(pinned && scrolled) : header}
+        </div>
+        <div
+          ref={body}
+          data-slot={slot}
+          data-sheet-body=""
+          style={
+            pinned
+              ? {
+                  clipPath: `inset(${String(topClip)}px 0 0 0)`,
+                  ...(room === 0
+                    ? {}
+                    : { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` }),
+                }
+              : undefined
+          }
+          className={cn(
+            'relative frame-px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:32px] md:frame-px-8 md:pt-8 md:[--sheet-body-end:40px]',
+            pinned && 'min-h-0 flex-1 overflow-y-auto',
+          )}
+        >
+          <div className="flex flex-col gap-6">{children}</div>
+        </div>
+        <div ref={foot} className="shrink-0">
+          {footer}
+        </div>
+      </div>
     </div>
   );
 }
@@ -211,3 +378,11 @@ export function SheetHeader({
  */
 export const SHEET_FOOTER_CLASS =
   'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]';
+
+/**
+ * A button in a sheet's footer: one that does not fit beside the others takes
+ * its own row, and a label longer than that row wraps. On a phone the buttons
+ * of a row share it in equal parts.
+ */
+export const SHEET_FOOTER_BUTTON =
+  'h-auto min-h-11 max-w-full py-2.5 text-center whitespace-normal max-md:min-w-fit max-md:flex-1';

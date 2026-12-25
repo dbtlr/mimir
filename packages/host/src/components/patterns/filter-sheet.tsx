@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -10,13 +10,12 @@ import type { SegmentedOption } from '../ui/segmented-control';
 import { BLOCK_PROPS } from './form-block';
 import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
-import { firstViewEnd } from './resting-body';
 import {
   PINNED_SHEET_CLASS,
+  SHEET_FOOTER_BUTTON,
   SHEET_FOOTER_CLASS,
-  SheetBody,
   SheetClose,
-  measureRests,
+  SheetFrame,
 } from './sheet-chrome';
 
 /*
@@ -25,7 +24,8 @@ import {
  * pressed. A Sheet like the Content sheet: a bottom sheet below `md` and a 440
  * panel from the right from `md` up, modal at every width, closed by Escape,
  * an outside press, or its close, with focus back on the chip that opened it.
- * Its header and footer stay put while the body scrolls. The footer holds
+ * Its header and footer stay put while the body scrolls, until large text or a
+ * short window leaves the body too little room, when the whole sheet scrolls. The footer holds
  * Clear, which resets the fields and applies nothing, and the commit, which
  * names what it will show ("Show 5 tasks").
  *
@@ -65,6 +65,9 @@ export function FilterSheet({
   children: ReactNode;
 }) {
   const returnTo = useFinalFocus(open, finalFocus);
+  const body = useRef<HTMLDivElement>(null);
+  // On a phone the sheet fits its content up to 88% of the viewport; from `md` up it is full height.
+  const fitsContent = useDrawerSide() === 'bottom';
   return (
     <Drawer
       open={open}
@@ -80,98 +83,51 @@ export function FilterSheet({
         finalFocus={returnTo}
         className={cn(PINNED_SHEET_CLASS, 'overflow-hidden')}
       >
-        <header
-          data-slot="filter-sheet-header"
-          className="flex shrink-0 items-center gap-3 border-b border-line pt-3 pr-2 pb-3 pl-5 md:pt-5 md:pr-6 md:pb-5 md:pl-8"
-        >
-          <DrawerTitle className="min-w-0 flex-1 text-dossier leading-6 font-semibold text-ink-bright">
-            {title}
-          </DrawerTitle>
-          {/* The close's tap target reaches into the header's padding, so the header is the
+        <SheetFrame
+          body={body}
+          slot="filter-sheet-body"
+          fitsContent={fitsContent}
+          header={
+            <header
+              data-slot="filter-sheet-header"
+              className="flex shrink-0 items-center gap-3 border-b border-line pt-3 pr-2 pb-3 pl-5 md:pt-5 md:pr-6 md:pb-5 md:pl-8"
+            >
+              <DrawerTitle className="min-w-0 flex-1 text-dossier leading-6 font-semibold text-ink-bright">
+                {title}
+              </DrawerTitle>
+              {/* The close's tap target reaches into the header's padding, so the header is the
               title's line and its 12 (20 from `md` up) above and below. */}
-          <SheetClose onClick={onClose} className="-my-2.5 md:-my-1.5" />
-        </header>
-        <FilterBody>{children}</FilterBody>
-        <div data-slot="filter-sheet-footer" className={SHEET_FOOTER_CLASS}>
-          <ActionButton
-            size="form"
-            variant="formOutline"
-            onClick={onClear}
-            className="max-md:flex-1"
-          >
-            Clear
-          </ActionButton>
-          <ActionButton
-            size="form"
-            disabled={commitDisabled}
-            onClick={() => {
-              onCommit();
-              onClose();
-            }}
-            className="max-md:flex-1"
-          >
-            {commitLabel}
-          </ActionButton>
-        </div>
+              <SheetClose onClick={onClose} className="-my-2.5 md:-my-1.5" />
+            </header>
+          }
+          footer={
+            <div data-slot="filter-sheet-footer" className={SHEET_FOOTER_CLASS}>
+              <ActionButton
+                size="form"
+                variant="formOutline"
+                onClick={onClear}
+                className={SHEET_FOOTER_BUTTON}
+              >
+                Clear
+              </ActionButton>
+              <ActionButton
+                size="form"
+                disabled={commitDisabled}
+                onClick={() => {
+                  onCommit();
+                  onClose();
+                }}
+                className={SHEET_FOOTER_BUTTON}
+              >
+                {commitLabel}
+              </ActionButton>
+            </div>
+          }
+        >
+          {children}
+        </SheetFrame>
       </DrawerContent>
     </Drawer>
-  );
-}
-
-/**
- * The scrolling body (`SheetBody`). On a phone the sheet fits its content up
- * to 88% of the viewport; when the fields run past that, the body ends a field
- * gap below the last field that fits whole, so the first view never cuts a
- * field at the footer and the next shows on scroll. From `md` up the panel is
- * full height, so the body fills it and the footer stays on its bottom edge.
- */
-function FilterBody({ children }: { children: ReactNode }) {
-  const body = useRef<HTMLDivElement>(null);
-  const bottomSheet = useDrawerSide() === 'bottom';
-  useLayoutEffect(() => {
-    const element = body.current;
-    if (element === null || !bottomSheet || typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-    const fit = () => {
-      // Measure the room the sheet gives the body uncapped, then cap it.
-      element.style.maxHeight = '';
-      const available = element.clientHeight;
-      const end =
-        element.scrollHeight > available
-          ? firstViewEnd(measureRests(element).extents, available)
-          : undefined;
-      element.style.maxHeight = end === undefined ? '' : `${String(end)}px`;
-    };
-    fit();
-    // A fit inside the observer's own callback resizes what it observes, which raises
-    // a ResizeObserver loop error, so the observer fits on the next frame.
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(fit);
-    });
-    const content = element.firstElementChild;
-    if (content !== null) {
-      observer.observe(content);
-    }
-    const view = element.ownerDocument.defaultView;
-    view?.addEventListener('resize', fit);
-    // The sheet is sized to the visible viewport, which can change alone (a zoom, a bar).
-    view?.visualViewport?.addEventListener('resize', fit);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      view?.removeEventListener('resize', fit);
-      view?.visualViewport?.removeEventListener('resize', fit);
-      // A sheet that crosses `md` while open becomes a full-height panel, uncapped.
-      element.style.maxHeight = '';
-    };
-  }, [bottomSheet]);
-  return (
-    <SheetBody body={body} slot="filter-sheet-body">
-      {children}
-    </SheetBody>
   );
 }
 

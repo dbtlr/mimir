@@ -167,7 +167,8 @@ export type WideArtifact = {
  * tags as chips, the On column, and the time. The On column names two records
  * by ID and title, then "and N more", or all three when three are on it, each
  * on its own line and truncated. Below 47.5rem of row the On column and the
- * time narrow and the tags step aside, so the title keeps its room.
+ * time narrow and the tags step aside, so the title keeps its room. The tracks
+ * are in rem, so what they hold still fits as the text grows.
  */
 function WideArtifactRow({ to, title, time, wide }: FinishedRowBase & { wide: WideArtifact }) {
   const { named, more } = onColumn(wide.on);
@@ -181,7 +182,7 @@ function WideArtifactRow({ to, title, time, wide }: FinishedRowBase & { wide: Wi
         FEED_FOCUS_RING,
       )}
     >
-      <span className="grid grid-cols-[16px_minmax(0,1fr)_212px_52px] items-start gap-x-2 @min-[47.5rem]:grid-cols-[16px_minmax(0,1fr)_316px_64px]">
+      <span className="grid grid-cols-[1rem_minmax(0,1fr)_13.25rem_3.25rem] items-start gap-x-2 @min-[47.5rem]:grid-cols-[1rem_minmax(0,1fr)_19.75rem_4rem]">
         <span aria-hidden />
         <span className="min-w-0">
           <span

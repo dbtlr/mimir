@@ -59,7 +59,7 @@ export function SelectTrigger({
     <SdkSelectTrigger
       className={mergeClassName(
         CONTROL_EDGE_CLASS,
-        'inline-flex h-11 min-w-44 items-center justify-between gap-3 px-3 text-left',
+        'inline-flex h-11 min-w-[min(11rem,100%)] items-center justify-between gap-3 px-3 text-left',
         'data-[placeholder]:text-ink-dim data-[open]:border-accent',
         QUIET_DISABLED_FIELD_CLASS,
         className,

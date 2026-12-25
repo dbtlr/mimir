@@ -10,7 +10,7 @@ import type { RefObject } from 'react';
  */
 
 /** The field gap: a resting scroll keeps this much between the header and the first label. */
-const FIELD_GAP = 24;
+export const FIELD_GAP = 24;
 
 /**
  * A block's visible extent in the body's scroll space: its box less the
@@ -46,14 +46,40 @@ export function restsOf(
   return rests;
 }
 
+/** What the end of a body's scroll is judged by, in the body's scroll space. */
+export type ScrollEnd = {
+  /** Where the scroll ends with the body's own end padding, before any room. */
+  naturalEnd: number;
+  rests: readonly number[];
+  /** The body's end padding, which may shorten. */
+  endPadding: number;
+  /** The body's top padding, 0 when its scroll starts at a header. */
+  topPadding: number;
+  /** The last block's top; undefined for a body with no blocks. */
+  lastTop: number | undefined;
+};
+
+/** What a focused control's outline takes past its edge: 2 wide, 2 out. */
+const OUTLINE_ROOM = 4;
+
 /**
- * The bottom room a body needs so the end of its scroll rests cleanly: the
- * smallest rest at or past the natural end, less that end, measured in the
- * body's scroll space. Zero when the natural end already is one, or when
- * nothing scrolls.
+ * The bottom room a body needs so the end of its scroll rests cleanly. Most
+ * often it adds: the smallest rest at or past the natural end, less that end.
+ * It is zero when the natural end is a rest already, when nothing scrolls, and
+ * when the scroll is so short that the first label still clears the header by
+ * the field gap. When no rest is left, since the last block fits the body but
+ * not with the gap and the padding too, it is negative: the padding shortens
+ * down to the outline's room, then the gap over the label, so the block shows
+ * whole. A block taller than the body keeps its padding.
  */
-export function restingRoom(naturalEnd: number, rests: readonly number[]): number {
-  if (naturalEnd <= 0) {
+export function restingRoom({
+  naturalEnd,
+  rests,
+  endPadding,
+  topPadding,
+  lastTop,
+}: ScrollEnd): number {
+  if (naturalEnd <= Math.max(0, topPadding - FIELD_GAP)) {
     return 0;
   }
   const after = rests.filter((rest) => rest > 0);
@@ -61,7 +87,16 @@ export function restingRoom(naturalEnd: number, rests: readonly number[]): numbe
     return 0;
   }
   const next = after.filter((rest) => rest > naturalEnd).toSorted((x, y) => x - y)[0];
-  return next === undefined ? 0 : Math.ceil(next - naturalEnd);
+  if (next !== undefined) {
+    return Math.ceil(next - naturalEnd);
+  }
+  // The scroll that brings the last content just into view, with no padding under it.
+  const least = naturalEnd - endPadding;
+  if (lastTop === undefined || least > lastTop) {
+    return 0;
+  }
+  const outlined = Math.min(least + OUTLINE_ROOM, lastTop);
+  return Math.min(0, Math.ceil(Math.max(outlined, ...after) - naturalEnd));
 }
 
 /**
@@ -94,7 +129,7 @@ export type BodyScroll = {
   scrollTop: number;
   clientHeight: number;
   maxScroll: number;
-  /** The clearance a rest keeps above the footer: the body's bottom padding. */
+  /** The clearance a rest keeps above the footer: the body's own end padding. */
   endClearance: number;
   /**
    * The clearance above the footer a control already in view needs to stay where it is: none
@@ -119,7 +154,8 @@ export type BodyScroll = {
  * the footer by the body's end padding. The rests are the top, each block's,
  * and the end, and the nearest to the current scroll wins, first of those that
  * leave every block in view clear of the footer by the end padding too, then
- * of any. When no rest holds the field, it scrolls the least that shows it
+ * of any. A last field whose gaps shortened (`restingRoom`) rests at the end.
+ * When no rest holds the field, it scrolls the least that shows it
  * whole, with the end padding when both fit. When even the control is taller
  * than the body, it shows its top. The opening focus on a field taller than
  * the body, before any key, press, or wheel, rests on the field's own rest
@@ -164,6 +200,10 @@ export function focusScroll(place: FocusedPlace, scroll: BodyScroll): number | n
   const fit = fits.find(clearsFooter) ?? fits[0];
   if (fit !== undefined) {
     return fit;
+  }
+  // The last field's gaps shortened, so its rest is the end of the scroll, past its own.
+  if (own < maxScroll && maxScroll <= fieldTop && controlBottom <= maxScroll + clientHeight) {
+    return maxScroll;
   }
   const least = controlBottom - clientHeight;
   if (least > controlTop) {
@@ -318,11 +358,10 @@ function ringReach(element: Element): number {
 type FocusKeep = 'moved' | 'clear' | 'whole';
 
 /** A body's blocks, the extents and rests they make in its scroll space, and that space's origin. */
-export type MeasuredRests = {
+export type MeasuredRests = Omit<ScrollEnd, 'lastTop'> & {
   blocks: readonly Element[];
   extents: readonly BlockExtent[];
   origin: number;
-  rests: readonly number[];
 };
 
 /** Measures a body's blocks and their rests; each sheet knows its own blocks. */
@@ -337,7 +376,6 @@ export type MeasureRests = (element: HTMLElement) => MeasuredRests;
  */
 function keepFocusInView({
   element,
-  room,
   keep,
   measure,
   topClip,
@@ -346,7 +384,6 @@ function keepFocusInView({
   opening = false,
 }: {
   element: HTMLElement;
-  room: number;
   keep: FocusKeep;
   measure: MeasureRests;
   topClip: number;
@@ -364,7 +401,7 @@ function keepFocusInView({
   ) {
     return;
   }
-  const { blocks, extents, origin, rests } = measure(element);
+  const { blocks, endPadding: endClearance, extents, origin, rests } = measure(element);
   // A focused region that holds the blocks (a body under a header that scrolls with it) is
   // the scroll's own tab stop, not a control in it: focusing it moves nothing. A focusable
   // block itself (a choice row) is a control, so the hold must be strict.
@@ -374,8 +411,6 @@ function keepFocusInView({
   const control = focused.getBoundingClientRect();
   const ring = ringReach(focused);
   const holder = blocks.findIndex((block) => block.contains(focused));
-  const padding = Number.parseFloat(getComputedStyle(element).paddingBottom);
-  const endClearance = Number.isNaN(padding) ? FIELD_GAP : padding - room;
   const controlTop = control.top - ring - topClip - origin;
   const field = keep === 'whole' ? undefined : extents[holder];
   const target =
@@ -444,7 +479,8 @@ function revealInHead(element: HTMLElement, focused: Element) {
 /**
  * Keeps a sheet's scrolling body resting cleanly (DESIGN.md, Sheets): it
  * returns the bottom room the body adds when the natural end of its scroll
- * would cut a block under the header, and when the keyboard moves focus to a
+ * would cut a block under the header (or, below zero, the padding it gives up
+ * to show the last block whole), and when the keyboard moves focus to a
  * control whose field (label and control, outline and all) is not wholly in
  * view, it scrolls to the nearest rest that shows it whole; a field already in
  * view stays where it is, and it checks again when a scroll still moving at the
@@ -561,7 +597,6 @@ export function useRestingBody({
         head: head?.current ?? null,
         keep: 'moved',
         measure,
-        room: roomRef.current,
         topClip,
       });
       // A settle that moved the body waits for its own `scrollend` to judge the field again.
@@ -591,7 +626,6 @@ export function useRestingBody({
           keep: 'moved',
           measure,
           opening,
-          room: roomRef.current,
           scrollTop: settledScroll,
           topClip,
         });
@@ -653,9 +687,9 @@ export function useRestingBody({
       if (element.clientHeight === 0) {
         return;
       }
-      const naturalEnd = element.scrollHeight - roomRef.current - element.clientHeight;
-      const { rests } = measure(element);
-      const next = restingRoom(naturalEnd, rests);
+      const { extents, ...end } = measure(element);
+      const { naturalEnd, rests } = end;
+      const next = restingRoom({ ...end, lastTop: extents.at(-1)?.top });
       if (next !== roomRef.current) {
         roomRef.current = next;
         setRoom(next);
@@ -686,7 +720,6 @@ export function useRestingBody({
         keep: keyboardFocus ? 'clear' : 'whole',
         measure,
         opening,
-        room: next,
         topClip,
       });
       readEnd();

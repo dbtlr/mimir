@@ -26,8 +26,7 @@ import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
 import { MultiRecordPicker, RecordPicker } from './record-picker';
-import { useScrollCue } from './scroll-cue';
-import { SHEET_FOOTER_CLASS, SheetBody, SheetHeader } from './sheet-chrome';
+import { SHEET_FOOTER_BUTTON, SHEET_FOOTER_CLASS, SheetFrame, SheetHeader } from './sheet-chrome';
 
 /*
  * Form sheet: use it to create or edit a record with
@@ -35,8 +34,9 @@ import { SHEET_FOOTER_CLASS, SheetBody, SheetHeader } from './sheet-chrome';
  * screen on a phone, with the close in a top bar and the commit full width in
  * a bottom bar, and a 640 panel from the right from `md` up, whose footer
  * holds Cancel then the commit. The header and footer stay put while the body
- * scrolls; a hairline shadow under the header says content sits above the
- * fold. The numbers are in DESIGN.md (The Form sheet, assembled).
+ * scrolls, until large text or a short window leaves the body too little room,
+ * when the whole sheet scrolls; a hairline shadow under the header says content
+ * sits above the fold. The numbers are in DESIGN.md (The Form sheet, assembled).
  *
  * It opens on its first field, holds the commit disabled until the form can
  * be sent, commits once per opening (`useOpening`), and holds Escape, Cancel,
@@ -196,7 +196,6 @@ export function FormSheet({
   const secondaryButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const noteId = useId();
-  const { attach: attachBodyScroll, scrolled } = useScrollCue();
   const shows = result !== undefined;
   const shown = result ?? { children, context, title };
 
@@ -233,7 +232,7 @@ export function FormSheet({
     return field;
   };
 
-  const header = (
+  const header = (scrolled: boolean) => (
     <SheetHeader
       slot="form-sheet-header"
       title={shown.title}
@@ -243,13 +242,13 @@ export function FormSheet({
       closeDisabled={busy}
       titleRef={heading}
       titleTabIndex={shows ? -1 : undefined}
-      className="pt-[calc(1.25rem+env(safe-area-inset-top))] md:pt-7"
+      className="pt-5 md:pt-7"
     />
   );
-  const sheetBody = (
-    <SheetBody body={body} slot="form-sheet-body" scrollerRef={attachBodyScroll}>
+  const frame = (footer: ReactNode) => (
+    <SheetFrame body={body} slot="form-sheet-body" header={header} footer={footer}>
       <FormSheetBusy.Provider value={busy}>{shown.children}</FormSheetBusy.Provider>
-    </SheetBody>
+    </SheetFrame>
   );
 
   return (
@@ -272,23 +271,22 @@ export function FormSheet({
         size="form"
         initialFocus={firstField}
         finalFocus={returnTo}
-        className="gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0"
+        // The status bar's inset is the panel's, so a sheet that scrolls whole stays out from under it.
+        className="gap-0 overflow-hidden p-0 pt-[env(safe-area-inset-top)] data-[side=bottom]:pb-0 md:pt-0"
       >
         {shows ? (
-          <>
-            {header}
-            {sheetBody}
+          frame(
             <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
               <ActionButton
                 size="form"
                 variant="formOutline"
                 onClick={onClose}
-                className="max-md:flex-1"
+                className={SHEET_FOOTER_BUTTON}
               >
                 Done
               </ActionButton>
-            </div>
-          </>
+            </div>,
+          )
         ) : (
           <form
             noValidate
@@ -298,69 +296,74 @@ export function FormSheet({
               send();
             }}
           >
-            {header}
-            {sheetBody}
-            <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
-              {note !== undefined && (
-                <p
-                  id={noteId}
-                  className={cn(
-                    'basis-full text-meta leading-5 text-pretty md:min-w-40 md:flex-1 md:pr-4',
-                    noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
-                  )}
-                >
-                  {note}
-                </p>
-              )}
-              {/* From `md` the buttons keep together: where the note leaves too little room, they
-                  take the row under it as one, rather than one of them dropping alone. */}
-              <div
-                data-slot="form-sheet-actions"
-                className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2"
-              >
-                {desktop && (
-                  <ActionButton size="form" variant="formOutline" disabled={busy} onClick={onClose}>
-                    {cancelLabel}
-                  </ActionButton>
+            {frame(
+              <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
+                {note !== undefined && (
+                  <p
+                    id={noteId}
+                    className={cn(
+                      'basis-full text-meta leading-5 text-pretty md:min-w-40 md:flex-1 md:pr-4',
+                      noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
+                    )}
+                  >
+                    {note}
+                  </p>
                 )}
-                {/* The two that commit wrap as a pair, so Cancel is the one that moves off their row. */}
-                <div className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2">
-                  {secondaryCommit !== undefined && (
+                {/* From `md` the buttons keep together: where the note leaves too little room, they
+                  take the row under it as one, rather than one of them dropping alone. */}
+                <div
+                  data-slot="form-sheet-actions"
+                  className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2"
+                >
+                  {desktop && (
                     <ActionButton
-                      ref={secondaryButton}
                       size="form"
                       variant="formOutline"
-                      aria-busy={busy}
-                      aria-describedby={note === undefined ? undefined : noteId}
-                      disabled={busy || disabled}
-                      onClick={sendSecondary}
-                      className="max-md:flex-1"
+                      disabled={busy}
+                      onClick={onClose}
                     >
-                      {secondaryCommit.label}
+                      {cancelLabel}
                     </ActionButton>
                   )}
-                  <ActionButton
-                    ref={commitButton}
-                    type="submit"
-                    size="form"
-                    aria-busy={busy}
-                    aria-disabled={commitHeld === true ? true : undefined}
-                    aria-describedby={note === undefined ? undefined : noteId}
-                    disabled={busy || disabled}
-                    onClick={({ clientX: x, clientY: y, detail }) => {
-                      // The sheet stays, so a double press's second would land on what comes next:
-                      // on Done, which stands where this button did. A key's click has no detail.
-                      if (stayOpenOnCommit && detail > 0) {
-                        dropSecondPress({ x, y });
-                      }
-                    }}
-                    className="max-md:flex-1"
-                  >
-                    {commitLabel}
-                  </ActionButton>
+                  {/* The two that commit wrap as a pair, so Cancel is the one that moves off their row. */}
+                  <div className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2">
+                    {secondaryCommit !== undefined && (
+                      <ActionButton
+                        ref={secondaryButton}
+                        size="form"
+                        variant="formOutline"
+                        aria-busy={busy}
+                        aria-describedby={note === undefined ? undefined : noteId}
+                        disabled={busy || disabled}
+                        onClick={sendSecondary}
+                        className={SHEET_FOOTER_BUTTON}
+                      >
+                        {secondaryCommit.label}
+                      </ActionButton>
+                    )}
+                    <ActionButton
+                      ref={commitButton}
+                      type="submit"
+                      size="form"
+                      aria-busy={busy}
+                      aria-disabled={commitHeld === true ? true : undefined}
+                      aria-describedby={note === undefined ? undefined : noteId}
+                      disabled={busy || disabled}
+                      onClick={({ clientX: x, clientY: y, detail }) => {
+                        // The sheet stays, so a double press's second would land on what comes next:
+                        // on Done, which stands where this button did. A key's click has no detail.
+                        if (stayOpenOnCommit && detail > 0) {
+                          dropSecondPress({ x, y });
+                        }
+                      }}
+                      className={SHEET_FOOTER_BUTTON}
+                    >
+                      {commitLabel}
+                    </ActionButton>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </div>,
+            )}
           </form>
         )}
       </DrawerContent>

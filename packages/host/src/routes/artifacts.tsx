@@ -58,6 +58,12 @@ function artifactMeta(artifact: ArtifactSummary): ReactElement | undefined {
 }
 
 /**
+ * Tailwind's `md`, in rem: below it at a large text size, a window of 1024 or
+ * more leaves the wide row's title no room beside its On and time columns.
+ */
+const WIDE_ROW_FITS = '(min-width: 48rem)';
+
+/**
  * The wide row's parts (MMR-979): the kind as a word, the other tags, and the
  * records it is on with the titles the project tree gives them.
  */
@@ -113,6 +119,7 @@ export function ArtifactsPage() {
   // From 1024 the rows name the records they are on by title, from the tree
   // the sidebar's outline already reads.
   const wide = useMediaQuery(SIDEBAR_BESIDE);
+  const wideRows = useMediaQuery(WIDE_ROW_FITS) && wide;
   const tree = useQuery({ ...treeQuery(project), enabled: wide, refetchInterval: false });
 
   // What this list's history entry kept for Back.
@@ -157,10 +164,10 @@ export function ArtifactsPage() {
     () =>
       foldByDay(loaded ?? [], {
         at: (artifact) => artifact.createdAt,
-        row: (artifact) => artifactRow(artifact, zone, wide ? { tree: tree.data } : undefined),
+        row: (artifact) => artifactRow(artifact, zone, wideRows ? { tree: tree.data } : undefined),
         zone,
       }),
-    [loaded, zone, wide, tree.data],
+    [loaded, zone, wideRows, tree.data],
   );
   const narrowed = Object.values(search).some((value) => value !== undefined);
 

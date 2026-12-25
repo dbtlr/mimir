@@ -98,7 +98,7 @@ export function ChangeFields({
             }
           }}
         >
-          <SelectTrigger className="min-w-[min(11rem,100%)]">{titleOf(choice)}</SelectTrigger>
+          <SelectTrigger>{titleOf(choice)}</SelectTrigger>
           <SelectContent label="Change">
             {[NEW_CHANGE, ...open.map((change) => change.id)].map((id) => (
               <SelectItem key={id} value={id} label={titleOf(id)}>

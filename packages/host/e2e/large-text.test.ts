@@ -1,0 +1,282 @@
+import { expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+import { alertOf, atRest, boxOf, pastTheSides, recordPath, setTextSize, shot } from './helpers';
+import { test } from './pwa-worker';
+
+/*
+ * The console at a large browser text size where there is little room: a
+ * sheet's end of scroll, its footer in a narrow or a short window, the wide
+ * Artifact row, and a phone's top bar (DESIGN.md: Sheets; Feed blocks; Pages).
+ * `LARGE_TEXT_SHOTS` names a directory to save each state in.
+ */
+
+test.use({ actionTimeout: 15_000 });
+
+const DEFAULT = 16;
+const DOUBLE = 32;
+const SHOTS = process.env.LARGE_TEXT_SHOTS;
+
+async function show(page: Page, text: number, width: number, height: number, url: string) {
+  await setTextSize(page, text);
+  await page.setViewportSize({ height, width });
+  await page.goto(url);
+  await expect(page.locator('html')).toHaveCSS('font-size', `${String(text)}px`);
+}
+
+test.afterEach(async ({ page }) => {
+  await setTextSize(page, DEFAULT);
+});
+
+async function openFilter(page: Page, list: 'artifacts' | 'seeds') {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Filter/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: `Filter ${list}` });
+  await atRest(sheet);
+  return sheet;
+}
+
+/** Scrolls to the end and reads each block against the scroller's edges, once the end holds still. */
+async function atEnd(scroller: Locator) {
+  const read = () =>
+    scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const { bottom, top } = el.getBoundingClientRect();
+      const blocks = [...el.querySelectorAll('[data-form-block]')].map((block) => {
+        const box = block.getBoundingClientRect();
+        return { above: box.top - top, below: bottom - box.bottom };
+      });
+      return { blocks, first: blocks[0], last: blocks.at(-1) };
+    });
+  await expect.poll(async () => JSON.stringify(await read())).toBe(JSON.stringify(await read()));
+  return read();
+}
+
+const TAGS =
+  'session_summary spec design prototype research review decision-history mock plan report evidence notes'.split(
+    ' ',
+  );
+
+test('the end of a Filter sheet’s scroll shows its last field whole, over no empty room', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTF', name: 'Large text filter', type: 'project' });
+  for (const tag of TAGS) {
+    await fixture.attach({ content: 'x', project: 'LTF', tags: [tag], title: `On ${tag}` });
+  }
+  // The one field fits the body with 7 to spare, less than the 24 over it and the 32 under it.
+  await show(page, 28, 1280, 800, `${fixture.origin}/p/LTF/artifacts`);
+  const artifacts = await openFilter(page, 'artifacts');
+  const tight = await atEnd(artifacts.locator('[data-slot="filter-sheet-body"]'));
+  await shot(page, SHOTS, 'filter-artifacts-end-28');
+  expect(tight.last?.above).toBeGreaterThanOrEqual(0);
+  expect(tight.last?.below).toBeGreaterThanOrEqual(0);
+  // The keyboard rests the field there too, its label still in view.
+  await artifacts.locator('[data-slot="filter-sheet-body"]').evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(artifacts.getByText('Kind', { exact: true })).toBeInViewport({ ratio: 1 });
+  // The first label is still 24 clear at the natural end, so nothing is added under Kind.
+  await show(page, DOUBLE, 1600, 1000, `${fixture.origin}/p/LTF/seeds`);
+  const seeds = await openFilter(page, 'seeds');
+  const short = await atEnd(seeds.locator('[data-slot="filter-sheet-body"]'));
+  await shot(page, SHOTS, 'filter-seeds-end-32');
+  expect(short.first?.above).toBeGreaterThanOrEqual(24 - 0.5);
+  expect(short.last?.below).toBeLessThanOrEqual(40.5);
+});
+
+test('a long commit wraps inside a 320 screen, and a short window scrolls the whole Filter sheet', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTN', name: 'Large text narrow', type: 'project' });
+  for (const tag of TAGS) {
+    await fixture.attach({ content: 'x', project: 'LTN', tags: [tag], title: `On ${tag}` });
+  }
+  await show(page, DOUBLE, 320, 844, `${fixture.origin}/p/LTN/artifacts`);
+  const sheet = await openFilter(page, 'artifacts');
+  const commit = sheet.getByRole('button', { name: 'Show 12 artifacts' });
+  await shot(page, SHOTS, 'filter-footer-320');
+  expect((await boxOf(commit)).right).toBeLessThanOrEqual(280.5);
+  expect(await commit.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // A desktop panel's row is no wider for its text, so a longer count wraps there too.
+  await page.setViewportSize({ height: 1000, width: 1600 });
+  await atRest(sheet);
+  await commit.evaluate((el) => {
+    el.firstChild!.textContent = 'Show 1,280 artifacts';
+  });
+  const footer = await boxOf(sheet.locator('[data-slot="filter-sheet-footer"]'));
+  expect(
+    (await boxOf(sheet.getByRole('button', { name: 'Show 1,280' }))).left,
+  ).toBeGreaterThanOrEqual(footer.left + 64 - 0.5);
+  await commit.or(sheet.getByRole('button', { name: 'Show 1,280' })).evaluate((el) => {
+    el.firstChild!.textContent = 'Show 12 artifacts';
+  });
+  await page.setViewportSize({ height: 390, width: 844 });
+  await atRest(sheet);
+  await atEnd(sheet.locator('[data-slot="sheet-scroller"]'));
+  await shot(page, SHOTS, 'filter-short-end');
+  await expect(commit).toBeInViewport({ ratio: 1 });
+});
+
+test('a form in a short window scrolls whole, so the keyboard reaches each field and the commit', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTS', name: 'Large text short', type: 'project' });
+  const { id } = await fixture.create({ parent: 'LTS', title: 'Core', type: 'initiative' });
+  // Opened from its parent's page, the form needs only a title.
+  await show(page, DOUBLE, 1600, 450, `${fixture.origin}${recordPath(id)}`);
+  await page.getByRole('main').getByRole('button', { exact: true, name: 'New task' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New task' });
+  await atRest(sheet);
+  await shot(page, SHOTS, 'form-short-open');
+  const title = sheet.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await title.fill('Reach the commit');
+  const create = sheet.getByRole('button', { exact: true, name: 'Create' });
+  for (let presses = 0; presses < 40; presses += 1) {
+    if (await create.evaluate((el) => el === document.activeElement)) {
+      break;
+    }
+    await page.keyboard.press('Tab');
+    const hidden = await page.evaluate(() => {
+      const box = document.activeElement?.getBoundingClientRect();
+      return box === undefined
+        ? 0
+        : Math.max(-box.top, Math.min(box.bottom, box.top + 88) - innerHeight);
+    });
+    expect(hidden).toBeLessThanOrEqual(0.5);
+  }
+  await expect(create).toBeFocused();
+  await expect(create).toBeInViewport({ ratio: 1 });
+  await shot(page, SHOTS, 'form-short-commit');
+  // With room again the bars go back to their places, and the draft is kept.
+  await page.setViewportSize({ height: 1000, width: 1600 });
+  await expect(sheet.locator('[data-slot="sheet-scroller"]')).toHaveAttribute('data-pinned');
+  await expect(title).toHaveValue('Reach the commit');
+});
+
+test('at the default text size a short window keeps a form’s header and footer in place', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTD', name: 'Default text', type: 'project' });
+  await show(page, DEFAULT, 1280, 450, `${fixture.origin}/p/LTD/tasks`);
+  await page.getByRole('main').getByRole('button', { exact: true, name: 'New task' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New task' });
+  await atRest(sheet);
+  await atEnd(sheet.locator('[data-slot="form-sheet-body"]'));
+  await expect(sheet.getByRole('heading', { name: 'New task' })).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole('button', { exact: true, name: 'Create' })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
+test('a new grant’s Expires fits a phone at twice the text size', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await show(page, DOUBLE, 320, 844, `${fixture.origin}/settings/access-grants`);
+  await page.getByRole('button', { name: /New grant/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'New grant' });
+  await atRest(sheet);
+  await atEnd(sheet.locator('[data-slot="form-sheet-body"]'));
+  await shot(page, SHOTS, 'grant-320');
+  expect(await pastTheSides(sheet)).toBe(0);
+});
+
+test('a wide Artifact row holds its time, at both of its track sizes', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTR', name: 'Large text rows', type: 'project' });
+  await fixture.attach({ content: 'x', project: 'LTR', tags: ['spec'], title: 'Pin spec' });
+  await show(page, DEFAULT, 1024, 900, `${fixture.origin}/p/LTR/artifacts`);
+  await expect(page.locator('[data-slot="artifact-title"]')).toBeVisible();
+  // Under 48rem the fixed columns would leave the title nothing, so the list keeps its narrow row.
+  await show(page, DOUBLE, 1024, 900, `${fixture.origin}/p/LTR/artifacts`);
+  const narrow = page.locator('[data-slot="finished-title"]').first();
+  await expect(narrow).toBeVisible();
+  await shot(page, SHOTS, 'artifact-row-1024');
+  expect((await boxOf(narrow)).width).toBeGreaterThan(200);
+  for (const width of [1536, 1600, 2200]) {
+    await show(page, DOUBLE, width, 900, `${fixture.origin}/p/LTR/artifacts`);
+    const row = page.locator('[data-slot="fold-row"] a').first();
+    await expect(row).toBeVisible();
+    await shot(page, SHOTS, `artifact-row-${String(width)}`);
+    const past = await row.evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      return words.getBoundingClientRect().right - el.getBoundingClientRect().right;
+    });
+    expect(past, String(width)).toBeLessThanOrEqual(0);
+    expect((await boxOf(row.locator('[data-slot="artifact-title"]'))).width).toBeGreaterThan(200);
+  }
+});
+
+test('a phone’s top bar keeps every control on screen as the text grows', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTB', name: 'Large text bar', type: 'project' });
+  const blocked: string[] = [];
+  try {
+    for (let n = 1; n <= 12; n += 1) {
+      const { id } = await fixture.create({
+        parent: 'LTB',
+        title: `Ask ${String(n)}`,
+        type: 'initiative',
+      });
+      const task = await fixture.create({ parent: id, title: `Ask ${String(n)}`, type: 'task' });
+      await fixture.blockOnYou(task.id, 'Which one?');
+      blocked.push(task.id);
+    }
+    const bar = page.locator('[data-slot="shell"] > header');
+    for (const [text, width, rows] of [
+      [DEFAULT, 320, 1],
+      [DEFAULT, 390, 1],
+      [24, 390, 1],
+      [24, 320, 1],
+      [DOUBLE, 390, 1],
+      [DOUBLE, 320, 1],
+      // Narrower than a phone, where even the mark alone leaves too little room.
+      [DOUBLE, 280, 2],
+    ] as const) {
+      const at = `${String(text)}px at ${String(width)}`;
+      await show(page, text, width, 844, `${fixture.origin}/p/LTB/artifacts`);
+      await expect(alertOf(page)).toBeVisible();
+      await shot(page, SHOTS, `top-bar-${String(text)}-${String(width)}`);
+      const boxes = await bar.locator('a, button').evaluateAll((controls) =>
+        controls.map((control) => {
+          const { bottom, left, right, top } = control.getBoundingClientRect();
+          return { bottom, left, middle: Math.round((top + bottom) / 2), right };
+        }),
+      );
+      expect(boxes, at).toHaveLength(5);
+      for (const [index, box] of boxes.entries()) {
+        expect(box.left, at).toBeGreaterThanOrEqual(0);
+        expect(box.right, at).toBeLessThanOrEqual(width);
+        const next = boxes[index + 1];
+        expect(next === undefined || next.left >= box.right || next.middle > box.bottom, at).toBe(
+          true,
+        );
+      }
+      expect(new Set(boxes.map(({ middle }) => middle)).size, at).toBe(rows);
+    }
+    await bar.getByRole('button', { exact: true, name: 'More' }).click();
+    await expect(page.getByText('Settings', { exact: true })).toBeVisible();
+  } finally {
+    // A task left waiting would stay on the Needs you list the other suites read.
+    for (const id of blocked) {
+      await fixture.unblock(id);
+    }
+  }
+});
