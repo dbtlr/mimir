@@ -62,6 +62,19 @@ async function atEnd(scroller: Locator) {
   return sample;
 }
 
+/** Waits for a frame, whose scroll events come before its callbacks: a sheet has then read where it stands. */
+const scrollReported = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+
 const TAGS =
   'session_summary spec design prototype research review decision-history mock plan report evidence notes'.split(
     ' ',
@@ -210,6 +223,7 @@ test('a form in a short window scrolls whole, so the keyboard reaches each field
     el.scrollTop = 1500;
   });
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(1500);
+  await scrollReported(page);
   const kept = await signalsAt();
   await page.setViewportSize({ height: 900, width: 1600 });
   await expect(scroller).toHaveAttribute('data-pinned');
@@ -236,6 +250,7 @@ test('a sheet keeps its place as it starts and stops scrolling whole, and shows 
   await body.hover();
   await page.mouse.wheel(0, 900);
   await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(900);
+  await scrollReported(page);
   // The fields' own offset, whichever part scrolls: how far their top has gone past the view's.
   const place = () =>
     body.evaluate((el) => {
