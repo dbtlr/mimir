@@ -477,6 +477,7 @@ function InspectorActions({
           labelled
           title={node.title}
           recordId={node.id}
+          finalFocus={() => focusable(model.moreRef.current) ?? focusable(leaveTo.current)}
           triggerRef={model.setMore}
           entries={model.more}
         />

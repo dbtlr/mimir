@@ -228,10 +228,12 @@ export function SeedInspectorActions({
 }): ReactNode {
   const detail = useQuery(seedQuery(seed.id));
   const moreRef = useRef<HTMLButtonElement | null>(null);
+  // More, or the toggle once the row left the view and the panel with it.
+  const restFocus = () => focusable(moreRef.current) ?? focusable(leaveTo.current);
   const [promoting, setPromoting] = useState(false);
   const [editing, setEditing] = useState(false);
   const { verbs, held, writing, dialogs } = useSeedVerbs({
-    fallbackFocus: () => focusable(moreRef.current) ?? focusable(leaveTo.current),
+    fallbackFocus: restFocus,
     offline,
     onPromote: () => {
       setPromoting(true);
@@ -268,6 +270,7 @@ export function SeedInspectorActions({
           labelled
           title={seed.title}
           recordId={seed.id}
+          finalFocus={restFocus}
           triggerRef={(button) => {
             // More's trigger unmounts with its menu's view; keep the last one for a leaving action.
             if (button !== null) {
@@ -301,8 +304,7 @@ export function SeedInspectorActions({
           seed={detail.data}
           open={editing}
           offline={offline}
-          // More, or the toggle once the row left the view and the panel with it.
-          finalFocus={() => focusable(moreRef.current) ?? focusable(leaveTo.current)}
+          finalFocus={restFocus}
           onClose={() => {
             setEditing(false);
           }}

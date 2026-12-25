@@ -68,6 +68,7 @@ export function RecordMore({
   entries,
   idLine,
   triggerRef,
+  finalFocus,
   labelled = false,
   quiet = false,
 }: {
@@ -78,6 +79,8 @@ export function RecordMore({
   idLine?: ReactNode;
   /** The More button, for a dialog that one of its rows opens to hand focus back to. */
   triggerRef?: Ref<HTMLButtonElement>;
+  /** Where focus goes once More leaves with its record, as an inspector's does; More itself by default. */
+  finalFocus?: () => HTMLElement | null;
   labelled?: boolean;
   quiet?: boolean;
 }) {
@@ -90,6 +93,7 @@ export function RecordMore({
       title={title}
       description={idLine ?? <span className="font-mono">{recordId}</span>}
       entries={entries}
+      {...(finalFocus === undefined ? {} : { finalFocus })}
       trigger={
         labelled ? (
           <ActionButton ref={triggerRef} size="panel" variant="formOutline" aria-label={name}>
