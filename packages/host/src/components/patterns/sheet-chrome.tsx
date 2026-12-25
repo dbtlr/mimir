@@ -102,6 +102,25 @@ const BODY_TOP_CLIP = 1;
 /** One field of one line, in rem: its 20 label, 8, and its 44 control. */
 const LEAST_FIELD = 4.5;
 
+/** Where a scroll stands: the first field in view, and how far its top is from the view's. */
+type Place = { block: Element; offset: number };
+
+/** How far below the top of `scroller`'s view `block` starts; negative once it has gone past. */
+const offsetIn = (scroller: Element, block: Element): number =>
+  block.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
+/** The place `scroller` stands at; none at its top, where a sheet stays, its header in view. */
+function placeIn(scroller: Element): Place | null {
+  const { top } = scroller.getBoundingClientRect();
+  const block =
+    scroller.scrollTop === 0
+      ? undefined
+      : [...scroller.querySelectorAll(BLOCK_SELECTOR)].find(
+          (each) => each.getBoundingClientRect().bottom > top,
+        );
+  return block === undefined ? null : { block, offset: offsetIn(scroller, block) };
+}
+
 /** The parts of a sheet that `useSheetPins` measures. */
 type SheetParts = Record<
   'scroller' | 'header' | 'bodyRef' | 'footer',
@@ -128,7 +147,7 @@ function heightOf(content: Element): number {
  */
 function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetParts): boolean {
   const [pinned, setPinned] = useState(true);
-  const place = useRef<number | null>(null);
+  const place = useRef<Place | null>(null);
   const was = useRef(true);
   useLayoutEffect(() => {
     const room = scrollerRef.current;
@@ -139,18 +158,23 @@ function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetP
     if (room === null || head === null || fields === null || foot === null || !content) {
       return undefined;
     }
-    // The last scroll of whichever part scrolls: a resize can clamp it before the sheet is judged.
-    let last = 0;
+    // The place at the last scroll of whichever part scrolls, by its field: the resize that changes
+    // the choice can wrap the fields anew, so a count of pixels would name another place.
+    let last: Place | null = null;
+    const sizeNow = () => `${String(room.clientWidth)}x${String(room.clientHeight)}`;
+    let size = sizeNow();
     const readScroll = () => {
-      last = was.current ? fields.scrollTop : room.scrollTop;
+      // A resize clamps the scroll before the sheet is judged; that is not the operator's place.
+      if (sizeNow() === size) {
+        last = placeIn(was.current ? fields : room);
+      }
     };
     const pin = (next: boolean) => {
       if (next !== was.current) {
-        // At its top the sheet stays there, its header in view.
-        const at = next ? last - head.offsetHeight : last + head.offsetHeight;
-        place.current = last === 0 ? 0 : Math.max(0, at);
+        place.current = last;
         was.current = next;
       }
+      size = sizeNow();
       setPinned(next);
     };
     const decide = () => {
@@ -193,9 +217,10 @@ function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetP
   useLayoutEffect(() => {
     const next = pinned ? bodyRef.current : scrollerRef.current;
     if (next !== null && place.current !== null) {
-      next.scrollTop = place.current;
-      place.current = null;
+      const { block, offset } = place.current;
+      next.scrollTop += offsetIn(next, block) - offset;
     }
+    place.current = null;
   }, [pinned, bodyRef, scrollerRef]);
   return pinned;
 }

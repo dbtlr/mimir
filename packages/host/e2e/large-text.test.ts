@@ -210,6 +210,18 @@ test('a sheet keeps its place as it starts and stops scrolling whole, and shows 
   await page.setViewportSize({ height: 844, width: 390 });
   await expect(tasks.locator('[data-slot="sheet-scroller"]')).toHaveAttribute('data-pinned');
   await expect.poll(async () => Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+  // Turning a phone wraps the fields anew too: the field at the top of the view stays there.
+  const status = tasks.getByRole('group', { name: 'Status' });
+  const statusAt = () =>
+    status.evaluate((el) => {
+      const view = el.closest('[data-slot="sheet-scroller"]:not([data-pinned])');
+      const over = view ?? el.closest('[data-slot="filter-sheet-body"]')!;
+      return el.getBoundingClientRect().top - over.getBoundingClientRect().top;
+    });
+  const upright = await statusAt();
+  await page.setViewportSize({ height: 390, width: 844 });
+  await expect(tasks.locator('[data-slot="sheet-scroller"]')).not.toHaveAttribute('data-pinned');
+  await expect.poll(async () => Math.abs((await statusAt()) - upright)).toBeLessThanOrEqual(1);
   // A pill's input is 1px and hidden: the keyboard must bring the pill it draws into view.
   await show(page, DOUBLE, 390, 600, `${fixture.origin}/p/LTP/seeds`);
   const seeds = await openFilter(page, 'seeds');
