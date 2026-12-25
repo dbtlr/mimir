@@ -42,6 +42,10 @@ How well known the work is decides who drives:
   already agreed to needs no second one. After that, start the task if it is
   not started and load `autonomous-delivery`, or load `build-run` for a whole
   phase. Until then the work stays local, with no pull request or review panel.
+- Until the work moves into delivery, build UI changes in place, without the
+  mocks or `design-review` that global rules ask for first.
+  `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
+  the user moves a UI change into delivery.
 - `work-together` is in this repository. When another skill named here is not
   installed, do what its row describes without it. Without
   `autonomous-delivery`, follow `finishing-work`.
