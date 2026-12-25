@@ -51,7 +51,7 @@ mimir seeds -p NRN --grouped      # lanes: UNTRIAGED · READY TO RESOLVE · PROM
 mimir seeds --status all --grouped   # adds the PARKED lane
 mimir seeds --status parked       # the seeds set aside for later
 mimir seeds -p NRN --requester MMR   # what my board has asked of NRN
-mimir get NRN-s3                  # one seed, with each change and its reason
+mimir get NRN-s3                  # one seed, with each change of state and its reason
 ```
 
 - Default shows **live** seeds (`new`+`promoted`) **oldest-first** — the

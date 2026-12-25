@@ -143,10 +143,11 @@ projects first, as a record that doesn't exist.
 `seed` files an idea, bug, or feature. `seeds` lists new and promoted
 Seeds oldest first. `--grouped` displays lanes. `--status all` includes
 parked and settled Seeds. `get KEY-sN` reads one Seed with its description and
-its whole history: when each change was made, by which
+its history: when its state changed, from what to what, by which
 [`caller`](../schema/history.md#callers), and the reason given. In JSON each
-`history` entry has `at`, `caller`, `from`, `reason`, and `to`; filing a Seed
-adds none. Lists and write receipts carry no history. The MCP `get` tool shows
+`history` entry has `at`, `caller`, `from`, `reason`, and `to`. Filing a Seed,
+editing it, or promoting it again changes no state, so none of them adds an
+entry. Lists and write receipts carry no history. The MCP `get` tool shows
 it as well, and `history: false` leaves it out.
 
 - `park` sets an untriaged Seed aside. `unpark` returns it to the queue.
