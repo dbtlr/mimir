@@ -76,73 +76,81 @@ export function FinishedRow(
           variant: 'artifact';
           /** The one meta line; the caller keeps it to one line's content. */
           meta?: ReactNode;
-          /** The wide row's parts, from 1024 on the Artifacts list (MMR-979); `meta` is then unused. */
+          /** The wide row's parts, from 1024 on the Artifacts list, in a window of 48rem or more (MMR-979); `meta` is then unused. */
           wide?: WideArtifact;
         }
     ),
 ) {
-  if (props.variant === 'artifact' && props.wide !== undefined) {
-    return <WideArtifactRow {...props} wide={props.wide} />;
-  }
+  const wide = props.variant === 'artifact' ? props.wide : undefined;
   const artifact = props.variant === 'artifact';
   const second = artifact ? props.meta : abandonedLine(props.status, props.reason);
+  // One link for every layout, so a row that changes its layout keeps the focus on it.
   return (
     <Link
       {...props.to}
       className={cn(
         // -mx-1 with px-1: the text sits on the column's edge while the hover
         // fill and focus ring reach 4 past it; the hairlines stay in the column.
-        '-mx-1 flex min-h-11 items-start gap-2 rounded-md px-1 py-2.5 no-underline transition-colors hover:bg-well-800 md:min-h-9 md:py-1.5',
+        '-mx-1 rounded-md px-1 py-2.5 no-underline transition-colors hover:bg-well-800',
+        wide === undefined
+          ? 'flex min-h-11 items-start gap-2 md:min-h-9 md:py-1.5'
+          : '@container block',
         FEED_FOCUS_RING,
       )}
     >
-      {/* The 10 mark sits in a 16 column, centred on the title's first 22 line, as the fold's chevron does, so the title
+      {wide === undefined ? (
+        <>
+          {/* The 10 mark sits in a 16 column, centred on the title's first 22 line, as the fold's chevron does, so the title
           lines up with the day label. It is hidden: the status is in words. */}
-      <span aria-hidden className="mt-1.5 flex w-4 shrink-0 justify-center">
-        {artifact ? null : <StatusMark status={props.status} />}
-      </span>
-      <span className="min-w-0 flex-1">
-        {!artifact && (
-          <>
-            <span className="sr-only">{STATUS_META[props.status].label}:</span>{' '}
-          </>
-        )}
-        <span
-          data-slot="finished-title"
-          className={cn(
-            'block text-title font-medium wrap-anywhere',
-            artifact
-              ? 'text-ink-bright'
-              : 'truncate text-ink-dim max-md:line-clamp-2 max-md:whitespace-normal',
-          )}
-        >
-          {props.title}
-        </span>
-        {second !== undefined && (
-          <>
-            {' '}
+          <span aria-hidden className="mt-1.5 flex w-4 shrink-0 justify-center">
+            {artifact ? null : <StatusMark status={props.status} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            {!artifact && (
+              <>
+                <span className="sr-only">{STATUS_META[props.status].label}:</span>{' '}
+              </>
+            )}
             <span
+              data-slot="finished-title"
               className={cn(
-                'mt-0.5 block text-meta leading-5 text-ink-dim',
-                // An abandon reason may be one long unbroken token: it wraps
-                // rather than pushing the time out of the row, two lines at most
-                // on a phone, where the task page holds it whole.
+                'block text-title font-medium wrap-anywhere',
                 artifact
-                  ? 'flex min-w-0 items-baseline gap-2 whitespace-nowrap'
-                  : 'text-pretty wrap-anywhere max-md:line-clamp-2',
+                  ? 'text-ink-bright'
+                  : 'truncate text-ink-dim max-md:line-clamp-2 max-md:whitespace-normal',
               )}
             >
-              {second}
+              {props.title}
             </span>
-          </>
-        )}
-      </span>{' '}
-      <span
-        data-slot="finished-time"
-        className="shrink-0 font-mono text-meta leading-[1.375rem] text-ink-dim"
-      >
-        {props.time}
-      </span>
+            {second !== undefined && (
+              <>
+                {' '}
+                <span
+                  className={cn(
+                    'mt-0.5 block text-meta leading-5 text-ink-dim',
+                    // An abandon reason may be one long unbroken token: it wraps
+                    // rather than pushing the time out of the row, two lines at most
+                    // on a phone, where the task page holds it whole.
+                    artifact
+                      ? 'flex min-w-0 items-baseline gap-2 whitespace-nowrap'
+                      : 'text-pretty wrap-anywhere max-md:line-clamp-2',
+                  )}
+                >
+                  {second}
+                </span>
+              </>
+            )}
+          </span>{' '}
+          <span
+            data-slot="finished-time"
+            className="shrink-0 font-mono text-meta leading-[1.375rem] text-ink-dim"
+          >
+            {props.time}
+          </span>
+        </>
+      ) : (
+        <WideArtifactRow title={props.title} time={props.time} wide={wide} />
+      )}
     </Link>
   );
 }
@@ -161,79 +169,73 @@ export type WideArtifact = {
 };
 
 /**
- * The Artifact row's wide option, for the
+ * What the Artifact row's link holds in its wide option, for the
  * desktop Artifacts list: four tracks, the empty 16 column so the title stays
  * on the day label's edge, the title (wrapping) over the kind as a word and the
  * tags as chips, the On column, and the time. The On column names two records
  * by ID and title, then "and N more", or all three when three are on it, each
  * on its own line and truncated. Below 47.5rem of row the On column and the
- * time narrow and the tags step aside, so the title keeps its room.
+ * time narrow and the tags step aside, so the title keeps its room. The tracks
+ * are in rem, so what they hold still fits as the text grows.
  */
-function WideArtifactRow({ to, title, time, wide }: FinishedRowBase & { wide: WideArtifact }) {
+function WideArtifactRow({
+  title,
+  time,
+  wide,
+}: Omit<FinishedRowBase, 'to'> & { wide: WideArtifact }) {
   const { named, more } = onColumn(wide.on);
   const kindLine = wide.kind !== undefined || wide.tags.length > 0;
   return (
-    <Link
-      {...to}
-      className={cn(
-        // As the Finished row: the text on the column's edge, the fill and ring 4 past it.
-        '@container -mx-1 block rounded-md px-1 py-2.5 no-underline transition-colors hover:bg-well-800',
-        FEED_FOCUS_RING,
-      )}
-    >
-      <span className="grid grid-cols-[16px_minmax(0,1fr)_212px_52px] items-start gap-x-2 @min-[47.5rem]:grid-cols-[16px_minmax(0,1fr)_316px_64px]">
-        <span aria-hidden />
-        <span className="min-w-0">
-          <span
-            data-slot="artifact-title"
-            className="block text-title font-medium text-pretty wrap-anywhere text-ink-bright"
-          >
-            {title}
-          </span>
-          {kindLine && (
-            <>
-              {' '}
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-meta leading-5 text-ink-dim">
-                {wide.kind !== undefined && (
-                  <span className="min-w-0 wrap-anywhere text-ink">{wide.kind}</span>
-                )}
-                {wide.tags.map((tag) => (
-                  // A flex item drops the space from the layout; the accessible name keeps it.
-                  <Fragment key={tag}>
-                    {' '}
-                    <Badge className="hidden max-w-full truncate font-sans @min-[47.5rem]:inline-flex">
-                      {tag}
-                    </Badge>
-                  </Fragment>
-                ))}
-              </span>
-            </>
-          )}
-        </span>{' '}
-        {named.length > 0 ? (
-          <span
-            data-slot="artifact-on"
-            className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 pl-4 text-meta leading-[1.375rem] text-ink-dim"
-          >
-            <span>On</span>{' '}
-            <span className="min-w-0">
-              {named.map((record) => (
-                <span key={record.id} className="block truncate">
-                  <span className="font-mono text-ink">{record.id}</span>
-                  {record.title !== undefined && ` ${record.title}`}{' '}
-                </span>
-              ))}
-              {more > 0 && <span className="block">and {more} more</span>}
-            </span>
-          </span>
-        ) : (
-          <span aria-hidden />
-        )}{' '}
-        <span className="text-right font-mono text-meta leading-[1.375rem] text-ink-dim">
-          {time}
+    <span className="grid grid-cols-[1rem_minmax(0,1fr)_13.25rem_3.25rem] items-start gap-x-2 @min-[47.5rem]:grid-cols-[1rem_minmax(0,1fr)_19.75rem_4rem]">
+      <span aria-hidden />
+      <span className="min-w-0">
+        <span
+          data-slot="artifact-title"
+          className="block text-title font-medium text-pretty wrap-anywhere text-ink-bright"
+        >
+          {title}
         </span>
-      </span>
-    </Link>
+        {kindLine && (
+          <>
+            {' '}
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-meta leading-5 text-ink-dim">
+              {wide.kind !== undefined && (
+                <span className="min-w-0 wrap-anywhere text-ink">{wide.kind}</span>
+              )}
+              {wide.tags.map((tag) => (
+                // A flex item drops the space from the layout; the accessible name keeps it.
+                <Fragment key={tag}>
+                  {' '}
+                  <Badge className="hidden max-w-full truncate font-sans @min-[47.5rem]:inline-flex">
+                    {tag}
+                  </Badge>
+                </Fragment>
+              ))}
+            </span>
+          </>
+        )}
+      </span>{' '}
+      {named.length > 0 ? (
+        <span
+          data-slot="artifact-on"
+          className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 pl-4 text-meta leading-[1.375rem] text-ink-dim"
+        >
+          <span>On</span>{' '}
+          <span className="min-w-0">
+            {named.map((record) => (
+              <span key={record.id} className="block truncate">
+                <span className="font-mono text-ink">{record.id}</span>
+                {record.title !== undefined && ` ${record.title}`}{' '}
+              </span>
+            ))}
+            {more > 0 && <span className="block">and {more} more</span>}
+          </span>
+        </span>
+      ) : (
+        <span aria-hidden />
+      )}{' '}
+      <span className="text-right font-mono text-meta leading-[1.375rem] text-ink-dim">{time}</span>
+    </span>
   );
 }
 

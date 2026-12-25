@@ -30,6 +30,10 @@ async function fileSeed(fixture: PwaFixture, key: string): Promise<string> {
   return id;
 }
 
+/** The refusal's toast; a live region repeats its words for a moment. */
+const refusalOn = (page: Page) =>
+  page.getByRole('region', { name: 'Notifications' }).getByText(REFUSAL);
+
 /** Open More › Edit from `scope` and answer the sheet. */
 async function openEdit(page: Page, scope: Locator | Page) {
   await scope.getByRole('button', { name: /^More actions/ }).click();
@@ -59,7 +63,7 @@ test('the seed page refuses an Edit over a description saved elsewhere, and save
     const sheet = await openEdit(page, page);
     await fixture.seedUpdate({ description: NEWER, id });
     const description = await appendAndSave(page, ' My note.');
-    await expect(page.getByText(REFUSAL)).toBeVisible();
+    await expect(refusalOn(page)).toBeVisible();
     await expect(sheet).toBeVisible();
     await expect(description).toHaveValue(`${OPENED} My note.`);
     expect(await fixture.seedText(id)).toEqual({
@@ -97,7 +101,7 @@ test('the desktop Seeds inspector refuses an Edit over a description saved elsew
   const sheet = await openEdit(page, panel);
   await fixture.seedUpdate({ description: NEWER, id });
   const description = await appendAndSave(page, ' My note.');
-  await expect(page.getByText(REFUSAL)).toBeVisible();
+  await expect(refusalOn(page)).toBeVisible();
   await expect(sheet).toBeVisible();
   await expect(description).toHaveValue(`${OPENED} My note.`);
   expect((await fixture.seedText(id)).description).toBe(NEWER);
@@ -120,7 +124,7 @@ test('the desktop Seeds inspector keeps a refused draft open after its seed leav
   // Another session files it as a feature, so the refusal's refresh drops its row from the bug view.
   await fixture.seedUpdate({ description: NEWER, id, kind: 'feature' });
   const description = await appendAndSave(page, ' My note.');
-  await expect(page.getByText(REFUSAL)).toBeVisible();
+  await expect(refusalOn(page)).toBeVisible();
   await expect(row).toHaveCount(0);
   await expect(sheet).toBeVisible();
   await expect(description).toHaveValue(`${OPENED} My note.`);

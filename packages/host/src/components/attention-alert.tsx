@@ -8,11 +8,12 @@ import { inboxDoorName } from '../lib/inbox-words';
 import { INBOX_PATH } from '../lib/record-url';
 
 // On a phone the pill sits among 44px icon buttons, so it takes their scale:
-// 34px tall with a 14px count (MMR-715). Its tap target is theirs too: an
+// 34px tall with a 14px count (MMR-715). Only the count grows with the text, so the
+// bar keeps its row (MMR-1164). Its tap target is theirs too: an
 // overlay reaches 5px above and below the drawn pill, to 44 (DESIGN.md, Sizes;
 // MMR-754). Even a one-digit pill draws about 45 wide.
 const PILL =
-  'relative inline-flex items-center gap-1.5 rounded-full whitespace-nowrap bg-attention/12 px-[11px] py-[5px] text-tag font-semibold text-attention-foreground inset-ring inset-ring-attention/24 transition-colors hover:bg-attention/16 focus-visible:outline-2 focus-visible:outline-accent max-md:mx-1 max-md:h-[34px] max-md:gap-2 max-md:px-3 max-md:py-0 max-md:text-label max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-[5px]';
+  'relative inline-flex items-center gap-1.5 rounded-full whitespace-nowrap bg-attention/12 px-[11px] py-[5px] text-tag font-semibold text-attention-foreground inset-ring inset-ring-attention/24 transition-colors hover:bg-attention/16 focus-visible:outline-2 focus-visible:outline-accent max-md:mx-[4px] max-md:min-h-[34px] max-md:gap-[8px] max-md:px-[12px] max-md:py-0 max-md:text-label max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-[5px]';
 
 /**
  * The top-bar alert: the uncleared inbox entries on the badge, across projects,
@@ -47,7 +48,7 @@ export function AttentionAlert() {
       aria-current={pathname === INBOX_PATH ? 'page' : undefined}
       className={PILL}
     >
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-attention max-md:size-2" />
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-attention max-md:size-[8px]" />
       {/* A phone's top bar has room for the count alone; the label keeps the word. */}
       <span>
         <span className="max-md:hidden">Inbox </span>

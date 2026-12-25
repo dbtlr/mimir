@@ -338,9 +338,7 @@ function ProposeForm({ projectKey, open, onClose, finalFocus }: GuidanceProposeS
             update({ ...form, kind: next });
           }}
         >
-          <SelectTrigger className="min-w-[min(11rem,100%)]">
-            {kind === null ? 'Choose a kind…' : RULE_KIND_WORD[kind]}
-          </SelectTrigger>
+          <SelectTrigger>{kind === null ? 'Choose a kind…' : RULE_KIND_WORD[kind]}</SelectTrigger>
           <SelectContent label="Kind">
             {GUIDANCE_RULE_KIND_VALUES.map((value) => (
               <SelectItem key={value} value={value} label={RULE_KIND_WORD[value]}>
