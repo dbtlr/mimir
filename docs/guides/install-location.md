@@ -30,10 +30,9 @@ your board.
 In a directory that already holds `mimir`, the installer refuses with exit 2
 and changes nothing when `install.json` records that installation, or when it
 cannot read the record. Otherwise, it replaces the binary and leaves any
-`mimir.installation.json` receipt in place. If there is a receipt, as with an
-installation the earlier installer made, it no longer matches the binary, so
-the binary fails closed and refuses to run until you run the installer again
-without `--unmanaged`.
+`mimir.installation.json` receipt in place. A binary that does not match its
+receipt, such as another version, fails closed and refuses to run until you
+run the installer again without `--unmanaged`.
 
 The installer takes no environment variables. These variables of the earlier
 installer map to arguments:
