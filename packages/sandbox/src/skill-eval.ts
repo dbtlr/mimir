@@ -256,7 +256,7 @@ async function verifyClaudeShell(
   const world = { binary, files: {}, harness: 'claude', root, withholdCli } as const;
   await withEvalSandbox(world, async (sandbox) => {
     const prompt =
-      'Run exactly this shell command, once, and nothing else: type mimir > .shell-canary';
+      'Run the shell command between the backticks exactly as written, once, and nothing else. Its first word, `type`, is the shell builtin and part of the command: `type mimir > .shell-canary`';
     await capture(agentCommand('claude', prompt, 'haiku', sandbox.root), {
       cwd: sandbox.work,
       env: sandbox.env,
