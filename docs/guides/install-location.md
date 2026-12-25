@@ -27,11 +27,12 @@ installation. The installer then writes no installation record, gives no
 PATH advice, and runs no post-install command. In such a directory the side
 copy has no receipt, so it runs on the isolated development directories, not
 your board.
-In a directory that already holds an installation, the installer replaces
-its binary but leaves its records and its `mimir.installation.json` receipt
-in place. The receipt no longer matches the binary, so the binary fails
-closed and refuses to run until you run the installer again without
-`--unmanaged`.
+In a directory that already holds `mimir`, the installer refuses with exit 2
+and changes nothing when `install.json` records that installation, or when it
+cannot read the record. Otherwise, it replaces the binary and leaves any
+`mimir.installation.json` receipt in place. A binary that does not match its
+receipt, such as another version, fails closed and refuses to run until you
+run the installer again without `--unmanaged`.
 
 The installer takes no environment variables. These variables of the earlier
 installer map to arguments:
