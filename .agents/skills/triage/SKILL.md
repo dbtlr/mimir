@@ -34,7 +34,8 @@ did not write it.
    really happens against the time, the added complexity, and the tests kept
    from then on. Say what is unknown instead of guessing.
 4. **If it survives, ask whether it is the right work.** Look for a larger
-   cause, a smaller answer, and other seeds or open tasks with the same cause.
+   cause and a smaller answer, and search the board for other seeds and open
+   tasks with the same cause.
 5. **Recommend one:**
    - **No.** Say what would change the answer.
    - **Not now.** Name the event it waits for. Without one, the answer is no.
@@ -51,11 +52,13 @@ Put the whole pass in one reply, with seeds that share a cause in one entry.
 Write each entry so that someone who has not read the seed can rule on it, and
 label its parts:
 
-- **Heading:** the seed ids, what they are about in plain words, and your recommendation
+- **Heading:** the seed ids, what they are about in plain words, and your
+  recommendation
 - **Seen:** what was observed, and the path that reaches it
 - **Why not:** the case against, with what is unknown
 - **Why it might still be worth it:** the best case for it
-- **What happens:** for a yes, the task it becomes and its parent
+- **What happens:** for a yes, the task it becomes and its parent, or the open
+  task that takes it on
 
 List the seeds you closed and the ones you left out at the end. Then ask the
 user to agree to the sheet or name the exceptions, and wait.
@@ -63,7 +66,7 @@ user to agree to the sheet or name the exceptions, and wait.
 ## Record the rulings
 
 Write what the user ruled, in words that make sense without this conversation.
-`skills/mimir/references/seeds.md` has the commands.
+`skills/mimir/references/seeds.md` has the seed commands.
 
 | Ruling | On the board |
 | --- | --- |
@@ -73,8 +76,9 @@ Write what the user ruled, in words that make sense without this conversation.
 | Already shipped | `resolve`, with where it shipped |
 | Exact duplicate | `reject`, naming the record that covers it |
 
-For several seeds with one cause, promote the first and record that task on the
-others with `promote --link`.
+When an open task already covers the cause, record it with `promote --link` and
+add the seed's evidence to that task instead of filing a second one. For several
+seeds with one cause, promote the first and link the others to the same task.
 
 The pass is done when every seed on the sheet has a ruling and a reason on the
 board.
