@@ -71,7 +71,8 @@ const around = (middle: number) => Array.from({ length: 16 }, (_, i) => middle -
  */
 const pressTwice = async (page: Page, target: Locator, between: Locator) => {
   const { height, width, x, y } = await boxOf(target);
-  await page.clock.pauseAt(Date.now() + 60_000);
+  // From the page's own clock, which an earlier double press left ahead of this process's.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down({ clickCount: 1 });
   await page.mouse.up({ clickCount: 1 });
