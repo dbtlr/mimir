@@ -564,8 +564,12 @@ test('an abort stops a poll in flight at once, as a transient failure', async ()
 });
 
 test("a pairing poll keeps its secret out of the output when Bun's fetch tracing is on", async () => {
+  const bodies: string[] = [];
   const server = Bun.serve({
-    fetch: () => Response.json({ status: 'pending' }),
+    fetch: async (request) => {
+      bodies.push(await request.text());
+      return Response.json({ status: 'pending' });
+    },
     hostname: '127.0.0.1',
     port: 0,
   });
@@ -588,6 +592,7 @@ test("a pairing poll keeps its secret out of the output when Bun's fetch tracing
       child.exited,
     ]);
     expect(stdout).toContain('pending');
+    expect(bodies).toContain('{"poll_secret":"fixture-poll-secret"}');
     expect(stderr).toContain('/traced');
     expect(`${stdout}${stderr}`).not.toContain('fixture-poll-secret');
   } finally {
