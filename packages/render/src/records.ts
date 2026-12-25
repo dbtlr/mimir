@@ -2,10 +2,10 @@
  * The styled artifact and seed views `get KEY-aN` and `get KEY-sN` render,
  * ported from the old CLI's renderer.
  */
-import type { ArtifactDetail, SeedView } from '@mimir/contract';
+import type { ArtifactDetail, SeedDetail, SeedView } from '@mimir/contract';
 import { formatDay, formatInstant } from '@mimir/helpers';
 
-import { recordRow } from './node';
+import { historyLine, recordRow } from './node';
 import { bold, countLine, oneLine } from './presentation';
 import type { Presentation } from './presentation';
 
@@ -44,8 +44,11 @@ export function renderArtifactRecords(artifact: ArtifactDetail, p: Presentation)
   return lines.join('\n');
 }
 
-/** A seed's `records`, which its `table` renders too: verb-owned relations show only when set. */
-export function renderSeedRecords(seed: SeedView, p: Presentation): string {
+/**
+ * A seed's `records`, which its `table` renders too: verb-owned relations show only when set,
+ * and its history only on a read that carries it.
+ */
+export function renderSeedRecords(seed: SeedView | SeedDetail, p: Presentation): string {
   const pairs: [string, string][] = [
     ['project', seed.project],
     ['title', seed.title],
@@ -65,6 +68,10 @@ export function renderSeedRecords(seed: SeedView, p: Presentation): string {
     pairs.push(['description', seed.description]);
   }
   pairs.push(['created', formatInstant(seed.createdAt, p.zone)]);
+  if ('history' in seed && seed.history.length > 0) {
+    // Every row is a lifecycle change, so none names its kind.
+    pairs.push(['history', seed.history.map((change) => historyLine(change, p)).join('\n')]);
+  }
   const labelW = Math.max(...pairs.map(([label]) => label.length));
   return [bold(seed.id, p.plain), ...pairs.map(([l, v]) => recordRow(l, v, labelW))].join('\n');
 }

@@ -9,6 +9,7 @@ import type {
   OverviewSession,
   Scratchpad,
   SearchHit,
+  SeedDetail,
   SeedView,
   SetResult,
   StatusView,
@@ -385,8 +386,8 @@ export function formatArtifactJson(artifact: ArtifactDetail): string {
 }
 
 /** Map a {@link SeedView} to its wire object — contract field names (snake_case),
- * `description` only when the content read populated it. */
-export function seedToWire(seed: SeedView): Record<string, unknown> {
+ * `description` only when the content read populated it, and `history` only on a detail read. */
+export function seedToWire(seed: SeedView | SeedDetail): Record<string, unknown> {
   const wire: Record<string, unknown> = {
     created_at: seed.createdAt,
     id: seed.id,
@@ -408,6 +409,9 @@ export function seedToWire(seed: SeedView): Record<string, unknown> {
   // detail read (which carries the full `description`) and on settled rows.
   if (seed.lede !== undefined) {
     wire.lede = seed.lede;
+  }
+  if ('history' in seed) {
+    wire.history = seed.history;
   }
   return wire;
 }

@@ -10,7 +10,7 @@ import type {
   GuidanceChangeView,
   GuidanceRuleView,
   NodeView,
-  SeedView,
+  SeedDetail,
   TaskGuidanceView,
 } from '@mimir/contract';
 
@@ -37,7 +37,7 @@ export type GetShown = { presentation: Presentation } & (
       standing?: TaskGuidanceView | undefined;
     }
   | { kind: 'artifact'; artifact: ArtifactDetail }
-  | { kind: 'seed'; seed: SeedView }
+  | { kind: 'seed'; seed: SeedDetail }
   | { kind: 'decision'; decision: DecisionView }
   | { kind: 'brief'; brief: BriefView }
   | { kind: 'guidance_rule'; rule: GuidanceRuleView }

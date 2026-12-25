@@ -295,7 +295,7 @@ export async function runCatalogTool(
   const withheld = chosen.withheld.find((field) => input[field] !== undefined);
   if (withheld !== undefined) {
     throw invalid(
-      `${tool.name} does not take ${withheld}${Object.hasOwn(tool.fields, withheld) ? ' for this record' : ''}`,
+      `${tool.name} does not take ${withheld}`,
       `it takes: ${Object.keys(chosen.fields).join(', ')}`,
     );
   }

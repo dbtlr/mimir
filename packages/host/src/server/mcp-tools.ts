@@ -282,7 +282,7 @@ const GET: CatalogTool = {
     draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
     history:
-      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task.',
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. Seed: false to leave its history out.',
     id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
@@ -343,8 +343,8 @@ const GET: CatalogTool = {
     }),
     seed: operation('getSeed', {
       example: { id: 'ENG-s1' },
-      fixed: { content: true, history: false },
-      says: 'ENG-s1: a seed with its description.',
+      fixed: { content: true },
+      says: 'ENG-s1: a seed with its description and history.',
       text: seedText,
       zoned: true,
     }),

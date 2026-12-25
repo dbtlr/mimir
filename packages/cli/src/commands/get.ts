@@ -125,8 +125,7 @@ async function readRecord(
     return { delivery, feed, kind, presentation, wire: { ...read } };
   }
   if (kind === 'delivery') {
-    // A delivery's detail read carries its whole history, as a seed's carries
-    // its description, on every transport.
+    // A delivery's detail read carries its whole history, on every transport.
     const delivery = encodeDelivery(await (await ports.engine()).getDelivery({ id }));
     return { delivery, kind, presentation, wire: { ...delivery } };
   }
@@ -138,11 +137,9 @@ async function readRecord(
     return { artifact, kind, presentation, wire: ports.wire.artifact(artifact) };
   }
   if (kind === 'seed') {
-    // A seed's detail read carries its description, as on every transport.
+    // A seed's detail read carries its description and its whole history.
     const engine = await ports.engine();
-    const seed = intentEncoders.seed.parse(
-      await engine.getSeed({ content: true, history: false, id }),
-    );
+    const seed = intentEncoders.seedDetail.parse(await engine.getSeed({ content: true, id }));
     return { kind, presentation, seed, wire: ports.wire.seed(seed) };
   }
   // `items` is no Engine facet: a task's `get` always carries its checklist, and
@@ -216,7 +213,7 @@ export function getCommand(ports: Ports) {
             note: 'how the task stands against the rules, with the words that changed',
           },
           { command: 'get MMR-a1 --col content', note: "an artifact's frozen body" },
-          { command: 'get MMR-s1', note: 'a seed, with its description' },
+          { command: 'get MMR-s1', note: 'a seed, with its description and history' },
           { command: 'get MMR-d1', note: 'a delivery, with its history' },
           { command: 'get MMR-g1', note: 'a guidance rule: the version in force' },
           { command: 'get MMR-c1', note: 'a change to the guidance, with its drafts and checks' },
