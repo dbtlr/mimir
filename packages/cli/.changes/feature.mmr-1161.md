@@ -1,0 +1,2 @@
+- Show each change of a seed's state, with its time, caller, and reason, in `mimir get KEY-sN`, so a reader can see why a seed was rejected, resolved, or parked. JSON carries them as `history`. The `get` MCP tool shows them too, and takes `history: false` to leave them out (MMR-1161).
+- Indent the later lines of a reason in a task's history, so none of them reads as another change (MMR-1161).

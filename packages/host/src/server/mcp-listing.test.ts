@@ -276,8 +276,6 @@ describe('a call', () => {
     ['list', { kind: 'briefs', project: 'ENG' }, 'list has no kind "briefs"'],
     ['tree', { facets: ['tags'], id: 'ENG' }, 'tree does not take facets'],
     ['get', { content: false, id: 'ENG-a1' }, 'get does not take content'],
-    // Another record's read takes it, so the refusal is about this one.
-    ['get', { history: true, id: 'ENG-s1' }, 'get does not take history for this record'],
     ['guidance', { action: 'decline', id: 'ENG-c1' }, 'guidance has no action "decline"'],
     ['get', { id: 'ENG-1', timeZone: 'Mars/Base' }, 'unknown timezone: Mars/Base'],
     ['get', { id: 'ENG-d1', since: '2026-12-22' }, 'invalid instant: 2026-12-22'],

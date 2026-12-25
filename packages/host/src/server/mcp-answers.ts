@@ -203,7 +203,7 @@ export const nodeText: Text<EngineNode> = (output, { presentation }) =>
   });
 
 export const seedText: Text<EngineOutput<'getSeed'>> = (output, { presentation }) =>
-  recordsOf({ kind: 'seed', presentation, seed: intentEncoders.seed.parse(output) });
+  recordsOf({ kind: 'seed', presentation, seed: intentEncoders.seedDetail.parse(output) });
 
 export const artifactText: Text<EngineOutput<'getArtifact'>> = (output, { presentation }) =>
   renderArtifactRecords(intentEncoders.artifactDetail.parse(output), presentation);

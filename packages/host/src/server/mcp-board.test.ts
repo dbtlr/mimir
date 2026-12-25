@@ -117,6 +117,24 @@ describe('an agent with only MCP', () => {
     expect(await call(agent, 'get', { id: seed })).toContain(task);
   });
 
+  test('a seed gives each change its reason, without the id of work the grant does not cover', async () => {
+    const { engine } = mcp.host;
+    await engine.create({ key: 'OTH', name: 'Other', type: 'project' });
+    await engine.create({ parent: 'OTH', title: 'Plan', type: 'initiative' });
+    await engine.create({ parent: 'OTH-1', title: 'Phase', type: 'phase' });
+    await engine.create({ parent: 'OTH-2', title: 'Elsewhere', type: 'task' });
+    const { id } = await engine.seedCreate({ kind: 'bug', project: 'RUN', title: 'Slow start' });
+    await engine.seedPromote({ id, link: 'OTH-3' });
+    await engine.seedReject({ id, reason: 'Duplicate of the login fix' });
+
+    const seed = await call(agent, 'get', { history: true, id });
+    expect(seed).toMatch(/\d UTC new -> promoted by console - .*outside this project$/m);
+    expect(seed).toMatch(/\d UTC promoted -> rejected by console - Duplicate of the login fix/);
+    expect(seed).not.toContain('OTH');
+    expect(await call(agent, 'get', { id })).toBe(seed);
+    expect(await call(agent, 'get', { history: false, id })).not.toContain('Duplicate');
+  });
+
   test('records a decision, and an overturn reaches the task that relied on it', async () => {
     const { ids, project } = await fileOutline(['relies']);
     await call(agent, 'decision', {

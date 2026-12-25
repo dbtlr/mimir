@@ -16,6 +16,7 @@ import type {
   QueryOp,
   Scratchpad,
   SearchHit,
+  SeedDetail,
   SeedView,
   SetResult,
   TreeView,
@@ -72,7 +73,7 @@ export type Wire = {
   node: (node: NodeView) => Record<string, unknown>;
   set: (result: SetResult<NodeView>, unit: string) => Record<string, unknown>;
   artifact: (artifact: ArtifactDetail) => Record<string, unknown>;
-  seed: (seed: SeedView) => Record<string, unknown>;
+  seed: (seed: SeedView | SeedDetail) => Record<string, unknown>;
   tree: (tree: TreeView) => Record<string, unknown>;
   overview: (report: OverviewReport) => Record<string, unknown>;
   artifactSummary: (artifact: ArtifactSummary) => Record<string, unknown>;

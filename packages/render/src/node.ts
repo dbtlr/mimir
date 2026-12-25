@@ -6,6 +6,7 @@ import { HANDLE_FIELD_KEYS, isTerminalLifecycle, taskStandingWords } from '@mimi
 import type {
   AnnotationView,
   DepsFacet,
+  HistoryEntry,
   ListFacetName,
   NodeRef,
   NodeView,
@@ -402,6 +403,20 @@ function artifactsExpanded(artifacts: NonNullable<NodeView['artifacts']>): strin
 /** ` by <caller>` for a history line; nothing when the change named none. */
 export const byCaller = (caller: string | null): string => (caller === null ? '' : ` by ${caller}`);
 
+/**
+ * One change in a record's history: when, `what` moved, who moved it, and why. Its reason
+ * hangs under where it began, so no line of it reads as another change.
+ */
+export function historyLine(
+  change: Pick<HistoryEntry, 'at' | 'caller' | 'from' | 'reason' | 'to'>,
+  p: Presentation,
+  what = '',
+): string {
+  const { at, caller, from, reason, to } = change;
+  const move = `${formatInstant(at, p.zone)} ${what}${from ?? '-'} ${arrow(p.plain)} ${to ?? '-'}${byCaller(caller)}`;
+  return reason === null ? move : hangingIndent(`${move} ${p.plain ? '-' : '—'} `, reason);
+}
+
 /** The facets a node shows when requested and non-empty, in display order. */
 function facetPairs(
   node: NodeView,
@@ -440,18 +455,7 @@ function facetPairs(
     ]);
   }
   if (node.history !== undefined && node.history.length > 0) {
-    // One transition per line: when it happened, what moved, and why, as a
-    // delivery's history prints it.
-    const dash = p.plain ? '-' : '—';
-    pairs.push([
-      'history',
-      node.history
-        .map((h) => {
-          const move = `${formatInstant(h.at, p.zone)} ${h.kind} ${h.from ?? '-'} ${arrow(p.plain)} ${h.to ?? '-'}${byCaller(h.caller)}`;
-          return h.reason === null ? move : `${move} ${dash} ${h.reason}`;
-        })
-        .join('\n'),
-    ]);
+    pairs.push(['history', node.history.map((h) => historyLine(h, p, `${h.kind} `)).join('\n')]);
   }
   // A finished task's last run (MMR-945), as its `## History` row spells the handles.
   if (node.lastRun != null) {

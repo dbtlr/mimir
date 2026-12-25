@@ -29,6 +29,8 @@ beforeAll(async () => {
     tasks: ['MMR-3'],
   });
   await engine.start({ id: 'MMR-3' });
+  await engine.seedCreate({ kind: 'bug', project: 'MMR', title: 'Broken' });
+  await engine.seedReject({ id: 'MMR-s1', reason: 'Duplicate' });
   app = createApp({
     git: {
       originUrl: () => Promise.resolve(undefined),
@@ -45,6 +47,7 @@ describe.each([
   { command: ['get', 'MMR-3', '--col', 'history'], line: /in_progress by device:laptop/ },
   { command: ['get', 'MMR-d1'], line: /joined MMR-3 by device:laptop/ },
   { command: ['get', 'MMR-q1'], line: /linked MMR-3 by device:laptop/ },
+  { command: ['get', 'MMR-s1'], line: /rejected by device:laptop \S Duplicate/ },
 ])('$command', ({ command, line }) => {
   test('records name the caller', async () => {
     const run = await runArgv(app, [...command, '-f', 'records']);
@@ -54,5 +57,20 @@ describe.each([
   test('json carries the caller', async () => {
     const run = await runArgv(app, [...command, '-f', 'json']);
     expect(run.stdout).toContain('"caller": "device:laptop"');
+  });
+});
+
+test('json of a seed carries each change with its time and reason', async () => {
+  const run = await runArgv(app, ['get', 'MMR-s1', '-f', 'json']);
+  expect(JSON.parse(run.stdout)).toMatchObject({
+    history: [
+      {
+        at: expect.stringMatching(/^\d{4}-.*Z$/),
+        caller: 'device:laptop',
+        from: 'new',
+        reason: 'Duplicate',
+        to: 'rejected',
+      },
+    ],
   });
 });
