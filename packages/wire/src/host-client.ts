@@ -95,7 +95,9 @@ export class HostClient {
 
   constructor(options: HostClientOptions) {
     this.origin = new URL(options.origin).origin;
-    this.#fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    // Bun's fetch tracing (BUN_CONFIG_VERBOSE_FETCH) would print the poll secret to stderr.
+    this.#fetch =
+      options.fetch ?? ((input, init) => globalThis.fetch(input, { ...init, verbose: false }));
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 

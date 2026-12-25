@@ -5,6 +5,7 @@
  */
 import { afterAll, expect, test } from 'bun:test';
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -26,8 +27,11 @@ afterAll(() => {
   }
 });
 
-/** An unpaired install under a local sandbox authority, holding an old board file when given. */
-function install({ board }: { board?: string } = {}) {
+/** An install under a local sandbox authority: unpaired unless `pairing` is given, holding an old board file when given. */
+function install({
+  board,
+  pairing,
+}: { board?: string; pairing?: { origin: string; token: string } } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'mimir-entry-')));
   roots.push(root);
   const paths = {
@@ -41,6 +45,16 @@ function install({ board }: { board?: string } = {}) {
   const files = { store: join(paths.data, 'store.sqlite') };
   if (board !== undefined) {
     writeFileSync(files.store, board);
+  }
+  if (pairing !== undefined) {
+    const { origin, token } = pairing;
+    writeFileSync(join(paths.config, 'config.toml'), `[host]\nurl = "${origin}"\n`);
+    const credentials = join(paths.config, 'credentials.toml');
+    writeFileSync(
+      credentials,
+      `origin = "${origin}"\ndevice = "fixture"\ntoken = "${token}"\nissued_at = "2026-12-25T00:00:00.000Z"\n`,
+    );
+    chmodSync(credentials, 0o600);
   }
   const authority = join(root, 'authority.json');
   writeFileSync(
@@ -67,11 +81,15 @@ const contents = (root: string) =>
     })
     .toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
 
-async function run(authority: string, ...argv: string[]) {
+async function run(
+  { authority, env, stdin }: { authority: string; env?: Record<string, string>; stdin?: string },
+  ...argv: string[]
+) {
   const child = Bun.spawn(['bun', join(REPO, 'packages/cli/src/main.ts'), ...argv], {
     cwd: tmpdir(),
-    env: { ...process.env, MIMIR_SANDBOX_AUTHORITY: authority },
+    env: { ...process.env, ...env, MIMIR_SANDBOX_AUTHORITY: authority },
     stderr: 'pipe',
+    stdin: stdin === undefined ? 'ignore' : new Blob([stdin]),
     stdout: 'pipe',
   });
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -89,7 +107,7 @@ test('the entry refuses board work on an unpaired install, creating no store and
   for (const { authority, root } of [fresh, old]) {
     const before = contents(root);
     const { exitCode, output } = await run(
-      authority,
+      { authority },
       'create',
       'project',
       'Aurora',
@@ -101,5 +119,34 @@ test('the entry refuses board work on an unpaired install, creating no store and
     expect(output).toContain('not paired with a host');
     expect(output.includes(old.files.store)).toBe(root === old.root);
     expect(contents(root)).toEqual(before);
+  }
+});
+
+test("a request to the host keeps the device token out of the output when Bun's fetch tracing is on", async () => {
+  const token = 'fixture-device-token';
+  const seen: (string | null)[] = [];
+  const server = Bun.serve({
+    fetch: (request) => {
+      seen.push(request.headers.get('authorization'));
+      return Response.json({ id: 1, jsonrpc: '2.0', result: { tools: [] } });
+    },
+    hostname: '127.0.0.1',
+    port: 0,
+  });
+  try {
+    const { authority } = install({ pairing: { origin: server.url.origin, token } });
+    const { exitCode, output } = await run(
+      {
+        authority,
+        env: { BUN_CONFIG_VERBOSE_FETCH: 'curl' },
+        stdin: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
+      },
+      'mcp',
+    );
+    expect(exitCode).toBe(0);
+    expect(seen).toContain(`Bearer ${token}`);
+    expect(output).not.toContain(token);
+  } finally {
+    await server.stop(true);
   }
 });

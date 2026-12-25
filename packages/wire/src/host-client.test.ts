@@ -562,3 +562,35 @@ test('an abort stops a poll in flight at once, as a transient failure', async ()
   controller.abort();
   expect((await polling).transient).toBe(true);
 });
+
+test("a pairing poll keeps its secret out of the output when Bun's fetch tracing is on", async () => {
+  const server = Bun.serve({
+    fetch: () => Response.json({ status: 'pending' }),
+    hostname: '127.0.0.1',
+    port: 0,
+  });
+  try {
+    // Bun reads the setting when a process starts. The plain fetch proves that tracing is on.
+    const script = `
+      import { HostClient } from ${JSON.stringify(import.meta.resolve('./host-client'))};
+      const origin = ${JSON.stringify(server.url.origin)};
+      await fetch(origin + '/traced');
+      console.log(await new HostClient({ origin }).pollPairing('fixture-poll-secret'));
+    `;
+    const child = Bun.spawn(['bun', '-e', script], {
+      env: { ...process.env, BUN_CONFIG_VERBOSE_FETCH: 'curl' },
+      stderr: 'pipe',
+      stdout: 'pipe',
+    });
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    expect(stdout).toContain('pending');
+    expect(stderr).toContain('/traced');
+    expect(`${stdout}${stderr}`).not.toContain('fixture-poll-secret');
+  } finally {
+    await server.stop(true);
+  }
+});
