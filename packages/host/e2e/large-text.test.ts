@@ -105,6 +105,17 @@ test('a long commit wraps inside a 320 screen, and a short window scrolls the wh
   await shot(page, SHOTS, 'filter-footer-320');
   expect((await boxOf(commit)).right).toBeLessThanOrEqual(280.5);
   expect(await commit.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // Too short for its bars, the sheet scrolls whole, with 12 (at 16px) of its own ground under the grip.
+  await page.setViewportSize({ height: 700, width: 320 });
+  await atRest(sheet);
+  await atEnd(sheet.locator('[data-slot="sheet-scroller"]'));
+  const grip = await boxOf(sheet.locator('[data-slot="drawer-grip"]'));
+  const ground = sheet.locator('[data-slot="sheet-grip-ground"]');
+  expect((await boxOf(ground)).bottom - grip.bottom).toBeCloseTo(24, 0);
+  await expect(ground).toHaveCSS(
+    'background-color',
+    await sheet.evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
   // A desktop panel's row is no wider for its text, so a longer count wraps there too.
   await page.setViewportSize({ height: 1000, width: 1600 });
   await atRest(sheet);
@@ -158,10 +169,87 @@ test('a form in a short window scrolls whole, so the keyboard reaches each field
   await expect(create).toBeFocused();
   await expect(create).toBeInViewport({ ratio: 1 });
   await shot(page, SHOTS, 'form-short-commit');
+  // The last row's tap area keeps the end padding over the footer, as it does under pinned bars.
+  const last = await atEnd(sheet.locator('[data-slot="sheet-scroller"]'));
+  const { bottom } = await boxOf(sheet.locator('[data-slot="sheet-scroller"]'));
+  const footerTop = (await boxOf(sheet.locator('[data-slot="form-sheet-footer"]'))).top;
+  expect((last.last?.below ?? 0) - (bottom - footerTop)).toBeGreaterThanOrEqual(40 - 0.5);
   // With room again the bars go back to their places, and the draft is kept.
   await page.setViewportSize({ height: 1000, width: 1600 });
   await expect(sheet.locator('[data-slot="sheet-scroller"]')).toHaveAttribute('data-pinned');
   await expect(title).toHaveValue('Reach the commit');
+});
+
+test('a sheet keeps its place as it starts and stops scrolling whole, and shows a focused pill whole', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTP', name: 'Large text place', type: 'project' });
+  await show(page, DOUBLE, 390, 844, `${fixture.origin}/p/LTP/tasks`);
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Filter/ })
+    .click();
+  const tasks = page.getByRole('dialog', { name: 'Filter tasks' });
+  await atRest(tasks);
+  const body = tasks.locator('[data-slot="filter-sheet-body"]');
+  await body.hover();
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(900);
+  // The fields' own offset, whichever part scrolls: how far their top has gone past the view's.
+  const place = () =>
+    body.evaluate((el) => {
+      const view = el.closest('[data-slot="sheet-scroller"]:not([data-pinned])') ?? el;
+      const { top } = el.firstElementChild!.getBoundingClientRect();
+      return Math.round(view.getBoundingClientRect().top - top);
+    });
+  const before = await place();
+  await page.setViewportSize({ height: 500, width: 390 });
+  await expect(tasks.locator('[data-slot="sheet-scroller"]')).not.toHaveAttribute('data-pinned');
+  await expect.poll(async () => Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expect(tasks.locator('[data-slot="sheet-scroller"]')).toHaveAttribute('data-pinned');
+  await expect.poll(async () => Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+  // A pill's input is 1px and hidden: the keyboard must bring the pill it draws into view.
+  await show(page, DOUBLE, 390, 600, `${fixture.origin}/p/LTP/seeds`);
+  const seeds = await openFilter(page, 'seeds');
+  const idea = seeds.getByRole('checkbox', { name: 'Idea' });
+  for (let presses = 0; presses < 12; presses += 1) {
+    await page.keyboard.press('Tab');
+    if (await idea.evaluate((el) => el === document.activeElement)) {
+      break;
+    }
+  }
+  await expect(idea).toBeFocused();
+  const pill = await boxOf(seeds.locator('label > span', { hasText: 'Idea' }));
+  expect(pill.top).toBeGreaterThanOrEqual(0);
+  expect(pill.bottom + 4).toBeLessThanOrEqual(600);
+});
+
+test('Close keeps its whole focus ring in a phone’s Filter sheet, pinned or not', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTC', name: 'Large text close', type: 'project' });
+  for (const [text, height] of [
+    [DEFAULT, 844],
+    [DOUBLE, 500],
+  ] as const) {
+    await show(page, text, 390, height, `${fixture.origin}/p/LTC/seeds`);
+    const sheet = await openFilter(page, 'seeds');
+    await page.keyboard.press('Shift+Tab');
+    const close = sheet.getByRole('button', { name: 'Close' });
+    await close.focus();
+    // How far the ring runs past the nearest part that clips it: nothing.
+    const cut = await close.evaluate((el) => {
+      let clip = el.parentElement!;
+      while (getComputedStyle(clip).overflowY === 'visible') {
+        clip = clip.parentElement!;
+      }
+      return clip.getBoundingClientRect().top - (el.getBoundingClientRect().top - 4);
+    });
+    expect(cut, String(text)).toBeLessThanOrEqual(0.5);
+  }
 });
 
 test('at the default text size a short window keeps a form’s header and footer in place', async ({
@@ -261,6 +349,9 @@ test('a phone’s top bar keeps every control on screen as the text grows', asyn
         }),
       );
       expect(boxes, at).toHaveLength(5);
+      expect(Math.min(...boxes.map(({ left, right }) => right - left)), at).toBeGreaterThanOrEqual(
+        44,
+      );
       for (const [index, box] of boxes.entries()) {
         expect(box.left, at).toBeGreaterThanOrEqual(0);
         expect(box.right, at).toBeLessThanOrEqual(width);

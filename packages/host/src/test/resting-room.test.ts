@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { restingRoom } from '../components/patterns/resting-body';
+import { focusScroll, restingRoom } from '../components/patterns/resting-body';
 
 /** A body 32 at both ends whose fields rest at 100 and 300. */
 const end = { endPadding: 32, lastTop: 324, rests: [0, 100, 300], topPadding: 32 };
@@ -23,7 +23,32 @@ describe('restingRoom', () => {
     expect(restingRoom({ ...end, naturalEnd: 346 })).toBe(-28);
   });
 
+  it('takes from a lone field’s padding only what it needs, down to the outline’s room', () => {
+    const lone = { endPadding: 32, lastTop: 24, rests: [0], topPadding: 24 };
+    expect(restingRoom({ ...lone, naturalEnd: 10 })).toBe(-10);
+    expect(restingRoom({ ...lone, naturalEnd: 40 })).toBe(-28);
+  });
+
   it('leaves a last field taller than the body its padding', () => {
     expect(restingRoom({ ...end, naturalEnd: 357 })).toBe(0);
+  });
+});
+
+describe('focusScroll', () => {
+  it('rests a last field whose padding shortened at the end of the scroll', () => {
+    // The end is the field's own rest, 300, with 12 left of the 32 under it.
+    expect(
+      focusScroll(
+        { controlBottom: 688, controlTop: 352, fieldTop: 324, rest: 300 },
+        {
+          clientHeight: 400,
+          endClearance: 32,
+          holdClearance: 0,
+          maxScroll: 300,
+          rests: [0, 100, 300],
+          scrollTop: 0,
+        },
+      ),
+    ).toBe(300);
   });
 });

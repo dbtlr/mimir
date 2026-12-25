@@ -78,7 +78,7 @@ function wideParts(artifact: ArtifactSummary, tree: EngineTree | undefined): Wid
 
 /**
  * One artifact as a fold's row: its title, its kind and records, and when it
- * was frozen. Given `tree` (from 1024, beside the sidebar), the wide row.
+ * was frozen. Given `wide` (from 1024, beside the sidebar, where the row fits), the wide row.
  */
 function artifactRow(
   artifact: ArtifactSummary,
@@ -116,7 +116,7 @@ export function ArtifactsPage() {
   const search = artifactsRoute.useSearch();
   const zone = browserTimeZone();
   const filters = artifactListFilters(search, project);
-  // From 1024 the rows name the records they are on by title, from the tree
+  // From 1024, where the wide row fits, the rows name the records they are on by title, from the tree
   // the sidebar's outline already reads.
   const wide = useMediaQuery(SIDEBAR_BESIDE);
   const wideRows = useMediaQuery(WIDE_ROW_FITS) && wide;

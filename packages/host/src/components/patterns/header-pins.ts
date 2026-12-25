@@ -14,7 +14,8 @@ export type PinRoom = {
  * Whether a sheet's header stays pinned above the scrolling body (DESIGN.md:
  * Sheets, Large text; Preview panel, Height). It does while everything fits,
  * and while, pinned, it leaves the body at least `minBody`. The room it weighs
- * is the same pinned or not, so the choice never flips back and forth.
+ * leaves out what the choice itself changes, so it does not flip back and forth;
+ * where a scrollbar takes width, a footer that wraps can keep the choice made.
  */
 export function headerPins({ room, header, body, minBody }: PinRoom): boolean {
   return header + body <= room + 1 || room - header >= minBody;

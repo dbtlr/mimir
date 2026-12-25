@@ -76,7 +76,7 @@ export function FinishedRow(
           variant: 'artifact';
           /** The one meta line; the caller keeps it to one line's content. */
           meta?: ReactNode;
-          /** The wide row's parts, from 1024 on the Artifacts list (MMR-979); `meta` is then unused. */
+          /** The wide row's parts, from 1024 on the Artifacts list, in a window of 48rem or more (MMR-979); `meta` is then unused. */
           wide?: WideArtifact;
         }
     ),

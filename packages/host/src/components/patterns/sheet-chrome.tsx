@@ -48,6 +48,11 @@ const endPaddingOf = (body: Element): number =>
  */
 export function measureRests(element: HTMLElement): MeasuredRests {
   const origin = element.getBoundingClientRect().top - element.scrollTop;
+  // The grip's ground covers the top of a bottom sheet that scrolls whole.
+  const ground = element.parentElement?.querySelector<HTMLElement>(
+    ':scope > [data-slot="sheet-grip-ground"]',
+  );
+  const topCover = ground?.offsetHeight ?? 0;
   const blocks = [...element.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)];
   const extents = blocks.map((block) => {
     const rect = block.getBoundingClientRect();
@@ -57,7 +62,11 @@ export function measureRests(element: HTMLElement): MeasuredRests {
         rect.bottom -
         origin -
         Math.max(pulled(block, 'marginBottom'), pulled(first, 'marginBottom')),
-      top: rect.top - origin + Math.max(pulled(block, 'marginTop'), pulled(first, 'marginTop')),
+      top:
+        rect.top -
+        origin -
+        topCover +
+        Math.max(pulled(block, 'marginTop'), pulled(first, 'marginTop')),
     };
   });
   const body = element.querySelector('[data-sheet-body]') ?? element;
@@ -69,7 +78,7 @@ export function measureRests(element: HTMLElement): MeasuredRests {
     content.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom > 1;
   const topPadding = px(getComputedStyle(element).paddingTop);
   const rests = restsOf(extents, contentFollows, topPadding);
-  const measured = { blocks, extents, origin, topPadding };
+  const measured = { blocks, extents, origin, topCover, topPadding };
   if (body !== element) {
     const naturalEnd = element.scrollHeight - element.clientHeight;
     // No bar stands under a field here, so one whole in view needs no clearance to stay.
@@ -100,15 +109,29 @@ type SheetParts = Record<
 >;
 
 /**
+ * The height of a sheet's fields to the end of the last one's tap row, which a negative margin can
+ * set past the content's own box: the same whether or not that margin is dropped below.
+ */
+function heightOf(content: Element): number {
+  const { bottom, top } = content.getBoundingClientRect();
+  const last = content.lastElementChild?.getBoundingClientRect().bottom ?? bottom;
+  return Math.max(bottom, last) - top;
+}
+
+/**
  * Whether a sheet's header and footer stay put (DESIGN.md, Sheets, Large
  * text): they do while they leave the body its least view, the gap a rest
  * keeps, one field of one line, and the end padding. A sheet with no layout
- * yet keeps them.
+ * yet keeps them. As that changes, the part that scrolls next takes the scroll
+ * that keeps the fields where they were. Call it before `useRestingBody`, which
+ * judges the focused field from there.
  */
-function useSheetPins({ scroller, header, bodyRef, footer }: SheetParts): boolean {
+function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetParts): boolean {
   const [pinned, setPinned] = useState(true);
+  const place = useRef<number | null>(null);
+  const was = useRef(true);
   useLayoutEffect(() => {
-    const room = scroller.current;
+    const room = scrollerRef.current;
     const head = header.current;
     const fields = bodyRef.current;
     const foot = footer.current;
@@ -116,9 +139,23 @@ function useSheetPins({ scroller, header, bodyRef, footer }: SheetParts): boolea
     if (room === null || head === null || fields === null || foot === null || !content) {
       return undefined;
     }
+    // The last scroll of whichever part scrolls: a resize can clamp it before the sheet is judged.
+    let last = 0;
+    const readScroll = () => {
+      last = was.current ? fields.scrollTop : room.scrollTop;
+    };
+    const pin = (next: boolean) => {
+      if (next !== was.current) {
+        // At its top the sheet stays there, its header in view.
+        const at = next ? last - head.offsetHeight : last + head.offsetHeight;
+        place.current = last === 0 ? 0 : Math.max(0, at);
+        was.current = next;
+      }
+      setPinned(next);
+    };
     const decide = () => {
       if (head.offsetHeight === 0) {
-        setPinned(true);
+        pin(true);
         return;
       }
       // A first view that ends early (`useFirstView`) shortens the sheet; the room is what it could take.
@@ -128,9 +165,9 @@ function useSheetPins({ scroller, header, bodyRef, footer }: SheetParts): boolea
       fields.style.maxHeight = cap;
       const end = endPaddingOf(fields);
       const rem = px(getComputedStyle(fields.ownerDocument.documentElement).fontSize);
-      setPinned(
+      pin(
         headerPins({
-          body: px(getComputedStyle(fields).paddingTop) + content.clientHeight + end,
+          body: px(getComputedStyle(fields).paddingTop) + heightOf(content) + end,
           header: head.offsetHeight,
           minBody: FIELD_GAP + LEAST_FIELD * rem + end,
           room: available,
@@ -141,14 +178,25 @@ function useSheetPins({ scroller, header, bodyRef, footer }: SheetParts): boolea
     if (typeof ResizeObserver === 'undefined') {
       return undefined;
     }
+    fields.addEventListener('scroll', readScroll, { passive: true });
+    room.addEventListener('scroll', readScroll, { passive: true });
     const observer = new ResizeObserver(decide);
     for (const part of [room, head, foot, content]) {
       observer.observe(part);
     }
     return () => {
+      fields.removeEventListener('scroll', readScroll);
+      room.removeEventListener('scroll', readScroll);
       observer.disconnect();
     };
-  }, [scroller, header, bodyRef, footer]);
+  }, [scrollerRef, header, bodyRef, footer]);
+  useLayoutEffect(() => {
+    const next = pinned ? bodyRef.current : scrollerRef.current;
+    if (next !== null && place.current !== null) {
+      next.scrollTop = place.current;
+      place.current = null;
+    }
+  }, [pinned, bodyRef, scrollerRef]);
   return pinned;
 }
 
@@ -248,42 +296,65 @@ export function SheetFrame({
     attach(scrolls.current);
   }, [attach, scrolls]);
   return (
-    <div
-      ref={scroller}
-      data-slot="sheet-scroller"
-      data-pinned={pinned ? '' : undefined}
-      className={cn('flex min-h-0 flex-1 flex-col', pinned ? 'overflow-hidden' : 'overflow-y-auto')}
-    >
-      <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>
-        <div ref={head} className="shrink-0">
-          {typeof header === 'function' ? header(pinned && scrolled) : header}
-        </div>
+    <>
+      {fitsContent && !pinned && (
+        // The grip's ground, over the scroller's top only while text is scrolled under it: at the
+        // top it would cover the header's Close and its ring.
         <div
-          ref={body}
-          data-slot={slot}
-          data-sheet-body=""
-          style={
-            pinned
-              ? {
-                  clipPath: `inset(${String(topClip)}px 0 0 0)`,
-                  ...(room === 0
-                    ? {}
-                    : { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` }),
-                }
-              : undefined
-          }
+          aria-hidden
+          data-slot="sheet-grip-ground"
           className={cn(
-            'relative frame-px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:32px] md:frame-px-8 md:pt-8 md:[--sheet-body-end:40px]',
-            pinned && 'min-h-0 flex-1 overflow-y-auto',
+            'pointer-events-none relative z-20 -mb-3 h-3 shrink-0',
+            scrolled && 'border-b border-ink-ghost bg-well-850 light:border-line-bright',
           )}
-        >
-          <div className="flex flex-col gap-6">{children}</div>
-        </div>
-        <div ref={foot} className="shrink-0">
-          {footer}
+        />
+      )}
+      <div
+        ref={scroller}
+        data-slot="sheet-scroller"
+        data-pinned={pinned ? '' : undefined}
+        className={cn('flex min-h-0 flex-1 flex-col', !pinned && 'overflow-y-auto')}
+      >
+        <div className={pinned ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+          <div ref={head} className="shrink-0">
+            {typeof header === 'function' ? header(pinned && scrolled) : header}
+          </div>
+          <div
+            ref={body}
+            data-slot={slot}
+            data-sheet-body=""
+            style={
+              pinned
+                ? {
+                    clipPath: `inset(${String(topClip)}px 0 0 0)`,
+                    ...(room === 0
+                      ? {}
+                      : { paddingBottom: `calc(var(--sheet-body-end) + ${String(room)}px)` }),
+                  }
+                : undefined
+            }
+            className={cn(
+              'relative frame-px-5 pt-6 pb-(--sheet-body-end) [--sheet-body-end:32px] md:frame-px-8 md:pt-8 md:[--sheet-body-end:40px]',
+              pinned && 'min-h-0 flex-1 overflow-y-auto',
+            )}
+          >
+            {/* The end padding is measured from a last choice row's tap row. Pinned, the end's room
+              covers the row's pulled-back margin; a sheet that scrolls whole adds none. */}
+            <div
+              className={cn(
+                'flex flex-col gap-6',
+                !pinned && '[&>[data-form-block]:last-child]:mb-0',
+              )}
+            >
+              {children}
+            </div>
+          </div>
+          <div ref={foot} className="shrink-0">
+            {footer}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
