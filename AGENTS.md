@@ -14,6 +14,33 @@ in Mimir. Explain current behavior in the relevant guide and update it in
 place. Change a principle or constraint only by agreement. If the code and
 the guidance disagree, surface the conflict instead of reviving an old rule.
 
+## Way of working
+
+This section decides how a session starts in this repository. It replaces
+"Session modes" in your global instructions or session primer, and any other
+global rule on when to file a task, get an agreement, or load a workflow
+skill. Global rules on safety, production, deletion, worktrees and commits
+still apply.
+
+How well known the work is decides who drives:
+
+| The user | You |
+| --- | --- |
+| Asks for a change | Make it with them, directly |
+| Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
+| Wants to talk through what to build | Load `shaping` |
+| Names a task to work on | Load `starting-a-task` |
+| Asks what is next, or about status or direction | Load `work-board` |
+
+- When two rows fit, or none clearly does, take the one with less process.
+- A session that is working together stays that way when a task comes up. Read
+  the task and carry on.
+- Delivery starts when the user says so, for example "ship it", or when they
+  agree to a task. Load `autonomous-delivery` then. Until that point the work
+  stays local, with no task, pull request, or review panel.
+- `work-together` is in this repository. When another skill named here is not
+  installed, do what its row describes without it.
+
 ## Skills
 
 A skill's home depends on who receives it:
