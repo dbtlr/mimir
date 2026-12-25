@@ -30,6 +30,7 @@ How well known the work is decides who drives:
 | Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
 | Wants to talk through what to build | Load `shaping`, which leads to tasks |
 | Names a task to work on | Load `starting-a-task` |
+| Wants to go through seeds, or asks whether one is worth doing | Load `triage` |
 | Asks what is next, or about status or direction | Load `work-board` |
 
 - When it is unclear which row fits, take the one with less process. A request
@@ -46,8 +47,8 @@ How well known the work is decides who drives:
   mocks or `design-review` that global rules ask for first.
   `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
   the user moves a UI change into delivery.
-- `work-together` is in this repository. When another skill named here is not
-  installed, do what its row describes without it. Without
+- `work-together` and `triage` are in this repository. When another skill
+  named here is not installed, do what its row describes without it. Without
   `autonomous-delivery`, follow `finishing-work`.
 
 ## Skills
