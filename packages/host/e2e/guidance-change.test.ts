@@ -242,6 +242,36 @@ test('Send back and Decline fit a phone, their buttons take a thumb, and a send 
   await expect(page.getByRole('region', { name: 'You sent it back' })).toBeVisible();
 });
 
+test('a send back gives its message focus when the page draws the answer after the walkthrough has gone', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { awaitingAddAndRetire } = await fixture.guidance('GDS', 'Slow send back');
+  try {
+    await page.clock.install();
+    await page.setViewportSize(PHONE);
+    await open(page, fixture, awaitingAddAndRetire);
+    await page.getByRole('link', { name: 'Review both rules' }).click();
+    const walk = page.getByRole('dialog');
+    await walk.getByRole('button', { name: 'Next rule' }).click();
+    await walk.getByRole('button', { name: 'Go to the check' }).click();
+    await walk.getByRole('button', { name: 'Go to your call' }).click();
+    await walk.getByRole('button', { name: 'Send back…' }).click();
+    const back = page.getByRole('dialog', { name: 'Send this change back?' });
+    await back.getByRole('textbox').fill('Say what happens to an archived task’s entry.');
+    // What a refetch brings is drawn on a timer, so with the page's clock still the
+    // walkthrough leaves first, as it can on a slow phone.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await back.getByRole('button', { name: 'Send back' }).click();
+    await layersGone(page);
+    await expect(page.getByRole('link', { name: 'Review both rules' })).toBeVisible();
+    await page.clock.resume();
+    await expect(page.getByRole('textbox', { name: 'Message to the agent' })).toBeFocused();
+  } finally {
+    await fixture.settleGuidance('GDS');
+  }
+});
+
 test('answering gaps leaves focus on their card, then on the tab, and brings the change to the operator', async ({
   page,
   pwaFixture: fixture,

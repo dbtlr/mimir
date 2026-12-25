@@ -652,15 +652,17 @@ describe('tasksPage desktop record navigation', () => {
     await user.click(
       await screen.findByRole('button', { name: `Show ${String(FINISHED_PAGE_SIZE - 4)} more` }),
     );
-    const last = `Finished task ${String(FINISHED_PAGE_SIZE + 1)}`;
-    await user.click(screen.getByRole('link', { name: new RegExp(last) }));
+    const path = `/p/MMR/${String(100 + FINISHED_PAGE_SIZE)}`;
+    // By its address: a role query reads the names of all the rows on each retry.
+    const last = () => document.querySelector<HTMLElement>(`a[href="${path}"]`);
+    await user.click(last() as HTMLElement);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/p/MMR/${String(100 + FINISHED_PAGE_SIZE)}`);
+      expect(router.state.location.pathname).toBe(path);
     });
 
     router.history.back();
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: new RegExp(last) })).toHaveFocus();
+      expect(last()).toHaveFocus();
     });
     expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull();
   });

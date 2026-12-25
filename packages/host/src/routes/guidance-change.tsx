@@ -182,6 +182,32 @@ function ChangeBody({ change, conn }: { change: EngineChange; conn: Connectivity
     setWantsBox(true);
   };
   const handleFocused = useCallback(() => setWantsBox(false), []);
+  // The message can be drawn long after it was asked for, as when the reads after a send back
+  // fail. The ask ends once the operator moves on: a click, Tab, or focus that leaves a control
+  // still on the page. When a control goes, the page moves its focus, and that ends nothing.
+  useEffect(() => {
+    if (!wantsBox || mode === 'review') {
+      return undefined;
+    }
+    const onMove = (event: Event) => {
+      const moved =
+        event instanceof FocusEvent
+          ? event.relatedTarget instanceof Element && event.relatedTarget.isConnected
+          : !(event instanceof KeyboardEvent) || event.key === 'Tab';
+      if (moved) {
+        setWantsBox(false);
+      }
+    };
+    const events = ['focusin', 'keydown', 'mousedown'] as const;
+    for (const name of events) {
+      document.addEventListener(name, onMove, true);
+    }
+    return () => {
+      for (const name of events) {
+        document.removeEventListener(name, onMove, true);
+      }
+    };
+  }, [wantsBox, mode]);
   const asks = {
     asking,
     focused: wantsBox && mode !== 'review',
@@ -207,6 +233,10 @@ function ChangeBody({ change, conn }: { change: EngineChange; conn: Connectivity
   const sends =
     standing === 'needs_check' ||
     (sending && (standing === 'being_checked' || (past && gaps === 0)));
+  // The state the change moved to shows no message, so there is nothing left to give focus.
+  if (wantsBox && standing !== 'awaiting_operator' && !sends) {
+    setWantsBox(false);
+  }
 
   const tabs: RecordTab<ChangeTab>[] = [
     { ...some(change.drafts.length), label: 'Wording', value: 'wording' },
@@ -257,6 +287,11 @@ function ChangeBody({ change, conn }: { change: EngineChange; conn: Connectivity
           onGaps={() => {
             followed.current = true;
             void navigate({ replace: true, search: { tab: 'check' } });
+          }}
+          onSentBack={() => {
+            // The page may draw the message only after the walkthrough has gone, too late for the
+            // focus its Close returns. Of the tabs, only Wording shows it for a change sent back.
+            setWantsBox(tab === 'wording');
           }}
         />
       )}

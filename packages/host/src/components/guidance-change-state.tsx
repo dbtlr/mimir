@@ -149,7 +149,7 @@ export function RunningCheck({
 }
 
 /** The change needs a check, or the revision its operator asked for when they sent it back. */
-function NeedsCheck({ change, message, held }: ChangeStateProps) {
+function NeedsCheck({ change, message, focused, onFocused, held }: ChangeStateProps) {
   const back = change.sent_back;
   const revise = back !== null && agentAsk(change) === 'revise';
   return (
@@ -161,7 +161,13 @@ function NeedsCheck({ change, message, held }: ChangeStateProps) {
       <Prose>
         {revise ? back.reason : 'A fresh agent reads the new wording before you rule on it.'}
       </Prose>
-      <AgentMessage change={change} message={message} held={held} />
+      <AgentMessage
+        change={change}
+        message={message}
+        focused={focused}
+        onFocused={onFocused}
+        held={held}
+      />
     </StateBanner>
   );
 }

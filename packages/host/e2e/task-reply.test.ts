@@ -63,15 +63,32 @@ const pastDoublePress = (page: Page) => page.waitForTimeout(600);
 /** Sixteen window heights about `middle`. */
 const around = (middle: number) => Array.from({ length: 16 }, (_, i) => middle - 8 + i);
 
-/** Press twice at `target`, as a double click does. */
-const pressTwice = async (page: Page, target: Locator, between: () => Promise<unknown>) => {
+/**
+ * Press twice at `target`, as a double click does, once `between` has shown.
+ * The page's clock, which the test installs, stands still from the first press
+ * and moves only a little until the second, so the two stay one double press
+ * however long the write takes.
+ */
+const pressTwice = async (page: Page, target: Locator, between: Locator) => {
   const { height, width, x, y } = await boxOf(target);
+  // From the page's own clock, which an earlier double press left ahead of this process's.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down({ clickCount: 1 });
   await page.mouse.up({ clickCount: 1 });
-  await between();
+  // The answer is drawn on the page's timers: 5 s of these steps move its clock under 400 ms.
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(4);
+        return between.isVisible();
+      },
+      { intervals: [50] },
+    )
+    .toBe(true);
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
+  await page.clock.resume();
 };
 const box = (surface: Locator) => surface.getByRole('textbox', { name: /^Your reply/u });
 const footer = (panel: Locator) => panel.locator('[data-slot="preview-footer"]');
@@ -258,14 +275,17 @@ test('a double press clears one task in the queue, and discards nothing in the p
   await page.setViewportSize({ height: 900, width: 1280 });
   await withBlock(fixture, 'RPG', async (first) => {
     await withBlock(fixture, 'RPH', async (second) => {
+      await page.clock.install();
       await page.goto(`${fixture.origin}/?mode=focus`);
       const actions = page.getByRole('group', { name: /^Actions for RP[GH]-\d+$/u });
       await expect(actions).toBeVisible();
       const lead =
         (await actions.getAttribute('aria-label'))?.endsWith(first) === true ? first : second;
       const next = lead === first ? second : first;
-      await pressTwice(page, actions.getByRole('button', { name: 'Unblock' }), () =>
-        expect(page.getByRole('group', { name: `Actions for ${next}` })).toBeVisible(),
+      await pressTwice(
+        page,
+        actions.getByRole('button', { name: 'Unblock' }),
+        page.getByRole('group', { name: `Actions for ${next}` }),
       );
       await expect.poll(() => fixture.status(lead)).toBe('ready');
       await expect(page.getByRole('group', { name: `Actions for ${next}` })).toBeVisible();
@@ -274,8 +294,10 @@ test('a double press clears one task in the queue, and discards nothing in the p
       const panel = await openPreview(page, fixture, next);
       await box(panel).fill('SQLite');
       await fixture.unblock(next);
-      await pressTwice(page, panel.getByRole('button', { name: 'Reply and unblock' }), () =>
-        expect(panel.getByRole('button', { name: 'Discard reply' })).toBeVisible(),
+      await pressTwice(
+        page,
+        panel.getByRole('button', { name: 'Reply and unblock' }),
+        panel.getByRole('button', { name: 'Discard reply' }),
       );
       await expect(box(panel)).toHaveValue('SQLite');
 
@@ -292,6 +314,7 @@ test('a double press clears one task in the queue, and discards nothing in the p
 test('a reply never clears a request it does not answer', async ({ page, pwaFixture: fixture }) => {
   await page.setViewportSize({ height: 900, width: 1280 });
   await withBlock(fixture, 'RPI', async (id) => {
+    await page.clock.install();
     const panel = await openPreview(page, fixture, id);
     await box(panel).fill('Yes, SQLite');
     await fixture.unblock(id);
@@ -306,8 +329,10 @@ test('a reply never clears a request it does not answer', async ({ page, pwaFixt
     await expect(box(panel)).toHaveValue('Yes, SQLite');
     await pastDoublePress(page);
     // Unblock for the new request takes Discard's place, and a double press must not reach it.
-    await pressTwice(page, panel.getByRole('button', { name: 'Discard reply' }), () =>
-      expect(footer(panel).getByRole('button', { name: 'Unblock' })).toBeVisible(),
+    await pressTwice(
+      page,
+      panel.getByRole('button', { name: 'Discard reply' }),
+      footer(panel).getByRole('button', { name: 'Unblock' }),
     );
     await expect(reason(panel)).toContainText('May I drop the production table?');
     await expect(box(panel)).toHaveValue('');
