@@ -40,6 +40,8 @@ type ReviewProps = {
   onSend: () => void;
   /** Leaves for the Check tab, where a gap is answered. */
   onGaps: () => void;
+  /** The change was sent back, just before the walkthrough leaves for its page. */
+  onSentBack: () => void;
 };
 
 /**
@@ -102,6 +104,7 @@ function Review({
   onNote,
   onSend,
   onGaps,
+  onSentBack,
   onAgain,
 }: Omit<ReviewProps, 'change'> & {
   /** The change as the walkthrough opened it, which every step shows and every ruling names. */
@@ -321,6 +324,7 @@ function Review({
               await ruling('sent_back', reason, () =>
                 sendBack.mutateAsync({ id: opened.id, reason, revision: opened.revision }),
               );
+              onSentBack();
               leave();
             },
           },

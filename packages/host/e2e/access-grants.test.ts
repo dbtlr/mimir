@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 
 import { atRest, boxOf, layersGone, pastTheSides } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
@@ -86,10 +86,24 @@ test('a grant made here works until it is revoked here, and its token is only in
   pwaFixture: fixture,
 }) => {
   const answers: Promise<{ text: string; write: boolean }>[] = [];
+  /** The calls whose answers are not read yet. */
+  const unread = new Set<Request>();
+  page.on('request', (request) => {
+    if (request.url().includes('/_serverFn/')) {
+      unread.add(request);
+    }
+  });
+  page.on('requestfailed', (request) => unread.delete(request));
   page.on('response', (response) => {
-    if (response.url().includes('/_serverFn/')) {
-      const write = response.request().method() === 'POST';
-      answers.push((async () => ({ text: await response.text(), write }))());
+    const request = response.request();
+    if (unread.has(request)) {
+      answers.push(
+        (async () => {
+          const text = await response.text();
+          unread.delete(request);
+          return { text, write: request.method() === 'POST' };
+        })(),
+      );
     }
   });
   await open(page, fixture, DESKTOP);
@@ -113,6 +127,8 @@ test('a grant made here works until it is revoked here, and its token is only in
 
   await sheet.getByRole('button', { name: 'Done' }).click();
   await layersGone(page);
+  // A reload throws away the body of an answer still being read.
+  await expect.poll(() => unread.size).toBe(0);
   // The list reads the grant again, now used, and the snapshot is written behind it.
   await page.reload();
   await expect(row(page, 'errand')).toContainText('Used just now.');

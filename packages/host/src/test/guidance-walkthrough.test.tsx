@@ -3,7 +3,12 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { guidanceApprove, guidanceDecline, guidanceSendBack } from '../api/fns/guidance';
+import {
+  getGuidanceChange,
+  guidanceApprove,
+  guidanceDecline,
+  guidanceSendBack,
+} from '../api/fns/guidance';
 import type { EngineChange } from '../api/guidance-queries';
 import { POLL_MS } from '../api/queries';
 import { createQueryClient } from '../api/query-client';
@@ -169,6 +174,64 @@ const edited = (over: Partial<EngineChange> = {}) =>
     state: 'changed_since_check',
     ...over,
   });
+
+/** The change once it was sent back, which its page answers with the message to the agent. */
+const sentBack = () =>
+  waiting({
+    sent_back: { at: new Date(), check: 2, reason: 'Say more.' },
+    settled_checks: 0,
+    state: 'needs_check',
+  });
+/** Send the change back; `then` sets what the host answers to the reads after it. */
+async function sendBack(then: () => void) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.mocked(guidanceSendBack).mockImplementation(async () => {
+    then();
+    return sentBack();
+  });
+  await open();
+  toCall();
+  press('Send back…');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Send this change back?' }));
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Say more.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Send back' }));
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+const failReads = () => {
+  vi.mocked(getGuidanceChange).mockRejectedValue(new Error('Failed to fetch'));
+};
+/** The message once a poll has read the change as sent back. */
+const drawnLate = async () => {
+  await poll(sentBack());
+  return screen.findByRole('textbox', { name: 'Message to the agent' });
+};
+
+describe('a send back whose message is drawn late', () => {
+  it('gives the message focus', async () => {
+    await sendBack(failReads);
+    const box = await drawnLate();
+    expect(box).toHaveFocus();
+  });
+
+  it('leaves focus where the operator has moved it since', async () => {
+    await sendBack(failReads);
+    const more = screen.getByRole('button', { name: /^More actions/u });
+    act(() => more.focus());
+    await drawnLate();
+    expect(more).toHaveFocus();
+  });
+
+  it('asks for no focus once the page has shown another check at work', async () => {
+    const running = check({ finished_at: null, number: 3, started_at: new Date() });
+    await sendBack(() =>
+      serve(waiting({ checks: [running], settled_checks: 0, state: 'being_checked' })),
+    );
+    await poll(waiting({ checks: [running], settled_checks: 0, state: 'being_checked' }));
+    const box = await drawnLate();
+    expect(box).not.toHaveFocus();
+  });
+});
 
 describe('a change that moves under it', () => {
   it('shows the words that moved, approves nothing, and hands over to the message', async () => {
