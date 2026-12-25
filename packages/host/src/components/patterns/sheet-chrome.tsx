@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref, RefObject } from 'react';
 
 import { cn } from '../../lib/cn';
@@ -141,11 +141,13 @@ function heightOf(content: Element): number {
  * Whether a sheet's header and footer stay put (DESIGN.md, Sheets, Large
  * text): they do while they leave the body its least view, the gap a rest
  * keeps, one field of one line, and the end padding. A sheet with no layout
- * yet keeps them. As that changes, the part that scrolls next takes the scroll
- * that keeps the fields where they were. Call it before `useRestingBody`, which
- * judges the focused field from there.
+ * yet keeps them. As that changes, `restore` gives the part that scrolls next
+ * the scroll that keeps the fields where they were, until that part scrolls.
  */
-function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetParts): boolean {
+function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetParts): {
+  pinned: boolean;
+  restore: (pinned: boolean) => void;
+} {
   const [pinned, setPinned] = useState(true);
   const place = useRef<Place | null>(null);
   const was = useRef(true);
@@ -164,6 +166,7 @@ function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetP
     const sizeNow = () => `${String(room.clientWidth)}x${String(room.clientHeight)}`;
     let size = sizeNow();
     const readScroll = () => {
+      place.current = null;
       // A resize clamps the scroll before the sheet is judged; that is not the operator's place.
       if (sizeNow() === size) {
         last = placeIn(was.current ? fields : room);
@@ -214,15 +217,17 @@ function useSheetPins({ scroller: scrollerRef, header, bodyRef, footer }: SheetP
       observer.disconnect();
     };
   }, [scrollerRef, header, bodyRef, footer]);
-  useLayoutEffect(() => {
-    const next = pinned ? bodyRef.current : scrollerRef.current;
-    if (next !== null && place.current !== null) {
-      const { block, offset } = place.current;
-      next.scrollTop += offsetIn(next, block) - offset;
-    }
-    place.current = null;
-  }, [pinned, bodyRef, scrollerRef]);
-  return pinned;
+  const restore = useCallback(
+    (at: boolean) => {
+      const next = at ? bodyRef.current : scrollerRef.current;
+      if (next !== null && place.current !== null) {
+        const { block, offset } = place.current;
+        next.scrollTop += offsetIn(next, block) - offset;
+      }
+    },
+    [bodyRef, scrollerRef],
+  );
+  return { pinned, restore };
 }
 
 /**
@@ -306,7 +311,12 @@ export function SheetFrame({
   const scroller = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
-  const pinned = useSheetPins({ bodyRef: body, footer: foot, header: head, scroller });
+  const { pinned, restore } = useSheetPins({
+    bodyRef: body,
+    footer: foot,
+    header: head,
+    scroller,
+  });
   const scrolls = pinned ? body : scroller;
   const topClip = pinned ? BODY_TOP_CLIP : 0;
   const room = useRestingBody({
@@ -315,6 +325,11 @@ export function SheetFrame({
     measure: measureRests,
     topClip,
   });
+  // Again once the pinned body has its end room: near the end the place is past its scroll until then.
+  useLayoutEffect(() => {
+    restore(pinned);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the room is what the second run waits for
+  }, [restore, pinned, room]);
   useFirstView(body, fitsContent && pinned);
   const { attach, scrolled } = useScrollCue();
   useLayoutEffect(() => {

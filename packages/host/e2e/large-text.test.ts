@@ -50,8 +50,16 @@ async function atEnd(scroller: Locator) {
       });
       return { blocks, first: blocks[0], last: blocks.at(-1) };
     });
-  await expect.poll(async () => JSON.stringify(await read())).toBe(JSON.stringify(await read()));
-  return read();
+  // Two readings alike in a row: a sheet can still be settling when the first is taken.
+  let sample = await read();
+  await expect
+    .poll(async () => {
+      const before = JSON.stringify(sample);
+      sample = await read();
+      return JSON.stringify(sample) === before;
+    })
+    .toBe(true);
+  return sample;
 }
 
 const TAGS =
@@ -186,6 +194,26 @@ test('a form in a short window scrolls whole, so the keyboard reaches each field
   const { bottom } = await boxOf(sheet.locator('[data-slot="sheet-scroller"]'));
   const footerTop = (await boxOf(sheet.locator('[data-slot="form-sheet-footer"]'))).top;
   expect((last.last?.below ?? 0) - (bottom - footerTop)).toBeGreaterThanOrEqual(40 - 0.5);
+  // Near the end too the sheet keeps its place, which needs the room the pinned body adds there.
+  const scroller = sheet.locator('[data-slot="sheet-scroller"]');
+  await create.evaluate((el) => {
+    (el as HTMLElement).blur();
+  });
+  const signals = sheet.locator('[data-form-block]', { hasText: 'Signals' });
+  const signalsAt = () =>
+    signals.evaluate((el) => {
+      const whole = el.closest('[data-slot="sheet-scroller"]:not([data-pinned])');
+      const view = whole ?? el.closest('[data-slot="form-sheet-body"]')!;
+      return el.getBoundingClientRect().top - view.getBoundingClientRect().top;
+    });
+  await scroller.evaluate((el) => {
+    el.scrollTop = 1500;
+  });
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(1500);
+  const kept = await signalsAt();
+  await page.setViewportSize({ height: 900, width: 1600 });
+  await expect(scroller).toHaveAttribute('data-pinned');
+  await expect.poll(async () => Math.abs((await signalsAt()) - kept)).toBeLessThanOrEqual(5);
   // With room again the bars go back to their places, and the draft is kept.
   await page.setViewportSize({ height: 1000, width: 1600 });
   await expect(sheet.locator('[data-slot="sheet-scroller"]')).toHaveAttribute('data-pinned');
@@ -319,6 +347,14 @@ test('a wide Artifact row holds its time, at both of its track sizes', async ({
   await expect(narrow).toBeVisible();
   await shot(page, SHOTS, 'artifact-row-1024');
   expect((await boxOf(narrow)).width).toBeGreaterThan(200);
+  // A row that changes its layout keeps its link, and so the focus on it.
+  await show(page, DOUBLE, 1600, 900, `${fixture.origin}/p/LTR/artifacts`);
+  const link = page.locator('[data-slot="fold-row"] a').first();
+  await expect(link.locator('[data-slot="artifact-title"]')).toBeVisible();
+  await link.focus();
+  await page.setViewportSize({ height: 900, width: 1500 });
+  await expect(link.locator('[data-slot="finished-title"]')).toBeVisible();
+  await expect(link).toBeFocused();
   for (const width of [1536, 1600, 2200]) {
     await show(page, DOUBLE, width, 900, `${fixture.origin}/p/LTR/artifacts`);
     const row = page.locator('[data-slot="fold-row"] a').first();
