@@ -116,6 +116,18 @@ test('a long commit wraps inside a 320 screen, and a short window scrolls the wh
     'background-color',
     await sheet.evaluate((el) => getComputedStyle(el).backgroundColor),
   );
+  // Tab from the commit wraps to Close, which comes back into view clear of that ground.
+  await commit.focus();
+  await page.keyboard.press('Tab');
+  const close = sheet.getByRole('button', { name: 'Close' });
+  await expect(close).toBeFocused();
+  const coveredTo = () =>
+    ground.evaluate((el) =>
+      getComputedStyle(el).borderBottomWidth === '0px' ? 0 : el.getBoundingClientRect().bottom,
+    );
+  await expect
+    .poll(async () => (await boxOf(close)).top - 4 - (await coveredTo()))
+    .toBeGreaterThanOrEqual(-0.5);
   // A desktop panel's row is no wider for its text, so a longer count wraps there too.
   await page.setViewportSize({ height: 1000, width: 1600 });
   await atRest(sheet);

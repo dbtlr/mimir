@@ -802,7 +802,7 @@ fifth, four segments with "Up next" among them.
 | Header | 20 top and bottom after `env(safe-area-inset-top)`: 68 tall with a title alone, 92 with a context line. The close's 44 hit area centers on the title line | 28 top, 20 bottom; the close's 36 hit area centers on the title line | **adopted (MMR-743)** |
 | Body | 24 top, 32 bottom. In the Form and Filter sheets the bottom padding is in px, as the 24 a rest keeps under the header is, so at a large text size the end of the scroll rests cleanly wherever the last field fits the body with both; where it fits without them, both shorten (A last field that fits only without its gaps, below); the gap drawn between fields is in rem and grows | 32 top, 40 bottom, the bottom likewise in px | **adopted (MMR-743)** |
 | Footer | 12 top, 12 + `env(safe-area-inset-bottom)` bottom | 16 top, 16 + `env(safe-area-inset-bottom)` bottom, which is 16 but on a phone held sideways; the buttons wrap, rows 8 apart, where large text leaves one row too short. At every width a button too long for a row of its own wraps its label, centred, and grows past 44 | **adopted (MMR-743)**; the desktop inset **adopted (MMR-947)**; the wrapping label **adopted (MMR-1164)**: at 320 wide and 200% text "Show 12 artifacts" ran off the screen |
-| Large text, Form and Filter sheets | the header and footer stay put while they leave the body its least view: the 24 a rest keeps, one field of one line (its label, 8, and its control: 72, in rem), and the end padding, 128 at the default text size and 200 at 200%. When the content overflows and they would leave less, the whole sheet scrolls, header and footer included, so the footer follows the last field and every control can be reached. The room leaves out what the choice changes, so the sheet does not flip back and forth; where a scrollbar takes width, a window near the threshold can keep the state it was in. A change of state keeps the fields where they were. A bottom sheet's grip, and the inset under a status bar, stay put above what scrolls: while text is scrolled under the grip, 12 of its ground stays under it, closed by a 1px hairline (`ink-ghost` in dark, `line-bright` in light) | the same rule, its least view 136 and 208 | **adopted (MMR-1165)**: at 200% text in a window 450 tall, or on a 320 × 568 phone, Save sat at or past the screen's edge |
+| Large text, Form and Filter sheets | the header and footer stay put while they leave the body its least view: the 24 a rest keeps, one field of one line (its label, 8, and its control: 72, in rem), and the end padding, 128 at the default text size and 200 at 200%. When the content overflows and they would leave less, the whole sheet scrolls, header and footer included, so the footer follows the last field and every control can be reached. The room leaves out what the choice changes, so the sheet does not flip back and forth; where a scrollbar takes width, a window near the threshold can keep the state it was in. A change of state keeps the first field in view as far below the top of what scrolls as it was. A bottom sheet's grip, and the inset under a status bar, stay put above what scrolls: while text is scrolled under the grip, 12 of its ground stays under it, closed by a 1px hairline (`ink-ghost` in dark, `line-bright` in light) | the same rule, its least view 136 and 208 | **adopted (MMR-1165)**: at 200% text in a window 450 tall, or on a 320 × 568 phone, Save sat at or past the screen's edge |
 | Sides under a notch | the side padding above plus `env(safe-area-inset-left)` and `env(safe-area-inset-right)`, in the header, body, and footer; the ground and hairlines still run to both edges | the right inset only, since the panel's left edge stands away from the screen's (The frame's side insets) | **adopted (MMR-947)** |
 | Footer note | one line, 13/20 `ink-dim`, directly above the full-width commit inside the bottom bar, 8 above it | left of the footer, vertically centred on Cancel and the commit, at least 16 clear of Cancel; at least 160 wide, so where large text leaves the buttons too little room they take the row under it together | **adopted (MMR-743)**: today in the body; the source keeps it in the footer row |
 | Title and context line | 4 | 4 | **adopted (MMR-743)** |
@@ -900,13 +900,15 @@ Preview panel.
   last those 4. A field taller than the body keeps the end padding and scrolls
   (**adopted (MMR-1165)**: at 175% text, Filter artifacts ended with its only
   label cut under the header).
-- **A sheet that scrolls whole rests by the same rules** (Large text). It has
-  no bars, so its rests are measured from the top of the sheet, its end is a
-  rest, it adds no room, and a focused field already whole in view stays where
-  it is, so a form opens with its title in view when the field focus starts on fits. The header casts no scroll shadow, since it
-  scrolls away itself. A control the keyboard focuses in the header
-  scrolls the least that shows it whole, and one in the footer moves to the
-  nearest rest, the end among them, that does.
+- **A sheet that scrolls whole rests by the same rules** (Large text). It
+  has no bars, so its rests are measured from the top of what scrolls, or
+  from under the grip's ground where that lies over it, its end is a rest,
+  it adds no room, and a focused field already whole in view stays where
+  it is, so a form opens with its title in view when the field focus
+  starts on fits. The header casts no scroll shadow, since it scrolls away
+  itself. A control the keyboard focuses in the header scrolls the least
+  that shows it whole, and one in the footer moves to the nearest rest,
+  the end among them, that does.
 - **Initial focus goes to the first field,** not to a later control. A form
   whose first field is a Choice already set (a seed's Kind) opens on the
   field the operator fills next.
@@ -1388,7 +1390,7 @@ the Tasks tab replaces the search, chip row, groups and preview with the
 table, compact toolbar and inspector under Desktop Tasks; its count line,
 finished day folds, Show N more and phone layout stay as below. From 1024,
 Seeds also uses the table, compact toolbar and inspector. Artifacts keeps its day folds
-and takes only the page width and compact toolbar, with the Wide artifact row.
+and takes only the page width and compact toolbar, with the Wide artifact row where it fits.
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |

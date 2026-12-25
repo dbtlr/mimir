@@ -488,12 +488,13 @@ function restAtEnd(
  * Scrolls the body the least that shows a focused control in its scrolling
  * header whole, outline and all. The browser reveals a control Tab reaches,
  * but not one a focus trap's wrap focuses, and the drawer's reveal is dropped
- * for the head, so a wrap from the footer to Close lands here.
+ * for the head, so a wrap from the footer to Close lands here. `cover` is what
+ * lies over the top of the view, which the control must clear too.
  */
-function revealInHead(element: HTMLElement, focused: Element) {
+function revealInHead(element: HTMLElement, focused: Element, cover: number) {
   const view = element.getBoundingClientRect();
-  const top = view.top + element.clientTop;
-  const bottom = top + element.clientHeight;
+  const top = view.top + element.clientTop + cover;
+  const bottom = view.top + element.clientTop + element.clientHeight;
   const control = focused.getBoundingClientRect();
   const ring = ringReach(focused);
   if (control.top - ring < top) {
@@ -645,7 +646,7 @@ export function useRestingBody({
       keyboardFocus = isKeyboardFocus(focused, lastInput);
       restOnSettle = keyboardFocus && keyScrolling;
       if (keyboardFocus && head?.current?.contains(focused) === true) {
-        revealInHead(element, focused);
+        revealInHead(element, focused, measure(element).topCover ?? 0);
       } else if (keyboardFocus) {
         keepFocusInView({
           element,
