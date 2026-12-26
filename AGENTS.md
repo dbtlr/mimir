@@ -28,8 +28,8 @@ How well known the work is decides who drives:
 | --- | --- |
 | Asks for a change | Make it with them, directly, with no task |
 | Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
-| Wants to talk through what to build | Load `shaping`, which leads to tasks |
-| Names a task to work on | Load `starting-a-task` |
+| Wants to talk through what to build | Load `shape`, which leads to a decision and tasks |
+| Names a task to work on, or asks to groom one | Load `groom` |
 | Wants to go through seeds, or asks whether one is worth doing | Load `triage` |
 | Asks what is next, or about status or direction | Load `work-board` |
 
@@ -40,16 +40,19 @@ How well known the work is decides who drives:
 - Only the user moves work into delivery, for example with "ship it". Delivery
   opens with an agreement: write a task that says what will ship, what is still
   missing and who merges, then wait for the user's yes. A task they have
-  already agreed to needs no second one. After that, start the task if it is
-  not started and load `autonomous-delivery`, or load `build-run` for a whole
-  phase. Until then the work stays local, with no pull request or review panel.
+  already agreed to needs no second one while the agreement holds, which
+  `groom` checks. After that, start the task if it is not started and load
+  `autonomous-delivery`, or load `build-run` for a whole phase. Until then the
+  work stays local, with no pull request or review panel.
 - Until the work moves into delivery, build UI changes in place, without the
   mocks or `design-review` that global rules ask for first.
   `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
   the user moves a UI change into delivery.
-- `work-together` and `triage` are in this repository. When another skill
-  named here is not installed, do what its row describes without it. Without
-  `autonomous-delivery`, follow `finishing-work`.
+- `work-together`, `shape`, `groom` and `triage` are in this repository. Use
+  `shape` and `groom` wherever another instruction names `shaping`, `grilling`
+  or `starting-a-task`. When another skill named here is not installed, do what
+  its row describes without it. Without `autonomous-delivery`, follow
+  `finishing-work`.
 
 ## Skills
 
