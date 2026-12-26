@@ -16,12 +16,14 @@ note. [The agreement note](references/agreement.md) shows its form and the
 command that compares it with the task.
 
 **No agreement note:** [groom the task](#groom). A task marked `groomed` with no
-such note was groomed by an agent alone, and still needs the user's yes.
+such note still needs the user's yes.
 
 **An agreement note:** check that everything it relied on still holds.
 
-1. **The text.** The fingerprint in the note matches the task now.
-2. **The premise.** The code still is as the task says. For a bug, reproduce it.
+1. **The task.** The fingerprint in the note matches the task now, and no later
+   note changes or questions what was agreed.
+2. **The premise.** Apart from this task's own work, the code still is as the
+   task says. Reproduce a bug on the unfixed code.
 3. **The rules.** The repository guidance and board rules it relies on still
    say what the task assumes.
 
@@ -37,17 +39,19 @@ for the task, then groom the part that changed and ask for a new yes.
    recommend what to do with the task instead.
 2. **Settle the open questions,** one at a time, the one whose answer could
    change the most first. Say what you found, recommend an answer, and say what
-   the alternatives would change. Look facts up yourself. When the answer has
-   to be seen, offer `work-together`. When it is unclear whether to do the work
-   at all, load `shape`.
+   the alternatives would change. Look facts up yourself. Note each answer on
+   the task as the user gives it. When the answer has to be seen, offer
+   `work-together`. When it is unclear whether to do the work at all, load
+   `shape`.
 3. **Write the task** on the board: the outcome, the user's rulings, the
    approach, what counts as done, the check that proves it, and the tasks that
    belong with it. Correct the title if it no longer fits.
 4. **Read it as a fresh agent** with only the task and the repository. Every
    question that agent would have to ask goes back to step 2.
 5. **Get one agreement.** Take the fingerprint of the text you wrote, show the
-   user what they are agreeing to, and ask for their yes and who merges.
-   Recommend one. Then wait.
+   user what they are agreeing to, including each choice in it that they have
+   not ruled on, and ask for their yes and who merges. Recommend one. Then
+   wait.
 6. **Record the yes** as an agreement note, and mark the task `groomed`.
 
 Take related tasks through steps 1 to 4 together, then ask for one yes to the
