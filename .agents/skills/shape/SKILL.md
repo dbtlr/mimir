@@ -39,7 +39,7 @@ get the user's answer.
 
 | Decision | What happens |
 | --- | --- |
-| No | Say what would change it. When the no is to a whole seed or task, `reject` the seed or `abandon` the task, with both as the reason. |
+| No | Say what would change it. When the no is to a whole seed or task, `reject` the seed or `abandon` the task, with both as the reason. When it is to one approach to a task, keep the task and note the ruling on it. |
 | It has to be seen | Load `work-together`. |
 | Yes | File the tasks, with the user's rulings in their words. One task carries its own reasons. For several, attach the design to the phase or initiative that holds them: the decision, why, what was ruled out, and the order. |
 
