@@ -16,6 +16,17 @@ again after you make that change. Run the same command to compare: a different
 value means that the title or the description was edited since. It does not say
 what changed. The notes may.
 
+## Ask for the yes
+
+The yes covers what your message shows, so the message holds these three parts:
+
+- **What changes,** with the user's own rulings.
+- **What I chose:** one line for each behavior in the task's text that the user
+  has not ruled on, such as an order, an edge case, an error, or a limit. Go
+  through the text line by line to build this list. Write "nothing" when there
+  is none.
+- **Who merges,** with your recommendation.
+
 ## Write the note
 
 Add one to each agreed task with `mimir annotate`:

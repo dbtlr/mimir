@@ -48,10 +48,8 @@ for the task, then groom the part that changed and ask for a new yes.
    belong with it. Correct the title if it no longer fits.
 4. **Read it as a fresh agent** with only the task and the repository. Every
    question that agent would have to ask goes back to step 2.
-5. **Get one agreement.** Take the fingerprint of the text you wrote, show the
-   user what they are agreeing to, including each choice in it that they have
-   not ruled on, and ask for their yes and who merges. Recommend one. Then
-   wait.
+5. **Get one agreement.** Take the fingerprint of the text you wrote, then
+   [ask for the yes](references/agreement.md#ask-for-the-yes) and wait.
 6. **Record the yes** as an agreement note, and mark the task `groomed`.
 
 Take related tasks through steps 1 to 4 together, then ask for one yes to the

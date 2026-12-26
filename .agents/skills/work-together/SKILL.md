@@ -48,7 +48,7 @@ step 4, and nothing is finished or published before they give it.
 3. **Write the task** from what was learned: the outcome, the choices the user
    made, what was tried and ruled out, what is missing, and the check that
    proves it is done.
-4. **Get one agreement** on that task and on who merges. Record it as
-   [the agreement note](../groom/references/agreement.md) describes.
+4. **Get one agreement** on that task and on who merges. Ask for it and record
+   it as [the agreement note](../groom/references/agreement.md) describes.
 5. **Start the task,** finish what is missing, then load
    `autonomous-delivery`. When it is not installed, follow `finishing-work`.
