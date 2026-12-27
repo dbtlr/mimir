@@ -1,11 +1,11 @@
-- Say on every Needs you card what your answer does, also after you dismiss its inbox entry. A blocked task that holds up others opens with `Holding up 3 tasks.`, a delivery's decisions at its milestone with `At milestone.`, and a question whose task still waits on other work with `Still waits on BCN-3.` Home's Inbox gives a question's card the same opening (MMR-1142).
+- Say on a Needs you card when your answer releases other work, when a delivery's decisions are at its milestone, or when a question's task will still wait, also after you dismiss its inbox entry. A blocked task that holds up others opens with `Holding up 3 tasks.`, a delivery's decisions at its milestone with `At milestone.`, and a question whose task still waits on other work with `Still waits on BCN-3.` Home's Inbox gives a question's card the same opening (MMR-1142).
 - Carry those facts in the Engine's `review` report. In `needsYouFacts`, each decision bundle has `atMilestone`, and `tasks` gives each blocked task and question its `heldUp` and `awaitingOn` (MMR-1142).
 
 ### Migration
 
 **Affected surface.** Engine clients that mirror the output of `console.review`. No CLI command, MCP tool, flag, or output field changes.
 
-**Why.** Only the inbox carried these facts, and only until the entry was read or dismissed.
+**Why.** Only the inbox carried these facts, and only until the entry was dismissed or, for a question, read.
 
 **Before and after.**
 

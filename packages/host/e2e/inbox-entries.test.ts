@@ -344,7 +344,8 @@ test('from 1024 a row takes a card’s gestures: a double press opens the record
 /*
  * A question's card opens with what its task still waits on (DESIGN.md, Needs
  * you deck, What an answer does). Two IDs are the longest it gets: each stays
- * whole and none runs past the detail. On the narrowest phone the question
+ * whole, none runs past the detail, and none makes its two lines taller. On
+ * the narrowest phone the question
  * still starts within the detail's two lines; with the browser's text doubled
  * the lead can fill them, and the detail ends in its ellipsis.
  */
@@ -366,7 +367,7 @@ for (const { text, width } of [
       /^Still waits on HUGI-1203 and HUGI-1204\. Where are logs read/u,
     );
     const laid = await detail.evaluate((element) => {
-      const { bottom, right } = element.getBoundingClientRect();
+      const { bottom, height, right } = element.getBoundingClientRect();
       const question = element.lastChild;
       if (question === null) {
         throw new Error('no question after the lead');
@@ -375,15 +376,17 @@ for (const { text, width } of [
       range.setStart(question, 0);
       range.setEnd(question, 'Where'.length);
       return {
-        ids: [...element.querySelectorAll('span')].map((id) => ({
+        ids: [...element.querySelectorAll('.font-mono')].map((id) => ({
           fits: id.getBoundingClientRect().right <= right + 0.5,
           lines: id.getClientRects().length,
         })),
+        lines: height / Number.parseFloat(getComputedStyle(element).lineHeight),
         questionShows: range.getBoundingClientRect().bottom <= bottom + 0.5,
       };
     });
     const whole = { fits: true, lines: 1 };
     expect(laid.ids).toEqual([whole, whole]);
+    expect(laid.lines).toBeCloseTo(2, 2);
     expect(laid.questionShows).toBe(text === 16);
   });
 }
