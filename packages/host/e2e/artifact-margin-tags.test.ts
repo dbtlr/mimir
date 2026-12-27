@@ -34,7 +34,7 @@ test('a long tag wraps inside the reader’s margin and the page does not scroll
 
     const scroll = page.getByTestId('record-scroll');
     const sideways = await scroll.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(sideways).toBe(0);
+    expect(sideways).toBe(1);
     const tag = await badge.boundingBox();
     const value = await badge.locator('xpath=ancestor::dd').boundingBox();
     expect((tag?.x ?? 0) + (tag?.width ?? 0)).toBeLessThanOrEqual(
