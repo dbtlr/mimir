@@ -210,6 +210,15 @@ const PROJECTS = new Map([
   ['MMR', 'Mimir'],
 ]);
 
+/** What answering each task does: a weight, one with no task to name, and one, two, and four waits. */
+const TASK_FACTS: ReviewReport['needsYouFacts']['tasks'] = [
+  { awaitingOn: [], heldUp: ['MMR-689', 'MMR-690', 'MMR-691'], id: 'MMR-688' },
+  { awaitingOn: [], heldUp: [], id: 'LM-571' },
+  { awaitingOn: ['MMR-688'], heldUp: null, id: 'MMR-731' },
+  { awaitingOn: ['HUGI-1203', 'HUGI-1204'], heldUp: null, id: 'HUGI-15' },
+  { awaitingOn: ['LM-571', 'LM-572', 'LM-573', 'LM-574'], heldUp: null, id: 'LM-640' },
+];
+
 /** The fixture report over `rows`, its queue in their order and its groups by project. */
 function reportOf(rows: readonly Row[]): ReviewReport {
   const keys = [...new Set(rows.map(projectOf))];
@@ -234,12 +243,13 @@ function reportOf(rows: readonly Row[]): ReviewReport {
     })),
     needsYouFacts: {
       bundles: [
-        { set: { id: 'LM-d3', kind: 'delivery' }, tasks: LM_TASKS },
+        { atMilestone: true, set: { id: 'LM-d3', kind: 'delivery' }, tasks: LM_TASKS },
         {
+          atMilestone: false,
           set: { id: 'FLT-d2', kind: 'delivery' },
           tasks: ['FLT-88', 'FLT-89', 'FLT-90', 'FLT-91'],
         },
-        { set: { key: 'MMR', kind: 'project' }, tasks: [] },
+        { atMilestone: false, set: { key: 'MMR', kind: 'project' }, tasks: [] },
       ],
       deliveries: [
         {
@@ -259,6 +269,7 @@ function reportOf(rows: readonly Row[]): ReviewReport {
           title: 'Retire the legacy channel index',
         },
       ],
+      tasks: TASK_FACTS.filter(({ id }) => rows.some((row) => idOf(row) === id)),
     },
     now: [],
     projects: [...PROJECTS].map(project),

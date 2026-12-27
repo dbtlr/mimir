@@ -158,17 +158,22 @@ test('the Seeds Filter’s Show wraps in the same frame as the text grows', asyn
   const sheet = await openFilter(page, fixture.origin, 'TFS', 'seeds');
   const show = sheet.getByRole('radiogroup', { name: 'Show' });
   // How far the row runs past its track after each painted frame, by text size. A task queued
-  // from a frame's callback runs once that frame has been laid out and drawn.
+  // from a frame's callback runs once that frame has been laid out and drawn. The text can also
+  // grow between the two, and the task then measures a layout no frame has drawn, so a frame
+  // counts only when its text size was the same before it was drawn.
   await show.evaluate((track) => {
     const drawn: { past: number; size: string }[] = [];
     Object.assign(globalThis, { drawn });
+    const root = track.ownerDocument.documentElement;
+    const textSizeNow = () => getComputedStyle(root).fontSize;
     const sample = () => {
       requestAnimationFrame(() => {
+        const size = textSizeNow();
         setTimeout(() => {
-          drawn.push({
-            past: track.scrollWidth - track.clientWidth,
-            size: getComputedStyle(document.documentElement).fontSize,
-          });
+          const past = track.scrollWidth - track.clientWidth;
+          if (textSizeNow() === size) {
+            drawn.push({ past, size });
+          }
         }, 0);
         sample();
       });

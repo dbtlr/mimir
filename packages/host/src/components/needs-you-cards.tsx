@@ -25,6 +25,7 @@ import type { DeckCardContent } from './patterns/feed/deck';
 import type { FeedLink } from './patterns/feed/link';
 import { PreviewRelation } from './patterns/feed/preview-panel';
 import type { Preview } from './patterns/feed/preview-panel';
+import { leadRuns } from './record-runs';
 import { taskRecord } from './task-preview-record';
 import { TaskReplyButton, TaskReplyField } from './task-reply';
 import type { ReplyTask, ShownReply } from './task-reply';
@@ -116,11 +117,12 @@ function ParentRelation({ id, task }: { id: string; task: string }) {
   );
 }
 
-/** A card's feed-card content: its lead, ID, project, age, title, and detail. */
+/** A card's feed-card content: its lead, ID, project, age, title, and detail with the words it opens with. */
 export function needsYouContent(card: NeedsYouCard): DeckCardContent {
   return {
     age: relativeTime(card.at),
     detail: card.detail,
+    detailLead: leadRuns(card.detailLead),
     id: card.id,
     lead: leadOf(card.lead),
     project: card.project,

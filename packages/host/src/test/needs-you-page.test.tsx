@@ -73,6 +73,10 @@ async function openPage(served: ReviewReport) {
 const bar = () => screen.getByRole('link', { name: /^Work through/u });
 const target = (title: string) => screen.getByRole('button', { name: title });
 
+/** A card's detail as it reads, its lead included. */
+const detailOf = (title: string) =>
+  target(title).closest('[data-slot="feed-card"]')?.querySelector('p')?.textContent;
+
 describe('the list', () => {
   it('heads the page with its title and how many cards and items in how many projects', async () => {
     await openPage(SET);
@@ -119,6 +123,22 @@ describe('the list', () => {
     const panel = await screen.findByRole('dialog', { name: 'Delivery FLT-d2' });
     expect(within(panel).getByText('FLT-d2')).toBeVisible();
     expect(within(panel).queryByText('Fleet')).toBeNull();
+  });
+
+  it('says what each answer does, before the reason or the question', async () => {
+    await openPage(
+      report([blocked('MMR-688'), question('MMR-731')], {
+        facts: {
+          tasks: [
+            { awaitingOn: [], heldUp: ['MMR-1'], id: 'MMR-688' },
+            { awaitingOn: ['MMR-688'], heldUp: null, id: 'MMR-731' },
+          ],
+        },
+        names: NAMES,
+      }),
+    );
+    expect(detailOf('Task MMR-688')).toBe('Holding up 1 task. Approve the account.');
+    expect(detailOf('Task MMR-731')).toBe('Still waits on MMR-688. Where does the pin live?');
   });
 
   it('puts the bundle’s set name on its button, so a walkthrough’s return finds it', async () => {

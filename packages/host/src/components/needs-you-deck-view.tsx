@@ -171,7 +171,7 @@ export function NeedsYouDeckView({
   quiet?: string;
   /**
    * A running agent's run that rides on its task's card (desktop Work): its facts take the
-   * detail line and its Stop
+   * detail line, its lead included, and its Stop
    * follows the card's button, as on a Now card.
    */
   run?: DeckRun;
@@ -207,7 +207,9 @@ export function NeedsYouDeckView({
     );
     return {
       action: actionOf(card),
-      card: carries ? { ...content, detail: run.detail, detailLoading: false } : content,
+      card: carries
+        ? { ...content, detail: run.detail, detailLead: undefined, detailLoading: false }
+        : content,
       ...(control === undefined ? {} : { control }),
       key: card.key,
       previewKey: card.key,

@@ -84,6 +84,7 @@ function consoleViewSchemas<T extends z.ZodType>(instant: T) {
       needsYouFacts: z.object({
         bundles: z.array(
           z.object({
+            atMilestone: z.boolean(),
             set: z.discriminatedUnion('kind', [
               z.object({ id: z.string(), kind: z.literal('delivery') }),
               z.object({ key: z.string(), kind: z.literal('project') }),
@@ -96,6 +97,13 @@ function consoleViewSchemas<T extends z.ZodType>(instant: T) {
             id: z.string(),
             phase: z.object({ id: z.string(), title: z.string().nullable() }),
             title: z.string(),
+          }),
+        ),
+        tasks: z.array(
+          z.object({
+            awaitingOn: z.array(z.string()),
+            heldUp: z.array(z.string()).nullable(),
+            id: z.string(),
           }),
         ),
       }),

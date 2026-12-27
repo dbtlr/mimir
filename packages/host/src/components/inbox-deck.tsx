@@ -9,12 +9,13 @@ import { relativeTime } from '../lib/time';
 import { useDeckReturn } from './deck-return';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
 import { useInboxDismiss } from './inbox-dismiss';
-import { inboxDetail, useEntryPreviews } from './inbox-entry-parts';
+import { useEntryPreviews } from './inbox-entry-parts';
 import { needsYouContent, useNeedsYouActions } from './needs-you-cards';
 import { useConsoleNeedsYouWrites } from './needs-you-deck';
 import type { NeedsYouCard } from './needs-you-deck-model';
 import { FeedDeck } from './patterns/feed/deck';
 import type { DeckCard, DeckCardContent, FeedDeckHandle } from './patterns/feed/deck';
+import { leadRuns, recordRuns } from './record-runs';
 import { StatusWord } from './ui/status-badge';
 
 /*
@@ -27,7 +28,7 @@ function briefContent(row: InboxPageRow): DeckCardContent {
   const { detail, title } = inboxWords(row);
   return {
     age: relativeTime(row.started_at),
-    detail: inboxDetail(detail),
+    detail: recordRuns(detail),
     id: row.project,
     lead: <StatusWord>Brief</StatusWord>,
     title,
@@ -40,7 +41,7 @@ const rowAsDrawn = (row: InboxPageRow, card: NeedsYouCard | undefined): InboxPag
   row.decisions === undefined || card === undefined ? row : { ...row, decisions: card.members };
 
 /**
- * An entry's card: its record's needs-you card, a heavy one led by its weight.
+ * An entry's card: its record's needs-you card, led by what the answer does.
  * What the record waits on comes from the entry's own row, as the inbox page
  * draws it: the review read can still hold an earlier block or question, and a
  * Dismiss is for the words its card showed.
@@ -52,15 +53,14 @@ function entryContent(row: InboxPageRow, card: NeedsYouCard | undefined): DeckCa
   }
   const words = inboxCardWords(rowAsDrawn(row, card));
   const content = needsYouContent(shown);
-  const { detail = card === undefined ? inboxWords(row).detail : undefined } = words;
   const waits = (row.reason ?? row.question)?.trim();
   let said: ReactNode = waits === '' ? undefined : waits;
-  if (detail !== undefined) {
-    said = inboxDetail(detail);
+  if (words.detail !== undefined) {
+    said = recordRuns(words.detail);
   } else if (row.decisions !== undefined) {
-    said = content.detail;
+    said = card === undefined ? recordRuns(inboxWords(row).detail) : content.detail;
   }
-  return { ...content, detail: said, detailLead: words.lead };
+  return { ...content, detail: said, detailLead: leadRuns(words.lead) };
 }
 
 export function InboxDeck({

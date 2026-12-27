@@ -1,36 +1,11 @@
 import type { ConsoleInboxRow, InboxRow } from '@mimir/contract';
 
-import { isNodeSettled, walkInheritedDependents, walkWaitingDependents } from '../derive';
 import type { DerivationSet } from '../derive';
-import type { Node } from '../model';
 import type { Store } from '../store';
+import { heldUpBy, stillAwaits } from './answer-facts';
 import { listInbox } from './inbox-read';
 import { needsYouFactsOf, recordNeedsYou } from './needs-you';
-import { buildAwaitingOn } from './view';
 import { questionsOf } from './work';
-
-/**
- * The distinct unfinished tasks that wait on this one, by its own edges or an
- * ancestor's. A waiting phase or initiative stands for the unfinished tasks
- * under it.
- */
-function heldUpBy(set: DerivationSet, node: Node): string[] {
-  const held = new Set<string>();
-  const hold = (dependent: Node): void => {
-    if (dependent.type !== 'task') {
-      (set.childrenByParent.get(dependent.id) ?? []).forEach(hold);
-    } else if (!isNodeSettled(set, dependent)) {
-      held.add(dependent.id);
-    }
-  };
-  for (const dependent of walkWaitingDependents(set, node)) {
-    hold(dependent);
-  }
-  for (const { dependent } of walkInheritedDependents(set, node)) {
-    hold(dependent);
-  }
-  return [...held];
-}
 
 /**
  * What the review read holds about the stopped deliveries, the decisions bundles,
@@ -94,7 +69,7 @@ export async function readConsoleInbox(store: Store): Promise<ConsoleInboxRow[]>
       }
       case 'needs_answers': {
         return {
-          awaiting_on: buildAwaitingOn(set, row.subject).map((ref) => ref.id),
+          awaiting_on: stillAwaits(set, row.subject),
           question: questionOf(row.subject),
         };
       }

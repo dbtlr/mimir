@@ -1,6 +1,8 @@
 import type { StatusWord } from '@mimir/contract';
 
 import type { ReviewReport } from '../api/view-queries';
+import { MILESTONE_LEAD, decisionsAcross, holdingUpLead, stillWaitsLead } from '../lib/inbox-words';
+import type { RecordRuns } from '../lib/inbox-words';
 import type { Instant } from '../lib/time';
 import { entryLabel, entryName, groupEntryLabel } from './decisions-entry';
 import type { EntrySet } from './decisions-entry';
@@ -66,6 +68,8 @@ export type NeedsYouCard = {
   /** The IDs of the needs-you records the card holds, as the queue names them: its own, or a bundle's decisions. */
   members: string[];
   title: string;
+  /** The bold words the detail opens with: what the operator's answer does. */
+  detailLead?: RecordRuns | undefined;
   detail?: string;
   /** The instant the card's age counts from. */
   at: Instant;
@@ -105,13 +109,14 @@ export function firstSentence(text: string): { first: string; rest?: string } {
 
 /**
  * The decisions' card fields both kinds of bundle share: the linked tasks
- * (none abandoned, as the report gathers them), Tasks, and the button.
+ * (none abandoned, as the report gathers them), Tasks, the button, and whether
+ * the delivery is at its milestone.
  */
 function bundleCount(bundle: Bundle, facts: Facts) {
-  const tasks =
-    facts.bundles.find((each) => entryName(each.set) === entryName(bundle.set))?.tasks ?? [];
+  const entry = facts.bundles.find((each) => entryName(each.set) === entryName(bundle.set));
+  const { atMilestone = false, tasks = [] } = entry ?? {};
   const taskFacts: NeedsYouFact[] = tasks.length === 0 ? [] : [{ ids: tasks, label: 'Tasks' }];
-  return { label: entryLabel(bundle.count), taskFacts, tasks };
+  return { atMilestone, label: entryLabel(bundle.count), taskFacts, tasks };
 }
 
 /** "Across 2 tasks.": the tasks a bundle's decisions link. */
@@ -132,20 +137,26 @@ function phaseFact(phase: { id: string; title: string | null }): NeedsYouFact {
   return { label: 'Phase', text: phase.title ?? phase.id };
 }
 
+/** What a delivery's bundle says under its title: at the milestone, what it holds; before it, the work built on it. */
+function deliveryBundleDetail(count: number, tasks: readonly string[], atMilestone: boolean) {
+  if (atMilestone) {
+    return { detail: decisionsAcross(count, tasks.length), detailLead: MILESTONE_LEAD };
+  }
+  const none = `No work is built on ${count === 1 ? 'it' : 'them'} yet.`;
+  return { detail: tasks.length === 0 ? none : across(tasks) };
+}
+
 function deliveryBundle(
   bundle: Bundle & { set: { kind: 'delivery' } },
   { facts, project, projectKey }: { facts: Facts; project: string; projectKey: string },
 ): NeedsYouCard {
   const { id } = bundle.set;
   const entry = facts.deliveries.find((each) => each.id === id);
-  const { label, tasks, taskFacts } = bundleCount(bundle, facts);
+  const { atMilestone, label, tasks, taskFacts } = bundleCount(bundle, facts);
   return {
+    ...deliveryBundleDetail(bundle.count, tasks, atMilestone),
     action: { kind: 'review', label, name: groupEntryLabel(bundle), set: bundle.set },
     at: bundle.at,
-    detail:
-      tasks.length === 0
-        ? `No work is built on ${bundle.count === 1 ? 'it' : 'them'} yet.`
-        : across(tasks),
     id,
     key: entryName(bundle.set),
     lead: { kind: 'attention', word: 'Decisions' },
@@ -318,9 +329,21 @@ export function taskWhy(reason: TaskRow['reason']): string {
   return reason === 'needs_answers' ? 'Needs an answer before it can start.' : 'Blocked on you.';
 }
 
+/** What answering a task does: the work a heavy block releases, or what a question's task still waits on. */
+function answerLead({ reason, task }: TaskRow, facts: Facts): RecordRuns | undefined {
+  const entry = facts.tasks.find(({ id }) => id === task.id);
+  if (entry === undefined) {
+    return undefined;
+  }
+  if (reason === 'needs_answers') {
+    return stillWaitsLead(entry.awaitingOn);
+  }
+  return entry.heldUp === null ? undefined : holdingUpLead(entry.heldUp);
+}
+
 function taskCard(
   row: TaskRow,
-  { project, projectKey }: { project: string; projectKey: string },
+  { facts, project, projectKey }: { facts: Facts; project: string; projectKey: string },
 ): NeedsYouCard {
   const { task } = row;
   const asks = row.reason === 'needs_answers';
@@ -337,6 +360,7 @@ function taskCard(
         },
     at: task.updatedAt,
     detail,
+    detailLead: answerLead(row, facts),
     id: task.id,
     key: task.id,
     lead: taskLead(row),
@@ -500,7 +524,7 @@ export function needsYouCards(report: ReviewReport): NeedsYouCard[] {
     if (row.kind === 'guidance_change') {
       return guidanceChange(row, { project, projectKey: each.project });
     }
-    return taskCard(row, { project, projectKey: each.project });
+    return taskCard(row, { facts, project, projectKey: each.project });
   });
 }
 

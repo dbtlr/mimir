@@ -5190,6 +5190,9 @@
                         "items": {
                           "type": "object",
                           "properties": {
+                            "atMilestone": {
+                              "type": "boolean"
+                            },
                             "set": {
                               "oneOf": [
                                 {
@@ -5230,7 +5233,7 @@
                               }
                             }
                           },
-                          "required": ["set", "tasks"],
+                          "required": ["atMilestone", "set", "tasks"],
                           "additionalProperties": false
                         }
                       },
@@ -5262,9 +5265,41 @@
                           "required": ["id", "phase", "title"],
                           "additionalProperties": false
                         }
+                      },
+                      "tasks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "awaitingOn": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "heldUp": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["awaitingOn", "heldUp", "id"],
+                          "additionalProperties": false
+                        }
                       }
                     },
-                    "required": ["bundles", "deliveries"],
+                    "required": ["bundles", "deliveries", "tasks"],
                     "additionalProperties": false
                   },
                   "now": {

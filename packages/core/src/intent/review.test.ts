@@ -133,10 +133,11 @@ test('a delivery bundle carries the delivery and phase titles', async () => {
 
   const { needsYouFacts } = await engine.console.review({ timeZone: 'UTC' });
   expect(needsYouFacts).toEqual({
-    bundles: [{ set: { id: delivery.id, kind: 'delivery' }, tasks: [] }],
+    bundles: [{ atMilestone: false, set: { id: delivery.id, kind: 'delivery' }, tasks: [] }],
     deliveries: [
       { id: delivery.id, phase: { id: phase, title: 'phase' }, title: 'Ship the report' },
     ],
+    tasks: [],
   });
 });
 
@@ -197,8 +198,11 @@ test('a stopped delivery and its bundle share facts with distinct non-abandoned 
 
   const { needsYouFacts } = await engine.console.review({ timeZone: 'UTC' });
   expect(needsYouFacts).toEqual({
-    bundles: [{ set: { id: delivery.id, kind: 'delivery' }, tasks: [last, first] }],
+    bundles: [
+      { atMilestone: false, set: { id: delivery.id, kind: 'delivery' }, tasks: [last, first] },
+    ],
     deliveries: [{ id: delivery.id, phase: { id: phase, title: 'phase' }, title: 'Ship' }],
+    tasks: [],
   });
 });
 
@@ -217,9 +221,91 @@ test('a project bundle carries the tasks linked by its decisions without a deliv
 
   const { needsYouFacts } = await engine.console.review({ timeZone: 'UTC' });
   expect(needsYouFacts).toEqual({
-    bundles: [{ set: { key: 'MMR', kind: 'project' }, tasks: [linked] }],
+    bundles: [{ atMilestone: false, set: { key: 'MMR', kind: 'project' }, tasks: [linked] }],
     deliveries: [],
+    tasks: [],
   });
+});
+
+test('what an answer does reads the same here as in the inbox, and stays once an entry is dismissed', async () => {
+  const phase = await project('MMR');
+  const engine = new LocalEngine(store);
+  const plain = await blockedOnYou('MMR', 'plain');
+  const holding = await blockedOnYou('MMR', 'holding');
+  const waiting = await question('MMR', 'waiting');
+  const bare = await question('MMR', 'bare');
+  await depend(store, waiting, [holding]);
+  const urgent = await blockedOnYou('MMR', 'urgent');
+  await rawPatchNode(store, urgent, { priority: 'p0' });
+  // An empty phase waits: it holds the task up with no task to name.
+  const gate = await blockedOnYou('MMR', 'gate');
+  const init = await createInitiative(store, {
+    projectId: await projectIdOf(store, 'MMR'),
+    title: 'later',
+  });
+  const empty = await createPhase(store, {
+    parentId: await nodeIdOf(store, `MMR-${String(init.seq)}`),
+    title: 'empty',
+  });
+  await depend(store, empty.id, [gate]);
+  const member = await task('MMR', 'member');
+  const delivery = await engine.deliveryCreate({
+    agreement: 'Agreed',
+    phase,
+    tasks: [member],
+    title: 'Ship',
+  });
+  await engine.deliveryStart({ id: delivery.id });
+  await engine.deliverySubmit({ id: delivery.id });
+  await engine.decide({
+    class: 'other',
+    delivery: delivery.id,
+    options: ['A', 'B'],
+    question: 'Which option?',
+    recommended: 1,
+  });
+
+  const factsNow = async () => {
+    const { needsYouFacts, queue } = await engine.console.review({ timeZone: 'UTC' });
+    expect(needsYouFacts.tasks.map(({ id }) => id)).toEqual(
+      queue.filter(({ kind }) => kind === 'task').map(({ id }) => id),
+    );
+    return {
+      atMilestone: needsYouFacts.bundles.map((bundle) => bundle.atMilestone),
+      tasks: new Map(
+        needsYouFacts.tasks.map(({ awaitingOn, heldUp, id }) => [id, { awaitingOn, heldUp }]),
+      ),
+    };
+  };
+  const facts = await factsNow();
+  expect(facts).toEqual({
+    atMilestone: [true],
+    tasks: new Map([
+      [plain, { awaitingOn: [], heldUp: null }],
+      [holding, { awaitingOn: [], heldUp: [waiting] }],
+      [urgent, { awaitingOn: [], heldUp: [] }],
+      [gate, { awaitingOn: [], heldUp: [] }],
+      [waiting, { awaitingOn: [holding], heldUp: null }],
+      [bare, { awaitingOn: [], heldUp: null }],
+    ]),
+  });
+
+  const inbox = await engine.console.inbox({});
+  const taskRows = inbox.filter((row) => row.decisions === undefined);
+  expect(
+    new Map(
+      taskRows.map((row) => [
+        row.subject,
+        { awaitingOn: row.awaiting_on ?? [], heldUp: row.held_up ?? null },
+      ]),
+    ),
+  ).toEqual(facts.tasks);
+  expect(inbox.find((row) => row.subject === delivery.id)?.kind).toBe('decisions_milestone');
+
+  await engine.inboxDismiss({ id: holding });
+  await engine.inboxDismiss({ id: waiting });
+  const after = await factsNow();
+  expect(after).toEqual(facts);
 });
 
 test('now lists a review by when it was submitted, other rows by when they started', async () => {
@@ -479,7 +565,7 @@ test('an all-clear store has no needsYou, queue, or work rows but still lists it
   await project('AAA', 'Alpha');
   await task('AAA', 'plain');
   const report = await review();
-  expect(report.needsYouFacts).toEqual({ bundles: [], deliveries: [] });
+  expect(report.needsYouFacts).toEqual({ bundles: [], deliveries: [], tasks: [] });
   const { needsYou, now, queue, shipped } = report;
   expect({ needsYou, now, queue, shipped }).toEqual({
     needsYou: [],

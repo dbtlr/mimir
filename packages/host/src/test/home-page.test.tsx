@@ -1,6 +1,6 @@
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -438,6 +438,19 @@ describe('Home’s Inbox', () => {
       );
     });
     expect(dismissInboxEntry).not.toHaveBeenCalled();
+  });
+
+  it('opens a question’s card with what its task still waits on, before the review read has it too', async () => {
+    const asks = { ...kindRow('needs_answers'), badge: true, question: 'Which database?' };
+    await openHome(EVERY, 'desktop', { rows: [asks] });
+    expect(cardsOf()).toStrictEqual([
+      ['Task MMR-8', 'Still waits on MMR-9. Which database?', 'Answer…'],
+    ]);
+    cleanup();
+    await openHome(report([]), 'desktop', { rows: [asks] });
+    expect(cardsOf()).toStrictEqual([
+      ['Choose a database', 'Still waits on MMR-9. Which database?', undefined],
+    ]);
   });
 
   it('draws a brief on the badge as a card that opens its page', async () => {

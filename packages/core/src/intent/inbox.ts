@@ -137,7 +137,7 @@ const byInboxOrder = (a: InboxMember, b: InboxMember): number =>
 const projectOfTask = (id: string): string => id.slice(0, id.lastIndexOf('-'));
 
 /** The kind of a task the needs-you set holds, from the board facts. */
-function taskKindOf(
+export function taskKindOf(
   set: DerivationSet,
   node: Node,
   reason: 'blocked' | 'needs_answers',

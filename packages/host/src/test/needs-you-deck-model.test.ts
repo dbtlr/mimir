@@ -74,8 +74,10 @@ describe('one order, bundled', () => {
 });
 
 describe('a delivery’s bundle', () => {
-  const facts: ReviewReport['needsYouFacts'] = {
-    bundles: [{ set: { id: 'FLT-d2', kind: 'delivery' }, tasks: ['FLT-88', 'FLT-89'] }],
+  const facts: Partial<ReviewReport['needsYouFacts']> = {
+    bundles: [
+      { atMilestone: false, set: { id: 'FLT-d2', kind: 'delivery' }, tasks: ['FLT-88', 'FLT-89'] },
+    ],
     deliveries: [
       {
         id: 'FLT-d2',
@@ -120,6 +122,21 @@ describe('a delivery’s bundle', () => {
     });
   });
 
+  it('at its milestone opens with that, then counts its decisions and the tasks they link', () => {
+    const set = { id: 'FLT-d2', kind: 'delivery' } as const;
+    const cardWith = (tasks: string[]) =>
+      needsYouCards(
+        report([decision('FLT-q1', { delivery: 'FLT-d2', tasks })], {
+          facts: { bundles: [{ atMilestone: true, set, tasks }] },
+        }),
+      )[0];
+    expect(cardWith(['FLT-88', 'FLT-89'])).toMatchObject({
+      detail: '1 open decision across 2 tasks.',
+      detailLead: ['At milestone.'],
+    });
+    expect(cardWith([])).toMatchObject({ detail: '1 open decision. No tasks linked.' });
+  });
+
   it('names its phase by ID when the phase has no title', () => {
     const [card] = needsYouCards(
       report([decision('FLT-q1', { delivery: 'FLT-d2' })], {
@@ -151,7 +168,9 @@ describe('a delivery’s bundle', () => {
         [decision('FLT-q1', { delivery: 'FLT-d2' }), decision('FLT-q2', { delivery: 'FLT-d2' })],
         {
           facts: {
-            bundles: [{ set: { id: 'FLT-d2', kind: 'delivery' }, tasks: ['FLT-88'] }],
+            bundles: [
+              { atMilestone: false, set: { id: 'FLT-d2', kind: 'delivery' }, tasks: ['FLT-88'] },
+            ],
             deliveries: [],
           },
         },
@@ -165,7 +184,10 @@ describe('a delivery’s bundle', () => {
 const across = (tasks: string[]) =>
   needsYouCards(
     report([decision('MMR-q5', { tasks })], {
-      facts: { bundles: [{ set: { key: 'MMR', kind: 'project' }, tasks }], deliveries: [] },
+      facts: {
+        bundles: [{ atMilestone: false, set: { key: 'MMR', kind: 'project' }, tasks }],
+        deliveries: [],
+      },
     }),
   )[0]?.detail;
 
@@ -174,7 +196,9 @@ describe('a project’s bundle', () => {
     const [card] = needsYouCards(
       report([decision('MMR-q5', { tasks: ['MMR-40'] }), decision('MMR-q6', {})], {
         facts: {
-          bundles: [{ set: { key: 'MMR', kind: 'project' }, tasks: ['MMR-40'] }],
+          bundles: [
+            { atMilestone: false, set: { key: 'MMR', kind: 'project' }, tasks: ['MMR-40'] },
+          ],
           deliveries: [],
         },
       }),
@@ -358,6 +382,41 @@ describe('a task', () => {
       strong: 'Blocked on you.',
       text: 'Approve the account.',
     });
+  });
+
+  it('opens with what the answer does, by its facts, and with nothing when it does no more', () => {
+    const rows = [
+      blocked('MMR-1'),
+      blocked('MMR-2'),
+      blocked('MMR-3'),
+      question('MMR-4'),
+      question('MMR-5'),
+      question('MMR-6'),
+    ];
+    const cards = needsYouCards(
+      report(rows, {
+        facts: {
+          tasks: [
+            { awaitingOn: [], heldUp: ['MMR-8', 'MMR-9'], id: 'MMR-1' },
+            { awaitingOn: [], heldUp: [], id: 'MMR-2' },
+            { awaitingOn: [], heldUp: null, id: 'MMR-3' },
+            { awaitingOn: ['MMR-8'], heldUp: null, id: 'MMR-4' },
+            { awaitingOn: [], heldUp: null, id: 'MMR-5' },
+          ],
+        },
+      }),
+    );
+    expect(cards.map((card) => card.detailLead)).toEqual([
+      ['Holding up 2 tasks.'],
+      ['Holding up work.'],
+      undefined,
+      ['Still waits on ', { id: 'MMR-8' }, '.'],
+      undefined,
+      undefined,
+    ]);
+    // The words stay apart from the reason and the question, which other parts read alone.
+    expect(cardOf(cards, 'MMR-1').detail).toBe('Approve the account.');
+    expect(cardOf(cards, 'MMR-4').detail).toBe('Where does the pin live?');
   });
 
   it('leaves the detail out when its question or block reason is missing', () => {
