@@ -148,8 +148,7 @@ jobs:
         run: bun run test:host
 
   # The browser suite, one shard to a runner: two shards in one checkout would
-  # build into the same .output. It reports only for now, so `gate` does not
-  # need it (MMR-929).
+  # build into the same .output.
   test-pwa:
     name: test (pwa ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
@@ -217,7 +216,7 @@ jobs:
   # lane it needs failed, was cancelled, or was skipped.
   gate:
     name: gate
-    needs: [check, test-bun, test-ui, test-postgres, test-sandbox, test-host]
+    needs: [check, test-bun, test-ui, test-postgres, test-sandbox, test-host, test-pwa]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

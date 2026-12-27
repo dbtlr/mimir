@@ -87,8 +87,8 @@ budget as the Bun lane. Keep a file fast:
 
 jsdom has no layout and settles focus and closing differently from a browser,
 so wrapping, size, hit-area, and focus-after-unmount claims are proved in
-`e2e/` (Chromium, `bun run test:pwa`). CI runs the suite on console changes
-and reports a failure without blocking the pull request
+`e2e/` (Chromium, `bun run test:pwa`). CI runs the suite on console changes,
+and a failure blocks the merge
 ([checks.md](../../docs/contributing/checks.md#host-and-browser-changes)).
 
 - A suite that proves a page runs against one real host, built from the
