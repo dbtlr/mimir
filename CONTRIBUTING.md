@@ -37,7 +37,7 @@ separately.
 Use [development sandboxes](docs/guides/development-sandboxes.md) for
 disposable stores. The PostgreSQL, host, and installer checks use Docker.
 Install Chromium for the browser tests. CI runs
-`test:pwa` on console changes and reports the result without blocking.
+`test:pwa` on console changes, and a failure blocks the merge.
 
 Format changed code with `bunx vp fmt <paths>`. To apply lint fixes too,
 run `bunx vp check --fix`, then `bun run check` to see remaining findings.
