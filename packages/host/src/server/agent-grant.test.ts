@@ -240,6 +240,29 @@ test('an upstream seed on another board reads as outside the project, not as non
   expect(answer.text).not.toContain(other.seed);
 });
 
+test('a triage note hides a foreign seed’s id and closing reason, and keeps the project’s own', async () => {
+  const closed = async (project: string, reason: string) => {
+    const upstream = await engine.seedCreate({ kind: 'bug', project, title: 'A fix' });
+    const waiting = await engine.create({
+      parent: phase,
+      title: 'Waits for a fix',
+      type: 'task',
+      upstream: upstream.id,
+    });
+    await engine.seedResolve({ id: upstream.id, reason });
+    return { task: waiting.id, upstream: upstream.id };
+  };
+  const foreign = await closed('OTH', 'other secret reason');
+  const own = await closed('ENG', 'Shipped');
+  await engine.triage({ board: 'ENG' });
+
+  const { call } = await grant(foreign.task);
+  const notes = async (id: string) =>
+    json(await call('get', { id })).annotations.map((entry: { content: string }) => entry.content);
+  expect(await notes(foreign.task)).toEqual([`upstream ${OUTSIDE_PROJECT} resolved`]);
+  expect(await notes(own.task)).toEqual([`upstream ${own.upstream} resolved: Shipped`]);
+});
+
 test('a seed another board filed reads its requester as outside the project', async () => {
   const asked = (
     await fileSeed(fixture.store, {

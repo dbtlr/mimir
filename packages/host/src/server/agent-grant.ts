@@ -211,7 +211,7 @@ function projectReads(options: ProjectReadOptions): SdkMcpToolDefinition[] {
         if (node.type !== 'project' && node.home?.projectKey !== project) {
           refuse(`${args.id} is not in ${project}`);
         }
-        return scope.node(node);
+        return scope.notes(scope.node(node));
       },
     ),
     grantTool('list', `List records in ${project}. ${REDACTION_NOTE}`, listInput, async (args) => {

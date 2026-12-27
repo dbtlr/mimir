@@ -133,7 +133,6 @@ export function projectScope(holds: (key: string) => boolean) {
   /**
    * A task's note, without what triage copied into it: the pass records a
    * finished upstream seed's id and closing reason, whichever board the seed is on.
-   * An access grant reads tasks through this; an agent run's grant reads notes as stored.
    */
   const note = (content: string): string => {
     const upstream = content.trimStart().split(/\s+/, 2)[1] ?? '';
