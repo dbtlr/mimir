@@ -64,8 +64,8 @@ If a freeze fails, read the Scratchpad again with `mimir scratch get "$id"`. Whe
 it shows a `freezing_at` time, the freeze stopped partway through, for example
 because the store was busy. The Scratchpad is locked, so retry the freeze with
 its new `updated_at`. When Mimir refuses to create the Artifact, the Scratchpad
-returns to active with no `freezing_at`, and you can edit it, freeze it again, or
-discard it.
+normally returns to active. If it shows no `freezing_at`, you can edit it, freeze
+it again, or discard it with its new `updated_at`.
 
 ```sh
 mimir scratch freeze "$id" --summary "Recovery timeout investigation" \
