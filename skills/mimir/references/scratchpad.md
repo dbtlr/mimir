@@ -112,6 +112,22 @@ rejects further writes — and the staging write itself moved the token, so
 `scratch get <uuid>` for the fresh one, then re-run `freeze` with it. The
 Artifact is created at most once; retry until its receipt lands.
 
+After any failed freeze, run `scratch get <uuid>` and read `freezing_at`:
+
+- **Empty:** the pad is not locked, and the failed freeze changed none of its
+  Journal, Agenda, or links. After a stale-token refusal another writer did, so
+  re-read what changed first. A pad with `discarded_at` set takes no more writes.
+  Otherwise checkpoint, freeze, or discard it with the token you just read. A pad
+  returns to active when creating the Artifact itself is refused with `validation` or
+  `not_found` and no Artifact exists, even if it was `freezing` before. That
+  moves the token.
+- **Set:** the pad is still `freezing`. An interruption, such as a lost
+  connection or a busy store, can leave it so: retry `freeze`. A freeze refused
+  earlier, for its summary, tags, token, or links, changes neither the state nor
+  the token: correct the input and retry, or repair the links as below.
+- **The pad is gone:** in an active project, the freeze finished. Re-run `freeze`
+  to get its Artifact. A pad in an archived project also reads as absent.
+
 Freeze validates linked work before staging. `update` can repair
 a pad left `freezing` with invalid links by an older version. It can clear or
 replace those links only when no source Artifact exists. This returns the pad

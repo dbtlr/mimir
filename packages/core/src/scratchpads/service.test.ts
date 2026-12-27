@@ -4,6 +4,7 @@ import type { Scratchpad } from '@mimir/contract';
 
 import type { ArtifactCreate, ArtifactRecord, ArtifactStore } from '../artifacts/store';
 import { createInitiative, createProject } from '../create';
+import { conflict, notFound, validation } from '../errors';
 import { createSqliteTestStore } from '../store-sqlite/testing';
 import { createScratchpadService } from './service';
 import type { ScratchpadStore } from './store';
@@ -38,7 +39,7 @@ async function harness() {
   const pads = new Map<string, Scratchpad>();
   const frozen = new Map<string, ArtifactRecord & { content: string }>();
   const creates: ArtifactCreate[] = [];
-  let failCreateOnce = false;
+  let nextCreateFailure: Error | undefined;
   let failDeleteOnce = false;
   let tick = 0;
   const projects = {
@@ -98,9 +99,10 @@ async function harness() {
   const artifacts: ArtifactStore = {
     async applyTag() {},
     async create(input) {
-      if (failCreateOnce) {
-        failCreateOnce = false;
-        throw new Error('injected artifact failure');
+      if (nextCreateFailure !== undefined) {
+        const failure = nextCreateFailure;
+        nextCreateFailure = undefined;
+        throw failure;
       }
       creates.push(structuredClone(input));
       const record = {
@@ -152,8 +154,8 @@ async function harness() {
   return {
     artifacts,
     creates,
-    failNextCreate: () => {
-      failCreateOnce = true;
+    failNextCreate: (failure = new Error('injected artifact failure')) => {
+      nextCreateFailure = failure;
     },
     failNextDelete: () => {
       failDeleteOnce = true;
@@ -462,6 +464,124 @@ describe('ScratchpadService', () => {
       expectedUpdatedAt: staged.updatedAt,
       summary: 'Durable summary',
     });
+    expect(h.creates).toHaveLength(1);
+    expect(h.pads.has(ID)).toBe(false);
+  });
+
+  test('a refused freeze returns the pad to active, so it can be edited, frozen or discarded', async () => {
+    const h = await harness();
+    const refusal = validation('no artifact id is left', 'free one');
+    const created = await h.service.create({
+      anchors: ['MMR-1'],
+      project: 'MMR',
+      title: 'Shape',
+    });
+    const checkpointed = await h.service.checkpoint(ID, {
+      content: 'Keep this finding',
+      expectedUpdatedAt: created.updatedAt,
+    });
+    const before = await h.service.agendaAdd(ID, {
+      content: 'Settle API',
+      expectedUpdatedAt: checkpointed.updatedAt,
+    });
+    const refuse = async (expectedUpdatedAt: string): Promise<Scratchpad> => {
+      h.failNextCreate(refusal);
+      const caught = await h.service
+        .freeze(ID, { expectedUpdatedAt, summary: 'Refused' })
+        .catch((error: unknown) => error);
+      expect(caught).toBe(refusal);
+      return h.service.get(ID);
+    };
+
+    const released = await refuse(before.updatedAt);
+    expect(released).toEqual({ ...before, updatedAt: released.updatedAt });
+    expect(released.updatedAt > before.updatedAt).toBe(true);
+
+    const edited = await h.service.checkpoint(ID, {
+      content: 'Written after the refusal',
+      expectedUpdatedAt: released.updatedAt,
+    });
+    const artifact = await h.service.freeze(ID, {
+      expectedUpdatedAt: edited.updatedAt,
+      summary: 'Second try',
+    });
+    expect(artifact.content).toContain('Keep this finding');
+    expect(artifact.content).toContain('Written after the refusal');
+
+    // The same refusal on a pad an older version left freezing.
+    h.frozen.clear();
+    h.pads.set(ID, { ...edited, freezingAt: edited.updatedAt });
+    const freed = await refuse(edited.updatedAt);
+    expect(freed.freezingAt).toBeNull();
+    await h.service.discard(ID, {
+      expectedUpdatedAt: freed.updatedAt,
+      force: true,
+      reason: 'Not worth keeping',
+    });
+    expect((await h.service.get(ID)).discardReason).toBe('Not worth keeping');
+  });
+
+  test.each([
+    { failure: validation('refused'), locked: false },
+    { failure: notFound('refused'), locked: false },
+    { failure: conflict('the store is busy'), locked: true },
+  ])('a create that fails with $failure.code leaves the pad locked: $locked', async (row) => {
+    const h = await harness();
+    const created = await h.service.create({ project: 'MMR', title: 'Shape' });
+    h.failNextCreate(row.failure);
+    await rejection(
+      () => h.service.freeze(ID, { expectedUpdatedAt: created.updatedAt, summary: 'Durable' }),
+      new RegExp(row.failure.message),
+    );
+    expect((await h.service.get(ID)).freezingAt !== null).toBe(row.locked);
+  });
+
+  test('a refused freeze whose unlock fails still reports the refusal and stays locked', async () => {
+    const h = await harness();
+    const created = await h.service.create({ project: 'MMR', title: 'Shape' });
+    const replace = h.serviceStore.replace;
+    h.serviceStore.replace = async (pad, expected) => {
+      if (pad.freezingAt === null) {
+        throw new Error('injected unlock failure');
+      }
+      await replace(pad, expected);
+    };
+    h.failNextCreate(validation('no artifact id is left'));
+    await rejection(
+      () => h.service.freeze(ID, { expectedUpdatedAt: created.updatedAt, summary: 'Durable' }),
+      /no artifact id is left/,
+    );
+    expect((await h.service.get(ID)).freezingAt).not.toBeNull();
+  });
+
+  test('a refused freeze stays locked when an artifact for the pad exists', async () => {
+    const h = await harness();
+    const created = await h.service.create({ project: 'MMR', title: 'Shape' });
+    // Another freeze of the pad lands its artifact between this one's lookup and its create.
+    const landed = { ...h.artifacts };
+    const service = createScratchpadService(
+      h.serviceStore,
+      {
+        ...landed,
+        async create(input) {
+          await landed.create(input);
+          throw validation('refused after the other freeze landed');
+        },
+      },
+      { deliveries: {} as never, loadProjects: async () => [], loadWorkingSet: {} as never },
+    );
+    await rejection(
+      () => service.freeze(ID, { expectedUpdatedAt: created.updatedAt, summary: 'Durable' }),
+      /other freeze landed/,
+    );
+    const staged = await h.service.get(ID);
+    expect(staged.freezingAt).not.toBeNull();
+
+    const recovered = await h.service.freeze(ID, {
+      expectedUpdatedAt: staged.updatedAt,
+      summary: 'ignored on artifact recovery',
+    });
+    expect(recovered.summary).toBe('Durable');
     expect(h.creates).toHaveLength(1);
     expect(h.pads.has(ID)).toBe(false);
   });

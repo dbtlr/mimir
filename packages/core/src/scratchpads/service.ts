@@ -36,6 +36,14 @@ function assertWorking(scratchpad: Scratchpad): void {
   }
 }
 
+/**
+ * Whether an error is Mimir's own refusal of the input. A busy store or an
+ * unknown failure is not: another attempt may still succeed.
+ */
+function isCertainRefusal(error: unknown): boolean {
+  return error instanceof MimirError && (error.code === 'validation' || error.code === 'not_found');
+}
+
 function assertGuard(scratchpad: Scratchpad, expectedUpdatedAt: string): void {
   if (scratchpad.updatedAt !== expectedUpdatedAt) {
     throw validation('the scratchpad changed concurrently', 'reload it and retry the mutation');
@@ -111,6 +119,25 @@ export function createScratchpadService(
       throw notFound(`${id} doesn't exist`);
     }
     return { anchors, delivery: id };
+  };
+
+  /**
+   * Return a pad to active after its artifact was refused. The refusal is what
+   * the caller needs to see, so a failure here only leaves the pad locked, as an
+   * interrupted freeze does.
+   */
+  const releaseRefusedFreeze = async (staged: Scratchpad): Promise<void> => {
+    try {
+      if ((await artifacts.findBySourceScratch(staged.id)) !== undefined) {
+        return;
+      }
+      await scratchpads.replace(
+        { ...staged, freezingAt: null, updatedAt: stampAfter(staged.updatedAt) },
+        staged.updatedAt,
+      );
+    } catch {
+      // The next freeze resumes from the locked pad.
+    }
   };
 
   const mutate = async (
@@ -296,18 +323,26 @@ export function createScratchpadService(
         scratchpad = staged;
       }
 
-      const artifact =
-        recovered ??
-        (await artifacts.create({
-          content: encodeScratchpadBody(scratchpad),
-          delivery: scratchpad.delivery,
-          key: scratchpad.project,
-          links: scratchpad.anchors,
-          sourceScratch: scratchpad.id,
-          summary,
-          tags: [...new Set(['scratchpad', ...(input.tags ?? [])])],
-          title: scratchpad.title,
-        }));
+      let artifact = recovered;
+      if (artifact === undefined) {
+        try {
+          artifact = await artifacts.create({
+            content: encodeScratchpadBody(scratchpad),
+            delivery: scratchpad.delivery,
+            key: scratchpad.project,
+            links: scratchpad.anchors,
+            sourceScratch: scratchpad.id,
+            summary,
+            tags: [...new Set(['scratchpad', ...(input.tags ?? [])])],
+            title: scratchpad.title,
+          });
+        } catch (error) {
+          if (isCertainRefusal(error)) {
+            await releaseRefusedFreeze(scratchpad);
+          }
+          throw error;
+        }
+      }
       await scratchpads.delete(scratchpad.id, scratchpad.updatedAt);
       return artifact;
     },
@@ -341,10 +376,7 @@ export function createScratchpadService(
           try {
             resolveAttachTargetsInSet(set, scratchpad.anchors, scratchpad.project);
           } catch (error) {
-            if (
-              !(error instanceof MimirError) ||
-              (error.code !== 'validation' && error.code !== 'not_found')
-            ) {
+            if (!isCertainRefusal(error)) {
               throw error;
             }
             invalidLinks = true;
