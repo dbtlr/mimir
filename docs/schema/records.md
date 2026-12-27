@@ -65,7 +65,7 @@ A Scratchpad is temporary, project-anchored state for one unsettled work episode
 | `delivery`    | text      | optional | the `KEY-dN` this pad is the run journal of; at most one live pad per delivery, and a discarded pad is not live. No foreign key |
 | `journal`     | JSON      | required | the Journal entries, an array                            |
 | `agenda`      | JSON      | required | the Agenda items, an array                               |
-| `freezing_at` | text      | optional | set while the idempotent freeze protocol runs            |
+| `freezing_at` | text      | optional | set while the idempotent freeze protocol runs; cleared when the Artifact is refused and none exists |
 | `discarded_at` | text     | optional | set by discard; canonical ISO-8601 UTC milliseconds      |
 | `discard_reason` | text   | optional | why it was discarded, trimmed; null when none or blank was given |
 | `created_at`  | text      | required | canonical ISO-8601 UTC milliseconds                      |

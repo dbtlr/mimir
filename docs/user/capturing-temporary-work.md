@@ -58,7 +58,9 @@ with the item number and a reason instead. Agenda numbers stay stable.
 ## Freeze or discard
 
 To keep the investigation, freeze it. The Artifact keeps the project and
-links. If a freeze stops partway through, you can retry it.
+links. If a freeze stops partway through, you can retry it. If Mimir refuses the
+freeze, the Scratchpad stays active, so you can edit it, freeze it again, or
+discard it. Read it again first, because its `updated_at` can have changed.
 
 ```sh
 mimir scratch freeze "$id" --summary "Recovery timeout investigation" \
