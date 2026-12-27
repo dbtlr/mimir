@@ -58,9 +58,18 @@ with the item number and a reason instead. Agenda numbers stay stable.
 ## Freeze or discard
 
 To keep the investigation, freeze it. The Artifact keeps the project and
-links.
+links. If two agents retry the same interrupted freeze, both get the same
+Artifact. The first successful save determines its summary and tags.
 
-If a freeze fails, read the Scratchpad again with `mimir scratch get "$id"`. When
+If Mimir reports a conflicting Artifact, it keeps both records. This can
+happen after importing a different backup. An active Scratchpad with an
+Artifact is always a conflict, even when their notes look alike. A locked
+Scratchpad whose notes differ from the Artifact stays locked. Compare
+`mimir scratch get "$id"` with `mimir get KEY-aN --col content` using the
+Artifact’s ID. Copy any notes you need to a new Scratchpad and check the
+copy before discarding an active one.
+
+For any other failure, read the Scratchpad again with `mimir scratch get "$id"`. When
 it shows a `freezing_at` time, the freeze stopped partway through, for example
 because the store was busy. The Scratchpad is locked, so retry the freeze with
 its new `updated_at`. When Mimir refuses to create the Artifact, the Scratchpad

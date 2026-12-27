@@ -106,13 +106,18 @@ may be the very work you were about to redo.
 `freeze --summary "…"` (required lede, ≤256 chars; `-t` adds artifact tags)
 snapshots the complete Journal + Agenda into a normally allocated, immutable
 Artifact — `scratchpad` tag and `source_scratch` provenance included — then
-deletes the temporary document. Freeze is a staged, **retryable** recovery
-protocol, not a transaction: interrupted, the Scratchpad shows `freezing` and
-rejects further writes — and the staging write itself moved the token, so
-`scratch get <uuid>` for the fresh one, then re-run `freeze` with it. The
-Artifact is created at most once; retry until its receipt lands.
+deletes the temporary document. Staging locks the pad and moves its token.
+Retries of the same staged freeze share one Artifact. The first successful
+creation supplies its summary and tags. Retrying never overwrites them.
 
-After any failed freeze, run `scratch get <uuid>` and read `freezing_at`:
+**If freeze reports a conflicting Artifact**, stop retrying. An active pad
+with an Artifact is a conflict even if the notes look identical. A staged
+pad whose notes do not match its Artifact is also a conflict. Both records
+remain readable. Compare `scratch get <uuid>` with `get KEY-aN --col content`
+in the owning project. Copy any work you need into a new Scratchpad and
+check it there before discarding an active pad. A staged pad stays locked.
+
+For other failures, run `scratch get <uuid>` and read `freezing_at`:
 
 - **Empty:** the pad is not locked, and the failed freeze changed none of its
   Journal, Agenda, or links. After a stale-token refusal another writer did, so
@@ -140,7 +145,7 @@ mimir scratch update <uuid> --clear-links --expected-updated-at <current-token>
 ```
 
 To keep links, use repeated `--link` flags with valid IDs instead of
-`--clear-links`. If an Artifact already exists, retry `freeze` to finish cleanup.
+`--clear-links`. If a matching Artifact already exists, retry `freeze` to finish cleanup.
 Other interrupted freezes remain locked for retry.
 
 **Discard** when the episode is dead and produced nothing durable. It refuses
