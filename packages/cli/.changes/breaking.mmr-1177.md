@@ -1,4 +1,4 @@
-- Show why a task was sent back when it is read. `mimir get`, the MCP `get` tool, and the Engine's `getNode` now say when a task in progress was returned or reopened, and the reason given, until it is submitted, finished, or abandoned. JSON carries it as `sent_back` (MMR-1177).
+- Show why a task was sent back when it is read. `mimir get`, the MCP `get` tool, and the Engine's `getNode` now say when a task in progress was returned or reopened, and the reason given, for as long as it stays in progress. JSON carries it as `sent_back` (MMR-1177).
 - Show the reason on the task's page in the console, on a card of its own headed "Sent back" or "Reopened" (MMR-1177).
 
 ### Migration

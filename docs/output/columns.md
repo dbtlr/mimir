@@ -111,15 +111,19 @@ reopened after it finished, adds `sent_back`:
                  "reason": "The empty case has no test" } }
 ```
 
-`action` is `return` or `reopen`. `reason` is null when none was given. The
-value comes from the task's latest lifecycle transition, so a second return
-replaces the first, and `history` keeps both. A note, a hold, or a change of
-assignment leaves it in place. It goes when the task is submitted, finished,
-or abandoned. Every other task, container, and project omits the key.
+`action` is `return` or `reopen`. `reason` is null when none was given or it
+was blank. `at` is a UTC instant; when an imported history row holds no
+instant, it is the task's `updated_at`. The value comes from the task's latest
+lifecycle transition, so a second return replaces the first, and `history`
+keeps both. A note, a hold, or a change of assignment leaves it in place. It
+goes when the task leaves `in_progress`: when it is submitted, finished, or
+abandoned, or when its delivery is abandoned and releases it to `todo`. Every
+other task, container, and project omits the key.
 
 No column names it, and `--col` does not remove it. `records` prints one row,
-`returned` or `reopened`, with the time and then the reason. The table does not
-show it. Lists, trees, reports, and the answers of writes omit it.
+`returned` or `reopened`, with the time and then the reason, which keeps its
+line breaks. The table does not show it. Lists, trees, reports, and the
+answers of writes omit it.
 
 ### Finished tasks
 

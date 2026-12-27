@@ -392,7 +392,7 @@ export type TransitionsResult = {
   nextCursor?: string;
 };
 
-/** When a task was put back to work, by which verb, and why (null when nobody said). */
+/** When a task was put back to work, by which verb, and why (null when nobody said, or the words were blank). */
 export type SentBack = { action: SentBackAction; at: string; reason: string | null };
 
 /**

@@ -330,6 +330,21 @@ const ignoredWaitsPairs = (node: NodeView): [string, string][] => {
   return text === undefined ? [] : [['ignores', text]];
 };
 
+/** When a task was put back to work and why, labelled by the verb that did it. */
+function sentBackPairs({ sentBack }: NodeView, p: Presentation): [string, string][] {
+  if (sentBack === undefined) {
+    return [];
+  }
+  const { action, at, reason } = sentBack;
+  const when = formatInstant(at, p.zone);
+  return [
+    [
+      action === 'return' ? 'returned' : 'reopened',
+      reason === null ? when : hangingIndent(`${when} ${p.plain ? '-' : '—'} `, reason),
+    ],
+  ];
+}
+
 /** The bare fields a node shows when set, in display order. */
 function fieldPairs(node: NodeView, p: Presentation, listed: boolean): [string, string][] {
   const isContainer = node.type !== 'task';
@@ -351,6 +366,7 @@ function fieldPairs(node: NodeView, p: Presentation, listed: boolean): [string, 
     ['priority', node.priority],
     ['size', node.size],
     ['lifecycle', node.lifecycle],
+    ...sentBackPairs(node, p),
     ['grooming', node.grooming],
     ['guidance', standingField(node, listed)],
     ['hold', node.hold],
