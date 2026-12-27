@@ -211,7 +211,7 @@ jobs:
           if-no-files-found: ignore
 
   # Single required check name (`gate`) for branch protection: fails if any
-  # parallel lane failed, was cancelled, or was skipped.
+  # lane it needs failed, was cancelled, or was skipped.
   gate:
     name: gate
     needs: [check, test-bun, test-ui, test-postgres, test-sandbox, test-host]
