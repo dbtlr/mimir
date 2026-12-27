@@ -10,7 +10,7 @@ import { relativeTime } from '../lib/time';
 import { useReturnTargetResolver } from '../lib/walkthrough-mark';
 import { inboxEntryKey } from './inbox-cards';
 import { useInboxDismiss } from './inbox-dismiss';
-import { inboxDetail, useEntryPreviews } from './inbox-entry-parts';
+import { useEntryPreviews } from './inbox-entry-parts';
 import { attentionMark, useNeedsYouActions } from './needs-you-cards';
 import { useConsoleNeedsYouWrites } from './needs-you-deck';
 import type { NeedsYouCard } from './needs-you-deck-model';
@@ -22,6 +22,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import type { RowGroupEntry } from './patterns/feed/row-group';
 import { FeedSection } from './patterns/feed/section-head';
 import { ROW_TARGET } from './patterns/leave-focus';
+import { recordRuns } from './record-runs';
 import { StateMark } from './ui/state-mark';
 
 /*
@@ -103,7 +104,7 @@ export function InboxList({
     const key = inboxEntryKey(row);
     return {
       age: relativeTime(row.started_at),
-      detail: inboxDetail(detail),
+      detail: recordRuns(detail),
       detailLead: lead,
       dismiss: dismissOf(row),
       id: key,

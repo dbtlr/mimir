@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { layersGone, shot } from './helpers';
+import { layersGone, setTextSize, shot } from './helpers';
 import { test } from './kit-worker';
 
 /*
@@ -340,3 +340,50 @@ test('from 1024 a row takes a card’s gestures: a double press opens the record
   await target.dblclick();
   await expect(page).toHaveURL(/\/p\/AUR\/15$/);
 });
+
+/*
+ * A question's card opens with what its task still waits on (DESIGN.md, Needs
+ * you deck, What an answer does). Two IDs are the longest it gets: each stays
+ * whole and none runs past the detail. On the narrowest phone the question
+ * still starts within the detail's two lines; with the browser's text doubled
+ * the lead can fill them, and the detail ends in its ellipsis.
+ */
+for (const { text, width } of [
+  { text: 16, width: 320 },
+  { text: 32, width: 390 },
+]) {
+  test(`a question’s longest wait fits its card at ${String(width)} wide with ${String(text)}px text`, async ({
+    kitUrl,
+    page,
+  }) => {
+    await setTextSize(page, text);
+    await openKit(page, kitUrl, width);
+    const detail = page
+      .locator('[data-kit="needs-you-list"] [data-slot="feed-card"]')
+      .filter({ hasText: 'Keep run logs and make them readable' })
+      .locator('p');
+    await expect(detail).toHaveText(
+      /^Still waits on HUGI-1203 and HUGI-1204\. Where are logs read/u,
+    );
+    const laid = await detail.evaluate((element) => {
+      const { bottom, right } = element.getBoundingClientRect();
+      const question = element.lastChild;
+      if (question === null) {
+        throw new Error('no question after the lead');
+      }
+      const range = document.createRange();
+      range.setStart(question, 0);
+      range.setEnd(question, 'Where'.length);
+      return {
+        ids: [...element.querySelectorAll('span')].map((id) => ({
+          fits: id.getBoundingClientRect().right <= right + 0.5,
+          lines: id.getClientRects().length,
+        })),
+        questionShows: range.getBoundingClientRect().bottom <= bottom + 0.5,
+      };
+    });
+    const whole = { fits: true, lines: 1 };
+    expect(laid.ids).toEqual([whole, whole]);
+    expect(laid.questionShows).toBe(text === 16);
+  });
+}

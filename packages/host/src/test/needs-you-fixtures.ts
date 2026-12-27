@@ -104,8 +104,8 @@ export function report(
   rows: Row[],
   {
     names = { FLT: 'Fleet', MMR: 'Mimir' },
-    facts = { bundles: [], deliveries: [] },
-  }: { names?: Record<string, string>; facts?: ReviewReport['needsYouFacts'] } = {},
+    facts,
+  }: { names?: Record<string, string>; facts?: Partial<ReviewReport['needsYouFacts']> } = {},
 ): ReviewReport {
   const keys = [...new Set(rows.map(projectOf))];
   return engineReview({
@@ -113,7 +113,7 @@ export function report(
       project: { key, name: names[key] ?? key },
       rows: rows.filter((row) => projectOf(row) === key),
     })),
-    needsYouFacts: facts,
+    needsYouFacts: { bundles: [], deliveries: [], tasks: [], ...facts },
     projects: Object.entries(names).map(([key, name]) => stripRow({ key, name })),
     queue: rows.map((row) => ({ id: idOf(row), kind: row.kind })),
   });

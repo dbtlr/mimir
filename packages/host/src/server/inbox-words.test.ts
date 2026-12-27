@@ -158,10 +158,10 @@ describe('an entry’s title', () => {
 describe('what a card adds to its needs-you card', () => {
   test('a heavy entry leads with its weight, and a milestone says what it holds', () => {
     expect(inboxCardWords(row({ held_up: ids(3), kind: 'blocked_holding' }))).toEqual({
-      lead: 'Holding up 3 tasks.',
+      lead: ['Holding up 3 tasks.'],
     });
     expect(inboxCardWords(row({ held_up: ids(1), kind: 'blocked_holding' }))).toEqual({
-      lead: 'Holding up 1 task.',
+      lead: ['Holding up 1 task.'],
     });
     expect(
       inboxCardWords(
@@ -172,21 +172,40 @@ describe('what a card adds to its needs-you card', () => {
           tasks: ids(4),
         }),
       ),
-    ).toEqual({ detail: ['3 open decisions across 4 tasks.'], lead: 'At milestone.' });
+    ).toEqual({ detail: ['3 open decisions across 4 tasks.'], lead: ['At milestone.'] });
   });
 
   test('a guidance change says what it is, since its status line says Your call', () => {
     expect(inboxCardWords(row({ kind: 'guidance_change', rules: ['AUR-g1'] }))).toEqual({
       detail: ['1 rule.'],
-      lead: 'Guidance change.',
+      lead: ['Guidance change.'],
     });
   });
 
   test('a heavy one with no task to name says it holds up work, and any other adds nothing', () => {
     expect(inboxCardWords(row({ held_up: [], kind: 'blocked_holding' }))).toEqual({
-      lead: 'Holding up work.',
+      lead: ['Holding up work.'],
     });
     expect(inboxCardWords(row({ kind: 'blocked' }))).toEqual({});
+  });
+});
+
+/** What a question's card opens with, its task waiting on `count` others. */
+const lead = (count: number) =>
+  inboxCardWords(row({ awaiting_on: ids(count, 'BCN-'), kind: 'needs_answers' })).lead;
+
+describe('what a question’s task still waits on after the answer', () => {
+  test('leads its card, each ID apart so it can be set in mono', () => {
+    expect(lead(1)).toEqual(['Still waits on ', { id: 'BCN-1' }, '.']);
+    expect(lead(2)).toEqual(['Still waits on ', { id: 'BCN-1' }, ' and ', { id: 'BCN-2' }, '.']);
+  });
+
+  test('names one and counts the rest from three, so the question keeps its room', () => {
+    expect(lead(3)).toEqual(['Still waits on ', { id: 'BCN-1' }, ' and 2 more.']);
+  });
+
+  test('says nothing when nothing else holds the task', () => {
+    expect(lead(0)).toBeUndefined();
   });
 });
 

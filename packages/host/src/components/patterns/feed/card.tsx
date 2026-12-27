@@ -77,8 +77,8 @@ export function FeedCard({
   title: string;
   /** One line of context, two lines at most. */
   detail?: ReactNode;
-  /** The words the detail opens with, bold in ink-bright ("Holding up 3 tasks."). */
-  detailLead?: string;
+  /** The words the detail opens with, bold in ink-bright ("Holding up 3 tasks."), a record's ID in mono. */
+  detailLead?: ReactNode;
   /**
    * The detail line is still loading (MMR-992): a line Skeleton 12 tall in its
    * 20 line, in place of `detail`.

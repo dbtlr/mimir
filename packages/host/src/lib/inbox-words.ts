@@ -3,17 +3,22 @@ import type { InboxPageRow } from '../api/view-queries';
 /*
  * What an inbox entry says, from its row alone, so a list of entries never
  * waits on another read: the page's rows and Home's cards take their words here.
+ * The needs-you cards take the words for what an answer does here too, so a
+ * record reads the same in the inbox and out of it.
  */
 
 /** A record's ID inside a detail, which the page sets in mono. */
 export type InboxRecordId = { id: string };
+
+/** Words as runs of text and record IDs. */
+export type RecordRuns = readonly (string | InboxRecordId)[];
 
 export type InboxWords = {
   title: string;
   /** The entry's kind, the bold words its detail opens with. */
   lead: string;
   /** What follows the lead, as runs of text and record IDs; empty when the kind says it all. */
-  detail: readonly (string | InboxRecordId)[];
+  detail: RecordRuns;
 };
 
 /** "N things", in the singular for one. */
@@ -30,21 +35,25 @@ const reasonOf = ({ reason }: InboxPageRow): string[] => {
 const isProjectBundle = (row: InboxPageRow): boolean => row.subject === row.project;
 
 /** A bundle is empty when its last decision was settled as the inbox was read. */
-const openDecisions = ({ decisions = [] }: InboxPageRow): string =>
-  decisions.length === 0 ? 'No open decisions' : counted(decisions.length, 'open decision');
+const openDecisions = (decisions: number): string =>
+  decisions === 0 ? 'No open decisions' : counted(decisions, 'open decision');
+
+/** What a delivery's bundle holds: "3 open decisions across 4 tasks." */
+export const decisionsAcross = (decisions: number, tasks: number): string =>
+  tasks === 0
+    ? `${openDecisions(decisions)}. No tasks linked.`
+    : `${openDecisions(decisions)} across ${counted(tasks, 'task')}.`;
 
 function bundleDetail(row: InboxPageRow): string {
   const tasks = row.tasks?.length ?? 0;
   if (isProjectBundle(row)) {
     return `No delivery yet. ${tasks === 0 ? 'No tasks linked.' : `Across ${counted(tasks, 'task')}.`}`;
   }
-  return tasks === 0
-    ? `${openDecisions(row)}. No tasks linked.`
-    : `${openDecisions(row)} across ${counted(tasks, 'task')}.`;
+  return decisionsAcross(row.decisions?.length ?? 0, tasks);
 }
 
 /** "Still waits on BCN-3 and BCN-4.", each ID a run of its own. */
-function waitsOn(ids: readonly string[]): (string | InboxRecordId)[] {
+function waitsOn(ids: readonly string[]): RecordRuns {
   return [
     'Still waits on ',
     ...ids.flatMap((id, i) => {
@@ -58,10 +67,7 @@ function waitsOn(ids: readonly string[]): (string | InboxRecordId)[] {
   ];
 }
 
-function questionDetail({
-  questions = 0,
-  awaiting_on: awaitingOn = [],
-}: InboxPageRow): (string | InboxRecordId)[] {
+function questionDetail({ questions = 0, awaiting_on: awaitingOn = [] }: InboxPageRow): RecordRuns {
   const asked = questions === 0 ? [] : [`${questions.toLocaleString('en-US')} to answer.`];
   const waits = awaitingOn.length === 0 ? [] : waitsOn(awaitingOn);
   return asked.length > 0 && waits.length > 0 ? [...asked, ' ', ...waits] : [...asked, ...waits];
@@ -93,7 +99,7 @@ export function inboxWords(row: InboxPageRow): InboxWords {
       return {
         detail: [bundleDetail(row)],
         lead: 'Decisions.',
-        title: isProjectBundle(row) ? openDecisions(row) : title,
+        title: isProjectBundle(row) ? openDecisions(row.decisions?.length ?? 0) : title,
       };
     }
     case 'guidance_change': {
@@ -116,28 +122,53 @@ export function inboxWords(row: InboxPageRow): InboxWords {
   }
 }
 
-/** What a card of an entry adds to its needs-you card, whose status line already names the kind. */
-export type InboxCardWords = { lead?: string; detail?: InboxWords['detail'] };
+/** What a heavy block's answer releases: "Holding up 3 tasks.", or work with no task to name. */
+export const holdingUpLead = (heldUp: readonly string[]): RecordRuns => [
+  `Holding up ${heldUp.length === 0 ? 'work' : counted(heldUp.length, 'task')}.`,
+];
+
+/** What a delivery's decisions open with once it is at its milestone. */
+export const MILESTONE_LEAD: RecordRuns = ['At milestone.'];
 
 /**
- * The bold words a card's detail opens with: a heavy entry's weight, or what a
+ * What a question's task still waits on after the answer, or nothing. From
+ * three it names one and counts the rest, so the question that follows keeps
+ * part of the card's two lines.
+ */
+export function stillWaitsLead(ids: readonly string[]): RecordRuns | undefined {
+  const [first] = ids;
+  if (first === undefined) {
+    return undefined;
+  }
+  return ids.length > 2
+    ? ['Still waits on ', { id: first }, ` and ${(ids.length - 1).toLocaleString('en-US')} more.`]
+    : waitsOn(ids);
+}
+
+/** What a card of an entry adds to its needs-you card, whose status line already names the kind. */
+export type InboxCardWords = { lead?: RecordRuns | undefined; detail?: RecordRuns };
+
+/**
+ * The bold words a card's detail opens with: what the answer does, or what a
  * guidance change is. A milestone's bundle also says what it holds, as its row
  * does, and a change how many rules it holds.
  */
 export function inboxCardWords(row: InboxPageRow): InboxCardWords {
-  const waiting = row.held_up?.length ?? 0;
   if (row.kind === 'blocked_holding') {
-    return { lead: `Holding up ${waiting === 0 ? 'work' : counted(waiting, 'task')}.` };
+    return { lead: holdingUpLead(row.held_up ?? []) };
+  }
+  if (row.kind === 'needs_answers') {
+    return { lead: stillWaitsLead(row.awaiting_on ?? []) };
   }
   // Its status line says "Your call", so the detail says of what.
   if (row.kind === 'guidance_change') {
     return {
       detail: [`${counted(row.rules?.length ?? 0, 'rule')}.`],
-      lead: inboxWords(row).lead,
+      lead: [inboxWords(row).lead],
     };
   }
   return row.kind === 'decisions_milestone'
-    ? { detail: inboxWords(row).detail, lead: 'At milestone.' }
+    ? { detail: inboxWords(row).detail, lead: MILESTONE_LEAD }
     : {};
 }
 

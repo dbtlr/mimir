@@ -127,14 +127,14 @@ export const byNeedsYouRowOrder = (a: WorkNeedsYouRow, b: WorkNeedsYouRow): numb
   sequence(a) - sequence(b) ||
   compare(needsYouProject(a), needsYouProject(b));
 
-/** Join deck facts from the working set in the deck's queue order. */
+/** Join the deck's delivery and bundle facts from the working set in its queue order; its tasks' are `taskFactsOf`'s. */
 export function needsYouFactsOf(
   set: DerivationSet,
   rows: readonly WorkNeedsYouRow[],
-): ReviewReport['needsYouFacts'] {
+): Omit<ReviewReport['needsYouFacts'], 'tasks'> {
   const deliveries = new Map<string, Pick<StoredDelivery, 'phase' | 'title'>>();
   type BundleSet = ReviewReport['needsYouFacts']['bundles'][number]['set'];
-  const bundles = new Map<string, { set: BundleSet; tasks: Set<string> }>();
+  const bundles = new Map<string, { atMilestone: boolean; set: BundleSet; tasks: Set<string> }>();
   for (const row of rows) {
     if (row.kind === 'delivery') {
       deliveries.set(row.delivery.id, row.delivery);
@@ -154,6 +154,8 @@ export function needsYouFactsOf(
     let bundle = bundles.get(key);
     if (bundle === undefined) {
       bundle = {
+        atMilestone:
+          delivery !== null && set.ws.deliveries.get(delivery)?.lifecycle === 'milestone',
         set:
           delivery === null
             ? { key: project, kind: 'project' }

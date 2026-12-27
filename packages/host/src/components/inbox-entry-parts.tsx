@@ -1,9 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 
 import type { InboxPageRow, ReviewReport } from '../api/view-queries';
 import { useBrowserOnline } from '../lib/connectivity';
-import type { InboxWords } from '../lib/inbox-words';
 import { useUnsentReplies } from '../lib/reply-drafts';
 import { inboxEntryKey, unreadEntryCard } from './inbox-cards';
 import { needsYouPreview, shownPreview } from './needs-you-cards';
@@ -11,25 +9,9 @@ import type { NeedsYouCard } from './needs-you-deck-model';
 import type { Preview, PreviewRecord } from './patterns/feed/preview-panel';
 
 /*
- * What the inbox page's rows and Home's cards share in drawing an entry: its
- * detail, and the preview it opens.
+ * What the inbox page's rows and Home's cards share in drawing an entry: the
+ * preview it opens.
  */
-
-/** A detail's runs, its record IDs in mono; nothing when the lead says it all. */
-export function inboxDetail(detail: InboxWords['detail']): ReactNode {
-  return detail.length === 0
-    ? undefined
-    : detail.map((run, i) =>
-        typeof run === 'string' ? (
-          run
-        ) : (
-          // oxlint-disable-next-line react/no-array-index-key -- a sentence's runs never reorder
-          <span key={i} className="font-mono">
-            {run.id}
-          </span>
-        ),
-      );
-}
 
 /**
  * An entry's preview while the review read has no card for it. A task's reads

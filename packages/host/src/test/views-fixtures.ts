@@ -35,7 +35,7 @@ export function engineWork(overrides: Partial<WorkReport> = {}): WorkReport {
 export function engineReview(overrides: Partial<ReviewReport> = {}): ReviewReport {
   return {
     needsYou: [],
-    needsYouFacts: { bundles: [], deliveries: [] },
+    needsYouFacts: { bundles: [], deliveries: [], tasks: [] },
     now: [],
     projects: [],
     queue: [],

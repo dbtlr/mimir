@@ -154,6 +154,9 @@ const mentions = (panel: HTMLElement) => [
   ...within(panel).queryAllByRole('link', { name: TITLE }),
 ];
 
+/** The facts of a question whose task still waits on MMR-11. */
+const waits = (id: string) => ({ awaitingOn: ['MMR-11'], heldUp: null, id });
+
 describe('desktop Work shows each task once', () => {
   beforeEach(() => {
     stubViewport('desktop');
@@ -177,6 +180,24 @@ describe('desktop Work shows each task once', () => {
     // Now keeps its other work and its count, without the run's row.
     const now = await region(panel, 'Now');
     expect(within(now).getByRole('heading', { level: 2 })).toHaveTextContent(/^Now\s*1$/u);
+  });
+
+  it('opens a card with what the question still waits on, and a run’s facts take its place', async () => {
+    const { row } = asking();
+    const other = question('MMR-641');
+    const { panel } = await open('/p/MMR', {
+      reviewed: report([row, other], { facts: { tasks: [waits('MMR-640'), waits('MMR-641')] } }),
+      work: engineWork({ needsYou: [row, other] }),
+    });
+    const needs = await region(panel, 'Needs you');
+    const running = cardOf(
+      await within(needs).findByRole('button', { name: 'Stop run on MMR-640' }),
+    );
+    expect(running).toHaveTextContent('Agent grooming');
+    expect(running).not.toHaveTextContent('Still waits on');
+    expect(cardOf(within(needs).getByRole('button', { name: 'Task MMR-641' }))).toHaveTextContent(
+      'Still waits on MMR-11. Where does the pin live?',
+    );
   });
 
   it('returns Stop’s confirm to the Stop on the task’s Needs you card', async () => {

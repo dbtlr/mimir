@@ -320,6 +320,24 @@ describe('the tabs', () => {
     expect(followUps).toHaveTextContent('Remove fixtures');
   });
 
+  it('Work’s decisions card says when the run is at its milestone', async () => {
+    serveBrowse();
+    const review = reviewWithStop(deliveryPageFixture());
+    const set = { id: 'MMR-d3', kind: 'delivery' } as const;
+    serveViews({
+      review: {
+        ...review,
+        needsYouFacts: {
+          ...review.needsYouFacts,
+          bundles: [{ atMilestone: true, set, tasks: ['MMR-5'] }],
+        },
+      },
+    });
+    await openWith({ lifecycle: 'milestone' });
+    const needsYou = await screen.findByRole('region', { name: /^Needs you/ });
+    expect(needsYou).toHaveTextContent('At milestone. 1 open decision across 1 task.');
+  });
+
   it('Work’s decisions card opens the walkthrough', async () => {
     serveBrowse();
     serveViews({ review: reviewWithStop(deliveryPageFixture()) });

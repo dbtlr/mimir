@@ -40,13 +40,7 @@ function Part({ children }: { children: ReactNode }) {
 }
 
 /** A card's or an entry row's detail, after the words it opens with: bold, in ink-bright, as the item's kind reads. */
-export function DetailText({
-  lead,
-  children,
-}: {
-  lead?: string | undefined;
-  children?: ReactNode;
-}) {
+export function DetailText({ lead, children }: { lead?: ReactNode; children?: ReactNode }) {
   return (
     <>
       {lead !== undefined && <b className="font-semibold text-ink-bright">{lead}</b>}

@@ -13,6 +13,7 @@ import type { Project } from '../model';
 import { listSeedsResolved } from '../seeds/intent';
 import type { Store } from '../store';
 import { now } from '../time';
+import { taskFactsOf } from './answer-facts';
 import {
   recordNeedsYou,
   byNeedsYouRowOrder,
@@ -240,7 +241,10 @@ export async function reviewOf(
 
   return {
     needsYou,
-    needsYouFacts: needsYouFactsOf(set, allNeedsYou),
+    needsYouFacts: {
+      ...needsYouFactsOf(set, allNeedsYou),
+      tasks: taskFactsOf(set, allNeedsYou),
+    },
     now: tagged(nowRows).toSorted((a, b) => cmpStr(lastMoveOf(b), lastMoveOf(a))),
     projects: reviewProjects,
     queue,
