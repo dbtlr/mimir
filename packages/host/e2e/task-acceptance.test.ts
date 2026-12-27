@@ -307,8 +307,8 @@ test('why a task was sent back sits between its state’s banner and its check, 
     const [agent, reason, check] = await Promise.all(
       stack.map((title) => boxOf(bannerOf(page, title))),
     );
-    expect(reason!.top - agent!.bottom).toBeCloseTo(12, 0);
-    expect(check!.top - reason!.bottom).toBeCloseTo(12, 0);
+    expect(reason.top - agent.bottom).toBeCloseTo(12, 0);
+    expect(check.top - reason.bottom).toBeCloseTo(12, 0);
     expect(await sideways(page)).toBe(0);
     expect(await pastTheSides(sentBack)).toBe(0);
   }

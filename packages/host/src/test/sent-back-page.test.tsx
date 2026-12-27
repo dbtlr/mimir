@@ -1,7 +1,7 @@
 import type { EngineNode } from '@mimir/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
@@ -47,7 +47,7 @@ async function bannersOf(node: Partial<EngineNode>) {
 const titles = (banners: HTMLElement[]) =>
   banners.map((banner) => within(banner).getByRole('heading').textContent);
 
-it('a returned task gives the reason as Markdown under Agent at work', async () => {
+test('a returned task gives the reason as Markdown under Agent at work', async () => {
   const banners = await bannersOf({
     sentBack: { action: 'return', at, reason: '1. Cover the empty case\n2. Run `mimir list`' },
     session: 's-1',
@@ -58,7 +58,7 @@ it('a returned task gives the reason as Markdown under Agent at work', async () 
   expect(reason.getByText('mimir list').tagName).toBe('CODE');
 });
 
-it('a block keeps its own banner and words, over the ones the task was sent back with', async () => {
+test('a block keeps its own banner and words, over the ones the task was sent back with', async () => {
   const banners = await bannersOf({
     blockOwner: 'others',
     hold: 'blocked',
@@ -70,7 +70,7 @@ it('a block keeps its own banner and words, over the ones the task was sent back
   expect(within(banners[0]!).queryByText('Cover the empty case')).toBeNull();
 });
 
-it('a reopened task with no session shows its banner alone, and with no reason only its head', async () => {
+test('a reopened task with no session shows its banner alone, and with no reason only its head', async () => {
   const [banner, ...rest] = await bannersOf({ sentBack: { action: 'reopen', at, reason: null } });
   expect(rest).toHaveLength(0);
   expect(banner).toHaveTextContent(/^Reopened(just now|now|\d+s ago)$/u);
