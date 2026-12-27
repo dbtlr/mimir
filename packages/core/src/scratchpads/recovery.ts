@@ -1,11 +1,11 @@
 import type { Scratchpad } from '@mimir/contract';
 
-import type { ArtifactRecord } from '../artifacts/store';
 import { conflict } from '../errors';
 import { renderArtifactRef } from '../ids';
+import type { NodeRef } from '../ids';
 
 /** A caller who can read the pad may have no access to another project's Artifact. */
-export function freezeConflict(pad: Scratchpad, artifact: ArtifactRecord) {
+export function freezeConflict(pad: Scratchpad, artifact: NodeRef) {
   const id = artifact.key === pad.project ? renderArtifactRef(artifact) : undefined;
   const inspect =
     id === undefined

@@ -409,7 +409,7 @@ test('a second source Artifact arriving during cleanup prevents deletion', async
   }
 });
 
-test('recovery preserves the staged notes when the saved Journal is older', async () => {
+test('recovery unlocks the pad and preserves both copies when the saved Journal is older', async () => {
   const fixture = await sqlite.make();
   try {
     const { store } = fixture;
@@ -431,7 +431,11 @@ test('recovery preserves the staged notes when the saved Journal is older', asyn
       service.freeze(pad.id, { expectedUpdatedAt: stamp, summary: 'Recover' }),
     );
     expect(refusal.code).toBe('conflict');
-    expect((await service.get(pad.id)).journal[0]?.content).toBe('Latest');
+    const active = await service.get(pad.id);
+    expect(active.freezingAt).toBeNull();
+    expect(active.updatedAt > stamp).toBe(true);
+    expect(active.journal[0]?.content).toBe('Latest');
+    await service.discard(pad.id, { expectedUpdatedAt: active.updatedAt });
     expect(await store.artifacts.findBySourceScratch(pad.id)).toEqual(older);
   } finally {
     await fixture.close();

@@ -350,15 +350,22 @@ export function createScratchpadService(
           throw error;
         }
       }
+      const artifactId = renderArtifactRef(artifact);
       if (
         artifact.key !== scratchpad.project ||
         artifact.delivery !== scratchpad.delivery ||
         (artifact.content !== stripTrailingNewline(content) &&
           artifact.content !== stripTrailingNewline(legacyScratchpadBody(scratchpad)))
       ) {
+        // A conflict tells the caller the pad is editable. Propagate a failed unlock instead.
+        await scratchpads.replace(
+          { ...scratchpad, freezingAt: null, updatedAt: stampAfter(scratchpad.updatedAt) },
+          scratchpad.updatedAt,
+          artifactId,
+        );
         throw freezeConflict(scratchpad, artifact);
       }
-      await scratchpads.delete(scratchpad.id, scratchpad.updatedAt, renderArtifactRef(artifact));
+      await scratchpads.delete(scratchpad.id, scratchpad.updatedAt, artifactId);
       return artifact;
     },
 
@@ -402,7 +409,7 @@ export function createScratchpadService(
           if ((await artifacts.findBySourceScratch(id)) !== undefined) {
             throw validation(
               'the scratchpad already has a frozen artifact',
-              'retry freeze to finish cleanup',
+              'run freeze to check whether the artifact matches',
             );
           }
         }

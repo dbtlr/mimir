@@ -343,20 +343,29 @@ async function everMembers(ex: Executor, delivery: string): Promise<string[]> {
   return rows.flatMap((row) => (row.task === null ? [] : [row.task]));
 }
 
-/** Read through the caller's transaction so the lookup and allocation serialize together. */
-export async function findSourceArtifact(ex: Executor, dialect: StoreDialect, id: string) {
+/** The transition guards need only the source identity, even for a large frozen Journal. */
+export async function findSourceRef(ex: Executor, id: string) {
   const rows = await ex
     .selectFrom('artifact')
-    .selectAll()
+    .select(['project_key as key', 'seq'])
     .where('source_scratch', '=', id)
-    .orderBy('id')
+    .limit(2)
     .execute();
   if (rows.length > 1) {
     throw invariant(`scratchpad ${id} produced more than one artifact`);
   }
-  const row = rows[0];
-  if (row === undefined) {
+  return rows[0];
+}
+
+/** Read through the caller's transaction so the lookup and allocation serialize together. */
+async function findSourceArtifact(ex: Executor, dialect: StoreDialect, id: string) {
+  const ref = await findSourceRef(ex, id);
+  if (ref === undefined) {
     return undefined;
+  }
+  const row = await rowOf(ex, ref.key, ref.seq);
+  if (row === undefined) {
+    throw invariant(`scratchpad ${id} lost its frozen artifact`);
   }
   const [record] = await decorate(ex, dialect, [row]);
   return record === undefined ? undefined : { ...record, content: row.content };
