@@ -58,7 +58,9 @@ task's record. Every other text answer of this read, `-f table` and the MCP tool
 prints them with the standing.
 
 A task that was never checked has no `changes`, because everything in force is new to it:
-list the rules in force, and read each that applies.
+list the rules in force in the task's project
+([`mimir rules -p KEY`](guidance.md#list-rules-and-changes) or `list` with `kind` `rules`),
+and read each that applies.
 
 ## Record a check
 

@@ -119,12 +119,14 @@ function changeText(changed: TaskRuleChange, p: Presentation): string {
 }
 
 /** Where a reader finds the rules a task never checked is compared with. No read of it names them. */
-const rulesFirst = (task: string, p: Presentation): string =>
-  `read the rules in force first, each one that applies: ${
+function rulesFirst(task: string, p: Presentation): string {
+  const project = task.replace(/-\d+$/u, '');
+  const where =
     p.commands === false
       ? 'list with kind rules names them'
-      : `the project's Guidance page, or list with kind rules over MCP, names them; mimir get ${task.replace(/-\d+$/u, '')}-gN reads one, from g1 up`
-  }`;
+      : `mimir rules -p ${project} lists them, and mimir get ${project}-gN reads one`;
+  return `read the rules in force first, each one that applies: ${where}`;
+}
 
 /** What the check that a task needs names, so that it covers what this read showed. */
 function nextCheck({ guidance_number, state, task, text }: TaskGuidanceView, p: Presentation) {

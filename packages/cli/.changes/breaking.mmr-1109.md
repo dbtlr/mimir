@@ -23,6 +23,6 @@ mimir start AUR-12
 
 1. Update the host, and then its clients, so that each has `mimir check`. An older client is refused as well, and cannot record the check.
 2. Update the installed skills with `mimir skills install`, so that agents check a task when they pick it up.
-3. In a script that starts tasks, treat the `conflict` as work to do: compare the task with the rules, and check it. Do not check it blindly. For a task never checked, the project's Guidance page, or `list` with `kind` `rules` over MCP, names the rules.
+3. In a script that starts tasks, treat the `conflict` as work to do: compare the task with the rules, and check it. Do not check it blindly. For a task never checked, `mimir rules -p KEY`, `list` with `kind` `rules` over MCP, or the project's Guidance page names the rules.
 
 **Validation.** Run `mimir start` on a task that `mimir list` marks `not checked`, and see that it is refused. Check the task, then start it.

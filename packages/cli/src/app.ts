@@ -108,6 +108,7 @@ import { overviewCommand } from './commands/overview';
 import { pairCommand } from './commands/pair';
 import { moveCommand, reorderCommand } from './commands/place';
 import { projectsCommand } from './commands/projects';
+import { rulesCommand } from './commands/rules';
 import { scratchCommand } from './commands/scratch';
 import { searchCommand } from './commands/search';
 import { promoteCommand, rejectCommand, resolveCommand, seedCommand } from './commands/seed';
@@ -871,6 +872,7 @@ export function createApp(source: CliSource) {
       .command(readCommand(ports))
       .command(dismissCommand(ports))
       .command(decisionsCommand(ports))
+      .command(rulesCommand(ports))
       .command(decideCommand(ports))
       .command(decisionAnswerCommand(ports, 'confirm'))
       .command(decisionAnswerCommand(ports, 'overturn'))

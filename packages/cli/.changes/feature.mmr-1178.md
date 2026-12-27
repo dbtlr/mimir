@@ -1,0 +1,1 @@
+- Add `mimir rules`, which lists a project's guidance rules with what each applies to: those in force by default, or by `--state`, `--kind`, `--tag`, `--related`, or `--replaces` (MMR-1178).
