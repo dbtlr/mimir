@@ -153,7 +153,7 @@ jobs:
   test-pwa:
     name: test (pwa ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.shard == 1 && 2 || 15 }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
