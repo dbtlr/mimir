@@ -124,7 +124,8 @@ mimir rules -p AUR --kind architecture --tag parser
 mimir rules --state all -f json
 ```
 
-Its text gives each rule's ID, version, state, kind, title, and what it applies to. `json`
+Its text gives each rule's ID, version, state, kind, title, and what it applies to, then when
+it was settled, the change that holds it, and its tags, where it has them. `json`
 adds `total`, how many rules it lists, to the answer. `jsonl` is one rule on each line, and
 `ids` is one ID on each line.
 

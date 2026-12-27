@@ -1,2 +1,1 @@
 - Add `mimir rules`, which lists a project's guidance rules with what each applies to: those in force by default, or by `--state`, `--kind`, `--tag`, `--related`, or `--replaces` (MMR-1178).
-- Name `mimir rules` in the CLI's read of a task that was never checked against the rules, in place of the console and the MCP tool (MMR-1178).

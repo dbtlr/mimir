@@ -10,8 +10,8 @@ import { engineWork } from '../testing/work';
 
 /*
  * `rules` lists a project's guidance rules: what each option asks the Engine for, and each
- * format. The filters' own rules are in core's guidance-sql.conformance.test.ts, and the
- * text is in render's guidance.test.ts.
+ * format. The filters' own rules are in core's guidance-sql.conformance.test.ts and
+ * guidance-search.conformance.test.ts, and the text is in render's guidance.test.ts.
  */
 let fixture: TestStore;
 let app: ReturnType<typeof createApp>;
