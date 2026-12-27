@@ -1010,7 +1010,7 @@ export type ReviewReport = {
       set: { kind: 'delivery'; id: string } | { kind: 'project'; key: string };
       /** Distinct task ids the bundle's decisions link that are not abandoned, by the same test `workBuiltOnIt` uses; in first-seen order. */
       tasks: string[];
-      /** The bundle's delivery is at its milestone, so its next step waits on these decisions; false for a project's bundle. */
+      /** The bundle's delivery is at its milestone; false for a project's bundle. */
       atMilestone: boolean;
     }[];
     /** One per task row in `needsYou`, in the queue's order: what the answer does, by the inbox's own rules. */
@@ -1018,7 +1018,9 @@ export type ReviewReport = {
       id: string;
       /**
        * The distinct unfinished tasks that wait on a task blocked on the operator, when it holds up other
-       * work; empty when only its delivery or its priority says so. Null for any other blocked task, and for a question.
+       * work; a waiting phase or initiative stands for the unfinished tasks under it. Empty when it holds up
+       * work with no task to name: by its delivery or its priority, or when all that waits is a phase or
+       * initiative with no unfinished tasks. Null when it holds up nothing, and for a question.
        */
       heldUp: string[] | null;
       /** The unsettled prerequisites, own and inherited, a question's task still waits on; empty for a blocked task. */

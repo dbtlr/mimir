@@ -5,18 +5,21 @@
 
 **Affected surface.** Engine clients that mirror the output of `console.review`. No CLI command, MCP tool, flag, or output field changes.
 
-**Why.** Only the inbox carried these facts, and only while an entry was open.
+**Why.** Only the inbox carried these facts, and only until the entry was read or dismissed.
 
 **Before and after.**
 
 ```json
-{ "bundles": [{ "set": { "kind": "delivery", "id": "BCN-d1" }, "tasks": ["BCN-3"] }], "deliveries": [] }
+{
+  "bundles": [{ "set": { "kind": "delivery", "id": "BCN-d1" }, "tasks": ["BCN-3"] }],
+  "deliveries": [{ "id": "BCN-d1", "phase": { "id": "BCN-2", "title": "Events" }, "title": "Event schema v2" }]
+}
 ```
 
 ```json
 {
   "bundles": [{ "atMilestone": true, "set": { "kind": "delivery", "id": "BCN-d1" }, "tasks": ["BCN-3"] }],
-  "deliveries": [],
+  "deliveries": [{ "id": "BCN-d1", "phase": { "id": "BCN-2", "title": "Events" }, "title": "Event schema v2" }],
   "tasks": [{ "awaitingOn": ["BCN-3"], "heldUp": null, "id": "BCN-12" }]
 }
 ```

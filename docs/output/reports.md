@@ -146,8 +146,8 @@ refusal. Field names follow the work page's convention above.
   waits is a phase or initiative with no unfinished tasks, and `null` when
   it holds up none and for a question. `awaiting_on` lists the ids of a
   question's unsettled prerequisites, and is empty for a blocked task. The
-  [inbox](#inbox) derives the same facts by the same rules, for its open entries
-  alone; these stand whatever the marks on an entry.
+  [inbox](#inbox) derives the same facts by the same rules, for the entries it
+  lists alone; these stand whether or not an entry was read or dismissed.
 - `queue`: every needs-you member as `{ kind, id }`, `kind` one of `delivery`,
   `decision`, `guidance_change`, or `task`, in the shared focus-queue order across projects.
 - `now`, `shipped`: the work page's `now` and `shipped` rows across every
