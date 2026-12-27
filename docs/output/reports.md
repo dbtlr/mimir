@@ -137,8 +137,17 @@ refusal. Field names follow the work page's convention above.
   deliveries stopped on `you`, decisions, and guidance changes), projects in urgency order (leading
   reason, then newest, then key).
 - `needs_you_facts`: what the Needs you deck shows that the rows do not carry:
-  each shown delivery's title and phase, and each decision bundle's linked
-  tasks that are not abandoned.
+  each shown delivery's title and phase; each decision bundle's linked tasks
+  that are not abandoned, and `at_milestone`, whether its delivery is at its
+  milestone (`false` for decisions with no delivery); and, for each task row,
+  `held_up` and `awaiting_on`. `held_up` lists the ids of the distinct
+  unfinished tasks that wait on a task blocked on `you`. It is empty when the
+  task holds up work only through its delivery or its priority, or when all that
+  waits is a phase or initiative with no unfinished tasks, and `null` when
+  it holds up none and for a question. `awaiting_on` lists the ids of a
+  question's unsettled prerequisites, and is empty for a blocked task. The
+  [inbox](#inbox) derives the same facts by the same rules, for its open entries
+  alone; these stand whatever the marks on an entry.
 - `queue`: every needs-you member as `{ kind, id }`, `kind` one of `delivery`,
   `decision`, `guidance_change`, or `task`, in the shared focus-queue order across projects.
 - `now`, `shipped`: the work page's `now` and `shipped` rows across every
