@@ -65,7 +65,9 @@ If Mimir reports a conflicting Artifact, stop retrying. It keeps both
 records. This can happen after resuming an import with a different backup.
 An active Scratchpad with an Artifact is always a conflict, even when their
 notes look alike. For a locked Scratchpad, Mimir checks that the project,
-delivery, Journal and Agenda match.
+delivery, Journal and Agenda match. If they disagree, Mimir unlocks the
+Scratchpad and reports the conflict. Read its new `updated_at` before
+editing or discarding it.
 
 Read the pad with `mimir scratch get "$id"`. For an Artifact in the same
 project, the refusal gives its ID. Use it in `mimir get KEY-aN --col content`

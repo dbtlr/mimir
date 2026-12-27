@@ -113,7 +113,8 @@ creation supplies its summary and tags. Retrying never overwrites them.
 **If freeze reports a conflicting Artifact**, stop retrying. An active pad
 with an Artifact is a conflict even if the notes look identical. For a
 staged pad, the project, delivery, Journal and Agenda must match.
-Mimir preserves both records.
+A confirmed mismatch returns the staged pad to active and advances its
+token. An already active pad keeps its token. Mimir preserves both records.
 
 Read `scratch get <uuid>`. For a same-project Artifact, the refusal gives
 its ID for `get KEY-aN --col content`. Copy the work you need to a new pad
@@ -154,7 +155,7 @@ mimir scratch update <uuid> --clear-links --expected-updated-at <current-token>
 
 To keep links, use repeated `--link` flags with valid IDs instead of
 `--clear-links`. If a matching Artifact already exists, retry `freeze` to finish cleanup.
-Other interrupted freezes remain locked for retry.
+An uncertain failure leaves a staged pad locked for retry.
 
 **Discard** when the episode is dead and produced nothing durable. It refuses
 while Agenda items are open; `--force --reason "…"` overrides. A reason is
