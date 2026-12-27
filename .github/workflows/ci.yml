@@ -197,8 +197,11 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: bun run --cwd packages/host playwright install --with-deps chromium
 
+      # The step's limit stays under the job's: a step that runs out of time fails
+      # and still uploads its traces, but a job that does is cancelled.
       - name: Test in Chromium
         if: steps.scope.outputs.run == 'true'
+        timeout-minutes: 12
         run: bun run test:pwa --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       # Open a trace with `playwright show-trace`. A re-run keeps its own.
