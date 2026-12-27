@@ -87,6 +87,9 @@ describe('an agent with only MCP', () => {
     expect(await call(agent, 'get', { id: task })).toContain(`${String(number)}. open: Cover it`);
     await call(agent, 'note', { action: 'item_check', number, task });
     await move('submit', task);
+    await move('return', task, { reason: 'Cover the empty case' });
+    expect(await call(agent, 'get', { id: task })).toMatch(/returned .+Cover the empty case/);
+    await move('submit', task);
     expect(await move('done', task)).toContain('v done');
 
     // The second task waited on the first, so it is what comes next.

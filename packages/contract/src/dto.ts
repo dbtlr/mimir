@@ -11,6 +11,7 @@ import type {
   Priority,
   SeedKind,
   SeedLifecycle,
+  SentBackAction,
   Size,
   StatusWord,
   TransitionKind,
@@ -391,6 +392,9 @@ export type TransitionsResult = {
   nextCursor?: string;
 };
 
+/** When a task was put back to work, by which verb, and why (null when nobody said, or the words were blank). */
+export type SentBack = { action: SentBackAction; at: string; reason: string | null };
+
 /**
  * The projected view of a node. Bare fields are always populated (one row);
  * task-only / phase-only fields are present only for that type; facets are
@@ -427,6 +431,12 @@ export type NodeView = {
   /** Who can clear the block — set only while `hold` is `blocked`. */
   blockOwner?: BlockOwner | null;
   externalRef?: string | null;
+  /**
+   * Why a task in progress was put back to work: its latest lifecycle transition,
+   * when that is a return or a reopen. `get` sets it whatever facets it names;
+   * every other read, and every other record, carries no key.
+   */
+  sentBack?: SentBack;
   /** `next --within` only: the outside prerequisite ids the row ignored. */
   ignoredWaits?: string[];
   /** A task's checklist in number order; a task `get` carries it. */

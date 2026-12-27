@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { atRest, boxOf, recordPath, sideways } from './helpers';
+import { atRest, boxOf, pastTheSides, recordPath, sideways } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -284,4 +284,32 @@ test('a delivery names the staged tasks a rule has overtaken, leads to each, and
   await expect(
     page.getByText(`rules no check covered: ${withException} (${rule} new)`).first(),
   ).toBeVisible();
+});
+
+test('why a task was sent back sits between its state’s banner and its check, and a long reason wraps on a phone', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const { current } = await fixture.taskChecks('TPR', 'Acceptance sent back');
+  await fixture.startWith(current, { harness: 'codex', session: 'rework' });
+  await fixture.move('submit', current);
+  const path = `https://example.com/${'a-long-path-'.repeat(12)}`;
+  await fixture.sendBack(current, `Two fixes:\n\n1. Cover the empty file.\n2. Follow ${path}`);
+  await fixture.settleRule('TPR', NEW_RULE);
+
+  const stack = ['Agent at work', 'Sent back', '1 rule has changed'];
+  for (const viewport of [PHONE, DESKTOP]) {
+    await page.setViewportSize(viewport);
+    await open(page, fixture, recordPath(current));
+    const sentBack = bannerOf(page, 'Sent back');
+    await expect(sentBack.getByRole('listitem')).toHaveCount(2);
+    await expect(bannerOf(page, '1 rule has changed')).toBeVisible();
+    const [agent, reason, check] = await Promise.all(
+      stack.map((title) => boxOf(bannerOf(page, title))),
+    );
+    expect(reason.top - agent.bottom).toBeCloseTo(12, 0);
+    expect(check.top - reason.bottom).toBeCloseTo(12, 0);
+    expect(await sideways(page)).toBe(0);
+    expect(await pastTheSides(sentBack)).toBe(0);
+  }
 });

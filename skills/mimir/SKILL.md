@@ -128,7 +128,9 @@ reporting it complete), so the board is never behind the report.
 - `submit <id>` claims the work is ready for its review gate (`in_progress →
   under_review`). The task leaves `next` and keeps its handles, and work done
   in response to that review needs no status change. `return <id> "what to
-  change"` sends it back to `in_progress`.
+  change"` sends it back to `in_progress`. Reading the task then shows what to
+  change, on its `returned` row. A reopened task shows its reason on
+  `reopened`. Act on that reason before you submit again.
 - `stage <id>` claims the review and checks passed and the code is accepted on
   its branch, but not yet on `main` (`under_review → staged`). It keeps the
   handles and stays out of `next`; `done` lands when the code reaches `main`,

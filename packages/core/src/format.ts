@@ -111,6 +111,10 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
   if (node.items !== undefined) {
     wire.items = node.items.map(orderedItem);
   }
+  // A task `get` says why the task was put back to work, for as long as it is in progress.
+  if (node.sentBack !== undefined) {
+    wire.sent_back = node.sentBack;
+  }
   // `description` is a facet now (MMR-162) — present only when read (detail get),
   // like the other opt-in fields; absent from bulk list/next rows.
   if (node.description !== undefined) {

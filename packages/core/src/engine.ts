@@ -94,6 +94,7 @@ import {
   upstreamTasksOf,
 } from './intent/console';
 import { deliveryJournalOf, deliveryPageOf, phaseDeliveriesOf } from './intent/delivery-page';
+import { sentBackOf } from './intent/sent-back';
 import { packedPageOf } from './packed-page';
 import { refuseDecisionOrBriefInput } from './record-refusal';
 import { listProjects, listProjectsByRemote, nodeTree } from './resource';
@@ -466,6 +467,10 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     if (node.type === 'task') {
       node.decisions = await this.store.decisions.forTask(node.id);
       node.items = await this.store.checklist.forTask(node.id);
+      const sentBack = await sentBackOf(this.store, node);
+      if (sentBack !== undefined) {
+        node.sentBack = sentBack;
+      }
     }
     return intentViews.node.parse(node);
   }

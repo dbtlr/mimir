@@ -296,6 +296,26 @@ function UnsentReplyBanner({ task, ref }: { task: ReplyTask; ref: RefObject<HTML
   );
 }
 
+/**
+ * What put a task back to work (MMR-1177): the reason it was returned or
+ * reopened, for as long as it stays in progress. It carries no state mark,
+ * because the state is the banner's above it, or the header's.
+ */
+function SentBackBanner({ sentBack }: { sentBack: NonNullable<EngineNode['sentBack']> }) {
+  const { action, at, reason } = sentBack;
+  return (
+    <StateBanner title={action === 'return' ? 'Sent back' : 'Reopened'} age={ago(at)}>
+      {reason !== null && (
+        <BannerText>
+          <MarkdownBody breaks size="body" className="max-w-[70ch]">
+            {reason}
+          </MarkdownBody>
+        </BannerText>
+      )}
+    </StateBanner>
+  );
+}
+
 /** The question a task waits on you to answer: the note that asks it, whole, its age, and the way to answer. */
 function QuestionBanner({ id, note }: { id: string; note: NodeAnnotation }) {
   return (
@@ -408,9 +428,10 @@ export function TaskDescription({ text }: { text: string }) {
 }
 
 /**
- * A task's Work tab: the state's banner, then the one that says what waits for
- * a check against the rules (MMR-1108), which yields to a state's banner until
- * the work has started (MMR-1110), then the Groom with agent card before the task is groomed
+ * A task's Work tab: the state's banner, then why the task was sent back or
+ * reopened (MMR-1177), then the one that says what waits for a check against
+ * the rules (MMR-1108), which yields to a state's banner until the work has
+ * started (MMR-1110), then the Groom with agent card before the task is groomed
  * (it takes a state banner's place, but follows a question, since an agent can
  * still look for the answer, and the held Start's); the description at reading width; then a
  * hairline, and what it depends on and what it blocks.
@@ -456,9 +477,10 @@ export function TaskWork({
   return (
     <div className="flex flex-col gap-6">
       {reply?.answers === false && <UnsentReplyBanner ref={unsent} task={reply.task} />}
-      {(banner !== undefined || shown !== undefined) && (
+      {(banner !== undefined || node.sentBack !== undefined || shown !== undefined) && (
         <div className="flex flex-col gap-3">
           {stateBanner(node, annotations, margin, unsent)}
+          {node.sentBack !== undefined && <SentBackBanner sentBack={node.sentBack} />}
           {shown !== undefined && (
             <TaskCheckBanner
               ref={checkBanner}

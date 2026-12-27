@@ -429,6 +429,11 @@ export class PwaFixture {
     await this.engine()[verb]({ id });
   }
 
+  /** Send a task under review back to work, with what to change. */
+  async sendBack(id: string, reason: string): Promise<void> {
+    await this.engine().return({ id, reason });
+  }
+
   /** Start tasks and carry them to review, or on to `staged`. */
   async accept(ids: readonly string[], to: 'under_review' | 'staged'): Promise<void> {
     for (const id of ids) {

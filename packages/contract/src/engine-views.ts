@@ -11,6 +11,7 @@ import {
   PRIORITY_VALUES,
   SEED_KIND_VALUES,
   SEED_LIFECYCLE_VALUES,
+  SENT_BACK_ACTION_VALUES,
   SIZE_VALUES,
   STATUS_WORD_VALUES,
   TRANSITION_KIND_VALUES,
@@ -153,6 +154,13 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
     priority: z.enum(PRIORITY_VALUES).nullable().optional(),
     remote: z.string().nullable().optional(),
     seedCounts: z.object({ open: z.number(), total: z.number() }).optional(),
+    sentBack: z
+      .object({
+        action: z.enum(SENT_BACK_ACTION_VALUES),
+        at: instant,
+        reason: z.string().nullable(),
+      })
+      .optional(),
     session: z.string().nullable().optional(),
     size: z.enum(SIZE_VALUES).nullable().optional(),
     status: z.enum(STATUS_WORD_VALUES),
