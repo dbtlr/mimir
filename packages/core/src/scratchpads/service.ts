@@ -37,8 +37,8 @@ function assertWorking(scratchpad: Scratchpad): void {
 }
 
 /**
- * Whether an error proves that Mimir refused the artifact. A busy store or an
- * unknown failure proves nothing: another attempt may still land one.
+ * Whether an error is Mimir's own refusal of the input. A busy store or an
+ * unknown failure is not: another attempt may still succeed.
  */
 function isCertainRefusal(error: unknown): boolean {
   return error instanceof MimirError && (error.code === 'validation' || error.code === 'not_found');
