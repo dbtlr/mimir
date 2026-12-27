@@ -112,13 +112,18 @@ rejects further writes — and the staging write itself moved the token, so
 `scratch get <uuid>` for the fresh one, then re-run `freeze` with it. The
 Artifact is created at most once; retry until its receipt lands.
 
-When Mimir refuses to create the Artifact, with a `validation` or `not_found`
-error, and none exists for the pad, the pad returns to active with its Journal,
-Agenda, and links unchanged. The refusal also moved the token, so read the pad
-for the fresh one, then checkpoint, freeze, or discard it. The error says what
-was refused. A lost connection or a busy store is an interruption, not a
-refusal, and leaves the pad `freezing`: `scratch get` shows which of the two
-happened.
+After any failed freeze, run `scratch get <uuid>` and read `freezing_at`:
+
+- **Empty:** the pad is active, with its Journal, Agenda, and links unchanged.
+  Checkpoint, freeze, or discard it with the token you just read. A pad returns
+  to active when creating the Artifact itself is refused with `validation` or
+  `not_found` and no Artifact exists, even if it was `freezing` before. That
+  moves the token.
+- **Set:** the pad is still `freezing`. An interruption, such as a lost
+  connection or a busy store, can leave it so: retry `freeze`. A freeze refused
+  earlier, for its summary, tags, token, or links, changes neither the state nor
+  the token: correct the input and retry, or repair the links as below.
+- **The pad is gone:** the freeze finished. Re-run `freeze` to get its Artifact.
 
 Freeze validates linked work before staging. `update` can repair
 a pad left `freezing` with invalid links by an older version. It can clear or
