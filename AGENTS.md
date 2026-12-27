@@ -28,9 +28,9 @@ How well known the work is decides who drives:
 | --- | --- |
 | Asks for a change | Make it with them, directly, with no task |
 | Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
-| Wants to talk through what to build | Load `shape`, which leads to a decision and tasks |
+| Wants to talk through what to build, or asks whether an idea or a task such as MMR-12 is worth doing | Load `shape`, which leads to a decision and tasks |
 | Names a task to work on, or asks to groom one | Load `groom` |
-| Wants to go through seeds, or asks whether one is worth doing | Load `triage` |
+| Wants to go through seeds, or asks whether a seed such as MMR-s12 is worth doing | Load `triage` |
 | Asks what is next, or about status or direction | Load `work-board` |
 
 - When it is unclear which row fits, take the one with less process. A request
@@ -43,7 +43,7 @@ How well known the work is decides who drives:
   already agreed to needs no second one while the agreement holds, which
   `groom` checks. After that, start the task if it is not started and load
   `autonomous-delivery`, or load `build-run` for a whole phase. Until then the
-  work stays local, with no pull request or review panel.
+  work stays local, with no pull request, review panel or `finishing-work`.
 - Until the work moves into delivery, build UI changes in place, without the
   mocks or `design-review` that global rules ask for first.
   `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
