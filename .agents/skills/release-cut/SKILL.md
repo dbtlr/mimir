@@ -15,6 +15,11 @@ and deletes the fragments. There is no cycle to open afterwards.
 
 ## 1. Pre-cut checks
 
+- When the release has a task, read it again now with its dependencies and
+  notes, even if you read it earlier in the session: another session can add a
+  hold at any time. `mimir get <id> --col annotations` prints the notes; plain
+  `mimir get <id>` only counts them. Stop while the release waits on anything:
+  an unfinished dependency, a hold, or a condition in a note.
 - On `main`, working tree clean, fetched fresh (`git fetch && git status`).
 - `bun run verify` is green.
 - Preview the release: `bun run --cwd packages/cli loom changelog write --dry-run`
@@ -72,8 +77,12 @@ On a branch:
 - _Optional, only when the release warrants it:_ refresh the README (status
   callout, screenshots). Not a gate — skip it for a routine cut.
 
-Open the PR, let CI pass, merge. Then **immediately** — before any other merge —
-tag the cut commit (now `main`'s HEAD) and push:
+Open the PR and let CI pass. Just before you merge, read the release's task
+again as in step 1, and do not merge while it waits on anything. v0.35.0's
+cut missed a hold added to its task while the PR was being prepared.
+
+Merge. Then **immediately** — before any other merge — tag the cut commit (now
+`main`'s HEAD) and push:
 
 ```bash
 git checkout main && git pull
