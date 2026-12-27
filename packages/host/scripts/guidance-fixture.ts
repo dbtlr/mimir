@@ -39,7 +39,8 @@ if (existsSync(target)) {
       },
       operator: new LocalEngine(store.withCaller('console')),
     };
-    const board = await seedGuidanceConsole({ ...by, key: 'MMR', name: 'Mimir' });
+    // Keys the live board does not use, so an id copied from here opens nothing there.
+    const board = await seedGuidanceConsole({ ...by, key: 'GDF', name: 'Guidance fixture' });
     const tasks = await seedTaskCheckBoard({ ...by, key: 'AUR', name: 'Aurora' });
     for (const [state, id] of [...Object.entries(board), ...Object.entries(tasks)]) {
       console.log(`${id.padEnd(8)} ${state}`);

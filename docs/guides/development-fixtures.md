@@ -5,10 +5,12 @@
 ## Look at guidance in every state
 
 Run `bun run fixtures:guidance` to write a scratch store at
-`.dev/fixtures/guidance/store.sqlite`. It holds Mimir's own rules, and one
-change in each state the console draws. A second project, `AUR`, holds one task in
-each way a task can [stand against the rules](../schema/task-checks.md#how-a-task-stands).
-The command prints which ID is in which
+`.dev/fixtures/guidance/store.sqlite`. Its first project, `GDF`, holds Mimir's own
+rules, and one change in each state the console draws. A second project, `AUR`, holds
+one task in each way a task can
+[stand against the rules](../schema/task-checks.md#how-a-task-stands).
+Mimir's live board uses neither key, so an ID copied from this store opens
+nothing there. The command prints which ID is in which
 state, and how to serve the store with the development host:
 
 ```sh
