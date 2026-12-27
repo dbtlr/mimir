@@ -359,7 +359,8 @@ task, then succeed and record what no check covered.
 1. Read how it stands: `get` with `view` `guidance`, or `mimir get KEY-12 --col guidance`.
    It gives the task's title and description, the exceptions that stand, the words of each
    rule that changed, and the `guidance_number` and `text` that a check names. For a task
-   never checked, list the rules (`mimir rules` on the CLI) and read each that applies.
+   never checked, list the rules of the task's project (`mimir rules -p KEY` on the CLI) and
+   read each that applies.
 2. Compare the title and description from step 1, and not another read's, with every one of
    those rules.
 3. When the task fits, and its text says what each rule it relies on asks of it, record it
