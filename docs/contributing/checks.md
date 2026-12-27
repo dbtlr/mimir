@@ -63,7 +63,7 @@ CI runs the whole suite on every push to `main`, and on a pull request that
 changes `packages/`, `package.json`, `bun.lock`, `.tool-versions`, or `ci.yml`.
 Changes to the sandbox package, changelog fragments, and Markdown files do not
 count. It splits the suite across runners, and
-`bun run test:pwa --shard=2/5` runs the second runner's part locally. The
+`bun run test:pwa --shard=2/6` runs the second runner's part locally. The
 `gate` check does not need these jobs yet, so a failure shows on the pull
 request without blocking it. A failed test is not retried.
 
