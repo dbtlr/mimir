@@ -55,10 +55,18 @@ Run `bun run --cwd packages/host playwright install chromium` before your
 first browser check. `test:pwa` exercises updates, push notifications,
 server-function refusals, and desktop and phone layouts and workflows
 against a real host, and pattern options on `/kit` against a development
-host. Stop a running `bun run dev:ui` in the same checkout first. CI and
-`verify` skip this suite. Before opening a PR, run
-`bun run test:pwa <file name>` for each affected file, or run the full suite
-in about four minutes.
+host. Stop a running `bun run dev:ui` in the same checkout first. `verify`
+skips this suite. Before opening a PR, run `bun run test:pwa <file name>` for
+each affected file.
+
+CI runs the whole suite on every push to `main`, and on a pull request that
+changes anything the console is built from. It splits the suite across
+runners, and `--shard=2/5` runs the second runner's part locally. The `gate`
+check does not need these jobs yet, so a failure shows on the pull request
+without blocking it. A failed test is not retried. The run's `pwa-traces`
+artifacts hold its trace, which
+`bun run --cwd packages/host playwright show-trace <trace.zip>` opens. A full
+local run uses one worker and takes 15 to 20 minutes.
 
 Chromium in the push suite cannot start if the path to its profile socket is
 too long, so a `TMPDIR` override for `test:pwa` must be short, besides meeting

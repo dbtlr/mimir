@@ -147,6 +147,69 @@ jobs:
       - name: Test host
         run: bun run test:host
 
+  # The browser suite, one shard to a runner: two shards in one checkout would
+  # build into the same .output. It reports only for now, so `gate` does not
+  # need it (MMR-929).
+  test-pwa:
+    name: test (pwa ${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The job always starts and decides here whether the suite applies, so a
+      # pull request that cannot change the console still ends green. The host
+      # imports every package but the sandbox.
+      - name: Decide whether the suite applies
+        id: scope
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_REF" ]; then
+            changed=$(git diff --name-only --no-renames "origin/${BASE_REF}...HEAD")
+            console=$(grep -E '^(packages/|package\.json$|bun\.lock$|\.tool-versions$|\.github/workflows/ci\.yml$)' <<< "$changed" \
+              | grep -vE '^packages/(sandbox/|cli/\.changes/)|\.md$' || true)
+            if [ -z "$console" ]; then
+              echo "Nothing the console is built from changed — the browser suite does not apply."
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Bun
+        if: steps.scope.outputs.run == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        if: steps.scope.outputs.run == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        if: steps.scope.outputs.run == 'true'
+        run: bun run --cwd packages/host playwright install --with-deps chromium
+
+      - name: Test in Chromium
+        if: steps.scope.outputs.run == 'true'
+        run: bun run test:pwa --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+      # Open a trace with `playwright show-trace`. A re-run keeps its own.
+      - name: Keep the traces of failed tests
+        if: failure() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pwa-traces-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: packages/host/test-results/
+          if-no-files-found: ignore
+
   # Single required check name (`gate`) for branch protection: fails if any
   # parallel lane failed, was cancelled, or was skipped.
   gate:
