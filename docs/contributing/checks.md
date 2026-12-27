@@ -70,8 +70,9 @@ request without blocking it. A failed test is not retried.
 A failed runner uploads a `pwa-traces` artifact with a trace of each failed
 test, except those in `access-grants.test.ts`, which records none. Open one
 with `bun run --cwd packages/host playwright show-trace <trace.zip>`, where the
-path is absolute or relative to `packages/host`. A full local run uses one
-worker and takes 15 to 20 minutes.
+path is absolute or relative to `packages/host`. Download it before you re-run
+the job, because GitHub then removes the earlier attempt's artifacts. A full
+local run uses one worker and takes 15 to 20 minutes.
 
 Chromium in the push suite cannot start if the path to its profile socket is
 too long, so a `TMPDIR` override for `test:pwa` must be short, besides meeting

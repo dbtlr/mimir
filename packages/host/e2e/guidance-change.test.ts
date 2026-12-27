@@ -102,7 +102,10 @@ test('every state fits its width, in both text sizes, and takes a thumb on a pho
     expect(await crowded(page), `${id}${search}, 200% text`).toStrictEqual([]);
     for (const size of [PHONE, NARROW, DESKTOP]) {
       await page.setViewportSize(size);
-      expect(await sideways(page), `${id}${search} at ${String(size.width)}, 200% text`).toBe(0);
+      // The header moves its actions once it sees its new width, so the first read can be early.
+      await expect
+        .poll(() => sideways(page), `${id}${search} at ${String(size.width)}, 200% text`)
+        .toBe(0);
     }
   }
 });
