@@ -157,3 +157,7 @@ export const TRANSITION_KIND_VALUES = [
   'assignment',
 ] as const;
 export type TransitionKind = (typeof TRANSITION_KIND_VALUES)[number];
+
+/** The verbs that put a task back to work, as a task's `sentBack` names them. */
+export const SENT_BACK_ACTIONS = ['return', 'reopen'] as const;
+export type SentBackAction = (typeof SENT_BACK_ACTIONS)[number];

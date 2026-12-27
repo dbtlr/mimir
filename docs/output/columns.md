@@ -100,6 +100,27 @@ on stderr and returns null previews.
 `artifact_count`, `seed_counts`, and `home`. A column that does not apply
 to the row adds nothing. Tables print these values beneath the row.
 
+### Work sent back
+
+`get` on a task in progress that was returned from review or from staged, or
+reopened after it finished, adds `sent_back`:
+
+```json
+{ "sent_back": { "action": "return",
+                 "at": "2026-12-27T09:00:00.000Z",
+                 "reason": "The empty case has no test" } }
+```
+
+`action` is `return` or `reopen`. `reason` is null when none was given. The
+value comes from the task's latest lifecycle transition, so a second return
+replaces the first, and `history` keeps both. A note, a hold, or a change of
+assignment leaves it in place. It goes when the task is submitted, finished,
+or abandoned. Every other task, container, and project omits the key.
+
+No column names it, and `--col` does not remove it. `records` prints one row,
+`returned` or `reopened`, with the time and then the reason. The table does not
+show it. Lists, trees, reports, and the answers of writes omit it.
+
 ### Finished tasks
 
 - `--col abandonReason` applies to `list` only. An abandoned task gets
