@@ -9,7 +9,7 @@ test('the Mimir link has a full touch target and takes the operator Home', async
   await page.goto(`${fixture.origin}/projects`);
   const home = page.getByRole('banner').getByRole('link', { exact: true, name: 'Mimir' });
   for (const [width, height] of [
-    [390, 44],
+    [390, 444],
     [820, 36],
     [1280, 36],
   ] as const) {
