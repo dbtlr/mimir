@@ -343,16 +343,20 @@ test('every card takes the focus itself, so Space scrolls it and acts on nothing
         }
       }
       await page.keyboard.press('Enter');
+      // A task's description is a read of its own: until it lands, the card fits and Space has nothing to scroll.
+      await expect
+        .poll(() => main.evaluate((el) => el.scrollHeight - el.clientHeight))
+        .toBeGreaterThan(0);
       // Space scrolls over several frames, and a card opened before it ends is carried down with it.
-      const rested = main.evaluate(
-        (el) =>
-          new Promise<void>((resolve) => {
-            el.addEventListener('scrollend', () => resolve(), { once: true });
-          }),
-      );
+      // The handle comes back once the listener is on, so no scroll can end unheard.
+      const scroll = await main.evaluateHandle((el) => ({
+        ended: new Promise<void>((resolve) => {
+          el.addEventListener('scrollend', () => resolve(), { once: true });
+        }),
+      }));
       await page.keyboard.press('Space');
-      await rested;
-      expect(await scrolled()).toBeGreaterThan(0);
+      await expect.poll(scrolled).toBeGreaterThan(0);
+      await scroll.evaluate(({ ended }) => ended);
       await expect(page).toHaveURL(`${fixture.origin}/?mode=focus`);
       await expect(shown).toBeFocused();
       if (position === 1) {
