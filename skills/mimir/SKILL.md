@@ -31,7 +31,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | --- | --- |
 | `projects`, `overview`, `next`, `tree` | The same names. |
 | `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
-| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), and, with no CLI command, `rules` and `changes`. |
+| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), `rules` (`rules`), and, with no CLI command, `changes`. |
 | `get` | `get`, `scratch get`, and, by `view`, `status` (`status`) and `guidance` (`get --col guidance`). |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
@@ -259,15 +259,16 @@ version, or a retired rule does not, and every answer labels it as such.
 
 - **Find the rules before you plan, groom, or review.** Call `search` with `kind` `rules` and words
   from the work, or `list` with `kind` `rules` for all of them, and filter it with
-  `ruleKind`, `tag`, `related`, or `replaces`. A search hit shows at most an
+  `ruleKind`, `tag`, `related`, or `replaces`. On the CLI, `mimir rules` is that list, with
+  `--kind` for `ruleKind`. A search hit shows at most an
   excerpt: `get` each rule that applies and follow what it says. `mimir search` never finds a rule.
 - **Ask for history by name.** `search` with `kind` `rule_history` finds only replaced
   versions, retired rules, and drafts, and labels each. `get` with `history` gives a
   rule's versions with the reason for each, and the rules it took over from. Follow
   only text labelled `in force`. When you have not read the history, do not guess at a reason.
 - **Read the rest.** A `state` on `list`, or `version`, `draft`, or `history` on
-  `get`, asks for what is not in force. The CLI has only `mimir get KEY-gN` and
-  `mimir get KEY-cN`.
+  `get`, asks for what is not in force. The CLI has `mimir rules --state all`,
+  `mimir get KEY-gN`, and `mimir get KEY-cN`, and no search of rules or list of changes.
 - **Propose an edit.** Rules change through a **change** (`KEY-cN`), which holds a
   draft for each rule it touches. Call the `guidance` tool with `open`, a title,
   a reason, the `drafts`, and your `session` id. A draft that rewords or retires a
@@ -358,7 +359,7 @@ task, then succeed and record what no check covered.
 1. Read how it stands: `get` with `view` `guidance`, or `mimir get KEY-12 --col guidance`.
    It gives the task's title and description, the exceptions that stand, the words of each
    rule that changed, and the `guidance_number` and `text` that a check names. For a task
-   never checked, find the rules that apply and read each.
+   never checked, list the rules (`mimir rules` on the CLI) and read each that applies.
 2. Compare the title and description from step 1, and not another read's, with every one of
    those rules.
 3. When the task fits, and its text says what each rule it relies on asks of it, record it

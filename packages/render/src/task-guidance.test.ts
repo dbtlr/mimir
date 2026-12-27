@@ -171,7 +171,7 @@ test.each([
 test('a task never checked is sent to the rules first, and one with no rule to nothing', () => {
   const none = { ...standing, changes: [], check: null, checks: 0, edited: false, exceptions: [] };
   expect(renderTaskGuidance({ ...none, state: 'never_checked' }, p)).toContain(
-    "read the rules in force first, each one that applies: the project's Guidance page, or list with kind rules over MCP, names them; mimir get AUR-gN reads one, from g1 up\nmimir check AUR-12",
+    'read the rules in force first, each one that applies: mimir rules -p AUR lists them, and mimir get AUR-gN reads one\nmimir check AUR-12',
   );
   expect(
     renderTaskGuidance({ ...none, state: 'never_checked' }, { ...p, commands: false }),

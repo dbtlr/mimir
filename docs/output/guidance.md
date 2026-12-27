@@ -12,7 +12,7 @@ write takes and returns.
 | --- | --- | --- |
 | `getGuidanceRule` | `get` with a rule's ID | `mimir get KEY-gN` |
 | `getGuidanceChange` | `get` with a change's ID | `mimir get KEY-cN` |
-| `guidanceRules` | `list` with `kind` `rules` | None |
+| `guidanceRules` | `list` with `kind` `rules` | `mimir rules` |
 | `guidanceSearch` | `search` with `kind` `rules`, or `rule_history` for text that is not in force | None |
 | `guidanceChanges` | `list` with `kind` `changes` | None |
 | `guidanceOpen` | `guidance` with `action` `open` | None |
@@ -115,6 +115,18 @@ over from it). It returns the project's `guidance_number` and `rules`. Each row 
 its latest draft. On the `list` tool `kind` picks the list, so the filter is
 `ruleKind`. Rows sort by kind (principle, architecture, product, branding),
 then by sequence.
+
+`mimir rules` takes each of these as an option, with the clone's bound project by default:
+
+```sh
+mimir rules
+mimir rules -p AUR --kind architecture --tag parser
+mimir rules --state all -f json
+```
+
+Its text gives each rule's ID, version, state, kind, title, and what it applies to. `json`
+adds `total`, how many rules it lists, to the answer. `jsonl` is one rule on each line, and
+`ids` is one ID on each line.
 
 `guidanceChanges` takes `project` and an optional `lifecycle` (`open` by default,
 any other, or `all`). Each row has `id`, `title`, `lifecycle`, `state`, `revision`,
