@@ -70,7 +70,8 @@ Include a breaking fragment even for an additive Engine contract change.
 `main` is protected: changes land via PR with a green CI check.
 
 - Keep PRs small and focused — one logical change per PR.
-- Run `bun run verify` locally before pushing. CI runs the same gate.
+- Run `bun run verify` locally before pushing. CI runs the same checks, and
+  the PostgreSQL, sandbox, host, and browser ones too.
 - If the change affects CLI/MCP behavior, output format, the schema, or
   configuration, add a changelog fragment to `packages/cli/.changes/`, in
   [Loom's fragment format](packages/cli/.changes/README.md). The
