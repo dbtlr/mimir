@@ -10,6 +10,8 @@ test('two builds defer updates per tab and preserve offline operation', async ({
   context,
   pwaFixture: fixture,
 }) => {
+  // Before any page opens: on an open one, time reads 0 for a moment, and reads saved then are dropped.
+  await context.clock.install();
   const pageA = await context.newPage();
   // Other suites can push the fixture project out of Home's six-project shortlist.
   const cachedProject = pageA
@@ -69,12 +71,16 @@ test('two builds defer updates per tab and preserve offline operation', async ({
     });
     await pageA.getByRole('button', { exact: true, name: 'All projects' }).click();
     await expect(cachedProject).toBeVisible();
+    // A list read just before the drop still counts as fresh, so its own next poll is what fails.
+    await pageA.clock.fastForward(10_001);
     await expect(pageA.getByRole('button', { name: 'New project' })).toBeDisabled();
 
     await context.setOffline(false);
     await expect(pageA.getByRole('status').filter({ hasText: 'Offline' })).toHaveCount(0, {
       timeout: 20_000,
     });
+    // The notice clears when the page's own reads answer; the list answers at its own next poll.
+    await pageA.clock.fastForward(10_001);
     await expect(pageA.getByRole('button', { name: 'New project' })).toBeEnabled();
     await pageA.getByRole('combobox', { name: 'Find a project' }).press('Escape');
   });

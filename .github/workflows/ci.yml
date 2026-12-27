@@ -204,7 +204,7 @@ jobs:
         timeout-minutes: 12
         run: bun run test:pwa --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-      # Open a trace with `playwright show-trace`. A re-run keeps its own.
+      # Open a trace with `playwright show-trace`. A re-run removes the earlier attempt's.
       - name: Keep the traces of failed tests
         if: failure() && steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@v7
