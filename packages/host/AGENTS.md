@@ -87,7 +87,9 @@ budget as the Bun lane. Keep a file fast:
 
 jsdom has no layout and settles focus and closing differently from a browser,
 so wrapping, size, hit-area, and focus-after-unmount claims are proved in
-`e2e/` (Chromium, `bun run test:pwa`). CI does not run `test:pwa`.
+`e2e/` (Chromium, `bun run test:pwa`). CI runs the suite on console changes
+and reports a failure without blocking the pull request
+([checks.md](../../docs/contributing/checks.md#host-and-browser-changes)).
 
 - A suite that proves a page runs against one real host, built from the
   checkout and started once for the Playwright worker over a scratch store
@@ -99,8 +101,8 @@ so wrapping, size, hit-area, and focus-after-unmount claims are proved in
 - The suites share that host's board. A test that puts a task on the Needs you
   list takes it off before it ends, in a `finally`: other suites read that
   list. The full run is the check for a leak between passing tests.
-- The full run takes about four minutes. `bun run test:pwa task-workspace`
-  runs one file.
+- `bun run test:pwa task-workspace` runs one file. The full run takes 15 to 20
+  minutes on one worker; CI splits it across runners.
 - A pattern's option that no page uses yet is proved on `/kit`, through
   `e2e/kit-worker.ts`, and so are a feed entry's presses, held keys, drags, and
   layout, which need more kinds of entry at once than a page's suite files. The production bundle has no `/kit`, so that fixture

@@ -3,7 +3,6 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   fullyParallel: false,
   reporter: process.env.CI === 'true' ? 'github' : 'line',
-  retries: process.env.CI === 'true' ? 1 : 0,
   testDir: './e2e',
   timeout: 120_000,
   use: {
