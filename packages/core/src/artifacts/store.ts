@@ -44,6 +44,8 @@ export type ArtifactCreate = {
   links: string[];
   /** Scratchpad UUID when this artifact is the durable result of freeze. */
   sourceScratch?: string;
+  /** Freeze retries recover a committed Artifact before allocating for this staged version. */
+  expectedScratchUpdatedAt?: string;
   /**
    * The delivery a frozen run journal names. The store
    * also links the artifact to every task named by a `member` row in that

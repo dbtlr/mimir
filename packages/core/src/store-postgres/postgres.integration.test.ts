@@ -11,6 +11,7 @@ import { sandboxPostgresUrlFromEnvironment } from '../sandbox-authority';
 import type { StoreDialect } from '../store-sql/dialect';
 import { createSqlStore } from '../store-sql/store';
 import { errorOf, observe, seedWorkingSet, withoutStamp } from '../testing/conformance';
+import { checkFreezeRetries } from '../testing/freeze-retries';
 import { approveGuidanceChange, checkGuidanceChange } from '../testing/guidance';
 import { addingRule } from '../testing/guidance-board';
 import { nodeIdOf, pairTestDevice, projectIdOf } from '../testing/store';
@@ -1178,3 +1179,15 @@ lane(
   // Ten rounds of races on a real server, each replayed on a serialization failure.
   30_000,
 );
+
+lane('overlapping retries of a staged freeze share one Artifact on PostgreSQL', async () => {
+  await onFreshSchema(async (url) => {
+    const handle = openPostgres(url);
+    try {
+      await upgradeSchema(handle.db);
+      await checkFreezeRetries(createPostgresStore(handle.db));
+    } finally {
+      await handle.close();
+    }
+  });
+});

@@ -2,8 +2,11 @@ import type { Scratchpad } from '@mimir/contract';
 import type { Insertable, Kysely, Transaction } from 'kysely';
 
 import { conflict, validation } from '../errors';
+import { renderArtifactRef } from '../ids';
 import { lintScratchpadValue } from '../scratchpads/codec';
+import { freezeConflict } from '../scratchpads/recovery';
 import type { ScratchpadStore } from '../scratchpads/store';
+import { findSourceArtifact } from './artifacts';
 import { insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import type { DB, Executor, ScratchpadRow, ScratchpadTable } from './schema';
@@ -135,7 +138,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
       });
     },
 
-    async delete(id, expectedUpdatedAt) {
+    async delete(id, expectedUpdatedAt, expectedArtifact) {
       await dialect.write(db, async (tx) => {
         const row = await rowOf(tx, id);
         // An absent pad is already deleted — silence, not a refusal.
@@ -147,6 +150,19 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
             'the scratchpad changed concurrently',
             'reload it and retry the mutation',
           );
+        }
+        if (expectedArtifact !== undefined) {
+          const source = await findSourceArtifact(tx, dialect, id);
+          if (
+            row.freezing_at === null ||
+            source === undefined ||
+            renderArtifactRef(source) !== expectedArtifact
+          ) {
+            throw conflict(
+              'the frozen scratchpad changed during cleanup',
+              'read the scratchpad again',
+            );
+          }
         }
         await tx.deleteFrom('scratchpad').where('id', '=', id).execute();
       });
@@ -189,6 +205,19 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
             'the scratchpad changed concurrently',
             'reload it and retry the mutation',
           );
+        }
+        // A concurrent import can add an Artifact without moving the pad's token.
+        if (row.freezing_at !== pad.freezingAt) {
+          const source = await findSourceArtifact(tx, dialect, pad.id);
+          if (source !== undefined) {
+            if (row.freezing_at === null) {
+              throw freezeConflict(pad, source);
+            }
+            throw validation(
+              'the scratchpad already has a frozen artifact',
+              'check the freeze result',
+            );
+          }
         }
         if (pad.updatedAt <= row.updated_at) {
           throw validation('the scratchpad updatedAt must advance on replacement');

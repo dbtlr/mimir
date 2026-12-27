@@ -64,10 +64,18 @@ function agendaFaults(item: ScratchpadAgendaItem, position: number): string[] {
  * A block an entry or item leaves open never hides the sections after it.
  */
 export function encodeScratchpadBody(body: ScratchpadBody): string {
+  return renderBody(body, containedMarkdown, itemMarkdown);
+}
+
+function renderBody(
+  body: ScratchpadBody,
+  entryMarkdown: (content: string) => string,
+  agendaMarkdown: (item: ScratchpadAgendaItem) => string,
+): string {
   const journal = body.journal
-    .map((entry) => `### ${entry.number} — ${entry.at}\n\n${containedMarkdown(entry.content)}`)
+    .map((entry) => `### ${entry.number} — ${entry.at}\n\n${entryMarkdown(entry.content)}`)
     .join('\n\n');
-  const agenda = body.agenda.map(itemMarkdown).join('\n');
+  const agenda = body.agenda.map(agendaMarkdown).join('\n');
   return `## Journal\n\n${journal}${journal === '' ? '' : '\n\n'}## Agenda\n\n${agenda}${agenda === '' ? '' : '\n'}`;
 }
 
@@ -129,4 +137,35 @@ function closingLine(source: string): string | undefined {
 
 function normalizeLineEndings(text: string): string {
   return text.replaceAll(/\r\n?/g, '\n');
+}
+
+/** Only for matching an Artifact committed before the MMR-1150 formatting change. */
+export function legacyScratchpadBody(body: ScratchpadBody): string {
+  return renderBody(body, legacyEntry, (item) => {
+    const reason = item.state === 'superseded' ? ` — reason: ${item.reason ?? ''}` : '';
+    return `${item.number}. [${MARK[item.state]}] ${item.content}${reason}`;
+  });
+}
+
+function legacyEntry(content: string): string {
+  // This format escaped heading lines outside fences and left unclosed blocks alone.
+  let fence: string | undefined;
+  return content
+    .split('\n')
+    .map((line) => {
+      const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      const marker = match?.[1];
+      const info = match?.[2] ?? '';
+      if (fence !== undefined) {
+        if (marker?.startsWith(fence) && /^[ \t]*$/.test(info)) {
+          fence = undefined;
+        }
+        return line;
+      }
+      if (marker !== undefined && (marker.startsWith('~') || !info.includes('`'))) {
+        fence = marker;
+      }
+      return line.replace(/^(\\*)(#{2,3} )/, String.raw`\$1$2`);
+    })
+    .join('\n');
 }

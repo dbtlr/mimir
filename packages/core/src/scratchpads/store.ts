@@ -16,5 +16,6 @@ export type ScratchpadStore = {
   /** The live pad anchored to a delivery, or undefined. */
   forDelivery: (delivery: string) => Promise<Scratchpad | undefined>;
   replace: (scratchpad: Scratchpad, expectedUpdatedAt: string) => Promise<void>;
-  delete: (id: string, expectedUpdatedAt: string) => Promise<void>;
+  /** Freeze cleanup requires the same single, immutable Artifact verified by the service. */
+  delete: (id: string, expectedUpdatedAt: string, expectedArtifact?: string) => Promise<void>;
 };
