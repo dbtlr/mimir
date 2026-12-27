@@ -111,11 +111,19 @@ Retries of the same staged freeze share one Artifact. The first successful
 creation supplies its summary and tags. Retrying never overwrites them.
 
 **If freeze reports a conflicting Artifact**, stop retrying. An active pad
-with an Artifact is a conflict even if the notes look identical. A staged
-pad whose notes do not match its Artifact is also a conflict. Both records
-remain readable. Compare `scratch get <uuid>` with `get KEY-aN --col content`
-in the owning project. Copy any work you need into a new Scratchpad and
-check it there before discarding an active pad. A staged pad stays locked.
+with an Artifact is a conflict even if the notes look identical. For a
+staged pad, the project, delivery, Journal and Agenda must match.
+Mimir preserves both records.
+
+Read `scratch get <uuid>`. For a same-project Artifact, the refusal gives
+its ID for `get KEY-aN --col content`. Copy the work you need to a new pad
+in the same project and verify it before discarding an active pad. For a
+run journal, create the copy without a delivery link. After discarding the
+original, use `scratch update` with `--link` for the delivery and again for
+each node link you want to keep.
+
+**If freeze reports multiple Artifacts for one pad**, stop and report the
+ambiguity to the operator. Retrying cannot resolve it.
 
 For other failures, run `scratch get <uuid>` and read `freezing_at`:
 

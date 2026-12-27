@@ -73,7 +73,7 @@ A Scratchpad is temporary, project-anchored state for one unsettled work episode
 
 `created_at <= updated_at` is the only relational timestamp invariant. Journal timestamps use the same canonical representation, but their numbering — not wall-clock order — is authoritative; they need not be monotonic or equal `updated_at`. A row with `freezing_at` set remains readable so the service can recover an interrupted freeze.
 
-Freeze checks for an existing source Artifact before locking an active pad. If one exists, freeze returns a conflict without changing the pad or its token. In the write that would allocate an Artifact, freeze checks the source again and requires the current staged version before creating one. Overlapping retries of that version share the first committed Artifact. A refusal can release only the same staged version and only while no Artifact exists.
+The write that locks an active pad checks for a source Artifact in the same transaction. If one exists, freeze returns a `conflict` without changing the pad or its token. The refusal names a conflicting Artifact only in the pad’s own project. In the write that would allocate an Artifact, freeze checks the source again and requires the current staged version before creating one. Overlapping retries of that version share the first committed Artifact. A refusal can release only the same staged version and only while no Artifact exists.
 
 Recovery can finish deleting a staged pad only when its project, delivery and frozen Journal and Agenda agree with the Artifact, including the earlier Markdown format. A mismatch returns a conflict and preserves both records. Once the pad is gone, retry returns the existing Artifact. Multiple Artifacts for one source remain an error.
 
