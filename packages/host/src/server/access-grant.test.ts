@@ -13,7 +13,7 @@ import { createTestStore, errorOf, pairTestDevice } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 import { z } from 'zod';
 
-import { createGrantAccess, padProjectIn, UnauthorizedError } from './access-grant';
+import { createGrantAccess, grantReadsIn, padProjectIn, UnauthorizedError } from './access-grant';
 import type { CredentialKind } from './access-grant';
 import { GRANT_RULES } from './access-grant-rules';
 import { OUTSIDE_PROJECT, projectScope } from './project-scope';
@@ -62,6 +62,7 @@ function access() {
   return createGrantAccess({
     engineFor: (client) => new LocalEngine(fixture.store.withCaller(encodeCaller(client))),
     padProject: padProjectIn(fixture.store),
+    reads: grantReadsIn(fixture.store),
     verifyDevice: fixture.tokens.verify,
     verifyGrant: fixture.accessGrants.verify,
   });
@@ -723,6 +724,24 @@ describe('a read', () => {
     });
     expect((await errorOf(search('plan', 0))).code).toBe('validation');
   });
+
+  test('an id search keeps the project’s own links when another board has newer ones', async () => {
+    const { id } = await engine.create({ parent: 'ENG-2', title: 'Waited on', type: 'task' });
+    const report = await engine.attach({ content: 'Body', links: [id], title: 'Findings' });
+    const before = await search(id);
+    expect(before.items.map((hit) => hit.id).toSorted()).toEqual(
+      [id, 'ENG-2', report.id].toSorted(),
+    );
+    for (let n = 1; n <= 9; n++) {
+      const dependent = await engine.create({
+        parent: 'OTH-2',
+        title: `secret wait ${String(n)}`,
+        type: 'task',
+      });
+      await engine.depend({ id: dependent.id, on: [id] });
+    }
+    expect(await search(id)).toEqual(before);
+  });
 });
 
 describe('a write', () => {
@@ -898,6 +917,7 @@ describe('a write with effects on another board', () => {
     const authorize = createGrantAccess({
       engineFor: () => faulty,
       padProject: padProjectIn(fixture.store),
+      reads: grantReadsIn(fixture.store),
       verifyDevice: fixture.tokens.verify,
       verifyGrant: fixture.accessGrants.verify,
     });

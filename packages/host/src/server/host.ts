@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { buildStore, findingsProviderOf, LocalEngine, MimirError, SQLITE_FILE } from '@mimir/core';
 import { assertHostVersion, createEngineHandler } from '@mimir/wire/server';
 
-import { createGrantAccess, padProjectIn } from './access-grant';
+import { createGrantAccess, grantReadsIn, padProjectIn } from './access-grant';
 import { createAgentConsole } from './agent-console';
 import { RUNNER_TIMING } from './agent-runner';
 import type { RunQuery } from './agent-runner';
@@ -146,6 +146,7 @@ export async function openHost(
       engineFor: ({ kind, name }) =>
         kind === 'device' ? views.device(name) : views.accessGrant(name),
       padProject: padProjectIn(built.store),
+      reads: grantReadsIn(built.store),
       verifyDevice: built.tokens.verify,
       verifyGrant: built.accessGrants.verify,
     });

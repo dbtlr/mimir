@@ -32,6 +32,7 @@ export { gitPortAt } from './git-port';
 export * from './remote';
 export * from './status';
 export * from './intent';
+export { searchEngine } from './search/engine';
 export { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, searchRecords } from './search/intent';
 export type { SearchOptions } from './search/intent';
 export * from './format';
