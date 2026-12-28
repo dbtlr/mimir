@@ -2,8 +2,11 @@ import type { Scratchpad } from '@mimir/contract';
 import type { Insertable, Kysely, Transaction } from 'kysely';
 
 import { conflict, validation } from '../errors';
+import { renderArtifactRef } from '../ids';
 import { lintScratchpadValue } from '../scratchpads/codec';
+import { freezeConflict } from '../scratchpads/recovery';
 import type { ScratchpadStore } from '../scratchpads/store';
+import { findSourceRef } from './artifacts';
 import { insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import type { DB, Executor, ScratchpadRow, ScratchpadTable } from './schema';
@@ -112,6 +115,18 @@ async function rowOf(ex: Executor, id: string): Promise<ScratchpadRow | undefine
   return ex.selectFrom('scratchpad').selectAll().where('id', '=', id).executeTakeFirst();
 }
 
+/** Verify the service's comparison still refers to this staged pad and one immutable body. */
+async function assertRecoverySource(
+  tx: Executor,
+  row: ScratchpadRow,
+  expected: string,
+): Promise<void> {
+  const source = await findSourceRef(tx, row.id);
+  if (row.freezing_at === null || source === undefined || renderArtifactRef(source) !== expected) {
+    throw conflict('the frozen scratchpad changed during recovery', 'read the scratchpad again');
+  }
+}
+
 export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect): ScratchpadStore {
   return {
     async create(pad) {
@@ -135,7 +150,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
       });
     },
 
-    async delete(id, expectedUpdatedAt) {
+    async delete(id, expectedUpdatedAt, expectedArtifact) {
       await dialect.write(db, async (tx) => {
         const row = await rowOf(tx, id);
         // An absent pad is already deleted — silence, not a refusal.
@@ -147,6 +162,9 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
             'the scratchpad changed concurrently',
             'reload it and retry the mutation',
           );
+        }
+        if (expectedArtifact !== undefined) {
+          await assertRecoverySource(tx, row, expectedArtifact);
         }
         await tx.deleteFrom('scratchpad').where('id', '=', id).execute();
       });
@@ -178,7 +196,7 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
       return row === undefined ? undefined : toScratchpad(row, dialect);
     },
 
-    async replace(pad, expectedUpdatedAt) {
+    async replace(pad, expectedUpdatedAt, mismatchedArtifact) {
       await dialect.write(db, async (tx) => {
         const row = await rowOf(tx, pad.id);
         if (row === undefined) {
@@ -189,6 +207,21 @@ export function createSqlScratchpadStore(db: Kysely<DB>, dialect: StoreDialect):
             'the scratchpad changed concurrently',
             'reload it and retry the mutation',
           );
+        }
+        // A concurrent import can add an Artifact without moving the pad's token.
+        if (mismatchedArtifact !== undefined) {
+          await assertRecoverySource(tx, row, mismatchedArtifact);
+        } else if (row.freezing_at !== pad.freezingAt) {
+          const source = await findSourceRef(tx, pad.id);
+          if (source !== undefined) {
+            if (row.freezing_at === null) {
+              throw freezeConflict(pad, source);
+            }
+            throw validation(
+              'the scratchpad already has a frozen artifact',
+              'check the freeze result',
+            );
+          }
         }
         if (pad.updatedAt <= row.updated_at) {
           throw validation('the scratchpad updatedAt must advance on replacement');

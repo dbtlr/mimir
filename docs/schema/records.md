@@ -65,7 +65,7 @@ A Scratchpad is temporary, project-anchored state for one unsettled work episode
 | `delivery`    | text      | optional | the `KEY-dN` this pad is the run journal of; at most one live pad per delivery, and a discarded pad is not live. No foreign key |
 | `journal`     | JSON      | required | the Journal entries, an array                            |
 | `agenda`      | JSON      | required | the Agenda items, an array                               |
-| `freezing_at` | text      | optional | set while the idempotent freeze protocol runs; cleared when creating the Artifact is refused with `validation` or `not_found` and none exists |
+| `freezing_at` | text      | optional | set while a freeze is staged, cleared on the guarded transitions below |
 | `discarded_at` | text     | optional | set by discard; canonical ISO-8601 UTC milliseconds      |
 | `discard_reason` | text   | optional | why it was discarded, trimmed; null when none or blank was given |
 | `created_at`  | text      | required | canonical ISO-8601 UTC milliseconds                      |
@@ -73,9 +73,13 @@ A Scratchpad is temporary, project-anchored state for one unsettled work episode
 
 `created_at <= updated_at` is the only relational timestamp invariant. Journal timestamps use the same canonical representation, but their numbering — not wall-clock order — is authoritative; they need not be monotonic or equal `updated_at`. A row with `freezing_at` set remains readable so the service can recover an interrupted freeze.
 
+The write that locks an active pad checks for a source Artifact in the same transaction. If one exists, freeze returns a `conflict` without changing the pad or its token. The refusal names a conflicting Artifact only in the pad’s own project. In the write that would allocate an Artifact, freeze checks the source again and requires the current staged version before creating one. Overlapping retries of that version share the first committed Artifact. If Artifact creation fails with `validation` or `not_found`, a guarded write clears `freezing_at` and advances `updated_at` only while the same version is still staged and no Artifact exists.
+
+Recovery can finish deleting a staged pad only when its project, delivery and frozen Journal and Agenda agree with the Artifact, including the earlier Markdown format. On a confirmed mismatch, the write checks the staged version and the identity of the single source Artifact together, clears `freezing_at` and advances `updated_at`. Freeze then returns a `conflict` and preserves both records. Once the pad is gone, retry returns the existing Artifact. Multiple Artifacts for one source remain an error.
+
 A row with `discarded_at` set is terminal. It keeps its Journal, Agenda, anchors, and delivery, is read only by its id, and refuses every later write. A freezing pad cannot be discarded, so a row never carries both `freezing_at` and `discarded_at`. Nothing erases a discarded pad.
 
-The service validates supplied anchors on create and metadata update, and before freeze stages a pad. Anchors must name existing work nodes in the same project. Because `anchors` is a list column with no foreign key, the database does not enforce this, and `mimir doctor` checks anchors. A staged pad with invalid anchors can clear or replace them only when no source Artifact exists. This guarded update clears `freezing_at` and advances `updated_at`. A freeze whose Artifact is refused, as in the `freezing_at` row, clears it the same way. Other staged pads remain locked for freeze retry.
+The service validates supplied anchors on create and metadata update, and before freeze stages a pad. Anchors must name existing work nodes in the same project. Because `anchors` is a list column with no foreign key, the database does not enforce this, and `mimir-host doctor` checks anchors. A staged pad with invalid anchors can clear or replace them only when no source Artifact exists. This guarded update clears `freezing_at` and advances `updated_at`. An uncertain failure leaves a staged pad locked for retry.
 
 `journal` and `agenda` are JSON arrays. Their local number spaces are independent, start at 1, and remain contiguous and monotonic:
 

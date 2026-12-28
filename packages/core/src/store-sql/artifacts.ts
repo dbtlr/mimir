@@ -3,7 +3,7 @@ import type { Kysely, Transaction } from 'kysely';
 import type { ArtifactListQuery, ArtifactRecord, ArtifactStore } from '../artifacts/store';
 import { stripTrailingNewline } from '../content';
 import { withinWindow } from '../dates';
-import { invariant, projectNotFound } from '../errors';
+import { invariant, projectNotFound, validation } from '../errors';
 import { canonicalSetOrder } from '../export';
 import type { ExportedArtifact } from '../export';
 import { renderArtifactRef } from '../ids';
@@ -343,6 +343,34 @@ async function everMembers(ex: Executor, delivery: string): Promise<string[]> {
   return rows.flatMap((row) => (row.task === null ? [] : [row.task]));
 }
 
+/** The transition guards need only the source identity, even for a large frozen Journal. */
+export async function findSourceRef(ex: Executor, id: string) {
+  const rows = await ex
+    .selectFrom('artifact')
+    .select(['project_key as key', 'seq'])
+    .where('source_scratch', '=', id)
+    .limit(2)
+    .execute();
+  if (rows.length > 1) {
+    throw invariant(`scratchpad ${id} produced more than one artifact`);
+  }
+  return rows[0];
+}
+
+/** Read through the caller's transaction so the lookup and allocation serialize together. */
+async function findSourceArtifact(ex: Executor, dialect: StoreDialect, id: string) {
+  const ref = await findSourceRef(ex, id);
+  if (ref === undefined) {
+    return undefined;
+  }
+  const row = await rowOf(ex, ref.key, ref.seq);
+  if (row === undefined) {
+    throw invariant(`scratchpad ${id} lost its frozen artifact`);
+  }
+  const [record] = await decorate(ex, dialect, [row]);
+  return record === undefined ? undefined : { ...record, content: row.content };
+}
+
 export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): ArtifactStore {
   return {
     async applyTag(key, seq, tag) {
@@ -370,6 +398,25 @@ export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): A
 
     async create(input) {
       return dialect.write(db, async (tx) => {
+        if (input.sourceScratch !== undefined && input.expectedScratchUpdatedAt !== undefined) {
+          const existing = await findSourceArtifact(tx, dialect, input.sourceScratch);
+          if (existing !== undefined) {
+            return existing;
+          }
+          const staged = await tx
+            .selectFrom('scratchpad')
+            .select('id')
+            .where('id', '=', input.sourceScratch)
+            .where('updated_at', '=', input.expectedScratchUpdatedAt)
+            .where('freezing_at', 'is not', null)
+            .executeTakeFirst();
+          if (staged === undefined) {
+            throw validation(
+              'the scratchpad changed concurrently',
+              'reload it and retry the mutation',
+            );
+          }
+        }
         // The counter bump IS the allocation: read, refuse past
         // int32, and write the next value inside the write transaction, so two
         // concurrent creates cannot be handed the same sequence.
@@ -412,12 +459,20 @@ export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): A
           })
           .execute();
         await writeRelations(tx, dialect, [{ id, links, tags: input.tags }]);
-        // Echoed IN FULL from what was just written (MMR-283): every field is
-        // either the create input or derived here, so a caller building a
-        // create response never needs a follow-up `load`. Tags and links carry
-        // the read-back order so the echo equals the next load exactly.
+        // SQLite can replace a lone surrogate in text while the pad's JSON preserves it.
+        // Freeze must compare against the stored body before deleting the original.
+        let savedContent = content;
+        if (input.sourceScratch !== undefined && !content.isWellFormed()) {
+          const saved = await tx
+            .selectFrom('artifact')
+            .select('content')
+            .where('id', '=', id)
+            .executeTakeFirstOrThrow();
+          savedContent = saved.content;
+        }
+        // Return the complete record in read-back order without a caller-side load.
         return {
-          content,
+          content: savedContent,
           created_at: timestamp,
           delivery,
           key: input.key,
@@ -431,23 +486,7 @@ export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): A
       });
     },
 
-    async findBySourceScratch(id) {
-      const rows = await db
-        .selectFrom('artifact')
-        .selectAll()
-        .where('source_scratch', '=', id)
-        .orderBy('id')
-        .execute();
-      if (rows.length > 1) {
-        throw invariant(`scratchpad ${id} produced more than one artifact`);
-      }
-      const row = rows[0];
-      if (row === undefined) {
-        return undefined;
-      }
-      const [record] = await decorate(db, dialect, [row]);
-      return record === undefined ? undefined : { ...record, content: row.content };
-    },
+    findBySourceScratch: (id) => findSourceArtifact(db, dialect, id),
 
     async list(query: ArtifactListQuery) {
       let rows = await db

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { Scratchpad } from '@mimir/contract';
 
 import type { ArtifactCreate, ArtifactRecord, ArtifactStore } from '../artifacts/store';
+import { stripTrailingNewline } from '../content';
 import { createInitiative, createProject } from '../create';
 import { conflict, notFound, validation } from '../errors';
 import { createSqliteTestStore } from '../store-sqlite/testing';
@@ -106,7 +107,7 @@ async function harness() {
       }
       creates.push(structuredClone(input));
       const record = {
-        content: input.content,
+        content: stripTrailingNewline(input.content),
         created_at: T0,
         delivery: input.delivery ?? null,
         key: input.key,

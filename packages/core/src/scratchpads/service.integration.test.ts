@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 
 import { createInitiative, createProject } from '../create';
+import { validation } from '../errors';
 import { createSqliteTestStore } from '../store-sqlite/testing';
-import { sqliteOnly } from '../testing/conformance';
+import { errorOf, sqliteOnly } from '../testing/conformance';
+import { checkFreezeRetries } from '../testing/freeze-retries';
 import { documentSource } from '../transfer-source';
 import { createScratchpadService } from './service';
 
@@ -252,5 +254,286 @@ test('sqlite: every text the service accepts survives a store export and import'
   } finally {
     await target.close();
     await source.close();
+  }
+});
+
+test('overlapping retries of a staged freeze share one Artifact on SQLite', async () => {
+  const fixture = await sqlite.make();
+  try {
+    await checkFreezeRetries(fixture.store);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('a retry cannot allocate from a version another refused freeze released', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const { scratchpads, artifacts } = store;
+    const refused = createScratchpadService(
+      scratchpads,
+      {
+        ...artifacts,
+        async create() {
+          throw validation('refused');
+        },
+      },
+      store,
+    );
+    const pad = await refused.create({ project: 'PAD', title: 'Race' });
+    const first = createScratchpadService(
+      scratchpads,
+      {
+        ...artifacts,
+        async create(input) {
+          const staged = await refused.get(pad.id);
+          await rejection(
+            refused.freeze(pad.id, {
+              expectedUpdatedAt: staged.updatedAt,
+              summary: 'Refused',
+            }),
+            /refused/,
+          );
+          return artifacts.create(input);
+        },
+      },
+      store,
+    );
+    await rejection(
+      first.freeze(pad.id, {
+        expectedUpdatedAt: pad.updatedAt,
+        summary: 'Stale',
+      }),
+      /changed concurrently/,
+    );
+    expect((await first.get(pad.id)).freezingAt).toBeNull();
+    expect(await artifacts.findBySourceScratch(pad.id)).toBeUndefined();
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('an Artifact arriving before staging leaves the active pad and later checkpoints editable', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    const { scratchpads, artifacts } = store;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const service = createScratchpadService(scratchpads, artifacts, store);
+    const pad = await service.create({ project: 'PAD', title: 'Work' });
+    // Resume can bring back a frozen copy without touching the active row.
+    const racing = createScratchpadService(
+      {
+        ...scratchpads,
+        async replace(next, token) {
+          await artifacts.create({
+            content: '## Journal\n\n## Agenda\n\n',
+            key: pad.project,
+            links: [],
+            sourceScratch: pad.id,
+            tags: [],
+            title: pad.title,
+          });
+          await scratchpads.replace(next, token);
+        },
+      },
+      artifacts,
+      store,
+    );
+    const refusal = await errorOf(
+      racing.freeze(pad.id, {
+        expectedUpdatedAt: pad.updatedAt,
+        summary: 'Race',
+      }),
+    );
+    expect(refusal.code).toBe('conflict');
+    expect(refusal.message).toContain('PAD-a1');
+    expect(await service.get(pad.id)).toEqual(pad);
+    const newer = await service.checkpoint(pad.id, {
+      content: 'New note',
+      expectedUpdatedAt: pad.updatedAt,
+    });
+    await rejection(
+      service.freeze(pad.id, {
+        expectedUpdatedAt: newer.updatedAt,
+        summary: 'Retry',
+      }),
+      /PAD-a1/,
+    );
+    expect(await service.get(pad.id)).toEqual(newer);
+    expect((await artifacts.findBySourceScratch(pad.id))?.content).toBe(
+      '## Journal\n\n## Agenda\n',
+    );
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('a second source Artifact arriving during cleanup prevents deletion', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const { scratchpads, artifacts } = store;
+    const service = createScratchpadService(
+      {
+        ...scratchpads,
+        async delete(...args) {
+          await artifacts.create({
+            content: 'Older',
+            key: 'PAD',
+            links: [],
+            sourceScratch: args[0],
+            tags: [],
+            title: 'Imported',
+          });
+          await scratchpads.delete(...args);
+        },
+      },
+      artifacts,
+      store,
+    );
+    const pad = await service.create({ project: 'PAD', title: 'Race' });
+    const error = await errorOf(
+      service.freeze(pad.id, {
+        expectedUpdatedAt: pad.updatedAt,
+        summary: 'Current',
+      }),
+    );
+    expect(error.code).toBe('invariant');
+    expect((await service.get(pad.id)).freezingAt).not.toBeNull();
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('recovery unlocks the pad and preserves both copies when the saved Journal is older', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const service = createScratchpadService(store.scratchpads, store.artifacts, store);
+    const pad = await service.create({ project: 'PAD', title: 'Work' });
+    const older = await service.freeze(pad.id, {
+      expectedUpdatedAt: pad.updatedAt,
+      summary: 'Old',
+    });
+    const stamp = new Date(Date.parse(pad.updatedAt) + 1).toISOString();
+    await store.scratchpads.create({
+      ...pad,
+      freezingAt: stamp,
+      journal: [{ at: stamp, content: 'Latest', number: 1 }],
+      updatedAt: stamp,
+    });
+    const refusal = await errorOf(
+      service.freeze(pad.id, { expectedUpdatedAt: stamp, summary: 'Recover' }),
+    );
+    expect(refusal.code).toBe('conflict');
+    const active = await service.get(pad.id);
+    expect(active.freezingAt).toBeNull();
+    expect(active.updatedAt > stamp).toBe(true);
+    expect(active.journal[0]?.content).toBe('Latest');
+    await service.discard(pad.id, { expectedUpdatedAt: active.updatedAt });
+    expect(await store.artifacts.findBySourceScratch(pad.id)).toEqual(older);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('cleanup recognizes an interrupted freeze written before multiline Agenda indentation', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const service = createScratchpadService(store.scratchpads, store.artifacts, store);
+    const pad = await service.create({ project: 'PAD', title: 'Older format' });
+    const stamp = new Date(Date.parse(pad.updatedAt) + 1).toISOString();
+    await store.scratchpads.replace(
+      {
+        ...pad,
+        agenda: [{ content: 'one\ntwo', number: 1, reason: null, state: 'open' }],
+        freezingAt: stamp,
+        journal: [{ at: stamp, content: '## Log\n~~~\n## Literal', number: 1 }],
+        updatedAt: stamp,
+      },
+      pad.updatedAt,
+    );
+    const original = await store.artifacts.create({
+      content: `## Journal\n\n### 1 — ${stamp}\n\n\\## Log\n~~~\n## Literal\n\n## Agenda\n\n1. [ ] one\ntwo\n`,
+      key: 'PAD',
+      links: [],
+      sourceScratch: pad.id,
+      tags: [],
+      title: pad.title,
+    });
+    expect(await service.freeze(pad.id, { expectedUpdatedAt: stamp, summary: 'Retry' })).toEqual(
+      original,
+    );
+    expect(await store.scratchpads.load(pad.id)).toBeUndefined();
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('a competing first freeze that committed after the pad read is a stale write', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const { scratchpads, artifacts } = store;
+    const winner = createScratchpadService(scratchpads, artifacts, store);
+    const pad = await winner.create({ project: 'PAD', title: 'Race' });
+    const guard = { expectedUpdatedAt: pad.updatedAt, summary: 'Save' };
+    const late = createScratchpadService(
+      scratchpads,
+      {
+        ...artifacts,
+        async findBySourceScratch(id) {
+          await winner.freeze(id, guard);
+          return artifacts.findBySourceScratch(id);
+        },
+      },
+      store,
+    );
+    expect((await errorOf(late.freeze(pad.id, guard))).code).toBe('validation');
+    expect(await scratchpads.load(pad.id)).toBeUndefined();
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('a retry keeps the original note when SQLite replaces a broken character on insert', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const service = createScratchpadService(store.scratchpads, store.artifacts, store);
+    const pad = await service.create({ project: 'PAD', title: 'Interrupted' });
+    // Journal JSON preserves a lone surrogate, but SQLite text stores a replacement character.
+    const content = 'Party 🎉'.slice(0, 7);
+    const stamp = new Date(Date.parse(pad.updatedAt) + 1).toISOString();
+    await store.scratchpads.replace(
+      {
+        ...pad,
+        freezingAt: stamp,
+        journal: [{ at: stamp, content, number: 1 }],
+        updatedAt: stamp,
+      },
+      pad.updatedAt,
+    );
+
+    const refusal = await errorOf(
+      service.freeze(pad.id, { expectedUpdatedAt: stamp, summary: 'Retry' }),
+    );
+    expect(refusal.code).toBe('conflict');
+    const active = await service.get(pad.id);
+    expect(active.freezingAt).toBeNull();
+    expect(active.updatedAt > stamp).toBe(true);
+    expect(active.journal[0]?.content).toBe(content);
+    expect((await store.artifacts.findBySourceScratch(pad.id))?.content).toContain('Party \uFFFD');
+  } finally {
+    await fixture.close();
   }
 });

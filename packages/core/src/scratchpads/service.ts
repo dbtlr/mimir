@@ -3,13 +3,15 @@ import { randomUUID } from 'node:crypto';
 import type { Scratchpad, ScratchpadAgendaItem } from '@mimir/contract';
 
 import type { ArtifactRecord, ArtifactStore } from '../artifacts/store';
+import { stripTrailingNewline } from '../content';
 import { deriveSet } from '../derive';
 import { MimirError, notFound, projectArchived, validation } from '../errors';
-import { parseDeliveryRef, parseIdentity, renderDeliveryRef } from '../ids';
+import { parseDeliveryRef, parseIdentity, renderArtifactRef, renderDeliveryRef } from '../ids';
 import { normalizeSummary, resolveAttachTargetsInSet } from '../mutations/data';
 import type { Store } from '../store';
 import { now } from '../time';
-import { encodeScratchpadBody } from './codec';
+import { encodeScratchpadBody, legacyScratchpadBody } from './codec';
+import { freezeConflict } from './recovery';
 import type { ScratchpadStore } from './store';
 
 export type ScratchpadMutationGuard = { expectedUpdatedAt: string };
@@ -323,12 +325,14 @@ export function createScratchpadService(
         scratchpad = staged;
       }
 
+      const content = encodeScratchpadBody(scratchpad);
       let artifact = recovered;
       if (artifact === undefined) {
         try {
           artifact = await artifacts.create({
-            content: encodeScratchpadBody(scratchpad),
+            content,
             delivery: scratchpad.delivery,
+            expectedScratchUpdatedAt: scratchpad.updatedAt,
             key: scratchpad.project,
             links: scratchpad.anchors,
             sourceScratch: scratchpad.id,
@@ -343,7 +347,22 @@ export function createScratchpadService(
           throw error;
         }
       }
-      await scratchpads.delete(scratchpad.id, scratchpad.updatedAt);
+      const artifactId = renderArtifactRef(artifact);
+      if (
+        artifact.key !== scratchpad.project ||
+        artifact.delivery !== scratchpad.delivery ||
+        (artifact.content !== stripTrailingNewline(content) &&
+          artifact.content !== stripTrailingNewline(legacyScratchpadBody(scratchpad)))
+      ) {
+        // A conflict tells the caller the pad is editable. Propagate a failed unlock instead.
+        await scratchpads.replace(
+          { ...scratchpad, freezingAt: null, updatedAt: stampAfter(scratchpad.updatedAt) },
+          scratchpad.updatedAt,
+          artifactId,
+        );
+        throw freezeConflict(scratchpad, artifact);
+      }
+      await scratchpads.delete(scratchpad.id, scratchpad.updatedAt, artifactId);
       return artifact;
     },
 
@@ -387,7 +406,7 @@ export function createScratchpadService(
           if ((await artifacts.findBySourceScratch(id)) !== undefined) {
             throw validation(
               'the scratchpad already has a frozen artifact',
-              'retry freeze to finish cleanup',
+              'run freeze to check whether the artifact matches',
             );
           }
         }

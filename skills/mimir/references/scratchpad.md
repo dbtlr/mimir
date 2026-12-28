@@ -106,13 +106,27 @@ may be the very work you were about to redo.
 `freeze --summary "…"` (required lede, ≤256 chars; `-t` adds artifact tags)
 snapshots the complete Journal + Agenda into a normally allocated, immutable
 Artifact — `scratchpad` tag and `source_scratch` provenance included — then
-deletes the temporary document. Freeze is a staged, **retryable** recovery
-protocol, not a transaction: interrupted, the Scratchpad shows `freezing` and
-rejects further writes — and the staging write itself moved the token, so
-`scratch get <uuid>` for the fresh one, then re-run `freeze` with it. The
-Artifact is created at most once; retry until its receipt lands.
+deletes the temporary document. Staging locks the pad and moves its token.
+Retries of the same staged freeze share one Artifact. The first successful
+creation supplies its summary and tags. Retrying never overwrites them.
 
-After any failed freeze, run `scratch get <uuid>` and read `freezing_at`:
+**If freeze reports a conflicting Artifact**, stop retrying. An active pad
+with an Artifact is a conflict even if the notes look identical. For a
+staged pad, the project, delivery, Journal and Agenda must match.
+A confirmed mismatch returns the staged pad to active and advances its
+token. An already active pad keeps its token. Mimir preserves both records.
+
+Read `scratch get <uuid>`. For a same-project Artifact, the refusal gives
+its ID for `get KEY-aN --col content`. Copy the work you need to a new pad
+in the same project and verify it before discarding an active pad. For a
+run journal, create the copy without a delivery link. After discarding the
+original, use `scratch update` with `--link` for the delivery and again for
+each node link you want to keep.
+
+**If freeze reports multiple Artifacts for one pad**, stop and report the
+ambiguity to the operator. Retrying cannot resolve it.
+
+For other failures, run `scratch get <uuid>` and read `freezing_at`:
 
 - **Empty:** the pad is not locked, and the failed freeze changed none of its
   Journal, Agenda, or links. After a stale-token refusal another writer did, so
@@ -140,8 +154,8 @@ mimir scratch update <uuid> --clear-links --expected-updated-at <current-token>
 ```
 
 To keep links, use repeated `--link` flags with valid IDs instead of
-`--clear-links`. If an Artifact already exists, retry `freeze` to finish cleanup.
-Other interrupted freezes remain locked for retry.
+`--clear-links`. If a matching Artifact already exists, retry `freeze` to finish cleanup.
+An uncertain failure leaves a staged pad locked for retry.
 
 **Discard** when the episode is dead and produced nothing durable. It refuses
 while Agenda items are open; `--force --reason "…"` overrides. A reason is
