@@ -18,10 +18,12 @@ command that compares it with the task.
 **No agreement note:** [groom the task](#groom). A task marked `groomed` with no
 such note still needs the user's yes.
 
-**An agreement note:** check that everything it relied on still holds.
+**An agreement note:** apply later explicit changes to who merges this
+agreement in order, including revocations. A clear change of authority
+alone needs no new yes. Check that everything else still holds.
 
 1. **The task.** The fingerprint in the note matches the task now, and no later
-   note changes or questions what was agreed.
+   note changes the scope or leaves a term in doubt.
 2. **The premise.** Apart from this task's own work, the code still is as the
    task says. Reproduce a bug on the unfixed code.
 3. **The rules.** The repository guidance and board rules it relies on still

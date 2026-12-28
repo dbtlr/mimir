@@ -46,8 +46,8 @@ did not write it.
    - **Do it as written.**
 
 A seed is a matter of fact when the work already shipped or it repeats
-an existing request with no new evidence or requester to track. Close it yourself, and list it on the sheet
-with the evidence. Everything else waits for the user.
+an existing request with no new evidence or requester to track. Close it
+yourself and list it on the sheet with the evidence. Everything else waits for the user.
 
 ## Show one sheet
 
@@ -74,10 +74,16 @@ Write what the user ruled, in words that make sense without this conversation.
 | Ruling | On the board |
 | --- | --- |
 | No | `reject`, with the reason and what would change it |
-| Not now | `park`, with the event it waits for. When that event is a task or phase, annotate it with the seed's id, because nobody reads parked seeds. |
+| Not now | Record the deferral and the event it waits for as described below. |
 | Do it, or do it differently | `promote` to a task whose description holds the evidence, the path, the case against and why it lost, and what to do. It still needs grooming. |
 | Already shipped | `resolve`, with where it shipped |
 | Exact duplicate | `reject`, naming the record that covers it |
+
+**Not now.** Park only a new seed, with the event it waits for. Leave a
+promoted seed promoted. For a promoted or already parked seed, append
+the ruling and event to its description with `update`, preserving the
+existing text. A seed takes no annotations. If the event is a task or
+phase, annotate that record with the seed id.
 
 When an ask adds evidence or a requester needs to follow an existing task,
 use `promote --link` after agreement and add the evidence to that task. For several
