@@ -1,15 +1,18 @@
 ---
 name: deliver
-description: Deliver one agreed Mimir task through a verified merge. Use only on explicit request.
+description: Deliver one agreed Mimir task, or several on one branch, through a verified merge. Use only on explicit request.
 disable-model-invocation: true
 ---
 
-# Deliver one task
+# Deliver
 
 Use `mimir` for board operations. Follow the project's required checks and
 order, including when to open a pull request. The lead owns the branch,
 board transitions and handoff. On resumption, match the task, branch and
 review record to the actual commits and continue from the first unmet step.
+
+For several tasks together, read [the group method](references/group.md)
+before **Pick up**. It says what the group adds to each step below.
 
 ## Pick up
 
