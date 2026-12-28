@@ -75,6 +75,25 @@ A skill's home depends on who receives it:
   pinned version. Refresh it with the command in
   `packages/host/AGENTS.md`; `packages/host/scripts/ui-sdk-skill.test.ts`
   fails when the copy drifts.
+- `.agents/skills/loom-typescript/` and `.agents/skills/loom-changelog/` are
+  written by `loom init`, and `paths.skillRoot` in
+  `packages/cli/loom.config.json` puts them here. After a change to the
+  `@loomcli/loom` pin, refresh them with
+  `bun run --cwd packages/cli loom init --only skill`. A hand edit stops that
+  refresh, so put guidance for this repository in its own skills.
+
+## Loom
+
+The CLI (`packages/cli`), the host admin CLI (`packages/host/src/admin`), and
+the sandbox (`packages/sandbox`) are Loom applications. Load `loom-typescript`
+before you change a command, option, result, failure, or plugin in one of them,
+or upgrade `@loomcli`. `docs/contributing/architecture.md` ("CLI and MCP")
+holds the layout and version pins used here, and wins where the skill's
+conventions differ.
+
+For a change fragment follow `finishing-work`, and for a release follow
+`release-cut`. `loom-changelog` is the reference for the `loom changelog`
+commands they run.
 
 ## Testing
 
