@@ -41,16 +41,18 @@ Use this when the user wants several approaches side by side.
 When the user says "ship it", keep the code. Suggest a rebuild only for
 code built just to compare. Check the message they answered.
 
-- If it stated **what ships, what remains and how to verify it**, and the
-  scope is unchanged, that reply is the agreement. Do not ask again.
-- Otherwise summarize the missing or changed terms and wait for agreement
-  before starting. A request to add something changes the scope.
+Draft the task locally, including the choices, rejected options, remaining
+work and proving check. Before writing to the board, compare the draft with
+the user's rulings and the summary they answered.
 
-Write or update the task to match, including the choices, rejected options,
-remaining work and proving check. Compare the draft with the summary and
-the user's rulings. If drafting adds or changes a material term, show the
-difference and get agreement on it first. Otherwise carry the yes forward.
-Record [the agreement](../groom/references/agreement.md) with the summary,
+- If the summary covered **what ships, what remains and how to verify it**
+  and the draft matches, carry the yes forward without asking again.
+- If the summary was incomplete or a material term is new or changed,
+  show the difference and wait for agreement. If the user declines or
+  hasn't answered, leave the board intact and stop here.
+
+Only then create or update the task and record
+[the agreement](../groom/references/agreement.md) with the approved summary,
 the user's words and the matching task fingerprint before any start.
 Use the project's target and method when settled. The operator merges unless
 they explicitly delegate. Record later changes of authority separately.
