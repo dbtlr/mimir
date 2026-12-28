@@ -70,11 +70,11 @@ the release of that hold; an open hold runs until now. The delivery's
 `elapsed_minutes` leaves holds in, so work the time out from the history. A
 blocked member, an outage nobody recorded and time after a return all count.
 
-Check the clock before starting each member, review or round of fixes, and
-on resumption. When nothing can move until someone answers or acts, block
-the delivery itself and say who can clear it. Release a stop on others once
-its cause is gone. A stop on the operator is theirs to clear: they release
-it, or tell you to go on.
+Check the clock before starting each member, review, round of fixes or run
+of the combined checks, and on resumption. When nothing can move until
+someone answers or acts, block the delivery itself and say who can clear it.
+Release a stop on others once its cause is gone. A stop on the operator is
+theirs to clear: they release it, or tell you to go on.
 
 At the limit, stop where you are. Commit and push what exists to the
 shared branch, and journal the progress, the open questions, the branch
