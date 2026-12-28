@@ -27,9 +27,11 @@ mimir get "$task" -f json | jq -j '.title, "\n", .description' | git hash-object
 ```
 
 Check later rulings, the rules in force and the premise against the
-checkout. Reproduce a reported bug. If the agreement is missing or stale,
-settle just what is open with the operator and record the new agreement
-before building. Otherwise carry it forward without asking again.
+checkout. Reproduce a reported bug. Carry a current agreement forward
+without asking again. If it is missing or stale, settle just what is open
+with the operator. When the answer changes the promise, update the task's
+title or description first. Fingerprint the resulting text and record the
+new agreement before building.
 
 Proceed with confirmed criteria, checks, target and merge authority only
 when dependencies and holds allow it. Respect an existing owner's work.
@@ -40,7 +42,8 @@ and text before starting.
 
 Start the task before editing, with the real session identity and branch.
 Use a working branch off the intended base. Keep existing work that fits
-the agreement. If the scope must change, pause and ask the operator.
+the agreement. If the scope must change, return to **Pick up** for the
+operator's decision before continuing.
 
 Prove the agreed behavior with the project's checks. Commit the change and
 record the base, commit and results. Give review that exact revision and
@@ -62,23 +65,27 @@ finding using the evidence supplied, without looking for new problems.
 - **Decline** unsupported claims, duplicates and inconsequential issues
   with a short reason. Nobody needs to investigate or file speculation.
 - **Separate** proven unrelated problems, however small. Link existing
-  work, file a task for defined work or a seed for an open question.
+  work. On this board file a task for defined work or a seed for an open
+  question. Send another project's work to its board as a seed.
   Leave the patch and delivery schedule alone.
 - **Fix** demonstrated regressions and missed promises within scope.
-  If the remedy needs a wider agreement, stop for the operator's decision.
+  If the remedy needs a wider agreement, return to **Pick up** first.
 
-The author reruns the reported case and required checks on the fix.
+The author commits each fix and reruns the reported case and required
+checks on that commit. Record the evidence, rulings and results on the
+task with both the commit the reviewer inspected and the final verified
+head. These are the same when no fixes were needed.
 Keep a failed fix open. Revisit only rulings affected by new evidence.
-Record the revision, evidence, rulings and verification on the task.
 Missing independent review or an unresolved finding holds delivery.
 
 ## Deliver
 
 Submit the task for review at the project's review gate. Publish the
-working branch to the agreed remote. Record the reviewed head, target,
-checks and PR link where applicable. Resolve later findings through
-**Review**. Check the actual candidate against the reviewed work and
-require passing checks on that candidate before handoff or merge.
+working branch to the agreed remote. Resolve later findings through
+**Review** and push any verified fixes. Before handoff or merge, confirm
+the remote head matches the final verified head, contains exactly the
+reviewed work plus its verified fixes and passes the required checks.
+Record that head, target, checks and PR link where applicable.
 
 - **Operator merges.** Hand over the exact branch or PR and leave the task
   under review. Wait for the operator to merge.
@@ -86,10 +93,11 @@ require passing checks on that candidate before handoff or merge.
   authorized revision using the project's method.
 
 Verify the result independently. For a PR, confirm merged state, target,
-reviewed head and resulting commit. For a Git merge, fetch the target and
-verify it contains the reviewed commit. If history was rewritten, verify
-the resulting change against the reviewed work. A message or successful
-merge request alone proves nothing. Leave the task open on any mismatch.
+the final verified head and the resulting commit. Fetch the target and
+verify it contains the final verified head. For rewritten history, compare
+the landed change with the reviewed work plus all verified fixes instead.
+A message or successful merge request alone proves nothing. Leave the
+task open on any mismatch.
 
 ## Close
 
