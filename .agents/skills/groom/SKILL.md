@@ -18,18 +18,21 @@ command that compares it with the task.
 **No agreement note:** [groom the task](#groom). A task marked `groomed` with no
 such note still needs the user's yes.
 
-**An agreement note:** check that everything it relied on still holds.
+**An agreement note:** apply later explicit changes to who merges this
+agreement in order, including revocations. A clear change of authority
+alone needs no new yes. Check that everything else still holds.
 
 1. **The task.** The fingerprint in the note matches the task now, and no later
-   note changes or questions what was agreed.
+   note changes the scope or leaves a term in doubt.
 2. **The premise.** Apart from this task's own work, the code still is as the
    task says. Reproduce a bug on the unfixed code.
 3. **The rules.** The repository guidance and board rules it relies on still
    say what the task assumes.
 
-When all three hold, say so in one line, and go to [Deliver](#deliver) without
-asking again. When one does not, tell the user what you found and what it means
-for the task, then groom the part that changed and ask for a new yes.
+When all three hold, say so and stop for a grooming request. For a request
+to work on it, go to [Deliver](#deliver) without asking again. If a check fails,
+explain what changed and why it matters, then groom just that part and ask
+for a new yes.
 
 ## Groom
 
@@ -50,8 +53,8 @@ for the task, then groom the part that changed and ask for a new yes.
    question that agent would have to ask goes back to step 2.
 5. **Get one agreement.** Take the fingerprint of the text you wrote, show the
    user what they are agreeing to, including each choice in it that they have
-   not ruled on, and ask for their yes and who merges. Recommend one. Then
-   wait.
+   not ruled on. Propose the target, merge method and who merges, then wait
+   for agreement. Only explicit delegation authorizes an agent merge.
 6. **Record the yes** as an agreement note, and mark the task `groomed`.
 
 Take related tasks through steps 1 to 4 together, then ask for one yes to the
@@ -62,14 +65,8 @@ and record that text. Ask again only if the change opens a new question.
 
 ## Deliver
 
-A request to groom ends at the recorded yes. A request to work on, fix, or build
-a task goes on from it:
-
-1. Start the task on a branch, with this session's identity. In T3 Code, rename
-   the thread to the task's id and a short title.
-2. Load `autonomous-delivery`, or follow `finishing-work` when it is not
-   installed. Deliver the tasks the user named, and leave the rest of an agreed
-   set for later.
-
-For a whole phase, load `build-run`. It asks for its own agreement, because it
-adds terms such as a time limit.
+Only a request to work on, fix or build the task continues here. In T3 Code,
+rename the thread to the task id and a short title. Hand the requested tasks
+to [deliver](../deliver/SKILL.md) before starting any of them. Leave the rest
+of an agreed set for later. For several together or a phase, use its group
+method from the outset.

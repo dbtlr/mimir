@@ -38,17 +38,22 @@ Use this when the user wants several approaches side by side.
 
 ## Move to delivery
 
-The user starts this, for example with "ship it". That asks for the agreement in
-step 4, and nothing is finished or published before they give it.
+When the user says "ship it", keep the code. Suggest a rebuild only for
+code built just to compare. Check the message they answered.
 
-1. **Keep the code.** Suggest a rebuild only for code that was built just to
-   compare.
-2. **Say what is missing** before it can ship, such as tests, documentation,
-   or an edge case you skipped.
-3. **Write the task** from what was learned: the outcome, the choices the user
-   made, what was tried and ruled out, what is missing, and the check that
-   proves it is done.
-4. **Get one agreement** on that task and on who merges. Record it as
-   [the agreement note](../groom/references/agreement.md) describes.
-5. **Start the task,** finish what is missing, then load
-   `autonomous-delivery`. When it is not installed, follow `finishing-work`.
+Draft the task locally, including the choices, rejected options, remaining
+work and proving check. Before writing to the board, compare the draft with
+the user's rulings and the summary they answered.
+
+- If the summary covered **what ships, what remains and how to verify it**
+  and the draft matches, carry the yes forward without asking again.
+- If the summary was incomplete or a material term is new or changed,
+  show the difference and wait for agreement. If the user declines or
+  hasn't answered, leave the board intact and stop here.
+
+Only then create or update the task and record
+[the agreement](../groom/references/agreement.md) with the approved summary,
+the user's words and the matching task fingerprint before any start.
+Use the project's target and method when settled. The operator merges unless
+they explicitly delegate. Record later changes of authority separately.
+Hand off to [deliver](../deliver/SKILL.md) to start once and finish the work.
