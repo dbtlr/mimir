@@ -25,8 +25,8 @@ and deletes the fragments. There is no cycle to open afterwards.
 - Preview the release: `bun run --cwd packages/cli loom changelog write --dry-run`
   prints the section and `Next version: X.Y.Z`. That is the target version. It
   fails when no fragments are pending — then there is nothing to ship; stop.
-  (`finishing-work` + `changelog-guard` keep each fragment honest per-PR; the
-  cut checks the section as a whole, in step 2.)
+  The [delivery checklist](../deliver/references/mimir.md#changelog) and
+  `changelog-guard` check each PR. Step 2 checks the section as a whole.
 - No published prerelease has a base above `X.Y.Z` (`gh release list`); a cut
   below one leaves `self-update --channel next` serving the higher build. The
   prerelease tagger refuses that state, so a red tagger run on `main` means

@@ -29,7 +29,8 @@ How well known the work is decides who drives:
 | Asks for a change | Make it with them, directly, with no task |
 | Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
 | Wants to talk through what to build, or asks whether an idea or a task such as MMR-12 is worth doing | Load `shape`, which leads to a decision and tasks |
-| Names a task to work on, or asks to groom one | Load `groom` |
+| Names a task to work on, picks a task, or asks to groom tasks | Load `groom` |
+| Asks to run a phase or deliver several tasks together, including a group picked from the board | Load the local `deliver` skill and its group method |
 | Wants to go through seeds, or asks whether a seed such as MMR-s12 is worth doing | Load `triage` |
 | Asks what is next, or about status or direction | Load `work-board` |
 
@@ -37,13 +38,15 @@ How well known the work is decides who drives:
   that names a task, such as "fix MMR-12", is the task row.
 - A session that is working together stays that way when a task comes up. Read
   the task and carry on.
-- Only the user moves work into delivery, for example with "ship it". Delivery
-  opens with an agreement: write a task that says what will ship, what is still
-  missing and who merges, then wait for the user's yes. A task they have
-  already agreed to needs no second one while the agreement holds, which
-  `groom` checks. After that, start the task if it is not started and load
-  `autonomous-delivery`, or load `build-run` for a whole phase. Until then the
-  work stays local, with no pull request, review panel or `finishing-work`.
+- Only the user moves work into delivery. Grooming alone ends at agreement.
+  A request to work on an agreed task needs no second yes while that
+  agreement holds. After exploration, follow `work-together` for "ship it".
+  Keep other work local, with no PR, delivery skill or review panel.
+- For every delivery read [.agents/skills/deliver/SKILL.md](.agents/skills/deliver/SKILL.md)
+  before starting anything on the board. It alone starts work, including
+  after a slate pick. Use it in place of personal delivery and build-run
+  instructions, including handoffs inside `work-board`. For a group,
+  reserve the tasks in one delivery before starting any member.
 - Until the work moves into delivery, build UI changes in place, without the
   mocks or `design-review` that global rules ask for first.
   `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
@@ -51,8 +54,8 @@ How well known the work is decides who drives:
 - `work-together`, `shape`, `groom` and `triage` are in this repository. Use
   `shape` and `groom` wherever another instruction names `shaping`, `grilling`
   or `starting-a-task`. When another skill named here is not installed, do what
-  its row describes without it. Without `autonomous-delivery`, follow
-  `finishing-work`.
+  its row describes without it. If the local delivery skill is missing,
+  stop before starting or publishing.
 
 ## Skills
 
@@ -64,7 +67,7 @@ A skill's home depends on who receives it:
   runs. Add a skill here only when every Mimir user's agents
   should have it.
 - `.agents/skills/<name>/` holds repo-local skills: guidance for agents
-  working on this repository, such as `finishing-work` and `release-cut`.
+  working on this repository, such as `deliver` and `release-cut`.
   Link each one into Claude Code with a relative symlink,
   `ln -s ../../.agents/skills/<name> .claude/skills/<name>`, so every
   harness reads the same copy.
@@ -91,9 +94,9 @@ or upgrade `@loomcli`. `docs/contributing/architecture.md` ("CLI and MCP")
 holds the layout and version pins used here, and wins where the skill's
 conventions differ.
 
-For a change fragment follow `finishing-work`, and for a release follow
-`release-cut`. `loom-changelog` is the reference for the `loom changelog`
-commands they run.
+For a change fragment follow the [delivery checklist](.agents/skills/deliver/references/mimir.md#changelog).
+For a release follow `release-cut`. `loom-changelog` is the reference for the
+`loom changelog` commands they run.
 
 ## Testing
 

@@ -25,11 +25,15 @@ Add one to each agreed task with `mimir annotate`:
 
 - Text: `4bcc3c31f85a`
 - Agreed with it: MMR-13, MMR-14
+- Target: main
+- Merge method: squash
 - Merge disposition: agent merges when green
 ```
 
 - Quote the user. Only their yes makes an agreement, so an agent that groomed a
   task alone writes no agreement note.
 - The last line starts with `Merge disposition: agent merges when green` or
-  `Merge disposition: operator merges`, which `finishing-work` looks for.
-- The latest note is the one that counts. After a new yes, add a new note.
+  `Merge disposition: operator merges`. The operator merges unless
+  they explicitly delegate. Record any later change of authority separately
+  in their words and apply it to the agreement it names.
+- The latest agreement note is the one that counts. After a new yes, add a new note.

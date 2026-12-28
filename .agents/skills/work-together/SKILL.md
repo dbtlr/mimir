@@ -38,17 +38,17 @@ Use this when the user wants several approaches side by side.
 
 ## Move to delivery
 
-The user starts this, for example with "ship it". That asks for the agreement in
-step 4, and nothing is finished or published before they give it.
+When the user says "ship it", keep the code. Suggest a rebuild only for
+code built just to compare. Check the message they answered.
 
-1. **Keep the code.** Suggest a rebuild only for code that was built just to
-   compare.
-2. **Say what is missing** before it can ship, such as tests, documentation,
-   or an edge case you skipped.
-3. **Write the task** from what was learned: the outcome, the choices the user
-   made, what was tried and ruled out, what is missing, and the check that
-   proves it is done.
-4. **Get one agreement** on that task and on who merges. Record it as
-   [the agreement note](../groom/references/agreement.md) describes.
-5. **Start the task,** finish what is missing, then load
-   `autonomous-delivery`. When it is not installed, follow `finishing-work`.
+- If it stated **what ships, what remains and how to verify it**, and the
+  scope is unchanged, that reply is the agreement. Do not ask again.
+- Otherwise summarize the missing or changed terms and wait for agreement
+  before starting. A request to add something changes the scope.
+
+Write or update the task to match, including the choices, rejected options,
+remaining work and proving check. Record [the agreement](../groom/references/agreement.md)
+with the exact text fingerprint and the user's words before any start.
+Use the project's target and method when settled. The operator merges unless
+they explicitly delegate. Record later changes of authority separately.
+Hand off to [deliver](../deliver/SKILL.md) to start once and finish the work.

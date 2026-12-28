@@ -14,7 +14,10 @@ work itself starts later, from a task.
 
 ## Choose the seeds
 
-Take the seeds the user named, or every untriaged one. Read each in full.
+Take the seeds the user named. For a general pass include all untriaged
+seeds and those ready to resolve. Read each in full. For a promoted seed,
+check what its tasks delivered. Resolve only if they satisfied the ask.
+An abandoned task alone proves nothing.
 Leave out any seed that this session filed, and say so: it needs a reader who
 did not write it.
 
@@ -42,8 +45,8 @@ did not write it.
    - **Do it differently.** Say what to do instead of the seed's fix.
    - **Do it as written.**
 
-A seed is a matter of fact when the work already shipped or another record
-asks for exactly the same thing. Close it yourself, and list it on the sheet
+A seed is a matter of fact when the work already shipped or it repeats
+an existing request with no new evidence or requester to track. Close it yourself, and list it on the sheet
 with the evidence. Everything else waits for the user.
 
 ## Show one sheet
@@ -76,8 +79,8 @@ Write what the user ruled, in words that make sense without this conversation.
 | Already shipped | `resolve`, with where it shipped |
 | Exact duplicate | `reject`, naming the record that covers it |
 
-When an open task already covers the cause, record it with `promote --link` and
-add the seed's evidence to that task instead of filing a second one. For several
+When an ask adds evidence or a requester needs to follow an existing task,
+use `promote --link` after agreement and add the evidence to that task. For several
 seeds with one cause, promote the first and link the others to the same task.
 
 The pass is done when every seed on the sheet has a ruling and a reason on the

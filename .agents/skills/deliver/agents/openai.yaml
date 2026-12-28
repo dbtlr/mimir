@@ -2,5 +2,3 @@ interface:
   display_name: 'Deliver agreed tasks'
   short_description: 'Take one agreed Mimir task, or several on one branch, through a verified merge'
   default_prompt: 'Use $deliver to deliver the agreed Mimir task or tasks.'
-policy:
-  allow_implicit_invocation: false
