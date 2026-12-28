@@ -14,7 +14,7 @@ import type { TestStore } from '@mimir/core/testing';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
-import { createGrantAccess, padProjectIn } from './access-grant';
+import { createGrantAccess, grantReadsIn, padProjectIn } from './access-grant';
 import type { CredentialKind } from './access-grant';
 import { createMcpHandler } from './mcp';
 import { call, refusal } from './mcp-fixtures';
@@ -38,6 +38,7 @@ async function connect(token: string, kind: CredentialKind = 'grant'): Promise<C
     authorize: createGrantAccess({
       engineFor: (caller) => new LocalEngine(fixture.store.withCaller(encodeCaller(caller))),
       padProject: padProjectIn(fixture.store),
+      reads: grantReadsIn(fixture.store),
       verifyDevice: fixture.tokens.verify,
       verifyGrant: fixture.accessGrants.verify,
     }),

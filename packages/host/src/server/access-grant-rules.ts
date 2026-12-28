@@ -7,12 +7,7 @@ import type {
   EngineTree,
   GuidanceDraftInput,
 } from '@mimir/contract';
-import {
-  DEFAULT_SEARCH_LIMIT,
-  outlineRecordIds,
-  parseIdentity,
-  projectNotFound,
-} from '@mimir/core';
+import { outlineRecordIds, parseIdentity, projectNotFound } from '@mimir/core';
 import type { z } from 'zod';
 
 import { scopedSet } from './project-scope';
@@ -34,6 +29,15 @@ type Names = readonly (string | null | undefined)[];
 /** A call's fields, or only some of them, as they were sent. */
 type SentFields = Readonly<Record<string, unknown>>;
 
+/** The store's own reads a rule makes when the Engine's method cannot be told what a grant sees. */
+export type GrantReads = {
+  /** The Engine's `search`, with an id's links only from the projects `linksFrom` accepts. */
+  search: (
+    input: ParsedInput<'search'>,
+    linksFrom: (project: string) => boolean,
+  ) => Promise<EngineOutput<'search'>>;
+};
+
 type AllowedRule<K extends EngineMethod> = {
   /** Every project key and record id the input names; each must be in the grant. */
   names: (input: ParsedInput<K>) => Names;
@@ -45,12 +49,8 @@ type AllowedRule<K extends EngineMethod> = {
   manages?: (sent: SentFields) => string | undefined;
   /** The Scratchpad the input names, whose id carries no project key. */
   pad?: (input: ParsedInput<K>) => string;
-  /** How the call runs when it is more than the Engine's own method. */
-  run?: (
-    engine: EngineMethods,
-    input: ParsedInput<K>,
-    scope: ProjectScope,
-  ) => Promise<EngineOutput<K>>;
+  /** How the call runs when it is not the Engine's own method. */
+  run?: (reads: GrantReads, input: ParsedInput<K>, scope: ProjectScope) => Promise<EngineOutput<K>>;
   /** The answer as the grant may see it. */
   redact: (scope: ProjectScope, output: EngineOutput<K>) => EngineOutput<K>;
 };
@@ -128,29 +128,21 @@ const filterNames = (input: ParsedInput<'list'> | ParsedInput<'next'>): string[]
     .filter((token) => token !== '');
 
 /**
- * An id query answers with the record and its newest links on any board, so it
- * is asked for at the Engine's own limit and cut to `limit` after the foreign
- * links are gone; a cut page would count links it did not check. The Engine
- * keeps only the newest links, so foreign ones can displace the project's own.
+ * An id query answers with the record and its newest links on any board, up to
+ * a cap, so the read is told which boards the grant sees: foreign links left
+ * out after the cap would displace the project's own. The filter on the answer
+ * is only a guard.
  */
 async function search(
-  engine: EngineMethods,
+  { search: read }: GrantReads,
   input: ParsedInput<'search'>,
   scope: ProjectScope,
 ): Promise<EngineOutput<'search'>> {
-  const { limit } = input;
-  const short = limit !== undefined && limit >= 1 && limit < DEFAULT_SEARCH_LIMIT;
-  const found = await engine.search({
-    ...input,
-    query: scope.textQuery(input.query),
-    ...(short ? { limit: DEFAULT_SEARCH_LIMIT } : {}),
-  });
-  const own = scopedSet(
+  const found = await read({ ...input, query: scope.textQuery(input.query) }, scope.has);
+  return scopedSet(
     found,
     found.items.filter((hit) => scope.has(hit.project)),
   );
-  const items = own.items.slice(0, limit);
-  return { ...own, items, returned: items.length };
 }
 
 /** The project fields that say how the board runs. A write grant edits only the prose beside them. */

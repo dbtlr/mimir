@@ -58,7 +58,7 @@ export type EngineOptionChecks = [
   Assert<SameKeys<Scoped<'list'>, keyof ListOptions>>,
   Assert<SameKeys<Scoped<'artifacts'>, keyof ArtifactQueryOptions>>,
   Assert<SameKeys<keyof EngineInput<'seeds'>, keyof ListSeedsOptions>>,
-  Assert<SameKeys<keyof EngineInput<'search'> | 'projectOnly', keyof SearchOptions>>,
+  Assert<SameKeys<keyof EngineInput<'search'> | 'linksFrom' | 'projectOnly', keyof SearchOptions>>,
   Assert<SameKeys<keyof EngineInput<'seedCreate'>, keyof FileSeedInput>>,
   Assert<SameKeys<Exclude<keyof EngineInput<'seedPromote'>, 'id'>, keyof PromoteSeedInput>>,
   Assert<
