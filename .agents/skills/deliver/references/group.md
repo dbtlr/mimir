@@ -23,9 +23,11 @@ exactly these tasks, with the limit as its time cap and the shared branch.
 Link one scratchpad to the delivery as its run journal. Then start the
 delivery.
 
-On resumption, read the delivery with its history, the journal, the
-delivery's decisions and the branch, then [check the clock](#the-clock)
-before any other work.
+On resumption, read the delivery with its history, the journal, the branch
+and the delivery's decisions of every status, then
+[check the clock](#the-clock) before any other work. A plain list of
+decisions shows only the provisional ones and hides an answer the operator
+has already overturned.
 
 ## Build each member
 
@@ -51,8 +53,10 @@ belongs to the operator. Keep building on a provisional answer:
 2. With three open, leave the question unanswered. Block each member that
    needs the answer on the operator, with the question and its options as
    the reason. Carry on with every member that does not need it.
-3. When a decision is ruled on, or the operator answers a held question,
-   unblock what that frees and continue.
+3. When the operator answers a held question, record the answer on the
+   members it holds and unblock them. When a ruling brings the count under
+   three, take the oldest held question through step 1 first, then unblock
+   the members that waited on it.
 
 Confirm or overturn a decision only to record the operator's own answer to
 that question. A choice that would widen the scope waits for the operator's
@@ -68,7 +72,9 @@ blocked member, an outage nobody recorded and time after a return all count.
 
 Check the clock before starting each member, review or round of fixes, and
 on resumption. When nothing can move until someone answers or acts, block
-the delivery itself and say who can clear it. Unblock it when work resumes.
+the delivery itself and say who can clear it. Release a stop on others once
+its cause is gone. A stop on the operator is theirs to clear: they release
+it, or tell you to go on.
 
 At the limit, finish no further work. Commit and push what exists to the
 shared branch, and journal the progress, the open questions, the branch
@@ -91,21 +97,25 @@ member is staged again once the fix is verified.
 
 ## Merge and close together
 
-1. **Get every answer.** Read the delivery's decisions and its members'
-   holds again. Present each provisional decision to the operator and wait.
-   Passing checks and merge authority do not stand in for an answer.
+1. **Get every answer.** Read the delivery's decisions of every status and
+   its members' holds again. Present each provisional decision and each held
+   question to the operator and wait. Passing checks and merge authority do
+   not stand in for an answer. Go on only when no decision is provisional
+   and no member is held.
 2. **Carry each correction.** An overturned decision is a ruling on every
    task it links. Return each staged member it changes, fix it, verify it
    as a fix under **Review** and stage it again. Look again only at the
    interactions the correction changed.
 3. **Check the combination.** Run the agreed checks on the final head of the
    branch, with every member staged. Submit the delivery: it is now ready to
-   merge, and the clock stops.
+   merge, and the clock stops. If anything later needs a change, return the
+   delivery and the member first, and come back through this step.
 4. **Merge** as **Deliver** says, for the whole branch. The final verified
    head must contain every member's staged commits.
 5. **Land.** Verify the merge and run the remaining acceptance checks of
-   every member against the landed work. Then `land` the delivery, which
+   every member against the landed work. Record the merge and the evidence on
+   the members and in the journal, and a pull request on the delivery, which
+   takes no such edit once it has landed. Then `land` the delivery, which
    completes all staged members at once. On any failure, leave the delivery
    and its members open with the next action.
-6. **Close.** Record the merge and the evidence on the delivery and its
-   members, freeze the journal, and report as **Close** says for the group.
+6. **Close.** Freeze the journal and report as **Close** says for the group.
