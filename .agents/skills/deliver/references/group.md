@@ -76,7 +76,7 @@ the delivery itself and say who can clear it. Release a stop on others once
 its cause is gone. A stop on the operator is theirs to clear: they release
 it, or tell you to go on.
 
-At the limit, finish no further work. Commit and push what exists to the
+At the limit, stop where you are. Commit and push what exists to the
 shared branch, and journal the progress, the open questions, the branch
 revision and the next action. Block the delivery on the operator, report the
 time used and ask whether to continue. Releasing the hold adds no time: go on
