@@ -89,10 +89,11 @@ Record that head, target, checks and PR link where applicable.
 
 - **Operator merges.** Hand over the exact branch or PR and leave the task
   under review. Wait for the operator to merge.
-- **Agent merges when green.** Pin the merge itself to the final verified
-  head. Require the merge tool to reject a different head, or merge the
-  exact commit by ID. If the head changes, stop and verify the new candidate
-  before merging.
+- **Agent merges when green.** Use the project's merge method and pin the
+  merge itself to the final verified head. For a PR, require the merge tool
+  to reject a different head. Merge the exact commit by ID directly only
+  when the project permits a direct merge. Stop if the required method
+  cannot pin the head. If the head changes, verify the new candidate first.
 
 Verify the result independently. For a PR, confirm merged state, target,
 the final verified head and the resulting commit. Fetch the target and
