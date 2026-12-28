@@ -19,6 +19,18 @@ Agents write through the [MCP tools](../guides/remote-mcp.md#what-the-agent-can-
 these operations and name fields as the Engine does. Use `mimir <command> --help` for argument order and
 accepted options.
 
+## Text a write refuses
+
+Stored text cannot hold a NUL character (U+0000) or half a character. Half a
+character is an unpaired UTF-16 surrogate, which is left when a program cuts
+an emoji in two. A write that holds either is refused with a `validation`
+error that names the field, and nothing is saved. The refusal is the same on
+SQLite and PostgreSQL.
+
+Values that Mimir only compares with stored text are not checked: the tags
+that `untag` removes, and the earlier values that a seed edit expects. You can
+therefore still remove such a character from text that an earlier version saved.
+
 ## Tasks and containers
 
 | Operation | Behavior |
@@ -119,8 +131,8 @@ An entry whose name is malformed or already taken is shown by its position, such
 as `entry 3 ("schema")`. The error code is the problems' own code when they
 share one, and `validation` otherwise. Input that is malformed is refused before
 those checks, with its own message: a missing or unknown field, a value of the
-wrong JSON type, a NUL character, no entries or too many, or an outline `parent`
-written with a leading zero. An
+wrong JSON type, [text a write refuses](#text-a-write-refuses), no entries or
+too many, or an outline `parent` written with a leading zero. An
 [access grant](../guides/access-grants.md) also refuses an ID outside its
 projects first, as a record that doesn't exist.
 
