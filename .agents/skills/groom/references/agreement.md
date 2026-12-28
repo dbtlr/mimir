@@ -1,8 +1,8 @@
 # The agreement note
 
-An agreement is a note on the task. Mimir does not record who agreed to what,
-and editing a task leaves no trace, so the note carries a fingerprint of the
-text the user said yes to.
+An agreement is a note on the task. Record what the user agreed to and
+fingerprint the task text that expresses those terms. Editing the title or
+description leaves no history entry.
 
 ## Take the fingerprint
 
@@ -10,11 +10,16 @@ text the user said yes to.
 mimir get MMR-12 -f json | jq -j '.title, "\n", .description' | git hash-object --stdin | cut -c1-12
 ```
 
-Take it after the last edit to the title or description and before you ask, so
-that it covers what the user read. When their yes asks for a change, take it
-again after you make that change. Run the same command to compare: a different
-value means that the title or the description was edited since. It does not say
-what changed. The notes may.
+When grooming a written task, take the fingerprint after the last edit and
+before asking. If the user's yes requests a change, take it again after
+making that change.
+
+After [exploration](../../work-together/SKILL.md#move-to-delivery), the
+user may have approved a complete summary before the task was written.
+Keep that summary and their reply in the note. Check the task against
+those terms and prior rulings before fingerprinting it. Ask only about
+material terms that are missing, new or changed. The fingerprint lets a
+later session detect edits to the task. It cannot show what the user saw.
 
 ## Write the note
 

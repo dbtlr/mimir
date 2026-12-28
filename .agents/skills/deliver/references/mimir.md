@@ -57,10 +57,12 @@ Restore a missing watch on resumption.
   pending, skipped, cancelled or failed required results cannot pass.
   Check again after edits and label changes, even on the same SHA. Repeat
   after every push. Local success cannot replace unavailable CI.
-- Keep the branch current with main. After a base change, account for the
-  diff and any conflict resolutions, reinstall matching dependencies, rerun
-  local checks before pushing and verify fresh CI and review coverage. Use
-  a lease for authorized rewrites. Keep the reviewed revision for comparison.
+- Fetch the agreed target branch and verify the PR still targets it. Bring
+  the candidate up to date with that branch and verify it contains the
+  fetched tip. After a base change, account for the diff and any conflict
+  resolutions, reinstall matching dependencies, rerun local checks before
+  pushing and verify fresh CI and review coverage. Use a lease for
+  authorized rewrites. Keep the reviewed revision for comparison.
 - Read every page of reviews, summaries, edited comments and threads after
   each wake and immediately before handoff or merge. CodeRabbit and Kody
   are advisory. Record evidence of a skip, rate limit or failed review and

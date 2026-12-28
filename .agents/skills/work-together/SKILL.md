@@ -47,8 +47,11 @@ code built just to compare. Check the message they answered.
   before starting. A request to add something changes the scope.
 
 Write or update the task to match, including the choices, rejected options,
-remaining work and proving check. Record [the agreement](../groom/references/agreement.md)
-with the exact text fingerprint and the user's words before any start.
+remaining work and proving check. Compare the draft with the summary and
+the user's rulings. If drafting adds or changes a material term, show the
+difference and get agreement on it first. Otherwise carry the yes forward.
+Record [the agreement](../groom/references/agreement.md) with the summary,
+the user's words and the matching task fingerprint before any start.
 Use the project's target and method when settled. The operator merges unless
 they explicitly delegate. Record later changes of authority separately.
 Hand off to [deliver](../deliver/SKILL.md) to start once and finish the work.
