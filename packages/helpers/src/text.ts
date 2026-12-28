@@ -6,7 +6,7 @@ export const isBlankText = (text: string): boolean => text.replaceAll(INVISIBLE,
 
 /**
  * Format characters; control characters other than a line break or a tab; half
- * of a character cut in two (an unpaired UTF-16 surrogate), which no store keeps; the
+ * of a character cut in two (an unpaired UTF-16 surrogate), which Mimir does not store; the
  * supplementary variation selectors; and two variation selectors in a row. A run
  * of selectors can encode any text unseen, while one U+FE0F after an emoji is
  * ordinary emoji presentation.

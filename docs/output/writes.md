@@ -25,7 +25,8 @@ Stored text cannot hold a NUL character (U+0000) or half a character. Half a
 character is an unpaired UTF-16 surrogate, which is left when a program cuts
 an emoji in two. A write that holds either is refused with a `validation`
 error that names the field, and nothing is saved. The refusal is the same on
-SQLite and PostgreSQL.
+SQLite and PostgreSQL. A search or another read that is given either is refused
+in the same way.
 
 Two inputs that Mimir only compares with stored text can hold a NUL: the tags
 passed to `untag`, and the earlier values that a seed edit expects. You can

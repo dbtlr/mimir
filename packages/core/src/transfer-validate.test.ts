@@ -776,8 +776,8 @@ test.each([
   ],
   [
     'delivery_follow_ups',
-    { delivery: 'MMR-d1', linked_at: AT, seed: CUT, task: null, unlinked_at: null },
-    'delivery_follow_ups MMR-d1 seed',
+    { delivery: 'MMR-d1', linked_at: AT, seed: null, task: CUT, unlinked_at: null },
+    'delivery_follow_ups MMR-d1 task',
   ],
   [
     'guidance_history',
