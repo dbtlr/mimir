@@ -82,6 +82,21 @@ test('a document read in small chunks keeps every record but the artifact bodies
   });
 });
 
+// Staged, the body would be refused under an id nobody can look up. Left out, its
+// record is refused by validation, which names it by position.
+test('a body whose record has a damaged key is not staged', async () => {
+  const staged: StreamedBody[] = [];
+  const record = { ...artifact(1, 'body'), key: 'MM\uD83C' };
+  await readTransferSource(
+    textSource(JSON.stringify({ artifacts: [record], schema_version: 18 })),
+    (batch) => {
+      staged.push(...batch);
+      return Promise.resolve();
+    },
+  );
+  expect(staged).toEqual([]);
+});
+
 test('a body that is not a string stays on its record for validation, and nothing is staged', async () => {
   const staged: StreamedBody[] = [];
   const root = await readTransferSource(

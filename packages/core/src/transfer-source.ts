@@ -5,6 +5,7 @@ import { MimirError } from './errors';
 import { canonicalJson } from './export';
 import type { ImportOptions, ImportReport } from './export';
 import { renderArtifactRef } from './ids';
+import { textFaultOf } from './mutations/stored-text';
 import type { Store } from './store';
 
 /**
@@ -192,7 +193,7 @@ function looksLikeDocument(value: unknown): boolean {
 /** The identity an artifact record names, or null when its key or sequence is not one. */
 function artifactId(record: Record<string, unknown>): string | null {
   const { key, seq } = record;
-  return typeof key === 'string' && typeof seq === 'number'
+  return typeof key === 'string' && textFaultOf(key) === undefined && typeof seq === 'number'
     ? renderArtifactRef({ key, seq })
     : null;
 }

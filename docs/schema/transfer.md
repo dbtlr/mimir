@@ -84,6 +84,15 @@ discarded pads and their reasons survive a transfer. A Scratchpad from an older
 document imports live. Import refuses a reason on a pad with no `discardedAt`,
 a blank reason, and a pad that is both discarded and freezing.
 
+Import refuses a document of any version when text it would store holds
+[a character that a write refuses](../output/writes.md#text-a-write-refuses): a
+NUL, or half a character. The error names the record and the field, and nothing
+is written. A row with no usable ID is named by its position. Text that import
+drops before it checks the document, such as the hold reason of a terminal task,
+is not refused. A SQLite store can hold such a character from an earlier version,
+and its export then carries it. Edit the character out of the file, then import
+the file again.
+
 Import checks each Scratchpad's Journal and Agenda as data, with the check the
 store runs on a write. Each list is numbered from 1 without gaps, a Journal
 entry carries a canonical UTC instant, no entry or item is blank, and a reason

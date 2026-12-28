@@ -264,8 +264,8 @@ type TextField = 'title' | 'brief' | 'action_statement' | 'action_prompt';
 
 /**
  * A text field is not blank, holds no hidden character (a format character,
- * or a control character other than a line break or a tab, which a reader
- * cannot see but a model reads), and is within its limit.
+ * a control character other than a line break or a tab, or half of a character
+ * cut in two, which a reader cannot see but a model reads), and is within its limit.
  */
 function checkWriting(report: Report, field: TextField, text: string, max: number) {
   if (isBlankText(text)) {
@@ -275,7 +275,7 @@ function checkWriting(report: Report, field: TextField, text: string, max: numbe
   if (hasHiddenCharacters(text)) {
     report(
       `${field}_invisible`,
-      `The ${field} holds hidden characters (format or control characters, such as zero-width characters or an emoji joined by one).`,
+      `The ${field} holds hidden characters (format or control characters, such as zero-width characters or an emoji joined by one, or half of a character cut in two).`,
       field,
     );
   }

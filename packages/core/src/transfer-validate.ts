@@ -35,7 +35,7 @@ import {
   renderId,
   renderSeedRef,
 } from './ids';
-import { findNul } from './mutations/stored-text';
+import { findTextFault, TEXT_FAULT_WORDS, textFaultOf } from './mutations/stored-text';
 import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import { lintScratchpadValue } from './scratchpads/codec';
 import { isCanonicalInstant } from './time';
@@ -218,7 +218,7 @@ export function parseTransferDocument(input: unknown): StoreExport {
       'repair the document before importing it',
     );
   }
-  assertNoNul(parsed.data);
+  assertStorableText(parsed.data);
   const stated = numbered ? parsed.data : withGuidanceNumbers(parsed.data);
   const document = withRankableRanks(withCanonicalUpstreams(stated));
   assertSingleValuedIdentities(document);
@@ -228,28 +228,34 @@ export function parseTransferDocument(input: unknown): StoreExport {
 }
 
 /**
- * Refuse a document holding a NUL in any stored text (MMR-831), the same rule
- * every write applies. PostgreSQL cannot store one, so a document a SQLite
- * store wrote would otherwise fail mid-import and roll back the whole run. Each
- * fault names the record and the field, such as `nodes ACME-t1 title`.
+ * Refuse a document holding a NUL or half a character in any stored text, the
+ * same rule every write applies. A document a SQLite store wrote can hold
+ * either and would otherwise fail mid-import on PostgreSQL and roll back the
+ * whole run. Each fault names the record and the field, such as
+ * `nodes ACME-t1 title`.
  */
-function assertNoNul(document: StoreExport): void {
+function assertStorableText(document: StoreExport): void {
   const faults: string[] = [];
+  let onlyNuls = true;
   for (const [table, rows] of Object.entries(document)) {
     if (!Array.isArray(rows)) {
       continue;
     }
     for (const [index, row] of rows.entries()) {
-      const field = findNul(row);
-      if (field !== undefined) {
-        faults.push(`${table} ${recordNameOf(table, row, index)} ${field}`);
+      const found = findTextFault(row);
+      if (found !== undefined) {
+        const where = `${table} ${recordNameOf(table, row, index)} ${found.path}`;
+        faults.push(`${where} ${TEXT_FAULT_WORDS[found.fault]}`);
+        onlyNuls &&= found.fault === 'nul';
       }
     }
   }
   if (faults.length > 0) {
     throw validation(
-      `invalid transfer document: ${namedSample(faults.map((fault) => `${fault} contains a NUL character (U+0000)`))}`,
-      'remove the NUL character from each field named before importing it; nothing was written',
+      `invalid transfer document: ${namedSample(faults)}`,
+      onlyNuls
+        ? 'remove the NUL character from each field named before importing it; nothing was written'
+        : 'remove or retype the character in each field named, often an emoji cut in two, before importing it; nothing was written',
     );
   }
 }
@@ -260,7 +266,21 @@ const REF_RENDERERS: Record<string, (ref: { key: string; seq: number }) => strin
   seeds: renderSeedRef,
 };
 
-/** A row's own id, key, or stem when it carries one, else its position in its table. */
+/** The fields that name a row: its own id first, then the record that owns it. */
+const NAMING_FIELDS = [
+  'id',
+  'key',
+  'stem',
+  'entity_id',
+  'node_id',
+  'delivery',
+  'task',
+  'change_id',
+  'rule_id',
+  'project_id',
+];
+
+/** A row's own id or its owner's, else its position in its table. */
 function recordNameOf(table: string, row: unknown, index: number): string {
   if (typeof row === 'object' && row !== null) {
     const fields = new Map(Object.entries(row));
@@ -269,15 +289,16 @@ function recordNameOf(table: string, row: unknown, index: number): string {
     const render = REF_RENDERERS[table];
     if (render !== undefined && typeof key === 'string' && typeof seq === 'number') {
       const id = render({ key, seq });
-      if (!id.includes('\u0000')) {
+      if (textFaultOf(id) === undefined) {
         return id;
       }
     }
-    for (const name of ['id', 'key', 'stem', 'entity_id', 'node_id', 'task']) {
-      const value = fields.get(name);
-      if (typeof value === 'string' && !value.includes('\u0000')) {
-        return value;
-      }
+    // Only the first the row carries: past a damaged id, the next would name another record.
+    const name = NAMING_FIELDS.map((field) => fields.get(field)).find(
+      (value) => typeof value === 'string',
+    );
+    if (name !== undefined && textFaultOf(name) === undefined) {
+      return name;
     }
   }
   return `row ${String(index)}`;

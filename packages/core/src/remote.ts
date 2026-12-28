@@ -1,5 +1,5 @@
 import { validation } from './errors';
-import { refuseNul } from './mutations/stored-text';
+import { refuseUnstorableText } from './mutations/stored-text';
 
 /**
  * `git@host:path` — the scp-like form Git accepts for ssh remotes. The host must
@@ -64,7 +64,7 @@ const NOT_A_HOST_START = /^[.~$-]/;
  * that is not a recognizable remote is refused.
  */
 export function normalizeRemote(raw: string): string {
-  refuseNul(raw, 'remote');
+  refuseUnstorableText(raw, 'remote');
   const text = raw.trim();
   const url = URL_LIKE.exec(text);
   const scp = url === null ? SCP_LIKE.exec(text) : null;
