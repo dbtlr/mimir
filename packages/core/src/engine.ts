@@ -307,7 +307,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
       ),
     );
   }
-  // Unscanned up front: a NUL in the model or the brief joins the combined failure list in
+  // Unscanned up front: a NUL or half a character in the model or the brief joins the combined failure list in
   // `saveBrief`, so the contract's refusal order (unknown project first) holds.
   async saveBrief(input: EngineInput<'saveBrief'>) {
     return decodeBrief(

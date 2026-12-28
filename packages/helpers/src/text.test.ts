@@ -41,6 +41,11 @@ describe('hasHiddenCharacters', () => {
     expect(hasHiddenCharacters('I ❤\uFE0F it')).toBe(false);
   });
 
+  test('half of an emoji cut in two is hidden, either half', () => {
+    expect(hasHiddenCharacters('Party 🎉'.slice(0, 7))).toBe(true);
+    expect(hasHiddenCharacters('🎉 party'.slice(1))).toBe(true);
+  });
+
   test('an emoji joined with a zero-width joiner is hidden', () => {
     expect(hasHiddenCharacters('👩\u200D💻')).toBe(true);
   });

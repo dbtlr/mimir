@@ -119,7 +119,7 @@ One daily brief about one project. Project-anchored like a seed, its own `KEY-bN
 | `read_at`      | text    | optional | ISO-8601 UTC; the read mark, set once and never cleared; set at save for a brief with no pieces     |
 | `pieces`       | text    | required | JSON array (`jsonb` on Postgres) of 0 to 4 pieces in the writer's order, written once with the row |
 
-A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a blank `model`, a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.
+A piece is the contract's `briefPieceSchema`: `theme`, `title`, `brief`, `related_records`, `action_statement`, and `action_prompt`. `read_at` is the only column that changes after the row is written. Saving refuses an archived project first, then a project whose `briefed` switch is off, both inside the write, and then one validation refusal that lists every failure: a `model` that is blank or holds [text a write refuses](../output/writes.md#text-a-write-refuses), a `page_read_at` that is not a canonical instant or is after the save, and each check the brief fails.
 
 ## `access_grant`
 

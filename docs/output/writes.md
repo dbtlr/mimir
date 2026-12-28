@@ -27,9 +27,11 @@ an emoji in two. A write that holds either is refused with a `validation`
 error that names the field, and nothing is saved. The refusal is the same on
 SQLite and PostgreSQL.
 
-Values that Mimir only compares with stored text are not checked: the tags
-that `untag` removes, and the earlier values that a seed edit expects. You can
-therefore still remove such a character from text that an earlier version saved.
+Two inputs that Mimir only compares with stored text can hold a NUL: the tags
+passed to `untag`, and the earlier values that a seed edit expects. You can
+therefore still remove a NUL that an earlier version saved in a SQLite store.
+Half a character is refused there too. An earlier version saved it in a tag or
+a seed as U+FFFD (`�`), so use that character to match it.
 
 ## Tasks and containers
 

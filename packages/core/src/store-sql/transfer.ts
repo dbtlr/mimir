@@ -33,7 +33,7 @@ import {
 } from '../guidance/links';
 import { renderArtifactRef, renderSeedRef } from '../ids';
 import type { Node } from '../model';
-import { nulRefusal } from '../mutations/stored-text';
+import { findTextFault, textRefusal } from '../mutations/stored-text';
 import { normalizeStoredRemote } from '../remote';
 import type { NewAnnotationRecord } from '../store';
 import { now } from '../time';
@@ -665,12 +665,13 @@ export async function importSqlStore(
       }
       read = true;
       const staging = await openBodyStaging(tx, dialect);
-      // A streamed body leaves the document, so the stored-text rule (MMR-831)
-      // is applied to it here, before PostgreSQL meets the NUL in the staging table.
+      // A streamed body leaves the document, so the stored-text rule is applied to
+      // it here, before the staging table refuses a NUL or alters half a character.
       const stage: StageBodies = async (bodies) => {
         for (const body of bodies) {
-          if (body.content.includes('\u0000')) {
-            throw nulRefusal('content', `artifacts ${body.id}`);
+          const found = findTextFault(body.content, `artifacts ${body.id} content`);
+          if (found !== undefined) {
+            throw textRefusal(found);
           }
         }
         await staging.stage(bodies);

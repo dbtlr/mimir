@@ -764,3 +764,78 @@ test.each([
     expect(refusal).toContain(`${table} ${render(first)} title contains a NUL character`);
   },
 );
+
+const AT = '2026-09-01T00:00:00.000Z';
+const CUT = 'Party 🎉'.slice(0, 7);
+
+test.each([
+  [
+    'delivery_findings',
+    { created_at: AT, delivery: 'MMR-d1', kind: 'limitation', number: 1, reason: null, text: CUT },
+    'delivery_findings MMR-d1 text',
+  ],
+  [
+    'delivery_follow_ups',
+    { delivery: 'MMR-d1', linked_at: AT, seed: CUT, task: null, unlinked_at: null },
+    'delivery_follow_ups MMR-d1 seed',
+  ],
+  [
+    'guidance_history',
+    {
+      at: AT,
+      caller: null,
+      change_id: 'MMR-c1',
+      from_value: null,
+      kind: 'lifecycle',
+      reason: CUT,
+      rule_id: null,
+      session: null,
+      to_value: 'withdrawn',
+    },
+    'guidance_history MMR-c1 reason',
+  ],
+  [
+    'guidance_history',
+    {
+      at: AT,
+      caller: null,
+      change_id: null,
+      from_value: null,
+      kind: 'field',
+      reason: CUT,
+      rule_id: 'MMR-g1',
+      session: null,
+      to_value: 'a',
+    },
+    'guidance_history MMR-g1 reason',
+  ],
+  [
+    'guidance_relations',
+    { related_id: CUT, rule_id: 'MMR-g1' },
+    'guidance_relations MMR-g1 related_id',
+  ],
+  [
+    'transitions',
+    {
+      at: AT,
+      caller: null,
+      from_value: null,
+      kind: 'archive',
+      project_id: 'MMR',
+      reason: CUT,
+      to_value: 'archived',
+    },
+    'transitions MMR reason',
+  ],
+])('half a character in a row of %s names the record that owns it: %#', (table, row, where) => {
+  expect(parseRefusal({ ...structuredClone(exported), [table]: [row] })).toContain(
+    `${where} contains half a character (an unpaired UTF-16 surrogate)`,
+  );
+});
+
+test('a record whose own id holds half a character is named by its position', () => {
+  const [first, ...rest] = structuredClone([...exported.nodes]);
+  expect(
+    parseRefusal({ ...structuredClone(exported), nodes: [{ ...first, id: CUT }, ...rest] }),
+  ).toContain('nodes row 0 id contains half a character');
+});

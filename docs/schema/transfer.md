@@ -86,8 +86,8 @@ a blank reason, and a pad that is both discarded and freezing.
 
 Import refuses a document of any version whose text holds
 [a character that a write refuses](../output/writes.md#text-a-write-refuses): a
-NUL, or half of one cut in two. The error names the record and the field, and
-nothing is written. A SQLite store can hold such text from an earlier version,
+NUL, or half a character. The error names the record and the field, and nothing
+is written. A row with no usable ID is named by its position. A SQLite store can hold such text from an earlier version,
 and its export then carries it. Edit the character out of the file, then import
 the file again.
 

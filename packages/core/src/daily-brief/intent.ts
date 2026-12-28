@@ -3,6 +3,7 @@ import type { BriefView, EngineInput } from '@mimir/contract';
 import { assertBoardActive } from '../archive-lock';
 import { notFound, projectNotFound, validation } from '../errors';
 import { parseIdentity, renderBriefRef } from '../ids';
+import { TEXT_FAULT_WORDS, textFaultOf } from '../mutations/stored-text';
 import type { Store } from '../store';
 import { isCanonicalInstant, now } from '../time';
 import { checkDailyBrief } from './check';
@@ -76,8 +77,9 @@ export async function saveBrief(store: Store, input: EngineInput<'saveBrief'>): 
   if (input.model.trim() === '') {
     failures.push('the model is blank (model_blank)');
   }
-  if (input.model.includes('\u0000')) {
-    failures.push('the model contains a NUL character (U+0000) (model_nul)');
+  const modelFault = textFaultOf(input.model);
+  if (modelFault !== undefined) {
+    failures.push(`the model ${TEXT_FAULT_WORDS[modelFault]} (model_${modelFault})`);
   }
   if (!isCanonicalInstant(pageReadAt) || pageReadAt > now()) {
     failures.push(
