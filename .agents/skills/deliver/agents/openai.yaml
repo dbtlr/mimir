@@ -1,0 +1,6 @@
+interface:
+  display_name: 'Deliver one task'
+  short_description: 'Take one agreed Mimir task through a verified merge'
+  default_prompt: 'Use $deliver to deliver the agreed Mimir task.'
+policy:
+  allow_implicit_invocation: false
