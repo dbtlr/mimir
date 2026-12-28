@@ -16,7 +16,7 @@ mimir get MMR-1 --fields id -f json # after: "code":"misplaced-option"
 
 **Steps.**
 
-1. Where a script matches `unknown-option`, match `misplaced-option` too, or read exit code 2.
+1. Where a script matches the code `unknown-option`, match `misplaced-option` too. Where it matches the text `Unknown option`, match `does not take` too. Or read exit code 2 in place of either.
 2. Set a variable that `mimir` read from a `.env` file in the environment that starts it.
 
 **Validation.** Run `mimir get MMR-1 --fields id -f json`, and check that the script handles the failure.
