@@ -503,3 +503,37 @@ test('a competing first freeze that committed after the pad read is a stale writ
     await fixture.close();
   }
 });
+
+test('a retry keeps the original note when SQLite replaces a broken character on insert', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const service = createScratchpadService(store.scratchpads, store.artifacts, store);
+    const pad = await service.create({ project: 'PAD', title: 'Interrupted' });
+    // Journal JSON preserves a lone surrogate, but SQLite text stores a replacement character.
+    const content = 'Party 🎉'.slice(0, 7);
+    const stamp = new Date(Date.parse(pad.updatedAt) + 1).toISOString();
+    await store.scratchpads.replace(
+      {
+        ...pad,
+        freezingAt: stamp,
+        journal: [{ at: stamp, content, number: 1 }],
+        updatedAt: stamp,
+      },
+      pad.updatedAt,
+    );
+
+    const refusal = await errorOf(
+      service.freeze(pad.id, { expectedUpdatedAt: stamp, summary: 'Retry' }),
+    );
+    expect(refusal.code).toBe('conflict');
+    const active = await service.get(pad.id);
+    expect(active.freezingAt).toBeNull();
+    expect(active.updatedAt > stamp).toBe(true);
+    expect(active.journal[0]?.content).toBe(content);
+    expect((await store.artifacts.findBySourceScratch(pad.id))?.content).toContain('Party \uFFFD');
+  } finally {
+    await fixture.close();
+  }
+});

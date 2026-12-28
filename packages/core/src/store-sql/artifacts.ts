@@ -459,12 +459,20 @@ export function createSqlArtifactStore(db: Kysely<DB>, dialect: StoreDialect): A
           })
           .execute();
         await writeRelations(tx, dialect, [{ id, links, tags: input.tags }]);
-        // Echoed IN FULL from what was just written (MMR-283): every field is
-        // either the create input or derived here, so a caller building a
-        // create response never needs a follow-up `load`. Tags and links carry
-        // the read-back order so the echo equals the next load exactly.
+        // SQLite can replace a lone surrogate in text while the pad's JSON preserves it.
+        // Freeze must compare against the stored body before deleting the original.
+        let savedContent = content;
+        if (input.sourceScratch !== undefined && !content.isWellFormed()) {
+          const saved = await tx
+            .selectFrom('artifact')
+            .select('content')
+            .where('id', '=', id)
+            .executeTakeFirstOrThrow();
+          savedContent = saved.content;
+        }
+        // Return the complete record in read-back order without a caller-side load.
         return {
-          content,
+          content: savedContent,
           created_at: timestamp,
           delivery,
           key: input.key,
