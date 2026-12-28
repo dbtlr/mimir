@@ -319,9 +319,6 @@ export function createScratchpadService(
       }
 
       if (scratchpad.freezingAt === null) {
-        if (recovered !== undefined) {
-          throw freezeConflict(scratchpad, recovered);
-        }
         const stamp = stampAfter(scratchpad.updatedAt);
         const staged = { ...scratchpad, freezingAt: stamp, updatedAt: stamp };
         await scratchpads.replace(staged, scratchpad.updatedAt);

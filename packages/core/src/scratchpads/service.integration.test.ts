@@ -476,3 +476,30 @@ test('cleanup recognizes an interrupted freeze written before multiline Agenda i
     await fixture.close();
   }
 });
+
+test('a competing first freeze that committed after the pad read is a stale write', async () => {
+  const fixture = await sqlite.make();
+  try {
+    const { store } = fixture;
+    await createProject(store, { key: 'PAD', name: 'Notes' });
+    const { scratchpads, artifacts } = store;
+    const winner = createScratchpadService(scratchpads, artifacts, store);
+    const pad = await winner.create({ project: 'PAD', title: 'Race' });
+    const guard = { expectedUpdatedAt: pad.updatedAt, summary: 'Save' };
+    const late = createScratchpadService(
+      scratchpads,
+      {
+        ...artifacts,
+        async findBySourceScratch(id) {
+          await winner.freeze(id, guard);
+          return artifacts.findBySourceScratch(id);
+        },
+      },
+      store,
+    );
+    expect((await errorOf(late.freeze(pad.id, guard))).code).toBe('validation');
+    expect(await scratchpads.load(pad.id)).toBeUndefined();
+  } finally {
+    await fixture.close();
+  }
+});
