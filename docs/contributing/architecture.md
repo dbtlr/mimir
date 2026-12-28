@@ -34,9 +34,9 @@ commands about this machine alone.
 
 ## CLI and MCP
 
-The CLI, host admin CLI, and sandbox use Loom. Keep every `@loomcli`
-dependency, the `@loomcli/loom` toolchain in `packages/cli` included, pinned to the
-same exact version. `vp check` loads Loom's lint
+The CLI, host admin CLI, and sandbox use Loom. Pin every `@loomcli` library to
+the same exact version. The `@loomcli/loom` toolchain in `packages/cli` is
+released on its own, so its exact pin can differ from the libraries'. `vp check` loads Loom's lint
 rules, and `bun test` checks that each application assembles with
 `assertAssembles`. A `views()` default must name a view supplied in that
 same call; re-supply the default view to preserve the existing format order.
