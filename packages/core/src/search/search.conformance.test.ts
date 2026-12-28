@@ -5,7 +5,7 @@ import { MimirError } from '../errors';
 import { archiveProject, attachArtifact, completeTask, depend } from '../mutations';
 import type { Store } from '../store';
 import { bootPglite } from '../store-postgres/testing';
-import { backends, sharedSeededStore } from '../testing/conformance';
+import { backends, sharedSeededStore, sqliteInstance } from '../testing/conformance';
 import type { Instance } from '../testing/conformance';
 import { searchRecords } from './intent';
 
@@ -409,6 +409,47 @@ for (const backend of backends) {
     });
   });
 }
+
+// Which links are kept is decided in JS, so this runs on SQLite alone.
+test('links the caller may not see take none of the eight places', async () => {
+  const instance = await sqliteInstance();
+  try {
+    const { store } = instance;
+    await seedBoard(store);
+    // Nine newer dependents on another board, and one on a second board the caller may see.
+    const dependent = async (parentId: string, title: string) => {
+      const task = await createTask(store, { parentId, title });
+      await depend(store, task.id, ['MMR-4']);
+      return task.id;
+    };
+    await createProject(store, { key: 'QED', name: 'Proofs' });
+    const proofs = await createInitiative(store, { projectId: 'QED', title: 'Proofs' });
+    const lemma = await dependent(proofs.id, 'Lemma');
+    const foreign: string[] = [];
+    for (let n = 1; n <= 9; n++) {
+      foreign.push(await dependent('NOR-1', `Dependent ${String(n)}`));
+    }
+    await store.transact(async (w) => {
+      for (const id of foreign) {
+        await w.updateNode(id, { updated_at: '2100-01-01T00:00:00.000Z' });
+      }
+    });
+
+    const everything = await searchRecords(store, { query: 'MMR-4' });
+    expect(ids(everything).slice(1)).toEqual(foreign.toSorted().slice(0, 8));
+
+    const seen = await searchRecords(store, {
+      linksFrom: (project) => project !== 'NOR',
+      query: 'MMR-4',
+    });
+    expect(ids(seen).toSorted()).toEqual(
+      ['MMR-2', 'MMR-3', 'MMR-4', 'MMR-a1', 'MMR-s1', lemma].toSorted(),
+    );
+    expect(seen.total).toBe(6);
+  } finally {
+    await instance.close();
+  }
+});
 
 // The refusals below are decided in JS before any search query (the unknown
 // project after a loadProjects read), so they run on SQLite alone.

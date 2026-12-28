@@ -1,10 +1,10 @@
 import { engineSchemas, MimirError, parseEngineInput } from '@mimir/contract';
 import type { CallerIdentity, EngineMethods, EngineOutput } from '@mimir/contract';
-import { isScratchpadId } from '@mimir/core';
+import { isScratchpadId, searchEngine } from '@mimir/core';
 import type { AccessGrantStore, GrantReach, Store, TokenStore } from '@mimir/core';
 
 import { doesNotExist, GRANT_RULES, managedPart } from './access-grant-rules';
-import type { EngineMethod, GrantRule, ParsedInput } from './access-grant-rules';
+import type { EngineMethod, GrantReads, GrantRule, ParsedInput } from './access-grant-rules';
 import { projectScope } from './project-scope';
 import type { ProjectScope } from './project-scope';
 
@@ -39,6 +39,8 @@ export type GrantAccessOptions = {
   engineFor: (client: NamedClient) => EngineMethods;
   /** The project of the Scratchpad with this id, whether live or frozen into an artifact. */
   padProject: (id: string) => Promise<string | undefined>;
+  /** The reads that are told what the grant sees. */
+  reads: GrantReads;
 };
 
 /** Read a Scratchpad's project from the store: a frozen pad leaves it on the artifact it became. */
@@ -48,6 +50,11 @@ export function padProjectIn(
   return async (id) =>
     (await store.scratchpads.load(id))?.project ??
     (await store.artifacts.findBySourceScratch(id))?.key;
+}
+
+/** Make the reads that are told what a grant sees from the store. */
+export function grantReadsIn(store: Store): GrantReads {
+  return { search: (input, linksFrom) => searchEngine(store, input, { linksFrom }) };
 }
 
 /** The authority a live token carries, and the client that holds it. */
@@ -124,7 +131,7 @@ function grantEngine(
 /** Run one method as `grant`: every refusal comes before the Engine is asked to do anything. */
 async function callAs<K extends EngineMethod>(
   grant: Authority,
-  { engineFor, padProject }: GrantAccessOptions,
+  { engineFor, padProject, reads }: GrantAccessOptions,
   method: K,
   input: unknown,
 ): Promise<EngineOutput<K>> {
@@ -174,7 +181,7 @@ async function callAs<K extends EngineMethod>(
       ? // The method's input is what its schema parsed; the generic index loses that link.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         await engine[method](parsed as never)
-      : await rule.run(engine, parsed, scope);
+      : await rule.run(reads, parsed, scope);
   return rule.redact(scope, output);
 }
 

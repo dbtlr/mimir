@@ -4,7 +4,7 @@ import { encodeCaller } from '../../contract/src/index';
 import { LocalEngine } from '../../core/src/engine';
 import { pairingHost } from '../../core/src/testing/pairing-host';
 import { createTestStore } from '../../core/src/testing/store';
-import { createGrantAccess, padProjectIn } from '../../host/src/server/access-grant';
+import { createGrantAccess, grantReadsIn, padProjectIn } from '../../host/src/server/access-grant';
 import { createMcpHandler } from '../../host/src/server/mcp';
 import { createEngineHandler } from '../../wire/src/server';
 
@@ -25,6 +25,7 @@ export async function startBoardHost(version: string, virtualHost?: string) {
       authorize: createGrantAccess({
         engineFor: (client) => new LocalEngine(store.withCaller(encodeCaller(client))),
         padProject: padProjectIn(store),
+        reads: grantReadsIn(store),
         verifyDevice: tokens.verify,
         verifyGrant: accessGrants.verify,
       }),

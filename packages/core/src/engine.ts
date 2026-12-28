@@ -100,6 +100,7 @@ import { refuseDecisionOrBriefInput } from './record-refusal';
 import { listProjects, listProjectsByRemote, nodeTree } from './resource';
 import { createScratchpadService } from './scratchpads';
 import type { ScratchpadService } from './scratchpads';
+import { searchEngine } from './search/engine';
 import { searchRecords } from './search/intent';
 import {
   fileSeed,
@@ -540,12 +541,8 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     return intentViews.packedPage.parse(await packedPageOf(this.store, project, { timeZone }));
   }
 
-  async search(input: EngineInput<'search'>) {
-    refuseDecisionOrBriefInput(input);
-    const opts = parseStoredInput(engineSchemas.search.input, input);
-    return intentViews.searchSet.parse(
-      await searchRecords(this.store, { ...opts, projectOnly: true }),
-    );
+  search(input: EngineInput<'search'>) {
+    return searchEngine(this.store, input);
   }
 
   async seeds(input: EngineInput<'seeds'>) {

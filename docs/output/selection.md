@@ -80,6 +80,8 @@ Human formats render a `⚠` note line on stderr next to the `0 tasks` count. Th
 `mimir search <query> [-s KEY] [-n 1..100]` searches one project.
 A full ID or a suffix such as `8` or `s4` selects the record first,
 then up to eight linked records, newest first. Each link carries a label.
+Through an [access grant](../guides/access-grants.md), the eight come only
+from the projects the grant names.
 Text searches prefer titles with every term, followed by descriptions
 with every word and a matching snippet. If neither matches, search tries
 the characters in order in titles.

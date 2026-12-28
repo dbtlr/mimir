@@ -31,6 +31,8 @@ export type SearchOptions = {
   project?: string;
   /** Text hits come only from `project`; a full ID still finds any project. */
   projectOnly?: boolean;
+  /** The projects an ID's links may come from, by key, so the cap counts only those; absent, any. */
+  linksFrom?: (project: string) => boolean;
   limit?: number;
 };
 
@@ -57,7 +59,7 @@ export async function searchRecords(
   ) {
     throw projectNotFound(opts.project);
   }
-  const byId = await idHits(store.search, query, opts.project);
+  const byId = await idHits(store.search, query, opts);
   if (byId !== undefined) {
     const items = byId.slice(0, limit);
     return { items, returned: items.length, startsAt: 0, total: byId.length };
@@ -98,15 +100,15 @@ export function queryTerms(query: string): { terms: string[]; words: string[] } 
 async function idHits(
   search: SearchStore,
   query: string,
-  project: string | undefined,
+  { linksFrom, project }: Pick<SearchOptions, 'linksFrom' | 'project'>,
 ): Promise<SearchHit[] | undefined> {
   const full = FULL_ID.exec(query);
   if (full !== null) {
     const [, key = '', prefix = '', seq = ''] = full;
-    return withLinks(search, renderSuffix(key.toUpperCase(), prefix, seq));
+    return withLinks(search, renderSuffix(key.toUpperCase(), prefix, seq), linksFrom);
   }
   if (BARE_KEY.test(query)) {
-    return withLinks(search, query.toUpperCase());
+    return withLinks(search, query.toUpperCase(), linksFrom);
   }
   const bare = BARE_SUFFIX.exec(query);
   if (bare === null) {
@@ -117,7 +119,7 @@ async function idHits(
     return undefined;
   }
   if (project !== undefined) {
-    return withLinks(search, renderSuffix(project, prefix, seq));
+    return withLinks(search, renderSuffix(project, prefix, seq), linksFrom);
   }
   const records = await search.bySuffix({
     class: SUFFIX_CLASS[prefix.toLowerCase()] ?? 'node',
@@ -134,7 +136,11 @@ function renderSuffix(key: string, prefix: string, seq: string): string {
 }
 
 /** The record an ID names, then its links newest first; `undefined` when it names nothing. */
-async function withLinks(search: SearchStore, id: string): Promise<SearchHit[] | undefined> {
+async function withLinks(
+  search: SearchStore,
+  id: string,
+  linksFrom: SearchOptions['linksFrom'] = () => true,
+): Promise<SearchHit[] | undefined> {
   const [record] = await search.records([id]);
   if (record === undefined) {
     return undefined;
@@ -146,7 +152,7 @@ async function withLinks(search: SearchStore, id: string): Promise<SearchHit[] |
   const hits: SearchHit[] = [];
   for (const { id: linkedId, link } of links) {
     const found = linked.get(linkedId);
-    if (found !== undefined) {
+    if (found !== undefined && linksFrom(found.project)) {
       hits.push({ ...found, link, match: 'link' });
     }
   }
