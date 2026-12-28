@@ -46,15 +46,15 @@ the agreement. If the scope must change, return to **Pick up** for the
 operator's decision before continuing.
 
 Prove the agreed behavior with the project's checks. Commit the change and
-record the base, commit and results. Give review that exact revision and
-the agreed criteria.
+record the base, commit and results.
 
 ## Review
 
-Give one independent reviewer a fresh context, the diff, criteria, rules
-and check results. Review the promise, implementation and tests in one
-pass. Only when other work needs the promise before implementation, review
-that promise first and carry its rulings into the implementation check.
+Give one independent reviewer a fresh context with the recorded agreement,
+the task text it covers, the exact revision and diff, acceptance criteria,
+rules and check results. Review the promise, implementation and tests in
+one pass. Only when other work needs the promise before implementation,
+review that promise first and carry its rulings into the implementation check.
 
 Require the reviewer to show the supported path, observed failure, expected
 behavior and consequence for this change. Compare the same case on the
@@ -89,8 +89,10 @@ Record that head, target, checks and PR link where applicable.
 
 - **Operator merges.** Hand over the exact branch or PR and leave the task
   under review. Wait for the operator to merge.
-- **Agent merges when green.** Recheck the head and merge only the
-  authorized revision using the project's method.
+- **Agent merges when green.** Pin the merge itself to the final verified
+  head. Require the merge tool to reject a different head, or merge the
+  exact commit by ID. If the head changes, stop and verify the new candidate
+  before merging.
 
 Verify the result independently. For a PR, confirm merged state, target,
 the final verified head and the resulting commit. Fetch the target and
