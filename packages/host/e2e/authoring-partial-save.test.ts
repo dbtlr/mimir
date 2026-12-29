@@ -85,14 +85,6 @@ async function chooseDependency(sheet: Locator, box: Locator, title: string) {
     .click();
 }
 
-/** Wait out the color transitions a theme switch starts, so a screenshot shows one theme. */
-async function colorsSettled(page: Page) {
-  await page.evaluate(async () => {
-    const transitions = document.getAnimations().filter((a) => a instanceof CSSTransition);
-    await Promise.allSettled(transitions.map((transition) => transition.finished));
-  });
-}
-
 async function expectNoteFit(footer: Locator, desktop: boolean) {
   if (!desktop) {
     const link = footer.getByRole('link');
@@ -252,11 +244,12 @@ test('New task: a dependency taken off after its answer was lost leaves the save
   const wanted = await task('Wanted tokens');
   const elsewhere = await task('Elsewhere tokens');
 
-  for (const { height, width } of [
-    { height: 800, width: 1280 },
-    { height: 844, width: 390 },
-  ]) {
+  for (const { height, scheme, width } of [
+    { height: 800, scheme: 'dark', width: 1280 },
+    { height: 844, scheme: 'light', width: 390 },
+  ] as const) {
     await loseDependAnswer(page, fixture);
+    await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ height, width });
     await page.goto(`${fixture.origin}/p/APR/tasks`);
     await page.getByRole('button', { exact: true, name: 'New task' }).click();
@@ -285,11 +278,7 @@ test('New task: a dependency taken off after its answer was lost leaves the save
     expect(new Set(await fixture.dependsOn(created))).toStrictEqual(
       new Set([dropped.id, elsewhere.id]),
     );
-    for (const scheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await colorsSettled(page);
-      await shot(page, SHOTS, `new-task-removal-unconfirmed-${String(width)}-${scheme}`);
-    }
+    await shot(page, SHOTS, `new-task-removal-unconfirmed-${String(width)}-${scheme}`);
 
     await retry.click();
     await expect(sheet).toHaveCount(0);
