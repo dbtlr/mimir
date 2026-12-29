@@ -19,7 +19,9 @@ before **Pick up**. It says what the group adds to each step below.
 
 Read `mimir workflow` for the project and follow
 [workflow progress](../../../skills/mimir/references/progress.md) before
-each step and on resumption. Use the board's `pick_up`, `implement`,
+each step and on resumption. Read the answer before running any project
+check, even a baseline test. If a check conflicts with the applicable
+instructions, pause it and ask. Use the board's `pick_up`, `implement`,
 `review`, `deliver` and `close` choices for new steps when enabled.
 Record starts, results and waits on the task or shared delivery. Recover
 an outstanding attempt before starting another. Finish an underway step
