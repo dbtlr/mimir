@@ -15,6 +15,7 @@ import { checkFreezeRetries } from '../testing/freeze-retries';
 import { approveGuidanceChange, checkGuidanceChange } from '../testing/guidance';
 import { addingRule } from '../testing/guidance-board';
 import { nodeIdOf, pairTestDevice, projectIdOf } from '../testing/store';
+import { saveWorkflowAsRead, workflowDraft } from '../testing/workflow';
 import { createTokenStore } from '../tokens';
 import { documentSource } from '../transfer-source';
 import { openPostgres } from './client';
@@ -1190,6 +1191,52 @@ lane('overlapping retries of a staged freeze share one Artifact on PostgreSQL', 
       await checkFreezeRetries(createPostgresStore(handle.db));
     } finally {
       await handle.close();
+    }
+  });
+});
+
+lane('a workflow save overtaken at insert reports the winning edit on replay', async () => {
+  await onFreshSchema(async (url) => {
+    const handles = [openPostgres(url), openPostgres(url)] as const;
+    try {
+      await upgradeSchema(handles[0].db);
+      const phone = new LocalEngine(createPostgresStore(handles[0].db).withCaller('console'));
+      const store = createPostgresStore(handles[1].db).withCaller('console');
+      const project = 'WRK';
+      await phone.create({ key: project, name: 'Workflow', type: 'project' });
+      const { settings } = await phone.workflow({ project });
+      settings.fields.judge_model = 'selected-model';
+      // Both editors saw revision zero. Commit the phone's edit while
+      // the other transaction still sees the original settings.
+      let raced = false;
+      const desktop = new LocalEngine({
+        ...store,
+        workflow: {
+          ...store.workflow,
+          write: (key, apply) =>
+            store.workflow.write(key, (writer) =>
+              apply({
+                ...writer,
+                async insert(row) {
+                  if (!raced) {
+                    raced = true;
+                    await saveWorkflowAsRead(phone, project, settings);
+                  }
+                  return writer.insert(row);
+                },
+              }),
+            ),
+        },
+      });
+      expect(await errorOf(saveWorkflowAsRead(desktop, project, workflowDraft()))).toMatchObject({
+        code: 'conflict',
+        message: expect.stringContaining('judge_model changed'),
+      });
+      const saved = await desktop.workflow({ history: true, project });
+      expect(saved.history?.map((entry) => entry.revision)).toEqual([1]);
+      expect(saved.settings).toEqual(settings);
+    } finally {
+      await Promise.all(handles.map((handle) => handle.close()));
     }
   });
 });
