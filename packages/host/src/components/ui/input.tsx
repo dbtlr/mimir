@@ -16,11 +16,14 @@ import { mergeClassName } from './class-name';
  * under the pointer, as does a box holding an invalid input (a multiple
  * Combobox's chips), which draws that edge itself. Focus turns it accent and
  * joins a 1px accent outline at offset 0: one 2px ring at the control's edge
- * (DESIGN.md, Radii). Outside a form a placeholder remains only in a search
+ * (DESIGN.md, Radii). An invalid control draws that ring too, and an open
+ * Select or picker its accent edge, so the blocked edge names both states it
+ * gives way to: Tailwind writes `aria-` rules after `focus-visible` ones, and
+ * it would win (MMR-1044). Outside a form a placeholder remains only in a search
  * box, in ink-dim.
  */
 export const CONTROL_EDGE_CLASS =
-  'rounded-md border border-ink-faint bg-well-950 text-[0.9375rem] leading-[1.375rem] text-ink-bright outline-none transition-colors aria-[invalid=true]:border-state-red not-data-[disabled]:not-aria-[invalid=true]:not-has-[[aria-invalid=true]]:hover:border-ink-dim focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-accent';
+  'rounded-md border border-ink-faint bg-well-950 text-[0.9375rem] leading-[1.375rem] text-ink-bright outline-none transition-colors not-focus-visible:not-data-[open]:aria-[invalid=true]:border-state-red not-data-[disabled]:not-aria-[invalid=true]:not-has-[[aria-invalid=true]]:hover:border-ink-dim focus-visible:border-accent focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-accent';
 
 /**
  * A disabled field is quiet, not faded, as a disabled commit is (DESIGN.md,

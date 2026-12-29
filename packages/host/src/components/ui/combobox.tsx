@@ -213,7 +213,7 @@ type ChipSize = 'compact' | 'field';
 /**
  * The box that holds the chosen chips and the filter input of a `multiple`
  * Combobox. It takes the text-box look, and its edge follows the input's focus
- * and invalid state. At `field` size it is a form's 44 control whose chip rows
+ * and invalid state, focus first. At `field` size it is a form's 44 control whose chip rows
  * sit 44 apart on a phone and 38 from `md`, as a form's tag field does.
  */
 export function ComboboxChips({
@@ -225,7 +225,7 @@ export function ComboboxChips({
     <SdkComboboxChips
       className={mergeClassName(
         TEXT_FIELD_CLASS,
-        'flex min-h-11 flex-wrap items-center focus-within:border-accent has-[[aria-invalid=true]]:border-state-red',
+        'flex min-h-11 flex-wrap items-center focus-within:border-accent not-focus-within:has-[[aria-invalid=true]]:border-state-red',
         size === 'field'
           ? 'gap-y-0 py-0 focus-within:outline-1 focus-within:outline-offset-0 focus-within:outline-solid focus-within:outline-accent md:gap-y-1.5 md:py-[0.3125rem]'
           : 'gap-y-1 py-1.5 pr-10',

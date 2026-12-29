@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { atRest, dropWrites, shot } from './helpers';
+import { FIELD_HUES, atRest, dropWrites, expectEdge, shot } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -161,6 +161,14 @@ test('New task: a lost dependency answer reads as unconfirmed, Close stays, and 
     await expect(footer.getByRole('button', { exact: true, name: 'Cancel' })).toHaveCount(0);
     await expectNoteFit(footer, desktop);
     await shot(page, SHOTS, `new-task-unconfirmed-${String(width)}-${scheme}`);
+    // Focus wins over the invalid edge: one accent ring, never a red edge inside it (MMR-1044).
+    const box = sheet.locator('[data-slot="combobox-chips"]');
+    const { accent, red } = FIELD_HUES[scheme];
+    await deps.focus();
+    await expectEdge(box, accent, accent);
+    await shot(page, SHOTS, `new-task-unconfirmed-focused-${String(width)}-${scheme}`);
+    await deps.blur();
+    await expectEdge(box, red);
 
     if (end === 'close') {
       // Close leaves the saved task as it is.

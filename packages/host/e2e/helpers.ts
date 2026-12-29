@@ -140,6 +140,26 @@ export async function shot(page: Page, directory: string | undefined, name: stri
   }
 }
 
+/** The two hues a field's edge takes, as each theme computes them (`styles.css`). */
+export const FIELD_HUES = {
+  dark: { accent: 'rgb(89, 212, 196)', red: 'rgb(246, 108, 109)' },
+  light: { accent: 'rgb(16, 135, 128)', red: 'rgb(176, 29, 40)' },
+} as const;
+
+/** What a field's box draws at its edge, once its color transition has ended: the edge, then the outline if any. */
+export async function expectEdge(box: Locator, edge: string, outline?: string): Promise<void> {
+  await expect
+    .poll(() =>
+      box.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const ring =
+          style.outlineStyle === 'none' ? 'none' : `${style.outlineWidth} ${style.outlineColor}`;
+        return `${style.borderTopColor}, outline ${ring}`;
+      }),
+    )
+    .toBe(`${edge}, outline ${outline === undefined ? 'none' : `1px ${outline}`}`);
+}
+
 /** Set the browser's default text size, as its settings would, for pages loaded after this. */
 export async function setTextSize(page: Page, standard: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
