@@ -116,6 +116,17 @@ describe('the workflow page', () => {
     });
   });
 
+  it('returns focus to Preview after the bar has led to a fault', async () => {
+    const { user } = await openWorkflow();
+    await judge(user, 'gpt 6');
+    await user.click(screen.getByText('Open Review'));
+    expect(step('Review')).toHaveFocus();
+    await preview(user);
+    await user.keyboard('{Escape}');
+    await sheetGone();
+    expect(screen.getByText('Preview', { selector: 'button' })).toHaveFocus();
+  });
+
   it('offers one Undo at a time, for the last thing done to the draft', async () => {
     const { user } = await openWorkflow();
     await user.click(screen.getByText('Use all defaults'));

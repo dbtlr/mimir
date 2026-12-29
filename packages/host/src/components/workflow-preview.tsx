@@ -431,6 +431,7 @@ function MovedBanner({
         const now = valueAt(settings, place);
         // An edit made since stands as the draft's version.
         const draftValue = settled && now !== theirs ? now : mine;
+        const kept = now === theirs ? 'theirs' : 'mine';
         return (
           <BannerFacts key={placeName(place)}>
             <p className="m-0 text-body text-ink">
@@ -438,7 +439,7 @@ function MovedBanner({
             </p>
             <VersionChoice
               label={`Which ${placeTitle(place)} to keep`}
-              value={settled ? (now === theirs ? 'theirs' : 'mine') : null}
+              value={settled ? kept : null}
               versions={[
                 {
                   id: 'mine',

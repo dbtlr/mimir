@@ -123,7 +123,8 @@ export function WorkflowEditor({
   };
   const fix = (step: WorkflowStep) => {
     toggle(step, true);
-    landing.current = step;
+    // Only the preview closing asks where to land; from the bar, focus goes there now.
+    landing.current = sheet === 'preview' ? step : null;
     setSheet(null);
     heads.current.get(step)?.focus();
   };
