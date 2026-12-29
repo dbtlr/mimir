@@ -56,6 +56,19 @@ describe('an open workflow draft', () => {
     expect(unsettled(editPlace(moved, JUDGE, 'theirs'))).toStrictEqual([]);
   });
 
+  it.each([null, 'operator'])(
+    'takes a default and the same choice set by the project for two values, and keeps %o',
+    (kept) => {
+      const agent = workflowView(3, workflowSettings({ fields: { merge_owner: 'agent' } }));
+      const operator = workflowView(4, workflowSettings({ fields: { merge_owner: 'operator' } }));
+      const moved = moveOnto(editPlace(openDraft(undefined, agent), MERGES, null), operator);
+      expect(names(unsettled(moved))).toStrictEqual(['merge_owner']);
+      const settled = editPlace(moved, MERGES, kept);
+      expect(unsettled(settled)).toStrictEqual([]);
+      expect(settingsOf(settled.draft).fields.merge_owner).toBe(kept);
+    },
+  );
+
   it('tells a restored board from a newer save', () => {
     const mine = editPlace(openDraft(undefined, base), JUDGE, 'mine');
     const restored = { ...latest, latest_revision: 3, revision: 3 };

@@ -145,59 +145,32 @@ describe('saving a workflow', () => {
     expect(within(sheet()).getByText('Nothing has changed.')).toBeDefined();
   });
 
-  it('withdraws the Undo of the draft it is saving', async () => {
+  it('tells the default from the same choice set by the project, and saves the one kept', async () => {
     const { user } = await openWorkflow();
-    await user.click(screen.getByText('Use all defaults'));
-    await screen.findByText('Undo');
+    await user.click(step('Deliver'));
+    await user.click(screen.getByRole('button', { name: 'Use the default for who merges' }));
+    const { fields, steps } = newest().settings;
+    push({ fields: { ...fields, merge_owner: 'operator' }, steps });
     await preview(user);
-    const answer = Promise.withResolvers<undefined>();
-    vi.mocked(saveWorkflow).mockImplementationOnce(async ({ data }) => {
-      await answer.promise;
-      return push(data.settings);
-    });
     await user.click(saveButton());
-    await screen.findByText('Saving…');
-    await waitFor(() => {
-      expect(screen.queryByText('Undo')).toBeNull();
+    const choice = await within(sheet()).findByRole('radiogroup', {
+      name: 'Which Deliver, Merges to keep',
     });
-    answer.resolve(undefined);
+    expect(
+      within(choice)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['Operator (default)Your draft', 'Operator (project)Revision 3']);
+    const change = within(sheet()).getByRole('region', { name: 'Deliver' });
+    expect(change.querySelector('del')).toHaveTextContent('Operator (project)');
+    expect(change.querySelector('ins')).toHaveTextContent('Operator (default)');
+
+    await user.click(within(choice).getByRole('radio', { name: 'Operator (default)' }));
+    await user.click(saveButton());
     await sheetGone();
-    expect(newest().settings).toEqual(workflowSettings());
+    expect(newest().revision).toBe(4);
+    expect(newest().settings.fields.merge_owner).toBeNull();
   });
-
-  it.each([
-    ['Operator (default)', null],
-    ['Operator (project)', 'operator'],
-  ])(
-    'tells the default from the same choice set by the project, and keeps “%s”',
-    async (name, kept) => {
-      const { user } = await openWorkflow();
-      await judge(user, 'mine');
-      await user.click(step('Deliver'));
-      await user.click(screen.getByRole('button', { name: 'Use the default for who merges' }));
-      const { fields, steps } = newest().settings;
-      push({ fields: { ...fields, merge_owner: 'operator' }, steps });
-      await preview(user);
-      await user.click(saveButton());
-      const choice = await within(sheet()).findByRole('radiogroup', {
-        name: 'Which Deliver, Merges to keep',
-      });
-      expect(
-        within(choice)
-          .getAllByRole('radio')
-          .map((radio) => radio.closest('label')?.textContent),
-      ).toEqual(['Operator (default)Your draft', 'Operator (project)Revision 3']);
-      const change = within(sheet()).getByRole('region', { name: 'Deliver' });
-      expect(change.querySelector('del')).toHaveTextContent('Operator (project)');
-      expect(change.querySelector('ins')).toHaveTextContent('Operator (default)');
-
-      await user.click(within(choice).getByRole('radio', { name }));
-      await user.click(saveButton());
-      await sheetGone();
-      expect(newest().revision).toBe(4);
-      expect(newest().settings.fields.merge_owner).toBe(kept);
-    },
-  );
 
   it('says a restored board is not a newer save', async () => {
     const { user } = await openWorkflow();
@@ -245,7 +218,7 @@ describe('saving a workflow', () => {
     expect(saveWorkflow).not.toHaveBeenCalled();
   });
 
-  it('puts an earlier revision in the draft over the newest one', async () => {
+  it('puts an earlier revision in the draft over the newest one, and withdraws its Undo as it saves', async () => {
     const { user } = await openWorkflow();
     await user.click(screen.getByRole('button', { name: 'Earlier revisions' }));
     const earlier = await screen.findByRole('dialog', { name: 'Earlier revisions' });
@@ -253,10 +226,16 @@ describe('saving a workflow', () => {
       await within(earlier).findByRole('button', { name: 'Put revision 1 in the draft' }),
     );
     await screen.findByText('Preview', { selector: 'h2' });
+    expect(screen.getByText('Undo')).toBeDefined();
+    const answer = Promise.withResolvers<never>();
+    vi.mocked(saveWorkflow).mockImplementationOnce(async () => answer.promise);
     await user.click(saveButton());
     await waitFor(() => {
-      expect(saveWorkflow).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Undo')).toBeNull();
     });
+    expect(saveWorkflow).toHaveBeenCalledTimes(1);
+    answer.reject(new TypeError('Failed to fetch'));
+    await within(sheet()).findByText(/^Not saved\./u);
     expect(vi.mocked(saveWorkflow).mock.calls[0]?.[0].data).toEqual({
       project: 'MMR',
       revision: 2,
