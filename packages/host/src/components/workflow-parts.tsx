@@ -50,8 +50,20 @@ export function ExactName({ children }: { children: string }) {
   );
 }
 
-/** A place's value as it applies: the default's name for null. */
-export function PlaceValue({ place, value }: { place: WorkflowPlace; value: string | null }) {
+/**
+ * A place's value as it applies: the default's name for null. A project can set
+ * a merge choice to what the default already is, so wherever two values stand
+ * against each other `origin` says which of the two this one is.
+ */
+export function PlaceValue({
+  place,
+  value,
+  origin = false,
+}: {
+  place: WorkflowPlace;
+  value: string | null;
+  origin?: boolean;
+}) {
   switch (place.part) {
     case 'skill': {
       if (value === null) {
@@ -67,7 +79,8 @@ export function PlaceValue({ place, value }: { place: WorkflowPlace; value: stri
       return value === null ? 'The agent picks' : <ExactName>{value}</ExactName>;
     }
     default: {
-      return mergeWord(place.part, value);
+      const word = mergeWord(place.part, value);
+      return origin ? `${word} (${value === null ? 'default' : 'project'})` : word;
     }
   }
 }
@@ -112,10 +125,10 @@ export function MarkedValue({
   return (
     <>
       <Marked mark="removed">
-        <PlaceValue place={place} value={was} />
+        <PlaceValue place={place} value={was} origin />
       </Marked>{' '}
       <Marked mark="added">
-        <PlaceValue place={place} value={is} />
+        <PlaceValue place={place} value={is} origin />
       </Marked>
     </>
   );
@@ -152,14 +165,16 @@ export function StepFacts({
   return (
     <Facts className={className ?? ''}>
       {shown.map((place) => {
+        const was = valueAt(saved, place);
         const is = valueAt(settings, place);
         const model = place.part === 'judge_model' || place.part === 'reviewer_model';
         return (
           <Fact key={place.part} label={placeLabel(place)}>
             <span className="whitespace-pre-line">
-              <MarkedValue place={place} was={valueAt(saved, place)} is={is} />
+              <MarkedValue place={place} was={was} is={is} />
             </span>
-            {is === null && isField(place) && !model && (
+            {/* A changed value says so itself. */}
+            {is === null && was === null && isField(place) && !model && (
               <span className="ml-2 text-meta whitespace-nowrap text-ink-dim"> default</span>
             )}
           </Fact>

@@ -165,6 +165,40 @@ describe('saving a workflow', () => {
     expect(newest().settings).toEqual(workflowSettings());
   });
 
+  it.each([
+    ['Operator (default)', null],
+    ['Operator (project)', 'operator'],
+  ])(
+    'tells the default from the same choice set by the project, and keeps “%s”',
+    async (name, kept) => {
+      const { user } = await openWorkflow();
+      await judge(user, 'mine');
+      await user.click(step('Deliver'));
+      await user.click(screen.getByRole('button', { name: 'Use the default for who merges' }));
+      const { fields, steps } = newest().settings;
+      push({ fields: { ...fields, merge_owner: 'operator' }, steps });
+      await preview(user);
+      await user.click(saveButton());
+      const choice = await within(sheet()).findByRole('radiogroup', {
+        name: 'Which Deliver, Merges to keep',
+      });
+      expect(
+        within(choice)
+          .getAllByRole('radio')
+          .map((radio) => radio.closest('label')?.textContent),
+      ).toEqual(['Operator (default)Your draft', 'Operator (project)Revision 3']);
+      const change = within(sheet()).getByRole('region', { name: 'Deliver' });
+      expect(change.querySelector('del')).toHaveTextContent('Operator (project)');
+      expect(change.querySelector('ins')).toHaveTextContent('Operator (default)');
+
+      await user.click(within(choice).getByRole('radio', { name }));
+      await user.click(saveButton());
+      await sheetGone();
+      expect(newest().revision).toBe(4);
+      expect(newest().settings.fields.merge_owner).toBe(kept);
+    },
+  );
+
   it('says a restored board is not a newer save', async () => {
     const { user } = await openWorkflow();
     await judge(user, 'mine');

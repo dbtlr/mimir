@@ -423,7 +423,7 @@ function MovedBanner({
             {incoming.map(({ place, value }) => (
               <Fact key={placeName(place)} label={stepName(place.step)}>
                 <span className="whitespace-pre-line">
-                  {placeLabel(place)}: <PlaceValue place={place} value={value} />
+                  {placeLabel(place)}: <PlaceValue place={place} value={value} origin />
                 </span>{' '}
                 <span className="text-meta text-ink-dim max-md:block md:whitespace-nowrap">
                   from revision {number}
@@ -449,12 +449,12 @@ function MovedBanner({
               versions={[
                 {
                   id: 'mine',
-                  shown: <PlaceValue place={place} value={draftValue} />,
+                  shown: <PlaceValue place={place} value={draftValue} origin />,
                   whose: 'Your draft',
                 },
                 {
                   id: 'theirs',
-                  shown: <PlaceValue place={place} value={theirs} />,
+                  shown: <PlaceValue place={place} value={theirs} origin />,
                   whose: `Revision ${number}`,
                 },
               ]}
