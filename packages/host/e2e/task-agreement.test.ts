@@ -472,13 +472,28 @@ test('a launch whose reply is lost leaves one Retry, which sends the same attemp
 type Sent = { a?: Sent[]; p?: { k: string[]; v: Sent[] }; s?: unknown; t: number | Sent };
 
 /** What a launch sent, as plain values: a reload can put the same ones in another order. */
-function launchOf(body: string | undefined): unknown {
-  const plain = ({ a, p, s: value }: Sent): unknown =>
-    p === undefined
+function launchOf(body: string | undefined) {
+  const plain = ({ a, p, s: value, t }: Sent): unknown => {
+    // Seroval encodes true and false as constants 2 and 3, respectively.
+    if (t === 2 && (value === 2 || value === 3)) {
+      return value === 2;
+    }
+    return p === undefined
       ? (a?.map(plain) ?? value)
       : Object.fromEntries(p.k.map((key, index) => [key, plain(p.v[index])]));
+  };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the console's own serialized call
-  return plain((JSON.parse(body ?? '') as { t: Sent }).t);
+  const call = plain((JSON.parse(body ?? '') as { t: Sent }).t);
+  if (
+    !call ||
+    typeof call !== 'object' ||
+    !('data' in call) ||
+    !call.data ||
+    typeof call.data !== 'object'
+  ) {
+    throw new Error('Expected the launch input in data');
+  }
+  return call.data;
 }
 
 test('a tab reloaded during a launch finishes that launch, and never sends another by itself', async ({
@@ -520,8 +535,11 @@ test('a tab reloaded during a launch finishes that launch, and never sends anoth
   await button(left, 'Retry').click();
   await expect(left).toHaveCount(0);
   expect(sent).toHaveLength(2);
-  expect(launchOf(sent[1])).toEqual(launchOf(sent[0]));
-  expect(launchOf(sent[1])).toMatchObject({ data: { attempt: expect.any(String), task: id } });
+  // The reservation is now visible. Retry may notify its owner but cannot reserve it again.
+  const original = launchOf(sent[0]);
+  expect(original).toMatchObject({ attempt: expect.any(String), task: id });
+  expect(original).not.toHaveProperty('notifyOnly');
+  expect(launchOf(sent[1])).toEqual({ ...original, notifyOnly: true });
   await page.reload();
   await soon(banner(page, 'The grooming thread is open')).toBeVisible();
   await expect(left).toHaveCount(0);
