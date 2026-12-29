@@ -995,3 +995,126 @@ describe('a paired device', () => {
     expect(await rejection(() => held.projects({}))).toBeInstanceOf(UnauthorizedError);
   });
 });
+
+const phase = async (project: string, title: string) =>
+  (await engine.create({ parent: `${project}-1`, title, type: 'phase' })).id;
+const task = async (parent: string, title: string) =>
+  (await engine.create({ parent, title, type: 'task' })).id;
+
+describe('a refusal that names a record on another board', () => {
+  const HIDDEN_HINT =
+    'the loop runs through a record outside this project; the operator, a paired device, or a manage grant can remove the dependency';
+  let held: string;
+  let heldTask: string;
+  let waiting: string;
+  let waitingTask: string;
+  let empty: string;
+  let other: string;
+  let otherTask: string;
+  let movable: string;
+
+  beforeAll(async () => {
+    held = await phase('ENG', 'Held');
+    heldTask = await task(held, 'Held work');
+    waiting = await phase('ENG', 'Waiting');
+    waitingTask = await task(waiting, 'Waiting work');
+    empty = await phase('ENG', 'Empty');
+    movable = await task('ENG-1', 'Movable');
+    other = await phase('OTH', 'secret phase');
+    otherTask = await task(other, 'secret work');
+    await engine.depend({ id: waiting, on: [other] });
+    await engine.depend({ id: other, on: [held, empty] });
+    await engine.depend({ id: empty, on: [otherTask] });
+    await engine.depend({ id: movable, on: [otherTask] });
+  });
+
+  const HERE = OUTSIDE_PROJECT;
+  const under = () => `a task under ${empty} would make a loop: it waits on`;
+  const refused: [string, () => [Method, object], () => { hint: string; message: string }][] = [
+    [
+      'depend',
+      () => ['depend', { id: heldTask, on: [waitingTask] }],
+      () => ({
+        hint: HIDDEN_HINT,
+        message: `dependency would make a loop: ${heldTask} waits on ${waitingTask}, which waits on ${HERE} through ${waiting}, which holds ${HERE}, which waits on ${held} through ${HERE}, which holds ${heldTask}`,
+      }),
+    ],
+    [
+      'move',
+      () => ['move', { id: movable, to: held }],
+      () => ({
+        hint: HIDDEN_HINT,
+        message: `move would make a loop: ${movable} waits on ${HERE}, which waits on ${held} through ${HERE}, which holds ${movable}`,
+      }),
+    ],
+    [
+      'create',
+      () => ['create', { parent: empty, title: 'x', type: 'task' }],
+      () => ({
+        hint: HIDDEN_HINT,
+        message: `${under()} ${HERE} through ${empty}, which waits on ${empty} through ${HERE}, which holds it`,
+      }),
+    ],
+    [
+      'createOutline',
+      () => [
+        'createOutline',
+        { entries: [{ name: 'a', title: 'A', type: 'task' }], parent: empty },
+      ],
+      () => ({
+        hint: 'fix every problem and send the outline again; nothing was written',
+        message: `the outline has 1 problem:\nthe outline's parent: ${under()} ${HERE} through ${empty}, which waits on ${empty} through ${HERE}, which holds it; ${HIDDEN_HINT}`,
+      }),
+    ],
+  ];
+
+  test.each(refused)(
+    '%s hides it from a write grant, and writes nothing',
+    async (_, sent, words) => {
+      const [method, input] = sent();
+      const before = await fixture.store.export();
+      const { code, hint, message } = await errorOf(call(writer, method, input));
+      expect({ code, hint, message }).toEqual({ code: 'validation', ...words() });
+      expect(await fixture.store.export()).toEqual({
+        ...before,
+        exported_at: expect.anything(),
+      });
+    },
+  );
+
+  test('a seed promoted into the loop is refused in the same words', async () => {
+    const seed = await engine.seedCreate({ kind: 'idea', project: 'ENG', title: 'Into the loop' });
+    const { hint, message } = await errorOf(
+      writer.seedPromote({ id: seed.id, parent: empty, title: 'x' }),
+    );
+    expect({ hint, message }).toEqual({
+      hint: HIDDEN_HINT,
+      message: `${under()} ${HERE} through ${empty}, which waits on ${empty} through ${HERE}, which holds it`,
+    });
+    expect((await engine.getSeed({ id: seed.id })).lifecycle).toBe('new');
+  });
+
+  test('a manage grant and a paired device are told every record', async () => {
+    const device = await connect(await pairTestDevice(fixture.tokens, 'loops'), 'device');
+    for (const whole of [manager, device]) {
+      const { hint, message } = await errorOf(whole.depend({ id: heldTask, on: [waitingTask] }));
+      expect({ hint, message }).toEqual({
+        hint: `remove the dependency of ${waiting} on ${other} first`,
+        message: `dependency would make a loop: ${heldTask} waits on ${waitingTask}, which waits on ${other} through ${waiting}, which holds ${otherTask}, which waits on ${held} through ${other}, which holds ${heldTask}`,
+      });
+    }
+  });
+
+  test('a loop within the grant keeps its words', async () => {
+    const first = await phase('OPS', 'First');
+    const firstTask = await task(first, 'First work');
+    const second = await phase('ENG', 'Second');
+    const secondTask = await task(second, 'Second work');
+    await engine.depend({ id: second, on: [first] });
+    const { hint, message } = await errorOf(writer.depend({ id: firstTask, on: [secondTask] }));
+    expect({ hint, message }).toEqual({
+      hint: `remove the dependency of ${second} on ${first} first`,
+      message: `dependency would make a loop: ${firstTask} waits on ${secondTask}, which waits on ${first} through ${second}, which holds ${firstTask}`,
+    });
+  });
+});

@@ -348,6 +348,8 @@ test('depend refuses two tasks that would wait on each other through their phase
     code: 'validation',
     hint: `remove the dependency of ${second.id} on ${first.id} first`,
     message: `dependency would make a loop: ${first.task} waits on ${second.task}, which waits on ${first.id} through ${second.id}, which holds ${first.task}`,
+    // The console tells a refusal from a host fault by this name.
+    name: 'MimirError',
   });
   const { edges } = await store.loadWorkingSet();
   expect(edges.filter((edge) => edge.node_id === first.task)).toHaveLength(0);

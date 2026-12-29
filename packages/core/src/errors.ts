@@ -10,6 +10,7 @@
 // re-exported AND used locally — a plain `export … from` wouldn't bind it here
 // oxlint-disable-next-line unicorn/prefer-export-from
 import { MimirError } from '@mimir/contract';
+import type { ErrorCode } from '@mimir/contract';
 
 export type { ErrorCode } from '@mimir/contract';
 export { MimirError };
@@ -30,3 +31,28 @@ export const projectArchived = (key: string): MimirError =>
   );
 export const invariant = (message: string, hint?: string): MimirError =>
   new MimirError('invariant', message, hint);
+
+/**
+ * A refusal that names records the caller did not, such as the ones of a loop. A
+ * reader who may not see them all is given it through {@link RecordsRefusalError.seenBy}.
+ */
+export class RecordsRefusalError extends MimirError {
+  readonly #words: RefusalWords;
+
+  // It keeps the name `MimirError`, by which the console tells a refusal from a fault.
+  // oxlint-disable-next-line unicorn/custom-error-definition
+  constructor(code: ErrorCode, words: RefusalWords) {
+    const { hint, message } = words((id) => id);
+    super(code, message, hint);
+    this.#words = words;
+  }
+
+  /** The same refusal, with each record named as `see` names it: by its id, or by what stands in for it. */
+  seenBy(see: (id: string) => string): MimirError {
+    const { hint, message } = this.#words(see);
+    return new MimirError(this.code, message, hint);
+  }
+}
+
+/** A refusal's words, given how its reader sees each record they name. */
+type RefusalWords = (see: (id: string) => string) => { hint?: string | undefined; message: string };

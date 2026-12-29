@@ -1,5 +1,10 @@
 import type { EngineNode, EngineOutput, EngineTree } from '@mimir/contract';
-import { annotationRecordsResolution, parseIdentity, renderUpstreamAnnotation } from '@mimir/core';
+import {
+  annotationRecordsResolution,
+  parseIdentity,
+  RecordsRefusalError,
+  renderUpstreamAnnotation,
+} from '@mimir/core';
 
 /*
  * What a reader held to some projects may see. An agent run's grant and a
@@ -51,6 +56,10 @@ export function projectScope(holds: (key: string) => boolean) {
   /** A reference id, or the redaction marker when it names another project. */
   const id = (record: string): string => (has(record) ? record : OUTSIDE_PROJECT);
   const idOrNull = (record: string | null): string | null => (record === null ? null : id(record));
+
+  /** What a call was refused with, with the records it names redacted as a read's are. */
+  const refusal = (error: unknown): unknown =>
+    error instanceof RecordsRefusalError ? error.seenBy(id) : error;
 
   /** A reference, or a bare marker standing in for one to another project. */
   const ref = <R extends { id: string; via?: string }>(found: R): R | { id: string } =>
@@ -289,6 +298,7 @@ export function projectScope(holds: (key: string) => boolean) {
     node,
     notes,
     overview,
+    refusal,
     seed,
     seedDetail,
     textQuery,

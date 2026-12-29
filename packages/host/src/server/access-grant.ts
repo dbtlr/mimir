@@ -176,12 +176,18 @@ async function callAs<K extends EngineMethod>(
     }
   }
   const engine = engineFor(grant.client);
-  const output =
+  const run = () =>
     rule.run === undefined
       ? // The method's input is what its schema parsed; the generic index loses that link.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        await engine[method](parsed as never)
-      : await rule.run(reads, parsed, scope);
+        engine[method](parsed as never)
+      : rule.run(reads, parsed, scope);
+  let output: EngineOutput<K>;
+  try {
+    output = await run();
+  } catch (error) {
+    throw scope.refusal(error);
+  }
   return rule.redact(scope, output);
 }
 

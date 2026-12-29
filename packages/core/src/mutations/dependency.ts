@@ -1,6 +1,6 @@
 import { deriveSet, lineageIds, writeIntroducesDerivationCycle } from '../derive';
 import type { DerivationSet } from '../derive';
-import { validation } from '../errors';
+import { RecordsRefusalError, validation } from '../errors';
 import type { Dependency, Node } from '../model';
 import { refuseWrongKind } from '../record-refusal';
 import type { Store, StoreWriter, WorkingSet } from '../store';
@@ -40,10 +40,17 @@ export function refuseWaitLoop(
     return;
   }
   const wait = loop[stored];
-  throw validation(
-    `${write} would make a loop: ${wordLoop(loop, nameOf)}`,
-    wait && `remove the dependency of ${nameOf(wait.via)} on ${nameOf(wait.on)} first`,
-  );
+  throw new RecordsRefusalError('validation', (see) => {
+    // An outline's entry goes by the name it was sent with, whoever reads it.
+    const named = (id: string) => (nameOf(id) === id ? see(id) : nameOf(id));
+    const hidden = wait !== undefined && [wait.via, wait.on].some((id) => see(id) !== id);
+    return {
+      hint: hidden
+        ? 'the loop runs through a record outside this project; the operator, a paired device, or a manage grant can remove the dependency'
+        : wait && `remove the dependency of ${named(wait.via)} on ${named(wait.on)} first`,
+      message: `${write} would make a loop: ${wordLoop(loop, named)}`,
+    };
+  });
 }
 
 /** Can `startId` reach `targetId` by following `depends_on` edges? */
