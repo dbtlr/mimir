@@ -60,6 +60,7 @@ export async function readAgreements(
     const throughMember = ex
       .selectFrom('agreement_member as link')
       .select('link.number')
+      .where('link.superseded', '=', dialect.codecs.bool.encode(false))
       .where('link.project', '=', ref.key);
     if (ref.kind === 'node') {
       query = query.where('a.number', 'in', throughMember.where('link.id', '=', id));
@@ -102,14 +103,14 @@ export async function readAgreements(
       on.onRef('m.project', '=', 'a.project').onRef('m.number', '=', 'a.number'),
     )
     .selectAll('a')
-    .select(['m.id', 'm.title', 'm.description', 'm.authorized'])
+    .select(['m.id', 'm.title', 'm.description', 'm.authorized', 'm.superseded'])
     .orderBy('a.project')
     .orderBy('a.number', selection === undefined ? 'asc' : 'desc')
     .orderBy('m.position')
     .execute();
   const out: AgreementRecord[] = [];
   let current: AgreementRecord | undefined;
-  for (const { id: task, title, description, authorized, ...record } of rows) {
+  for (const { id: task, title, description, authorized, superseded, ...record } of rows) {
     if (current?.number !== record.number || current.project !== record.project) {
       current = agreementRecord(record);
       out.push(current);
@@ -119,6 +120,9 @@ export async function readAgreements(
         authorized: dialect.codecs.bool.decode(authorized),
         description,
         id: task,
+        ...(superseded !== null && dialect.codecs.bool.decode(superseded)
+          ? { superseded: true as const }
+          : {}),
         title,
       });
     }
@@ -193,6 +197,7 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
         const rows = await ex
           .selectFrom('agreement_member')
           .select(['id', 'project', (eb) => eb.fn.max<number>('number').as('number')])
+          .where('superseded', '=', dialect.codecs.bool.encode(false))
           .where('id', 'in', chunk)
           .groupBy(['id', 'project'])
           .execute();
@@ -275,12 +280,13 @@ export async function insertAgreements(
     (chunk) => ex.insertInto('agreement').values(chunk).execute(),
   );
   const members = records.flatMap(({ project, number, members: tasks }) =>
-    tasks.map(({ authorized, ...task }, index) => ({
+    tasks.map(({ authorized, superseded, ...task }, index) => ({
       ...task,
       authorized: dialect.codecs.bool.encode(authorized),
       number,
       position: index + 1,
       project,
+      superseded: dialect.codecs.bool.encode(superseded === true),
     })),
   );
   await insertBatched(members, dialect.maxParameters, (chunk) =>
@@ -321,10 +327,11 @@ export function createAgreementWriter(
         member_only: input.member_only ?? null,
         number: nextSeq(last?.number ?? 0, input.project, 'agreement'),
       });
-      record.members = input.members.map(({ authorized, description, id, title }) => ({
+      record.members = input.members.map(({ authorized, description, id, title, superseded }) => ({
         authorized,
         description,
         id,
+        ...(superseded ? { superseded } : {}),
         title,
       }));
       await insertAgreements(tx, dialect, [record]);

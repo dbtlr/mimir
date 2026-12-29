@@ -885,15 +885,23 @@ export function createT3Adapter(options: T3AdapterOptions) {
     const task = await engine.getNode({ facets: ['home'], id: input.task });
     const { pickupVersion } = input;
     const known = attempts.thread(input.attempt);
-    if (pickupVersion !== undefined && !known && task.lifecycle !== 'todo' && task.session) {
-      // A committed reservation outlives the process. Never notify a new owner.
-      const saved = await engine.console.pickup({ id: input.task, requestKey: requestKey(input) });
-      if (saved?.reservation) {
-        const thread = { ...saved.reservation, environmentId: input.environmentId };
-        if (isReservedFor(task, thread)) {
-          return tellQueued(setup, connection, input, thread, task.lifecycle);
-        }
+    // A receipt survives both a restart and an explicit unqueue. Once this
+    // attempt reserved the task, it can only notify the original owner.
+    const saved =
+      pickupVersion === undefined
+        ? undefined
+        : await engine.console.pickup({ id: input.task, requestKey: requestKey(input) });
+    if (saved?.reservation) {
+      const thread = { ...saved.reservation, environmentId: input.environmentId };
+      if (isReservedFor(task, thread)) {
+        return tellQueued(setup, connection, input, thread, task.lifecycle);
       }
+      if (task.lifecycle === 'todo') {
+        return { released: true, state: 'not_ready' };
+      }
+    }
+    if (input.notifyOnly) {
+      return { released: true, state: 'not_ready' };
     }
     if (pickupVersion === undefined || known === undefined) {
       const step1 = await checkTask(input, task);
@@ -909,7 +917,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
     // With the thread known, a hold or a delivery is the reservation's to refuse, by name.
     // Read after the task, so an edit between the two reads as changed.
-    const pickup = await engine.console.pickup({ id: input.task });
+    const pickup = saved === undefined ? await engine.console.pickup({ id: input.task }) : saved;
     if (pickup?.version !== pickupVersion) {
       return { state: 'changed', ...(known === undefined ? {} : { thread: known }) };
     }

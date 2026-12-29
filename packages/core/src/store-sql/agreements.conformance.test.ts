@@ -111,6 +111,46 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
             w.insertAgreement({ ...refreshed, action: 'revoke', reply: 'I merge.' }),
           );
         expect(restored.number).toBe(4);
+        // A later answer to A must not be superseded when B gets a go-ahead.
+        const consoleStore = target.store.withCaller('console');
+        const separate = await consoleStore.transact((w) =>
+          w.insertAgreement({
+            ...answer,
+            delivery: null,
+            members: [answer.members[1]!],
+            target: 'next',
+            time_cap_minutes: null,
+          }),
+        );
+        const scoped = await consoleStore.transact((w) =>
+          w.insertAgreement({
+            ...refreshed,
+            action: 'authorize',
+            member_only: 'ABC-4',
+            members: [
+              { ...refreshed.members[0]!, authorized: true },
+              { ...refreshed.members[1]!, superseded: true },
+            ],
+          }),
+        );
+        const copy = await make();
+        try {
+          await copy.store.import(documentSource(await target.store.export()), {
+            dryRun: false,
+            mode: 'fresh',
+          });
+          await copy.store.readAgreements(async (w) => {
+            expect(await w.agreementHistory('ABC-3', 'latest')).toEqual([separate]);
+            expect(await w.agreementLatest(['ABC-3', 'ABC-4'])).toEqual(
+              new Map([
+                ['ABC-3', separate],
+                ['ABC-4', scoped],
+              ]),
+            );
+          });
+        } finally {
+          await copy.close();
+        }
       } finally {
         await target.close();
       }

@@ -31,6 +31,7 @@ const launchSchema = z.strictObject({
       }),
     ),
   }),
+  notifyOnly: z.boolean().optional(),
   pickupVersion: z.string().min(1).optional(),
   projectId: z.string().min(1),
   runtimeMode: z.enum(T3_RUNTIME_MODES),
@@ -50,7 +51,10 @@ export const parseT3LaunchInput = (input: unknown): T3LaunchRequest =>
   parseEngineInput(launchSchema, input);
 
 /** The choice part of a launch, which step 2 checks against the system. */
-export type T3LaunchChoiceRequest = Omit<T3LaunchRequest, 'attempt' | 'pickupVersion' | 'task'>;
+export type T3LaunchChoiceRequest = Omit<
+  T3LaunchRequest,
+  'attempt' | 'notifyOnly' | 'pickupVersion' | 'task'
+>;
 
 /*
  * A piece's start: the launch's choice and
@@ -58,11 +62,13 @@ export type T3LaunchChoiceRequest = Omit<T3LaunchRequest, 'attempt' | 'pickupVer
  * structurally any string; a blank one or one past the limit reads `invalid`,
  * naming `message`, from the adapter.
  */
-const pieceLaunchSchema = launchSchema.omit({ pickupVersion: true, task: true }).extend({
-  brief: z.string().min(1),
-  message: z.string(),
-  piece: z.number().int().min(1).max(4),
-});
+const pieceLaunchSchema = launchSchema
+  .omit({ notifyOnly: true, pickupVersion: true, task: true })
+  .extend({
+    brief: z.string().min(1),
+    message: z.string(),
+    piece: z.number().int().min(1).max(4),
+  });
 
 /** A piece's start as the adapter receives it, widened as {@link T3LaunchRequest} is. */
 export type T3PieceLaunchRequest = z.output<typeof pieceLaunchSchema>;
@@ -70,10 +76,12 @@ export const parseT3PieceLaunchInput = (input: unknown): T3PieceLaunchRequest =>
   parseEngineInput(pieceLaunchSchema, input);
 
 /** A guidance change sent to an agent: the launch's choice and attempt, the change, and the text, on a piece's terms. */
-const changeLaunchSchema = launchSchema.omit({ pickupVersion: true, task: true }).extend({
-  change: z.string().min(1),
-  message: z.string(),
-});
+const changeLaunchSchema = launchSchema
+  .omit({ notifyOnly: true, pickupVersion: true, task: true })
+  .extend({
+    change: z.string().min(1),
+    message: z.string(),
+  });
 
 /** A change's send as the adapter receives it, widened as {@link T3LaunchRequest} is. */
 export type T3ChangeLaunchRequest = z.output<typeof changeLaunchSchema>;

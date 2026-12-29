@@ -121,6 +121,18 @@ test('an old note with explicit task fields can show both versions', async () =>
   });
 });
 
+test('a legacy fingerprint of a missing description recognizes both historical spellings', async () => {
+  await on();
+  const task = await engine.create({ parent: phase, title: 'X', type: 'task' });
+  for (const stamp of ['7922ca130582', '62d8fe9f6db6']) {
+    await engine.annotate({ content: `Agreement\n- Text: ${stamp}`, id: task.id });
+    const shown = await read(task.id);
+    expect(shown.legacy).toMatchObject({ fingerprint: stamp, matches: true, title: null });
+    expect(shown.approved).toBe(false);
+    expect(shown.agreement.status.authorized).toBe(false);
+  }
+});
+
 test('an intervening change of task, proposal or permission invalidates the displayed answer', async () => {
   await on();
   const first = await seen();
@@ -228,6 +240,38 @@ test('a failed permission write rolls the reservation and its history back', asy
   expect(broken.console.reservePickup(input)).rejects.toThrow('write failed');
   expect(await board()).toEqual(before);
 });
+
+test.each(['console', 'T3'])(
+  'permission from %s leaves a separate sibling answer intact',
+  async (via) => {
+    await on();
+    const other = (await engine.create({ parent: phase, title: 'Help', type: 'task' })).id;
+    const member = async (key: string) => ({
+      id: key,
+      version: (await engine.agreement({ id: key })).version,
+    });
+    const terms = { ...choice, reply: 'Yes', terms: 'Test the import' };
+    await engine.recordAgreement({
+      ...terms,
+      members: [await member(other), await member(id)],
+      merge_by: 'agent',
+    });
+    await engine.recordAgreement({ ...terms, members: [await member(other)], target: 'next' });
+    const before = await engine.agreement({ history: true, id: other });
+    expect((await read()).approved).toBe(true);
+    if (via === 'T3') {
+      await engine.console.reservePickup({ ...(await seen()), ...thread });
+    } else {
+      await engine.console.answerPickup({ action: 'authorize', ...(await seen()) });
+    }
+    expect(await engine.agreement({ history: true, id: other })).toEqual(before);
+    expect(await engine.agreement({ id })).toMatchObject({
+      group_current: false,
+      status: { authorized: true, merge_by: 'operator' },
+    });
+    expect((await engine.start({ id })).lifecycle).toBe('in_progress');
+  },
+);
 
 test('a member answer grants no other permissions and holds the group merge for confirmation', async () => {
   await on();

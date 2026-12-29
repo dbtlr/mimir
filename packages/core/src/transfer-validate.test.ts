@@ -929,6 +929,20 @@ test('a member approval holds a delegated merge through later permissions and an
 
 test.each([
   ['a member approval without a prior group', [{ ...refreshed, number: 1 }]],
+  [
+    'a full approval hiding a member',
+    [{ ...approval, members: [{ ...firstTask, superseded: true }, secondTask] }],
+  ],
+  [
+    'a member with no separate answer marked superseded',
+    [
+      approval,
+      {
+        ...refreshed,
+        members: [{ ...firstTask, superseded: true }, refreshed.members[1]],
+      },
+    ],
+  ],
   ['a member approval by a device', [approval, { ...refreshed, caller: 'device:laptop' }]],
   ['a member approval outside the group', [approval, { ...refreshed, member_only: 'MMR-98' }]],
   [

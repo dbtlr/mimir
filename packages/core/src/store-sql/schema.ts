@@ -580,6 +580,7 @@ export type DB = {
     title: string;
     description: string | null;
     authorized: Stored<boolean>;
+    superseded: Stored<boolean>;
   };
   annotation: AnnotationTable;
   artifact: ArtifactTable;

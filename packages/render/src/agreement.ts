@@ -23,8 +23,11 @@ function recorded(entry: AgreementRecord, p: Presentation) {
       ['method', entry.method],
       ['merge by', entry.merge_by],
     ]),
-    ...members.map(({ id, title, description, authorized }) =>
-      [
+    ...members.map(({ id, title, description, authorized, superseded }) => {
+      if (superseded) {
+        return `separate answer for ${id} · read its agreement for current terms`;
+      }
+      return [
         clauses(
           entry.member_only && entry.member_only !== id
             ? `previous approval retained for ${id}`
@@ -35,8 +38,8 @@ function recorded(entry: AgreementRecord, p: Presentation) {
           ['title', title],
           ['description', description ?? '(none)'],
         ]),
-      ].join('\n'),
-    ),
+      ].join('\n');
+    }),
   ].join('\n');
 }
 

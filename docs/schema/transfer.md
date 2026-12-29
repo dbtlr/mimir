@@ -214,8 +214,10 @@ differ. Import refuses, and `mimir-host doctor` reports:
 
 Version 27 adds an optional `member_only` task ID to an agreement. The
 console can approve that member of an existing group while keeping the
-merge with the operator. The latest answer for every member must be the
-same group record. Import checks that the order, shared terms and every
+merge with the operator. A member with a newer separate answer must be
+marked `superseded` in the group snapshot. Import verifies that marker
+against the preceding answers and leaves the separate answer in force.
+Import checks that the order, shared terms and every
 other member's text and start permission are unchanged. The new answer
 leaves the previous summary in the history and has none of its own. Later permission
 changes keep the task ID and cannot delegate the merge. A new full approval

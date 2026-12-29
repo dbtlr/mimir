@@ -86,4 +86,8 @@ test('an agreement identifies the edit, the approved terms, and the tasks affect
   );
   expect(scoped).toContain('member only: ENG-1');
   expect(scoped).toContain('previous approval retained for ENG-2');
+  view.agreement.members[1]!.superseded = true;
+  const separate = renderAgreement(view, { isTTY: false, plain: true, zone: 'UTC' });
+  expect(separate).toContain('separate answer for ENG-2');
+  expect(separate).not.toContain('approved text for ENG-2');
 });

@@ -125,6 +125,8 @@ export type T3LaunchInput = {
   attempt: string;
   /** The version of the pickup the operator was shown; absent when the page showed none. */
   pickupVersion?: string;
+  /** A missed notification can only wake an existing reservation. */
+  notifyOnly?: boolean;
 };
 
 /** The input field an `invalid` launch names. */
@@ -162,7 +164,7 @@ export type T3LaunchedThread = { threadId: string; environmentId: string; label:
  */
 export type T3LaunchResult =
   | T3Unavailable
-  | { state: 'not_ready' }
+  | { state: 'not_ready'; released?: true }
   | {
       state: 'taken';
       harness: string | null;
@@ -186,7 +188,7 @@ export const T3_MESSAGE_LIMIT = 8000;
  * piece's position in it (1 to 4), the text the operator started, and a
  * launch choice. Nothing names a task: nothing is filed.
  */
-export type T3PieceLaunchInput = Omit<T3LaunchInput, 'pickupVersion' | 'task'> & {
+export type T3PieceLaunchInput = Omit<T3LaunchInput, 'notifyOnly' | 'pickupVersion' | 'task'> & {
   brief: string;
   piece: number;
   message: string;
@@ -212,7 +214,7 @@ export type T3PieceLaunchResult =
  * A guidance change sent to an agent: the change, the text the operator sent,
  * and a launch choice. Nothing on the board records it.
  */
-export type T3ChangeLaunchInput = Omit<T3LaunchInput, 'pickupVersion' | 'task'> & {
+export type T3ChangeLaunchInput = Omit<T3LaunchInput, 'notifyOnly' | 'pickupVersion' | 'task'> & {
   change: string;
   message: string;
 };

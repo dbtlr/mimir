@@ -11,6 +11,7 @@ import type { AgreementReader, Store, StoreWriter } from '../store';
 import { now } from '../time';
 import { workflowViewOf } from '../workflow/intent';
 import { priorNote } from './legacy';
+import { memberAnswer } from './member';
 import { agreementOf, changedSharedTerms, currentTasks } from './read';
 import { recordAgreementIn } from './write';
 
@@ -116,7 +117,7 @@ async function amendMember(
     );
   }
   const latest = await w.agreementLatest(prior.members.map((m) => m.id));
-  if (prior.members.some((m) => latest.get(m.id)?.number !== prior.number)) {
+  if (latest.get(id)?.number !== prior.number) {
     throw stale(id);
   }
   const { caller: _caller, number: _number, ...saved } = prior;
@@ -124,13 +125,13 @@ async function amendMember(
     ...saved,
     action: approve ? 'approve' : 'authorize',
     at: now(),
-    members: prior.members.map((m) =>
-      m.id === id
-        ? { authorized: authorize, description: member.description, id, title: member.title }
-        : m,
+    ...memberAnswer(
+      prior,
+      latest,
+      { authorized: authorize, description: member.description, id, title: member.title },
+      approve,
     ),
     reply,
-    ...(approve ? { member_only: id, merge_by: 'operator' as const, summary: null } : {}),
   });
 }
 

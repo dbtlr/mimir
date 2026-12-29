@@ -55,6 +55,10 @@ reservation. The host leaves that thread open and adds no permission.
 | T3 answered but the board did not confirm the reservation | Check who has the task. Retry checks the board before attempting the write again. |
 | The reservation succeeded but the thread missed its message | Retry the notification or open that thread and ask it to read the board. No new agreement is needed. |
 
+**Tell it again** only sends a notification for the original reservation.
+If someone released the task, it stays released. If a temporary hold stops
+a launch, retry the same attempt once the hold is lifted.
+
 The console keeps the attempt in the current tab until it finishes or you
 dismiss it. With session storage available, reloading that tab keeps the
 attempt even if the host was still answering. Reloading never sends it again.

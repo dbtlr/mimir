@@ -508,6 +508,45 @@ describe('the message that the task is queued', () => {
   });
 });
 
+test('a missed notification never restores a cancelled reservation, even after restart', async () => {
+  await answer('approve_and_start');
+  const first = harness();
+  first.stub.setWakeReply('drop');
+  const shown = await pickupVersion();
+  expect(await first.launch(shown)).toEqual({ state: 'untold', ...THREAD });
+  await engine.unqueue({ id: ID, reason: 'Release the thread' });
+  const retry = harness();
+  for (const h of [first, retry]) {
+    const sent = h.stub.wakes.length;
+    const created = h.stub.launches.length;
+    const writes = h.control.reservations;
+    expect(await h.launch(shown, { notifyOnly: true })).toEqual({
+      released: true,
+      state: 'not_ready',
+    });
+    expect(await h.launch(shown)).toEqual({ released: true, state: 'not_ready' });
+    expect(h.stub.wakes).toHaveLength(sent);
+    expect(h.stub.launches).toHaveLength(created);
+    expect(h.control.reservations).toBe(writes);
+  }
+  expect(await board()).toMatchObject({ ...untouched, authorized: true });
+});
+
+test('a missed grooming wake survives a later approval and restart with its original receipt', async () => {
+  const first = harness();
+  first.stub.setWakeReply('drop');
+  const shown = await pickupVersion();
+  expect(await first.launch(shown)).toEqual({ state: 'untold', ...THREAD });
+  await answer('approve_and_start');
+  const before = await board();
+  const retry = harness();
+  expect(await retry.launch(shown, { notifyOnly: true })).toEqual({ state: 'launched', ...THREAD });
+  expect(retry.stub.wakes).toEqual(first.stub.wakes);
+  expect(retry.stub.launches).toHaveLength(0);
+  expect(retry.control.reservations).toBe(0);
+  expect(await board()).toEqual(before);
+});
+
 test('after a host restart only the original attempt can recover a missed reservation wake', async () => {
   await answer('approve');
   const first = harness();

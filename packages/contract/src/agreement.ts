@@ -28,7 +28,15 @@ function record<T extends z.ZodType>(at: T) {
     delivery: z.string().nullable(),
     /** A task-only answer carries forward the other members without approving the group. */
     member_only: z.string().optional(),
-    members: z.array(task.extend({ authorized: z.boolean() })).min(1),
+    members: z
+      .array(
+        task.extend({
+          authorized: z.boolean(),
+          /** Historical context only. A separate answer now governs this member. */
+          superseded: z.literal(true).optional(),
+        }),
+      )
+      .min(1),
     merge_by: mergeBy,
     method,
     number,

@@ -34,6 +34,11 @@ export function priorNote(
   const description =
     /^[-*] (?:approved )?description:[ \t]*(.+)$/imu.exec(note)?.[1]?.trim() ?? null;
   let matches = stamp === null ? null : stamp === fingerprint(task);
+  // The grooming recipe used jq -j, which prints a missing description as
+  // "null". Other writers used an empty string. Both are only evidence.
+  if (stamp && !matches && task.description === null) {
+    matches = stamp === fingerprint({ description: 'null', title: task.title });
+  }
   const complete =
     title !== null &&
     description !== null &&

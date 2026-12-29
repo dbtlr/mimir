@@ -59,6 +59,12 @@ requirements hold, but the group needs confirmation before submission.
 A later go-ahead or revocation keeps this scope. A full group answer
 replaces it. Transfer format 27 preserves and validates the distinction.
 
+When another member has a newer, separate answer, its earlier text stays
+in the group for comparison. That `agreement_member` row has `superseded`
+set. Lookups of the other member's history and latest answer skip the row.
+This lets an independent task receive permission without changing the
+other member's approval or restoring group merge authority.
+
 A host keeps one `pickup_reservation` row per task with a confirmed T3
 reservation. It records the thread ID, system label and a request key
 derived from the task, launch attempt, destination, options and displayed
