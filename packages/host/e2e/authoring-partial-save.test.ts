@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { atRest, shot } from './helpers';
+import { atRest, dropWrites, shot } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -19,6 +19,9 @@ const SHOTS = process.env.PARTIAL_SAVE_SHOTS;
 
 const UNCONFIRMED =
   "Not confirmed: the host didn't answer, so they may have been added. Retry deps to check and add any that are missing.";
+
+const REMOVAL_UNCONFIRMED =
+  "Not confirmed: the host didn't answer, so a dependency you removed may still be attached. Retry deps to check.";
 
 /**
  * Lose the answer to the dependency write after each create or promote: the edges it names land
@@ -60,7 +63,10 @@ async function loseDependAnswer(
   return () => sent;
 }
 
-/** Which authoring write a server function's body carries, by the fields only it sends. */
+/**
+ * Which authoring write a server function's body carries, by the fields only it sends.
+ * A dependency's removal has the same fields as its addition, so it counts as `depend` too.
+ */
 function writeKind(body: string): 'create' | 'depend' | 'promote' | undefined {
   if (body.includes('"on"')) {
     return 'depend';
@@ -225,4 +231,60 @@ test('Promote seed: a lost dependency answer keeps the promote, shows Close, and
   await expect(sheet).toHaveCount(0);
   expect(sent()).toMatchObject({ depend: 1, promote: 1 });
   expect(await fixture.dependsOn(spawned)).toStrictEqual([prereq.id]);
+});
+
+test('New task: a dependency taken off after its answer was lost leaves the saved task on Retry deps, and one added elsewhere stays', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'APR', name: 'Partial removals', type: 'project' });
+  const home = await fixture.create({ parent: 'APR', title: 'Removal home', type: 'initiative' });
+  const task = (title: string) => fixture.create({ parent: home.id, title, type: 'task' });
+  const dropped = await task('Dropped tokens');
+  const wanted = await task('Wanted tokens');
+  const elsewhere = await task('Elsewhere tokens');
+
+  for (const { height, scheme, width } of [
+    { height: 800, scheme: 'dark', width: 1280 },
+    { height: 844, scheme: 'light', width: 390 },
+  ] as const) {
+    await loseDependAnswer(page, fixture);
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ height, width });
+    await page.goto(`${fixture.origin}/p/APR/tasks`);
+    await page.getByRole('button', { exact: true, name: 'New task' }).click();
+    const sheet = page.getByRole('dialog', { name: 'New task' });
+    await atRest(sheet);
+    const deps = sheet.getByRole('combobox', { name: /^Depends on/ });
+    await sheet.getByRole('textbox', { name: 'Title' }).fill(`Wire auth ${String(width)}`);
+    await chooseDependency(sheet, deps, 'Dropped tokens');
+    await sheet.getByRole('button', { exact: true, name: 'Create' }).click();
+    const retry = sheet.getByRole('button', { exact: true, name: 'Retry deps' });
+    await expect(retry).toBeVisible();
+    const footer = sheet.locator('[data-slot="form-sheet-footer"]');
+    const created = (await footer.getByRole('link').textContent()) ?? '';
+    expect(await fixture.dependsOn(created)).toStrictEqual([dropped.id]);
+
+    await fixture.depend(created, [elsewhere.id]);
+    await sheet.getByRole('button', { name: `Remove ${dropped.id}` }).click();
+    await chooseDependency(sheet, deps, 'Wanted tokens');
+
+    // The removal never reaches the host: the sheet says so and adds nothing yet.
+    const drops = await dropWrites(page, 1);
+    await retry.click();
+    await expect(deps).toHaveAccessibleDescription(REMOVAL_UNCONFIRMED);
+    await expect(sheet.getByText(REMOVAL_UNCONFIRMED)).toBeVisible();
+    expect(drops()).toBe(1);
+    expect(new Set(await fixture.dependsOn(created))).toStrictEqual(
+      new Set([dropped.id, elsewhere.id]),
+    );
+    await shot(page, SHOTS, `new-task-removal-unconfirmed-${String(width)}-${scheme}`);
+
+    await retry.click();
+    await expect(sheet).toHaveCount(0);
+    expect(new Set(await fixture.dependsOn(created))).toStrictEqual(
+      new Set([elsewhere.id, wanted.id]),
+    );
+    await page.unroute('**/_serverFn/**');
+  }
 });

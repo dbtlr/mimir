@@ -25,6 +25,7 @@ import {
 import { create, updateProject } from '../api/fns/shell';
 import {
   DEPEND_OFFLINE,
+  UNDEPEND_OFFLINE,
   TRANSITION_OFFLINE,
   useCreateNode,
   useDepend,
@@ -288,6 +289,28 @@ describe('authoring mutation hooks', () => {
       await Promise.resolve();
     });
     expect(depend).not.toHaveBeenCalled();
+  });
+
+  it('useUndepend({ silent: true }) refuses offline: it toasts nothing and sends nothing on reconnect (MMR-1043)', async () => {
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+    });
+    onlineManager.setOnline(false);
+    const client = new QueryClient();
+    const { result } = renderHook(() => useUndepend({ silent: true }), {
+      wrapper: wrapper(client),
+    });
+    await act(async () => {
+      await expect(result.current.mutateAsync({ id: 'MMR-99', on: ['MMR-7'] })).rejects.toThrow(
+        UNDEPEND_OFFLINE,
+      );
+    });
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await Promise.resolve();
+    });
+    expect(undepend).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('useUndepend removes the dependencies (symmetry)', async () => {

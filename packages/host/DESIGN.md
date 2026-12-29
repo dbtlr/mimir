@@ -1990,7 +1990,12 @@ phone, full screen                      desktop, 640 panel
   landed, so it is not called a failure: the note says the dependencies
   "aren't confirmed", the error says they may have been added, and Retry
   deps reads the task's dependencies back and sends only the missing ones
-  (MMR-1009).
+  (MMR-1009). Before that, Retry deps removes each dependency whose answer was
+  lost and that has been taken off the field since; one that another edit added
+  stays. When the removal fails, nothing is added, the error speaks of the
+  removal ("Not removed: …" and the host's reason, or that a dependency you
+  removed may still be attached), and the note says the dependencies "weren't
+  updated" or "aren't confirmed" (MMR-1043).
 
 ### Examples
 
