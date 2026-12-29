@@ -43,18 +43,17 @@ function agreementRecord(row: DB['agreement']): AgreementRecord {
 
 /** A standalone answer can match an uncapped reservation of that task alone.
  * Never use it to replace a group answer for another set or a past delivery. */
-async function soleMember(ex: Executor, delivery: string) {
-  const rows = await ex
+function soleMember(ex: Executor, delivery: string) {
+  return ex
     .selectFrom('node as n')
     .innerJoin('delivery as d', 'd.id', 'n.delivery')
-    .select(['n.id', 'd.lifecycle'])
+    .select((eb) => eb.fn.min('n.id').as('id'))
     .where('n.delivery', '=', delivery)
     .where('n.lifecycle', 'not in', ENDED_TASK_LIFECYCLES)
     .where('d.time_cap_minutes', 'is', null)
-    .limit(2)
-    .execute();
-  const [only] = rows;
-  return rows.length === 1 && only && !isTerminalDelivery(only.lifecycle) ? only.id : undefined;
+    .where('d.lifecycle', 'not in', ['landed', 'abandoned'])
+    .groupBy('n.delivery')
+    .having((eb) => eb.fn.countAll(), '=', 1);
 }
 
 /** A task and its delivery each have an index into the same ordered history. Export reads it all. */
@@ -86,7 +85,6 @@ export async function readAgreements(
       // An answer without a delivery can precede reservation. A former
       // member links its earlier answers, never a new group after it left.
       const linked = throughMember.innerJoin('node as n', 'n.id', 'link.id');
-      const single = await soleMember(ex, id);
       query = query.where((eb) =>
         eb.or([
           eb('a.delivery', '=', id),
@@ -113,9 +111,7 @@ export async function readAgreements(
             ),
             eb.or([
               eb('a.time_cap_minutes', 'is not', null),
-              ...(single
-                ? [eb('a.number', 'in', throughMember.where('link.id', '=', single))]
-                : []),
+              eb('a.number', 'in', throughMember.where('link.id', 'in', soleMember(ex, id))),
               eb.exists(
                 eb
                   .selectFrom('agreement_member as m')
