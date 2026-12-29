@@ -17,6 +17,10 @@ supplied, merge target, method and owner. The time and recorder come from
 the host. The reply reports the operator’s words. The recorder identifies
 the device that reported them.
 
+A delivery can pick up a group answer recorded before reservation through
+its members. The approved set, terms and cap must still match. An added
+member can inspect the earlier answer without inheriting it.
+
 An approval can name an existing delivery. Its live membership, agreement
 text and time cap must match when recorded. The order comes from the answer.
 The editable delivery text alone confers no authority. A later instruction
@@ -38,7 +42,8 @@ or description invalidates that member. The same text restored brings its
 latest answer back into effect unless superseded. A later revocation still
 stands. Comparing text avoids treating a tag change as an edit.
 
-A changed member holds up its dependents within the group. Independent
+A changed member holds up its dependents within the group, including
+dependencies inherited through a phase or initiative. Independent
 members can still have permission to begin. A changed set or shared terms
 requires confirmation. The group cannot rely on its merge delegation while
 any part is outdated. Read the recorded answer to see the original terms

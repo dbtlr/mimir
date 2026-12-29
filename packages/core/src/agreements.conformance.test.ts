@@ -146,3 +146,117 @@ test('a merge revocation while the text is stale survives restoring the task', a
     state: 'current',
   });
 });
+
+test('the agreed set can be reserved later, but its delegation never follows a smaller set', async () => {
+  const ids = [id, 'AUR-4', 'AUR-5'];
+  for (const title of ['Count rows', 'Write help']) {
+    await engine.create({ parent: 'AUR-2', title, type: 'task' });
+  }
+  const answer = await engine.recordAgreement({
+    ...proposal,
+    authorize: ids,
+    members: await Promise.all(ids.map(read)),
+    merge_by: 'agent',
+    time_cap_minutes: 60,
+  });
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: proposal.terms,
+    phase: 'AUR-2',
+    tasks: ids,
+    time_cap_minutes: 60,
+    title: 'Report',
+  });
+  expect((await engine.getDelivery({ id: delivery })).agreement_status).toEqual(answer.status);
+  const { history } = await engine.agreement({ history: true, id: delivery });
+  expect(history).toHaveLength(1);
+  expect(history?.[0]).toEqual(answer.agreement ?? undefined);
+  await engine.update({ delivery: null, id: 'AUR-5' });
+  for (const key of [id, 'AUR-5', delivery]) {
+    const view = await engine.agreement({ id: key });
+    expect(view.group_current).toBe(false);
+    expect(view.status.merge_by).toBe('operator');
+  }
+});
+
+test('new members can see the live terms and the previous set without inheriting its answer', async () => {
+  const ids = [id, 'AUR-4'];
+  for (const title of ['Count rows', 'Write help']) {
+    await engine.create({ parent: 'AUR-2', title, type: 'task' });
+  }
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: proposal.terms,
+    phase: 'AUR-2',
+    tasks: ids,
+    time_cap_minutes: 60,
+    title: 'Report',
+  });
+  await engine.recordAgreement({
+    ...proposal,
+    authorize: ids,
+    delivery,
+    members: await Promise.all(ids.map(read)),
+    merge_by: 'agent',
+    time_cap_minutes: 60,
+  });
+  await engine.deliveryUpdate({ agreement: 'Also test help', id: delivery, time_cap_minutes: 90 });
+  await engine.update({ delivery, id: 'AUR-5' });
+  for (const key of [id, delivery, 'AUR-5']) {
+    const view = await engine.agreement({ id: key });
+    expect(view.live).toEqual({
+      id: delivery,
+      members: [...ids, 'AUR-5'],
+      terms: 'Also test help',
+      time_cap_minutes: 90,
+    });
+    expect(view.agreement?.terms).toBe(proposal.terms);
+    expect(view.members[2]).toMatchObject({
+      id: 'AUR-5',
+      status: { authorized: false, state: 'missing' },
+      title: 'Write help',
+      version: expect.any(String),
+    });
+    expect(view.group_current).toBe(false);
+    if (key === 'AUR-5') {
+      expect(view.status.state).toBe('missing');
+    }
+  }
+});
+
+test('a member waits for a changed prerequisite inherited from its phase', async () => {
+  const phase = await engine.create({ parent: 'AUR-1', title: 'Help', type: 'phase' });
+  const task = await engine.create({ parent: phase.id, title: 'Explain', type: 'task' });
+  await engine.depend({ id: phase.id, on: [id] });
+  await engine.recordAgreement({
+    ...proposal,
+    authorize: [id, task.id],
+    members: [await read(), await read(task.id)],
+  });
+  await engine.update({ id, title: 'Read JSON' });
+  const view = await engine.agreement({ id: task.id });
+  expect(view.members[1]?.waiting_on).toEqual([id]);
+  expect(view.status.authorized).toBe(false);
+});
+
+test('a concurrent edit cannot attach approval to an earlier detail read', async () => {
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: proposal.terms,
+    phase: 'AUR-2',
+    tasks: [id],
+    title: 'Report',
+  });
+  await engine.recordAgreement({ ...proposal, authorize: [id], delivery, members: [await read()] });
+  await engine.update({ id, title: 'Other' });
+  await engine.deliveryUpdate({ agreement: 'Other', id: delivery });
+  const store = fixture.store;
+  const racing = new LocalEngine({
+    ...store,
+    readAgreements: async (fn) => {
+      await engine.update({ id, title: 'Read CSV' });
+      await engine.deliveryUpdate({ agreement: proposal.terms, id: delivery });
+      return store.readAgreements(fn);
+    },
+  });
+  expect((await errorOf(racing.getNode({ id }))).code).toBe('conflict');
+  await engine.deliveryUpdate({ agreement: 'Other', id: delivery });
+  expect((await errorOf(racing.getDelivery({ id: delivery }))).code).toBe('conflict');
+});

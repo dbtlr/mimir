@@ -7141,7 +7141,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema193"
+                "$ref": "#/$defs/__schema194"
               }
             },
             "required": ["kind", "schema"],
@@ -7155,7 +7155,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema193"
+                "$ref": "#/$defs/__schema194"
               }
             },
             "required": ["kind", "schema"],
@@ -7169,7 +7169,7 @@
                 "const": "query"
               },
               "schema": {
-                "$ref": "#/$defs/__schema194"
+                "$ref": "#/$defs/__schema195"
               }
             },
             "required": ["kind", "schema"],
@@ -7185,7 +7185,7 @@
               "schema": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/__schema194"
+                    "$ref": "#/$defs/__schema195"
                   },
                   {
                     "type": "null"
@@ -7204,7 +7204,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema194"
+                "$ref": "#/$defs/__schema195"
               }
             },
             "required": ["kind", "schema"],
@@ -7218,7 +7218,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema194"
+                "$ref": "#/$defs/__schema195"
               }
             },
             "required": ["kind", "schema"],
@@ -7232,7 +7232,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema195"
+                "$ref": "#/$defs/__schema196"
               }
             },
             "required": ["kind", "schema"],
@@ -7246,7 +7246,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema195"
+                "$ref": "#/$defs/__schema196"
               }
             },
             "required": ["kind", "schema"],
@@ -7260,7 +7260,7 @@
                 "const": "mutation"
               },
               "schema": {
-                "$ref": "#/$defs/__schema195"
+                "$ref": "#/$defs/__schema196"
               }
             },
             "required": ["kind", "schema"],
@@ -13254,6 +13254,35 @@
           "id": {
             "type": "string"
           },
+          "live": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "terms": {
+                "type": ["string", "null"]
+              },
+              "time_cap_minutes": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/__schema193"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["id", "members", "terms", "time_cap_minutes"],
+            "additionalProperties": false
+          },
           "members": {
             "type": "array",
             "items": {
@@ -13360,9 +13389,7 @@
           "time_cap_minutes": {
             "anyOf": [
               {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 2147483647
+                "$ref": "#/$defs/__schema193"
               },
               {
                 "type": "null"
@@ -13417,6 +13444,11 @@
         "type": "string"
       },
       "__schema193": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 2147483647
+      },
+      "__schema194": {
         "anyOf": [
           {
             "type": "object",
@@ -13476,7 +13508,7 @@
           }
         ]
       },
-      "__schema194": {
+      "__schema195": {
         "type": "object",
         "properties": {
           "id": {
@@ -13575,7 +13607,7 @@
         ],
         "additionalProperties": false
       },
-      "__schema195": {
+      "__schema196": {
         "type": "object",
         "properties": {
           "items": {

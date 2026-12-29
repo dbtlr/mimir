@@ -428,7 +428,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     refuseDecisionOrBriefInput(input);
     const { id } = parseStoredInput(engineSchemas.getDelivery.input, input);
     const delivery = await getDelivery(this.store, id);
-    const status = await agreementStatus(this.store, id);
+    const status = await agreementStatus(this.store, delivery);
     if (status) {
       delivery.agreement_status = status;
     }
@@ -486,7 +486,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     const { id, facets } = parseStoredInput(engineSchemas.getNode.input, input);
     const node = await getNode(this.store, id, { facets });
     if (node.type === 'task') {
-      const status = await agreementStatus(this.store, node.id);
+      const status = await agreementStatus(this.store, node);
       if (status) {
         node.agreement_status = status;
       }

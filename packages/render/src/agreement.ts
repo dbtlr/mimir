@@ -38,7 +38,8 @@ function recorded(entry: AgreementRecord, p: Presentation) {
 }
 
 export function renderAgreement(view: AgreementView, p: Presentation): string {
-  const { agreement, changed, group_current, history, id, members, next, status, version } = view;
+  const { agreement, changed, group_current, history, id, live, members, next, status, version } =
+    view;
   const entries = history ?? (agreement === null ? [] : [agreement]);
   const historyHint =
     p.commands === false
@@ -60,6 +61,21 @@ export function renderAgreement(view: AgreementView, p: Presentation): string {
           ]
         : []),
     ].join('\n'),
+    ...(live
+      ? [
+          fieldLines([
+            ['current delivery', live.id],
+            ['current members', live.members.join(', ') || '(none)'],
+            ['current terms', live.terms ?? '(none)'],
+            [
+              'current time cap',
+              live.time_cap_minutes === null
+                ? '(none)'
+                : `${String(live.time_cap_minutes)} minutes`,
+            ],
+          ]).join('\n'),
+        ]
+      : []),
     ...members.map((member) =>
       [
         bold(

@@ -25,9 +25,13 @@ the answer `number`, whether a start is `authorized`, and who merges
 | `id`, `version` | The requested record and the version read. Use each task’s own version for a write. |
 | `status` | `state` is `missing`, `current` or `outdated`. The answer `number` is null when missing. `authorized` is separate from holds and ownership. `merge_by` is `operator` or `agent`. |
 | `members` | Current task text, `id`, `version`, `status` and `waiting_on` for each task. |
+| `live` | When associated with a delivery, its current ID, member IDs, terms and time cap. Compare with the recorded answer. Newly added tasks have their own versions and gain no permission. |
 | `agreement` | The latest answer or null. It holds the approved text and start permission for each member in the agreed order, all shared terms, and the reply, device and time. |
 | `history` | With history requested, every answer, newest first. Each carries the terms in effect at the time. |
 | `changed`, `group_current`, `next` | Changed members or shared terms, whether the whole agreement still holds, and the next step. |
+
+A task or delivery detail read that races an edit to the displayed terms can
+return a conflict. Read it again before relying on the status.
 
 After a task edit, inspect both the current and approved text. Unchanged,
 independent tasks can retain permission while the group merge waits. Restoring

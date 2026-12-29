@@ -29,6 +29,12 @@ test('an agreement identifies the edit, the approved terms, and the tasks affect
     changed: ['ENG-1'],
     group_current: false,
     id: 'ENG-2',
+    live: {
+      id: 'ENG-d2',
+      members: ['ENG-1', 'ENG-2', 'ENG-3'],
+      terms: 'Check all three.',
+      time_cap_minutes: 90,
+    },
     members: [
       {
         description: 'Accept empty files.',
@@ -53,6 +59,9 @@ test('an agreement identifies the edit, the approved terms, and the tasks affect
   };
   const text = renderAgreement(view, { isTTY: false, plain: true, zone: 'UTC' });
   expect(text).toContain('group merge on hold');
+  expect(text).toContain('current members: ENG-1, ENG-2, ENG-3');
+  expect(text).toContain('current terms: Check all three.');
+  expect(text).toContain('current time cap: 90 minutes');
   expect(text).toContain('changed: ENG-1');
   expect(text).toContain('waiting on: ENG-1');
   expect(text).toContain('Accept empty files.');

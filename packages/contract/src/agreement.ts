@@ -49,6 +49,14 @@ function view<T extends z.ZodType>(at: T) {
     group_current: z.boolean(),
     history: z.array(entry).optional(),
     id: z.string(),
+    live: z
+      .strictObject({
+        id: z.string(),
+        members: z.array(z.string()),
+        terms: z.string().nullable(),
+        time_cap_minutes: minutes.nullable(),
+      })
+      .optional(),
     members: z.array(
       task.extend({
         status: agreementStatusSchema,

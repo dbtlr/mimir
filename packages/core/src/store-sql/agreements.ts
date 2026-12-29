@@ -4,7 +4,7 @@ import type { Transaction } from 'kysely';
 
 import { isTerminalDelivery } from '../deliveries/store';
 import { validation } from '../errors';
-import { parseId } from '../ids';
+import { parseIdentity } from '../ids';
 import type { Node } from '../model';
 import type { AgreementReader, StoreWriter } from '../store';
 import { lockActiveBoard } from './archive-lock';
@@ -29,17 +29,46 @@ export async function readAgreements(
       .where('a.number', 'in', selection.numbers);
   } else if (selection) {
     const { id } = selection;
-    const task = parseId(id);
-    query =
-      task === null
-        ? query.where('a.delivery', '=', id)
-        : query
-            .where('a.project', '=', task.key)
-            .where(
-              'a.number',
-              'in',
-              ex.selectFrom('agreement_member').select('number').where('id', '=', id),
-            );
+    const ref = parseIdentity(id);
+    if (!ref || (ref.kind !== 'delivery' && ref.kind !== 'node')) {
+      throw validation('expected a task or delivery');
+    }
+    query = query.where('a.project', '=', ref.key);
+    const throughMember = ex
+      .selectFrom('agreement_member as link')
+      .select('link.number')
+      .where('link.project', '=', ref.key);
+    if (ref.kind === 'node') {
+      query = query.where('a.number', 'in', throughMember.where('link.id', '=', id));
+    } else {
+      // A group can be approved before reservation. Look through joined members
+      // so removing a task does not erase the context needed to explain the edit.
+      const joined = throughMember
+        .innerJoin('delivery_history as h', 'h.task', 'link.id')
+        .where('h.delivery_id', '=', id)
+        .where('h.kind', '=', 'member')
+        .where('h.to_value', '=', 'joined');
+      query = query.where((eb) =>
+        eb.or([
+          eb('a.delivery', '=', id),
+          eb.and([
+            eb('a.delivery', 'is', null),
+            eb('a.number', 'in', joined),
+            eb.or([
+              eb('a.time_cap_minutes', 'is not', null),
+              eb.exists(
+                eb
+                  .selectFrom('agreement_member as m')
+                  .select('m.number')
+                  .whereRef('m.project', '=', 'a.project')
+                  .whereRef('m.number', '=', 'a.number')
+                  .where('m.position', '=', 2),
+              ),
+            ]),
+          ]),
+        ]),
+      );
+    }
     if (selection.latest) {
       query = query.orderBy('a.number', 'desc').limit(1);
     }
@@ -91,9 +120,28 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
       return { ...row, members };
     },
     async agreementDependencies(ids) {
-      const members = new Set(ids);
+      // A task can inherit a phase or initiative edge. A prerequisite
+      // container in turn stands for the group members below it.
+      const descendants = new Map<string, Set<string>>();
+      for (const chunk of inLists([...new Set(ids)], dialect.maxParameters)) {
+        const rows = await ex
+          .selectFrom('node as task')
+          .leftJoin('node as parent', 'parent.id', 'task.parent_id')
+          .select(['task.id', 'task.parent_id', 'parent.parent_id as grandparent'])
+          .where('task.id', 'in', chunk)
+          .execute();
+        for (const row of rows) {
+          for (const ancestor of [row.id, row.parent_id, row.grandparent]) {
+            if (ancestor !== null) {
+              const group = descendants.get(ancestor) ?? new Set<string>();
+              group.add(row.id);
+              descendants.set(ancestor, group);
+            }
+          }
+        }
+      }
       const edges: { from: string; to: string }[] = [];
-      for (const chunk of inLists([...members], dialect.maxParameters)) {
+      for (const chunk of inLists([...descendants.keys()], dialect.maxParameters)) {
         const rows = await ex
           .selectFrom('dependency')
           .select(['node_id as from', 'depends_on_node_id as to'])
@@ -102,8 +150,12 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
           .orderBy('depends_on_node_id')
           .execute();
         for (const row of rows) {
-          if (members.has(row.to)) {
-            edges.push(row);
+          for (const from of descendants.get(row.from) ?? []) {
+            for (const to of descendants.get(row.to) ?? []) {
+              if (from !== to) {
+                edges.push({ from, to });
+              }
+            }
           }
         }
       }

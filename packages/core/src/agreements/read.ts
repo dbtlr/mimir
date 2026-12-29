@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 
-import type { AgreementRecord, AgreementStatus, AgreementView } from '@mimir/contract';
+import type {
+  AgreementRecord,
+  AgreementStatus,
+  AgreementView,
+  DeliveryDetailView,
+  NodeView,
+} from '@mimir/contract';
 
-import { notFound, validation } from '../errors';
+import { isLiveTask } from '../deliveries/membership';
+import { conflict, notFound, validation } from '../errors';
 import { parseIdentity } from '../ids';
 import type { Node } from '../model';
 import type { AgreementReader, Store } from '../store';
@@ -40,7 +47,7 @@ export async function currentTasks(read: AgreementReader, ids: string[]) {
     if (node.type !== 'task') {
       throw validation(`${id} is not a task`);
     }
-    return { description: node.description, id: node.id, title: node.title };
+    return node;
   });
 }
 
@@ -91,7 +98,7 @@ function affected(edges: { from: string; to: string }[], changed: Set<string>) {
   }
   for (const { from, to } of edges) {
     if (affectedIds.has(to)) {
-      waiting.set(from, [...(waiting.get(from) ?? []), to]);
+      waiting.set(from, [...new Set([...(waiting.get(from) ?? []), to])]);
     }
   }
   return waiting;
@@ -129,19 +136,43 @@ export async function agreementOf(
   records?: AgreementRecord[],
 ): Promise<AgreementView> {
   const ref = await subject(read, id);
-  const history =
-    records ?? (await read.agreementHistory(id, includeHistory ? undefined : 'latest'));
-  const agreement = history[0] ?? null;
-  const delivery = ref.kind === 'delivery' ? id : agreement?.delivery;
+  const limit = includeHistory ? undefined : 'latest';
+  let history = records ?? (await read.agreementHistory(id, limit));
+  const initial = history[0];
+  const firstIds = initial?.members.map((m) => m.id) ?? (ref.kind === 'node' ? [id] : []);
+  const tasks = await currentTasks(read, firstIds);
+  const own = tasks.find((t) => t.id === id);
+  const delivery =
+    ref.kind === 'delivery'
+      ? id
+      : (own?.delivery ?? initial?.delivery ?? tasks.find((t) => t.delivery)?.delivery);
   const group = delivery ? await groupOf(read, delivery) : undefined;
-  const ids = agreement?.members.map((m) => m.id) ?? (group ? group.members : [id]);
-  const tasks = await currentTasks(read, ids);
+  if (!initial && delivery && ref.kind === 'node') {
+    history = await read.agreementHistory(delivery, limit);
+  }
+  const agreement = history[0] ?? null;
+  const approved = new Map(agreement?.members.map((m) => [m.id, m]));
+  const ids = [...new Set([...approved.keys(), ...(group?.members ?? []), ...firstIds])];
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const extra = ids.filter((key) => !byId.has(key));
+  if (extra.length) {
+    for (const task of await currentTasks(read, extra)) {
+      byId.set(task.id, task);
+    }
+  }
+  const ordered = ids.map((key) => {
+    const task = byId.get(key);
+    if (!task) {
+      throw notFound(key);
+    }
+    return task;
+  });
   const latest = await read.agreementLatest(ids);
   const versionOf = versionsOf(latest);
   const changedTasks = new Set(
-    tasks
-      .filter((task, i) => {
-        const saved = agreement?.members[i];
+    ordered
+      .filter((task) => {
+        const saved = approved.get(task.id);
         return (
           saved &&
           (task.title !== saved.title ||
@@ -152,23 +183,25 @@ export async function agreementOf(
       .map((t) => t.id),
   );
   const shared =
-    group && agreement ? groupChanges(group, ids, agreement.terms, agreement.time_cap_minutes) : [];
+    group && agreement
+      ? groupChanges(group, [...approved.keys()], agreement.terms, agreement.time_cap_minutes)
+      : [];
+  if (agreement?.delivery && delivery !== agreement.delivery) {
+    shared.push('delivery');
+  }
   const changed = [...changedTasks, ...shared];
   const group_current = agreement !== null && changed.length === 0;
   const waiting = changedTasks.size
     ? affected(await read.agreementDependencies(ids), changedTasks)
     : new Map<string, string[]>();
-  const members = tasks.map((task, i) => {
+  const members = ordered.map((task) => {
+    const saved = approved.get(task.id);
     const waiting_on = waiting.get(task.id) ?? [];
     let status = missing;
-    if (agreement) {
+    if (agreement && saved) {
       const current = !changedTasks.has(task.id);
       status = {
-        authorized:
-          current &&
-          waiting_on.length === 0 &&
-          shared.length === 0 &&
-          agreement.members[i]?.authorized === true,
+        authorized: current && waiting_on.length === 0 && shared.length === 0 && saved.authorized,
         merge_by: group_current ? agreement.merge_by : 'operator',
         number: agreement.number,
         state: current ? 'current' : 'outdated',
@@ -209,17 +242,57 @@ export async function agreementOf(
       : nextAction(status, group_current),
     status,
     version,
+    ...(group && delivery
+      ? {
+          live: {
+            id: delivery,
+            members: group.members,
+            terms: group.agreement,
+            time_cap_minutes: group.time_cap_minutes,
+          },
+        }
+      : {}),
     ...(includeHistory ? { history } : {}),
   };
 }
 
 /** Ordinary task and delivery reads need only one index lookup when there is no agreement. */
-export async function agreementStatus(store: Store, id: string) {
+export async function agreementStatus(store: Store, detail: NodeView | DeliveryDetailView) {
+  const { id } = detail;
   return store.readAgreements(async (read) => {
     const records = await read.agreementHistory(id, 'latest');
     if (!records.length) {
       return undefined;
     }
-    return (await agreementOf(read, id, false, records)).status;
+    const view = await agreementOf(read, id, false, records);
+    // Detail and approval have separate snapshots. Never attach a later
+    // permission to earlier text, membership or terms.
+    if ('members' in detail) {
+      const { live } = view;
+      if (
+        live &&
+        live.terms === detail.agreement &&
+        live.time_cap_minutes === detail.time_cap_minutes &&
+        live.members.length === detail.members.length &&
+        live.members.every((key, i) => key === detail.members[i])
+      ) {
+        return view.status;
+      }
+    } else {
+      const task = view.members.find((m) => m.id === id);
+      if (
+        task &&
+        task.title === detail.title &&
+        (detail.description === undefined || task.description === detail.description) &&
+        (isLiveTask(detail.lifecycle) ? (detail.delivery ?? null) : null) ===
+          (view.live?.members.includes(id) ? view.live.id : null)
+      ) {
+        return view.status;
+      }
+    }
+    throw conflict(
+      `${id} changed while reading its agreement`,
+      'read the record again to compare the current terms',
+    );
   });
 }
