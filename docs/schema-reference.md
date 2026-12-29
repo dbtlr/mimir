@@ -20,6 +20,7 @@ Each supplies its own SQL statements and encodings.
 | [Supporting records](schema/records.md) | Artifacts and links, Seeds and their history, Scratchpads, tags, briefs, inbox entries, inbox kind settings, and access grants |
 | [Deliveries and decisions](schema/deliveries.md) | Membership, answers, options, history, findings, follow-ups, and journals |
 | [Guidance](schema/guidance.md) | Rules, their settled versions, changes, drafts, checks, links, and history |
+| [Task and group agreements](schema/agreements.md) | Approved text, permission to begin and delegation to merge |
 | [Task checks](schema/task-checks.md) | What a task was checked against, exceptions, how a task stands, and the verbs that need a check |
 | [Closed vocabularies](#closed-vocabularies) | Allowed column values and derived statuses |
 | [Schema version and migrations](schema/migrations.md) | Database versions, upgrade order, constraints, and diagnostics |

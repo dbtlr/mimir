@@ -373,3 +373,36 @@ test('inboxRead and inboxDismiss cross the wire: the marked entry, null for a re
   expect((await errorOf(remote.inboxRead({ id: 'MRK' }))).code).toBe('validation');
   expect((await errorOf(remote.inboxDismiss({ id: 'MRK-99' }))).code).toBe('not_found');
 });
+
+test('a paired answer preserves the device and time across the wire', async () => {
+  const paired = new LocalEngine(fixture.store.withCaller('device:agreement-reader'));
+  const token = await pairTestDevice(fixture.tokens, 'agreement-reader');
+  const handle = createEngineHandler(() => paired, {
+    verifyToken: fixture.tokens.verify,
+    version: WINDOW_VERSION,
+  });
+  const client = new RemoteEngine({
+    fetch: async (input, init) => {
+      const response = await handle(new Request(input, init));
+      return { json: () => response.json(), ok: response.ok };
+    },
+    headers: { authorization: `Bearer ${token}` },
+    url: 'http://engine.test/trpc',
+    version: WINDOW_VERSION,
+  });
+  await createProject(fixture.store, { key: 'AGR', name: 'Agreements' });
+  const phase = await local.create({ parent: 'AGR', title: 'Read', type: 'initiative' });
+  const { id } = await local.create({ parent: phase.id, title: 'Read CSV', type: 'task' });
+  const { version } = await client.agreement({ id });
+  const answer = await client.recordAgreement({
+    action: 'approve',
+    members: [{ id, version }],
+    method: 'squash',
+    reply: 'Yes',
+    target: 'main',
+    terms: 'Test the import',
+  });
+  expect(answer.agreement?.at).toBeInstanceOf(Date);
+  expect(answer.agreement?.caller).toBe('device:agreement-reader');
+  expect(answer).toEqual(await local.agreement({ id }));
+});

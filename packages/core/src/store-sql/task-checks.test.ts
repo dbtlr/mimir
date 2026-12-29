@@ -117,5 +117,6 @@ test('a delivery reads how 40 staged members stand in as many queries as for one
       await close();
     }
   }
-  expect(counts).toEqual([13, 13]);
+  // Includes one indexed lookup for a recorded agreement, regardless of group size.
+  expect(counts).toEqual([14, 14]);
 });

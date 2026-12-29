@@ -123,6 +123,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0040_guidance_check',
         '0041_guidance_follow_up',
         '0042_task_check',
+        '0043_agreement',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -945,6 +946,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0040_guidance_check',
       '0041_guidance_follow_up',
       '0042_task_check',
+      '0043_agreement',
     ]);
     expect(rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -1007,6 +1009,7 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
       '0040_guidance_check',
       '0041_guidance_follow_up',
       '0042_task_check',
+      '0043_agreement',
     ]);
     expect(rows()).toEqual(before);
     expect(objects()).toEqual(
@@ -1018,6 +1021,9 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
         'idx_guidance_change_number',
         'task_check',
         'task_check_rule',
+        'agreement',
+        'agreement_member',
+        'idx_agreement_delivery',
       ].toSorted(),
     );
     expect(old.query('SELECT id, guidance_number AS n FROM guidance_change').all()).toEqual([
@@ -1077,7 +1083,11 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0041_guidance_follow_up', '0042_task_check']);
+    expect(handle.upgrade.applied).toEqual([
+      '0041_guidance_follow_up',
+      '0042_task_check',
+      '0043_agreement',
+    ]);
     expect(checks()).toEqual([{ ...before, harness: null, host: null }]);
     old.run('PRAGMA foreign_keys = ON');
     const link = (values: string) => () =>

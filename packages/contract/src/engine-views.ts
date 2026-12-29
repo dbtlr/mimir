@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { agreementStatusSchema } from './agreement';
 import { checklistItemSchema } from './checklist';
 import {
   AGENDA_ITEM_STATE_VALUES,
@@ -73,6 +74,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
   const { at, caller, from, reason, to } = historyEntryFields(instant);
   return z.object({
     abandonReason: z.string().nullable().optional(),
+    agreement_status: agreementStatusSchema.optional(),
     annotations: z.array(z.object({ content: z.string(), createdAt: instant })).optional(),
     archivedAt: instant.nullable().optional(),
     artifactCount: z.number().optional(),

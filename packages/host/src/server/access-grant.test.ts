@@ -243,7 +243,9 @@ const REFUSED = [
   'saveBrief',
 ];
 const methods = Object.keys(engineSchemas) as Method[];
-const allowed = methods.filter((method) => !REFUSED.includes(method));
+const allowed = methods.filter(
+  (method) => !REFUSED.includes(method) && method !== 'recordAgreement',
+);
 
 describe('the methods', () => {
   test('every Engine method is classified', () => {
@@ -284,8 +286,12 @@ describe('the methods', () => {
     async (method) => {
       expect(await errorOf(call(reader, method, { id: ids.task }))).toMatchObject({
         code: 'validation',
-        hint: `ask the operator for a grant with ${/archive/.test(method) ? 'manage' : 'write'} access`,
-        message: 'this access grant is read-only; nothing was written',
+        ...(method === 'recordAgreement'
+          ? { hint: expect.stringMatching(/paired device/) }
+          : {
+              hint: `ask the operator for a grant with ${/archive/.test(method) ? 'manage' : 'write'} access`,
+              message: 'this access grant is read-only; nothing was written',
+            }),
       });
     },
   );
@@ -565,6 +571,7 @@ describe('a Scratchpad', () => {
 
 /** One input per query, asking for everything it can return. */
 const queries = (): Partial<Record<Method, object>> => ({
+  agreement: { history: true, id: ids.task },
   artifacts: { project: 'ENG' },
   decisions: { project: 'ENG' },
   deliveries: { project: 'ENG' },
@@ -993,5 +1000,31 @@ describe('a paired device', () => {
     await held.projects({});
     await fixture.tokens.revoke('session');
     expect(await rejection(() => held.projects({}))).toBeInstanceOf(UnauthorizedError);
+  });
+});
+
+test('agreement terms are readable in scope, but even a manage grant cannot record an answer', async () => {
+  const paired = await connect(await pairTestDevice(fixture.tokens, 'operator-laptop'), 'device');
+  const { id } = await paired.create({ parent: 'ENG-2', title: 'Present terms', type: 'task' });
+  const { version } = await reader.agreement({ id });
+  const input = {
+    action: 'approve',
+    members: [{ id, version }],
+    method: 'squash',
+    reply: 'Yes',
+    target: 'main',
+    terms: 'Check the output',
+  } as const;
+  for (const target of [reader, writer, manager]) {
+    expect(
+      await errorOf(target.recordAgreement({ ...input, members: [...input.members] })),
+    ).toMatchObject({ code: 'validation', hint: expect.stringMatching(/paired device/) });
+  }
+  expect((await reader.agreement({ id })).status.state).toBe('missing');
+  const saved = await paired.recordAgreement({ ...input, members: [...input.members] });
+  expect(saved.agreement?.caller).toBe('device:operator-laptop');
+  expect(await reader.agreement({ id })).toEqual(saved);
+  expect(await errorOf(reader.agreement({ id: foreign.task }))).toMatchObject({
+    code: 'not_found',
   });
 });

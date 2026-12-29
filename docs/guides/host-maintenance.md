@@ -167,7 +167,7 @@ own. A 0.34.0 host refuses them, so update in this order:
 2. Update the CLI on each paired machine with `mimir self-update`. The registration with
    Claude Code and Codex stays as it is.
 3. Run `mimir skills install`, which teaches the new tools, and start new agent sessions.
-4. Ask an agent for its `mimir` tools, and check that there are 20.
+4. Ask a paired agent for its `mimir` tools and check that the 21 include `agree`.
 
 A machine you have not updated keeps its old tools and works with the new host.
 

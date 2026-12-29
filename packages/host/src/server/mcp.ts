@@ -95,7 +95,9 @@ async function serve(request: Request, { fault, grant, version }: Serving): Prom
   // Without a session a cancellation can only arrive beside its own call, and the
   // SDK would then leave the HTTP request unanswered.
   mcp.server.removeNotificationHandler('notifications/cancelled');
-  mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: listTools(grant.access) }));
+  mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: listTools(grant.access, grant.credentialKind),
+  }));
   mcp.server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     try {
       return await callTool(grant, params);

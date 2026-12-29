@@ -6,7 +6,7 @@ import type {
 } from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
-import { ENDED_TASK_LIFECYCLES, joinable, joinDelivery } from '../deliveries/membership';
+import { joinable, joinDelivery } from '../deliveries/membership';
 import { assertLiveDelivery, isTerminalDelivery } from '../deliveries/store';
 import type { DeliveryRead, DeliveryStore, StoredDelivery } from '../deliveries/store';
 import { notFound, validation } from '../errors';
@@ -18,6 +18,7 @@ import { inLists, insertBatched } from './batch';
 import { visibleFollowUps, writeFollowUps } from './delivery-follow-ups';
 import { appendDeliveryHistory } from './delivery-history';
 import { journalSizeOf, readMemberTransitions } from './delivery-member-transitions';
+import { membersOf } from './delivery-members';
 import { readSinceSources } from './delivery-since';
 import type { StoreDialect } from './dialect';
 import { MAX_SEQ, nextSeq } from './next-seq';
@@ -60,34 +61,6 @@ async function historiesOf(
       .execute();
     for (const { id: _id, delivery_id: delivery, ...entry } of rows) {
       out.get(delivery)?.push(entry);
-    }
-  }
-  return out;
-}
-
-/**
- * The members of each named delivery, in task sequence order. The caller names
- * only non-terminal deliveries, since a terminal one has no members; of the
- * tasks naming one, the live ones are its members.
- */
-async function membersOf(
-  ex: Executor,
-  dialect: StoreDialect,
-  ids: readonly string[],
-): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>(ids.map((id) => [id, []]));
-  for (const chunk of inLists(ids, dialect.maxParameters)) {
-    const rows = await ex
-      .selectFrom('node')
-      .select(['id', 'delivery'])
-      .where('delivery', 'in', chunk)
-      .where('lifecycle', 'not in', ENDED_TASK_LIFECYCLES)
-      .orderBy('seq')
-      .execute();
-    for (const row of rows) {
-      if (row.delivery !== null) {
-        out.get(row.delivery)?.push(row.id);
-      }
     }
   }
   return out;

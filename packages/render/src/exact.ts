@@ -4,6 +4,7 @@
  * and its transport carries control characters safely. Text for a terminal comes
  * from the main entry, which makes them visible.
  */
+export { renderAgreement } from './agreement';
 export { renderBrief } from './briefs';
 export { renderItemEcho } from './checklist';
 export { renderDecision, renderDecisions } from './decisions';

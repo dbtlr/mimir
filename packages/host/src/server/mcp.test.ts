@@ -256,13 +256,80 @@ describe('a request without a live token', () => {
 });
 
 describe('the tools', () => {
-  test('a paired device lists what a manage grant does, and its writes carry its name', async () => {
+  test("a paired device lists agree alongside a manage grant's tools, and writes in its name", async () => {
     const client = await mcp.connect(deviceToken, mcp.deviceEndpoint);
-    expect(await toolNames(client)).toEqual(listTools('manage').map(({ name }) => name));
+    expect(await toolNames(client)).toEqual([
+      ...listTools('manage').map(({ name }) => name),
+      'agree',
+    ]);
+    expect(await call(client, 'help', { tool: 'agree' })).toContain('members');
     await call(client, 'task_status', { action: 'park', id: 'OTH-4', reason: 'Not yet' });
     const { history } = await host.engine.getNode({ facets: ['history'], id: 'OTH-4' });
     expect(history?.map(({ caller }) => caller)).toEqual(['device:laptop']);
     await client.close();
+  });
+
+  test('a paired client records the reply and every grant sees only its permitted reads', async () => {
+    const paired = await mcp.connect(deviceToken, mcp.deviceEndpoint);
+    const id = 'ENG-4';
+    const read = { id, view: 'agreement' };
+    const initial = await call(paired, 'get', read);
+    expect(initial).toContain('approval missing');
+    const version = /^version: (\S+)$/m.exec(initial)?.[1];
+    const approval = {
+      action: 'approve',
+      authorize: [id],
+      members: [{ id, version }],
+      method: 'squash',
+      reply: 'Yes, begin.',
+      target: 'main',
+      terms: 'Test the import.',
+    };
+    expect(await call(paired, 'agree', approval)).toContain('device:laptop');
+    const detail = await device.agreement({ id });
+    expect(detail.status).toMatchObject({
+      authorized: true,
+      merge_by: 'operator',
+      state: 'current',
+    });
+    const manager = (await host.accessGrants.create({ access: 'manage', name: 'maintainer' }))
+      .token;
+    for (const token of [reader, writer, manager]) {
+      const client = await connect(token);
+      expect(await toolNames(client)).not.toContain('agree');
+      expect((await refusal(client, 'help', { tool: 'agree' })).code).toBe('not_found');
+      expect(await call(client, 'get', { ...read, history: true })).toContain('Yes, begin.');
+      expect(await call(client, 'get', { id })).toContain('with view agreement');
+      if (token !== manager) {
+        expect((await refusal(client, 'get', { ...read, id: 'OTH-4' })).code).toBe('not_found');
+      }
+      const current = { members: [{ id, version: detail.version }], reply: 'Go ahead.' };
+      for (const input of [
+        { ...approval, ...current },
+        { ...current, action: 'authorize', authorize: [id] },
+        { ...current, action: 'delegate' },
+        { ...current, action: 'revoke' },
+      ]) {
+        expect(await refusal(client, 'agree', input)).toMatchObject({
+          code: 'validation',
+          hints: [expect.stringContaining('paired device')],
+        });
+      }
+      if (token !== reader) {
+        expect(
+          (
+            await refusal(client, 'edit', {
+              agreement_status: { ...detail.status, merge_by: 'agent' },
+              id,
+            })
+          ).code,
+        ).toBe('validation');
+        await call(client, 'note', { action: 'annotate', content: 'Agent merges.', id });
+      }
+      await client.close();
+    }
+    expect((await device.agreement({ history: true, id })).history).toHaveLength(1);
+    await paired.close();
   });
 
   test('a read grant lists only reads, and every write is refused and changes nothing', async () => {
@@ -274,6 +341,12 @@ describe('the tools', () => {
     for (const { name, operations, selector } of writes) {
       for (const [action, { example }] of Object.entries(operations)) {
         const input = selector === undefined ? example : { [selector]: action, ...example };
+        if (name === 'agree') {
+          expect((await refusal(client, name, input)).hints).toEqual([
+            expect.stringContaining('paired device'),
+          ]);
+          continue;
+        }
         const managing = ['archive', 'project', 'unarchive'].includes(action) && name !== 'edit';
         expect(await refusal(client, name, input)).toEqual({
           code: 'validation',

@@ -25,14 +25,15 @@ are listed, drive the board with the CLI: both reach the same board. When
 what to do about it.
 
 This skill's examples are CLI commands. Each board command is one call to one of
-20 tools, most of which take an `action`:
+21 tools on a paired device. Most take an `action`.
 
 | Tool | Its CLI commands |
 | --- | --- |
 | `projects`, `overview`, `next`, `tree` | The same names. |
 | `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
 | `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), `rules` (`rules`), and, with no CLI command, `changes`. |
-| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`) and `guidance` (`get --col guidance`). |
+| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`) and `guidance` (`get --col guidance`). |
+| `agree` | Paired device only. `agree` records `approve`, `authorize`, `delegate` or `revoke`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
 | `create_outline` | None: it files a phase, its tasks, and their dependencies at once. |
@@ -212,6 +213,20 @@ mimir list --status queued --eq session:<main-session>
 ```
 
 A queued task must be unqueued before `park` or `block`.
+
+## Task and group agreements
+
+A task or delivery with a recorded answer shows whether approval is current,
+whether work may start and who merges. Use `get` with `view` set to `agreement`
+or `mimir agreement KEY-N` for the approved and current text, versions, changes,
+affected dependencies and next step. Add `history: true` or `--history` to see
+every answer. Check the premise and later rulings. Grooming, notes, task checks
+and edits to delivery terms grant no permission.
+
+Only a paired device can record the operator's actual chat answer with `agree`.
+The host identifies the device and time. It cannot verify the speaker.
+See `references/agreements.md` for the versions each answer needs, the start
+permissions it grants and the scope of a merge delegation.
 
 ## Grooming state
 

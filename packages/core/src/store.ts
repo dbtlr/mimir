@@ -1,4 +1,5 @@
 import type {
+  AgreementRecord,
   BlockOwner,
   Caller,
   ChecklistItem,
@@ -222,6 +223,22 @@ export type RankedTask = {
   seq: number;
 };
 
+export type AgreementReader = {
+  /** The latest answer first, reached through any member or its associated delivery. */
+  agreementHistory: (id: string, history?: 'latest') => Promise<AgreementRecord[]>;
+  agreementLatest: (ids: readonly string[]) => Promise<ReadonlyMap<string, AgreementRecord>>;
+  loadProject: (key: string) => Promise<Project | undefined>;
+  /** As read, including each description, for comparing versions in the write transaction. */
+  agreementTasks: (ids: readonly string[]) => Promise<Node[]>;
+  agreementDependencies: (ids: readonly string[]) => Promise<{ from: string; to: string }[]>;
+  agreementDelivery: (
+    id: string,
+  ) => Promise<
+    | Pick<StoredDelivery, 'members' | 'agreement' | 'time_cap_minutes' | 'lifecycle' | 'key'>
+    | undefined
+  >;
+};
+
 /**
  * The write scope (MMR-135): the storage vocabulary the verbs compose inside
  * one `transact` — point reads and row-level writes over nodes, projects,
@@ -233,7 +250,8 @@ export type RankedTask = {
  * {@link Store}, allocation included, and that slice is the one write path to
  * it (MMR-379).
  */
-export type StoreWriter = {
+export type StoreWriter = AgreementReader & {
+  insertAgreement: (record: Omit<AgreementRecord, 'caller' | 'number'>) => Promise<AgreementRecord>;
   loadDelivery: (
     id: string,
   ) => Promise<Pick<StoredDelivery, 'phase' | 'lifecycle' | 'key'> | undefined>;
@@ -252,7 +270,6 @@ export type StoreWriter = {
     project: string,
     tasks: readonly string[],
   ) => Promise<ReadonlyMap<string, Standing>>;
-  loadProject: (key: string) => Promise<Project | undefined>;
   loadArtifact: (id: string) => Promise<Artifact | undefined>;
   /** Direct children of a node (one hop, not the subtree). */
   listChildren: (parentId: string) => Promise<string[]>;
@@ -311,6 +328,9 @@ export type StoreWriter = {
 };
 
 export type Store = {
+  /** Agreement history and the current terms it compares against, in one read snapshot. */
+  readAgreements: <T>(fn: (read: AgreementReader) => Promise<T>) => Promise<T>;
+
   /**
    * The same data through the same connection, with `caller` stamped on every
    * history row this Store's writes insert.

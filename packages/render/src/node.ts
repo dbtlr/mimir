@@ -15,6 +15,7 @@ import type {
 } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
+import { agreementLine } from './agreement-status';
 import { itemCounts, itemsExpanded } from './checklist';
 import { arrow, bold, color, countLine, dimmed, oneLine } from './presentation';
 import type { Presentation } from './presentation';
@@ -90,6 +91,7 @@ export function taskRows(
     const grooming = groomW === 0 ? '' : `${groomingCell(n).padEnd(groomW)}   `;
     const head = `${n.id.padEnd(idW)}   ${statusCell(n.status, stW, p.plain)}   ${(n.priority ?? '').padEnd(2)}   ${grooming}${(n.parent ?? '').padEnd(parentW)}   ${dotted(oneLine(n.title), standingWords(n))}`;
     const details = [
+      ...(n.agreement_status === undefined ? [] : [agreementLine(n.id, n.agreement_status, p)]),
       ...ignoredWaitsPairs(n).map(([label, value]) => `${label} ${value}`),
       // A parent's title in `home` may span lines in records.
       ...tallyPairs(n, p.plain).map(([label, value]) => `${label} ${oneLine(value)}`),
@@ -369,6 +371,7 @@ function fieldPairs(node: NodeView, p: Presentation, listed: boolean): [string, 
     ...sentBackPairs(node, p),
     ['grooming', node.grooming],
     ['guidance', standingField(node, listed)],
+    ['agreement', agreementLine(node.id, node.agreement_status, p)],
     ['hold', node.hold],
     ['hold reason', node.holdReason],
     ['abandon reason', node.abandonReason],

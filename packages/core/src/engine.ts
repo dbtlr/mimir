@@ -1,4 +1,5 @@
 import {
+  agreementIntentView,
   consoleIntentViews,
   consoleSchemas,
   decodeBrief,
@@ -14,6 +15,8 @@ import {
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
+import { agreementOf, agreementStatus } from './agreements/read';
+import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
 import { briefChangesOf } from './daily-brief/changes';
 import { getBrief, latestBrief, markBriefRead, saveBrief } from './daily-brief/intent';
@@ -272,6 +275,18 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     return guidanceIntentViews.change.parse(await answerGuidanceFinding(this.store, args));
   }
 
+  async agreement(input: EngineInput<'agreement'>) {
+    const { id, history } = parseStoredInput(engineSchemas.agreement.input, input);
+    return agreementIntentView.parse(
+      await this.store.readAgreements((read) => agreementOf(read, id, history)),
+    );
+  }
+
+  async recordAgreement(input: EngineInput<'recordAgreement'>) {
+    const args = parseStoredInput(engineSchemas.recordAgreement.input, input);
+    return agreementIntentView.parse(await recordAgreement(this.store, args));
+  }
+
   async taskGuidance(input: EngineInput<'taskGuidance'>) {
     const args = parseStoredInput(engineSchemas.taskGuidance.input, input);
     return taskGuidanceIntentView.parse(await readTaskStanding(this.store, args));
@@ -412,7 +427,12 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async getDelivery(input: EngineInput<'getDelivery'>) {
     refuseDecisionOrBriefInput(input);
     const { id } = parseStoredInput(engineSchemas.getDelivery.input, input);
-    return decodeDelivery(await getDelivery(this.store, id));
+    const delivery = await getDelivery(this.store, id);
+    const status = await agreementStatus(this.store, id);
+    if (status) {
+      delivery.agreement_status = status;
+    }
+    return decodeDelivery(delivery);
   }
 
   async deliverySince(input: EngineInput<'deliverySince'>) {
@@ -466,6 +486,10 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     const { id, facets } = parseStoredInput(engineSchemas.getNode.input, input);
     const node = await getNode(this.store, id, { facets });
     if (node.type === 'task') {
+      const status = await agreementStatus(this.store, node.id);
+      if (status) {
+        node.agreement_status = status;
+      }
       node.decisions = await this.store.decisions.forTask(node.id);
       node.items = await this.store.checklist.forTask(node.id);
       const sentBack = await sentBackOf(this.store, node);

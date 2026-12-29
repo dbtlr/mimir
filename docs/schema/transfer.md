@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 24. Import
-  accepts versions 1 through 24.
+  independently of the database schema. Export writes version 25. Import
+  accepts versions 1 through 25.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -53,6 +53,7 @@ for commands.
 | `guidance_relations` | Pairs of related rules, the lower sequence first |
 | `guidance_history` | Guidance history rows in insertion order |
 | `task_checks` | Each task's checks with the text they read and the rules they named, ordered by project, task sequence, then number |
+| `agreements` | Answers in project and number order, with the recorded terms, ordered task versions and permission for each member |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
 | `bodySections` | Project and node descriptions and direction, including whether direction is present |
 | `transitions` | Transition log and session handles |
@@ -181,6 +182,25 @@ document or the store already credits. Import refuses, and `mimir-host doctor` r
 - a missing rule, one named twice in a check, one in another project, a version the rule
   does not have, and one that was not in force at the check's guidance number;
 - an instant that is not canonical UTC.
+
+Version 25 carries the agreement history of each project. An older document
+imports with no agreements, even if it contains an `agreements` key. A grooming
+flag, annotation or delivery's editable agreement supplies no approval.
+Import preserves the recorded caller and time. The caller identifies the
+client that reported the answer. The backup cannot establish who spoke.
+
+Each answer has a number counting up from 1 in its project. Every member
+must be a distinct task in that project. An optional delivery must also
+belong to it. The approved task text, order, start permissions and shared
+terms are historical facts. Current task text and delivery membership can differ.
+
+Import refuses a gap or repeat in the numbers, a caller other than a paired
+device or the console, a noncanonical instant, or a blank reply, target, terms
+or supplied summary. A later permission change must follow the latest answer
+for every member, with the same members in order, task text and shared terms.
+An authorization can only add permission to start. Delegation and revocation
+can only change who merges. A resume compares the whole history of an
+existing project, including member order, before it skips that project.
 
 ## Ordering and validation
 

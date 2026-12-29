@@ -1,4 +1,5 @@
 import {
+  agreementRecordSchema,
   briefRecordSchema,
   checklistRecordSchema,
   deliveryFindingRecordSchema,
@@ -182,6 +183,7 @@ const project = z.object({
 
 /** Shape and vocabulary at the import boundary, checked against the Store record type. */
 export const transferSchema = z.object({
+  agreements: z.array(agreementRecordSchema),
   annotations: z.array(z.object({ content: text, created_at: text, node_id: text })),
   artifacts: z.array(
     z.object({
@@ -349,6 +351,7 @@ export const transferSchema = z.object({
       z.literal(21),
       z.literal(22),
       z.literal(23),
+      z.literal(24),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -473,8 +476,12 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
+export const transferSchemaBeforeAgreements = transferSchema.extend({
+  agreements: before((): StoreExport['agreements'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Version 23, written before the checks of a task (MMR-1108). */
-export const transferSchemaBeforeTaskChecks = transferSchema.extend({
+export const transferSchemaBeforeTaskChecks = transferSchemaBeforeAgreements.extend({
   task_checks: before((): StoreExport['task_checks'] => []),
 }) satisfies z.ZodType<StoreExport>;
 

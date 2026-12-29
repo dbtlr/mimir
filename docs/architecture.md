@@ -65,8 +65,11 @@ that grant.
 A remote client that is not a paired device reaches the board only through an
 [access grant](guides/access-grants.md): the projects it names, to read or to
 write, or every project, to manage. Even that one reaches no inbox, brief, or
-console view, and rules on no change to a project's guidance. A paired device's MCP server has the same authority as that one, at an
-endpoint of its own, and its writes carry the device's name. Each endpoint admits one
+console view, and rules on no change to a project's guidance. A paired
+device's MCP server has its own endpoint and the project reach of a manage
+grant. It can also record [task agreements](output/agreements.md), an action
+unavailable to any access grant. The host stamps the verified device name
+on each answer. Each endpoint admits one
 kind of token, so exposing the one for grants opens nothing to a device's token. The host decides on every call from the grant itself. Nothing a client
 declares, such as a tool hint or a session id, gives or removes authority. A
 method with no rule is refused, and a record outside the grant answers as one

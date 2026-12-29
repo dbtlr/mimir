@@ -28,3 +28,5 @@ export * from './task-check';
 export * from './checklist';
 
 export * from './daily-brief';
+
+export * from './agreement';

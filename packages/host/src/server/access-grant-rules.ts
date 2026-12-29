@@ -39,6 +39,7 @@ export type GrantReads = {
 };
 
 type AllowedRule<K extends EngineMethod> = {
+  deviceOnly?: boolean;
   /** Every project key and record id the input names; each must be in the grant. */
   names: (input: ParsedInput<K>) => Names;
   /**
@@ -185,6 +186,7 @@ const onRecord = { names: byId, redact: unchanged };
 
 export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   abandon: onNode,
+  agreement: { names: byId, redact: unchanged },
   annotate: onNode,
   archive: { ...onNode, manages: () => 'archive a project' },
   artifacts: {
@@ -310,6 +312,15 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   projects: { names: () => [], redact: asProjects },
   projectsByRemote: { names: () => [], redact: asProjects },
   queue: onNode,
+  recordAgreement: {
+    deviceOnly: true,
+    names: (input) => [
+      ...input.members.map((member) => member.id),
+      ...(input.authorize ?? []),
+      input.delivery,
+    ],
+    redact: unchanged,
+  },
   reopen: onNode,
   reorder: {
     names: (input) => ('ref' in input ? [input.id, input.ref] : [input.id]),

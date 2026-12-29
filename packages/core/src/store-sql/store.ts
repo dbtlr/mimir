@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 
 import { collectStoreExport } from '../export';
 import type { Store } from '../store';
+import { createAgreementReader } from './agreements';
 import { createSqlArtifactStore } from './artifacts';
 import { createSqlBodySectionStore } from './body-sections';
 import { createSqlBriefStore } from './briefs';
@@ -69,6 +70,7 @@ export function createSqlStore(
     loadProjects: () => loadProjects(db, dialect),
     loadWorkingSet: () => dialect.snapshot(db, (tx) => loadWorkingSet(tx, dialect)),
     packedPage: createSqlPackedPageStore(db, dialect),
+    readAgreements: (fn) => dialect.snapshot(db, (tx) => fn(createAgreementReader(tx, dialect))),
     readExport: (read) => readSqlExport(db, dialect, read),
     scratchpads: createSqlScratchpadStore(db, dialect),
     search: createSqlSearchStore(db, dialect),

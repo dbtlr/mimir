@@ -13,6 +13,7 @@ import type { DeliveryVerb, UniformVerb } from '@mimir/contract';
 import { isScratchpadId, parseIdentity, QUERY_FIELDS } from '@mimir/core';
 
 import {
+  agreementText,
   artifactText,
   artifactWritten,
   artifactsText,
@@ -59,10 +60,9 @@ import type { Args, CatalogTool, FieldDoc } from './mcp-catalog';
 import type { JsonSchema } from './mcp-schema';
 
 /*
- * The remote catalog: 20 tools grouped by what an agent wants to do. `help` is
- * the twentieth, made from this table in mcp-listing.ts. An operation names an
- * Engine method, whose contract schema supplies its fields; this table supplies
- * the words.
+ * Tools grouped by what an agent wants to do. `help` is made from this table
+ * in mcp-listing.ts. Each operation names an Engine method. Its contract schema
+ * supplies the fields and this table supplies the words.
  */
 
 const words = (values: readonly string[]): string => values.join(', ');
@@ -261,7 +261,7 @@ const RECORD_KINDS: ReadonlySet<string> = new Set([
 
 /** Which read an id asks for: ids name their own kind. */
 function pickRecord({ id, since, view }: Args): string {
-  if (view === 'status' || view === 'guidance') {
+  if (view === 'agreement' || view === 'status' || view === 'guidance') {
     return view;
   }
   if (typeof id !== 'string') {
@@ -282,15 +282,22 @@ const GET: CatalogTool = {
     draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
     history:
-      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. Seed: false to leave its history out.',
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. With view agreement: all recorded answers. Seed: false to leave its history out.',
     id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
     version: 'Rule: an earlier version’s number.',
-    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force.',
+    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force. agreement for task or delivery approval, permission to start and who merges.',
   },
   name: 'get',
   operations: {
+    agreement: operation('agreement', {
+      example: { id: 'ENG-12', view: 'agreement' },
+      picks: { view: { enum: ['agreement'], type: 'string' } },
+      says: 'Read a task or delivery’s agreement, the approved and current text, each task’s version, changes and next action.',
+      text: agreementText,
+      zoned: true,
+    }),
     artifact: operation('getArtifact', {
       example: { id: 'ENG-a1' },
       fixed: { content: true },
@@ -1221,6 +1228,47 @@ const SCRATCHPAD: CatalogTool = {
   summary: 'Keep working notes that outlast a session: a journal and an agenda.',
 };
 
+const AGREE: CatalogTool = {
+  fields: {
+    action:
+      'Approve the terms, authorize tasks to start, delegate the merge to the agent, or revoke that delegation.',
+    authorize: 'Task ids allowed to start. Optional with approve and required with authorize.',
+    delivery: 'For approve, a delivery with matching members, terms and time limit, if one exists.',
+    members: {
+      fields: { id: 'Task id.', version: 'The version you read with get, view agreement.' },
+      text: 'Every task covered, in the agreed order. Read each version before asking.',
+    },
+    merge_by:
+      'For approve, who merges. Leave out for operator. Use agent only with explicit delegation.',
+    method: 'For approve, the merge method.',
+    reply: 'The operator’s actual answer in chat.',
+    summary: 'For approve, the proposal the operator saw if the answer came before drafting.',
+    target: 'For approve, the target branch.',
+    terms: 'For approve, the agreed scope, checks for each member and the whole group, and limits.',
+    timeZone: TIME_ZONE,
+    time_cap_minutes: 'For approve, the agreed limit in whole minutes.',
+  },
+  name: 'agree',
+  operations: {
+    agree: operation('recordAgreement', {
+      example: {
+        action: 'approve',
+        members: [{ id: 'ENG-12', version: 'VERSION' }],
+        method: 'squash',
+        reply: 'Approved for later.',
+        target: 'main',
+        terms: 'Test empty files.',
+      },
+      says: 'Approve requires terms, target and method. Later changes require the same ordered members with current versions and a new reply. On a stale version, reread and check what changed before asking again.',
+      text: agreementText,
+      zoned: true,
+    }),
+  },
+  pick: () => 'agree',
+  summary:
+    'Record an operator’s chat answer from this paired device. The host identifies the device and time, without verifying who spoke.',
+};
+
 /** Every tool that reaches the Engine, reads first. */
 export const CATALOG: readonly CatalogTool[] = [
   PROJECTS,
@@ -1242,4 +1290,5 @@ export const CATALOG: readonly CatalogTool[] = [
   DELIVERY,
   ARTIFACT,
   SCRATCHPAD,
+  AGREE,
 ];

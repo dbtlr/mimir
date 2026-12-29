@@ -69,6 +69,7 @@ import { HostClient, HostRequestError } from '@mimir/wire/host-client';
 import type { HostFetch } from '@mimir/wire/host-client';
 import { versionWindow } from '@mimir/wire/version-window';
 
+import { agreeCommand, agreementCommand } from './commands/agreement';
 import { annotateCommand } from './commands/annotate';
 import { artifactsCommand } from './commands/artifacts';
 import { attachCommand } from './commands/attach';
@@ -858,6 +859,7 @@ export function createApp(source: CliSource) {
       version: VERSION,
     })
       .command(getCommand(ports))
+      .command(agreementCommand(ports))
       .command(nextCommand(ports))
       .command(listCommand(ports))
       .command(projectsCommand(ports))
@@ -885,6 +887,7 @@ export function createApp(source: CliSource) {
       .command(itemCommand(ports))
       .command(limitationVerb(ports))
       .command(declineVerb(ports))
+      .command(agreeCommand(ports))
       .command(approveVerb(ports))
       .command(checkVerb(ports))
       .command(exceptVerb(ports))

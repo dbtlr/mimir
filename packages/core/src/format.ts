@@ -104,6 +104,9 @@ export function nodeToWire(node: NodeView): Record<string, unknown> {
     title: node.title,
     type: node.type,
   };
+  if (node.agreement_status !== undefined) {
+    wire.agreement_status = node.agreement_status;
+  }
   if (node.decisions !== undefined) {
     wire.decisions = node.decisions;
   }

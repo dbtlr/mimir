@@ -26,6 +26,7 @@ options accepted by a particular command.
 | Choose fields | [Columns and formats](output/columns.md) |
 | Read a board | [Overview, project work, and cross-project review](output/reports.md) |
 | Change records | [Write results, task ownership, and reservations](output/writes.md) |
+| Check approval, permission to start and who merges | [Task and group agreements](output/agreements.md) |
 | Track a phase | [Delivery records, members, and change feeds](output/deliveries.md) |
 | Look up related records | [Decisions, briefs, and checklist items](output/related.md) |
 | Read, search, draft, check, and rule on guidance | [Rules and changes](output/guidance.md) |

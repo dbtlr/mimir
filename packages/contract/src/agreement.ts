@@ -1,0 +1,93 @@
+import { z } from 'zod';
+
+const method = z.enum(['squash', 'rebase', 'merge', 'fast-forward']);
+const mergeBy = z.enum(['operator', 'agent']);
+const action = z.enum(['approve', 'authorize', 'delegate', 'revoke']);
+const minutes = z.number().int().positive().max(2147483647);
+const number = z.number().int().positive();
+const task = z.strictObject({
+  description: z.string().nullable(),
+  id: z.string(),
+  title: z.string(),
+});
+
+export const agreementStatusSchema = z.strictObject({
+  authorized: z.boolean(),
+  merge_by: mergeBy,
+  number: number.nullable(),
+  state: z.enum(['missing', 'current', 'outdated']),
+});
+export type AgreementStatus = z.output<typeof agreementStatusSchema>;
+
+/** Every answer preserves the full terms and the ordered member versions it covers. */
+function record<T extends z.ZodType>(at: T) {
+  return z.strictObject({
+    action,
+    at,
+    caller: z.string(),
+    delivery: z.string().nullable(),
+    members: z.array(task.extend({ authorized: z.boolean() })).min(1),
+    merge_by: mergeBy,
+    method,
+    number,
+    project: z.string(),
+    reply: z.string(),
+    summary: z.string().nullable(),
+    target: z.string(),
+    terms: z.string(),
+    time_cap_minutes: minutes.nullable(),
+  });
+}
+export const agreementRecordSchema = record(z.iso.datetime());
+export type AgreementRecord = z.output<typeof agreementRecordSchema>;
+
+function view<T extends z.ZodType>(at: T) {
+  const entry = record(at);
+  return z.strictObject({
+    agreement: entry.nullable(),
+    changed: z.array(z.string()),
+    group_current: z.boolean(),
+    history: z.array(entry).optional(),
+    id: z.string(),
+    members: z.array(
+      task.extend({
+        status: agreementStatusSchema,
+        version: z.string(),
+        waiting_on: z.array(z.string()),
+      }),
+    ),
+    next: z.string(),
+    status: agreementStatusSchema,
+    version: z.string(),
+  });
+}
+export const agreementEncoder = view(z.date().transform((value) => value.toISOString()));
+export const agreementIntentView = view(z.iso.datetime().transform((value) => new Date(value)));
+export type AgreementView = z.output<typeof agreementEncoder>;
+const engineView = view(z.date());
+export type EngineAgreement = z.output<typeof engineView>;
+
+export const agreementSchemas = {
+  agreement: {
+    input: z.strictObject({ history: z.boolean().optional(), id: z.string() }),
+    kind: 'query',
+    output: engineView,
+  },
+  recordAgreement: {
+    input: z.strictObject({
+      action,
+      authorize: z.array(z.string()).optional(),
+      delivery: z.string().optional(),
+      members: z.array(z.strictObject({ id: z.string(), version: z.string() })).min(1),
+      merge_by: mergeBy.optional(),
+      method: method.optional(),
+      reply: z.string(),
+      summary: z.string().optional(),
+      target: z.string().optional(),
+      terms: z.string().optional(),
+      time_cap_minutes: minutes.optional(),
+    }),
+    kind: 'mutation',
+    output: engineView,
+  },
+} as const;

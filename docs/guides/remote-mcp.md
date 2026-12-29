@@ -11,12 +11,13 @@ An agent can work on a board with a URL and a token. It needs no checkout, no
 and an [access grant](access-grants.md) decides which projects the agent
 reaches and whether it can read, write, or manage projects.
 
-The endpoint has 20 tools that cover the board's whole workflow. They replace the
+The endpoint has 20 tools. They replace the
 six tools of the preview: `start` and `annotate` are now actions of `task_status`
 and `note`, and answers are text instead of JSON. A client that calls a preview
 tool by name must change. On a paired machine, `mimir mcp` serves these same
 tools with [the machine's pairing](../user/working-with-agents.md#connect-the-agent),
-so an agent there needs no grant.
+so an agent there needs no grant. Only the paired client also has `agree` to
+record [task and group agreements](../output/agreements.md).
 
 ## Before you start
 
@@ -94,7 +95,7 @@ Every level of grant sees the tools that read:
 | `overview` | Shows where one project stands. |
 | `next` | Lists a project's ready tasks, in the order to take them. |
 | `list` | Lists one `kind` of record: `tasks`, `seeds`, `artifacts`, `deliveries`, `decisions`, `rules`, `changes`, or `scratchpads`. |
-| `get` | Reads any record by its ID, a delivery's changes since an instant, only a status, or [how a task stands against the rules](../output/task-checks.md#read-how-a-task-stands). |
+| `get` | Reads any record by its ID, a delivery's changes since an instant, only a status, a [task or delivery agreement](../output/agreements.md) with `view` set to `agreement`, or [how a task stands against the rules](../output/task-checks.md#read-how-a-task-stands). |
 | `tree` | Shows the work under a project, initiative, or phase. |
 | `search` | Finds records by words or ID, or with `kind` `rules` or `rule_history`, a project's [rules](../output/guidance.md#search-rules). |
 | `help` | Explains a tool or one of its actions, with an example. |

@@ -1,4 +1,5 @@
 import type {
+  AgreementRecord,
   ChecklistItemState,
   BriefPiece,
   BriefView,
@@ -551,6 +552,16 @@ export type DB = {
   device_tokens: DeviceTokenTable;
   host_secrets: HostSecretTable;
   push_subscriptions: PushSubscriptionTable;
+  agreement: Omit<AgreementRecord, 'members'>;
+  agreement_member: {
+    project: string;
+    number: number;
+    position: number;
+    id: string;
+    title: string;
+    description: string | null;
+    authorized: Stored<boolean>;
+  };
   annotation: AnnotationTable;
   artifact: ArtifactTable;
   artifact_link: ArtifactLinkTable;

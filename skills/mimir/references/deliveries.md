@@ -17,6 +17,8 @@ mimir update MMR-d1 --agreement "Revised terms" --time-cap 60
 - **Terms are replaced whole.** `--agreement` replaces the agreement and
   `--clear-agreement` clears it; blank agreement text is refused.
   `--time-cap` takes a whole number of minutes, or `none` to clear it.
+  These editable terms are separate from the recorded answer. Read it with
+  `mimir agreement MMR-d1` (see `agreements.md`).
 - **Handles.** `--branch` (the integration branch), `--host`, `--harness`, and
   `--session` (the orchestrator's) are plain fields; blank text clears one, as
   on a task. `--ref` is the milestone pull request.

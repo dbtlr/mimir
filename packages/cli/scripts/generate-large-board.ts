@@ -121,6 +121,7 @@ async function* cloned<Row>(rows: readonly Row[], keys: readonly string[]): Asyn
 
 function clonedStream(template: StoreExport, keys: readonly string[]): StoreExportStream {
   return {
+    agreements: cloned(template.agreements, keys),
     annotations: cloned(template.annotations, keys),
     artifacts: cloned(template.artifacts, keys),
     bodySections: cloned(template.bodySections, keys),

@@ -39,10 +39,12 @@ import { findTextFault, TEXT_FAULT_WORDS, textFaultOf } from './mutations/stored
 import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import { lintScratchpadValue } from './scratchpads/codec';
 import { isCanonicalInstant } from './time';
+import { agreementFaults } from './transfer-agreements';
 import {
   legacyTransferSchema,
   recordsStop,
   transferSchema,
+  transferSchemaBeforeAgreements,
   transferSchemaBeforeChecks,
   transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
@@ -193,7 +195,10 @@ function schemaOf(version: number) {
   if (version < 23) {
     return transferSchemaBeforeFollowUps;
   }
-  return version < 24 ? transferSchemaBeforeTaskChecks : transferSchema;
+  if (version < 24) {
+    return transferSchemaBeforeTaskChecks;
+  }
+  return version < 25 ? transferSchemaBeforeAgreements : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
@@ -432,6 +437,7 @@ function assertReferences(document: StoreExport): void {
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
   const deliveryProjects = new Map(document.deliveries.map((d) => [d.id, d.project_key]));
   const faults: string[] = [
+    ...agreementFaults(document.agreements, nodes, deliveryProjects),
     ...briefFaults(document),
     ...decisionFaults(document),
     ...guidanceFaults({

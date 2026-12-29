@@ -40,6 +40,7 @@ import { now } from '../time';
 import { readTransferSource } from '../transfer-source';
 import type { StageBodies, TransferSource } from '../transfer-source';
 import { parseTransferDocument } from '../transfer-validate';
+import { insertAgreements, readAgreements } from './agreements';
 import { exportArtifactFacts, exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, pairKey } from './batch';
 import { createSqlBodySectionStore } from './body-sections';
@@ -238,6 +239,7 @@ export async function streamSqlStore(
   }
 
   return {
+    agreements: readWhenReached(() => readAgreements(ex, dialect)),
     annotations: rowsOf(annotations),
     artifacts: exportArtifacts(ex, dialect),
     bodySections: rowsOf(bodySections),
@@ -460,6 +462,7 @@ function bundlesOf(
 ): Bundles {
   const owned = new Map(document.bodySections.map((sections) => [sections.stem, sections]));
   const tags = indexTags(document);
+  const agreements = Map.groupBy(document.agreements, (row) => row.project);
   const annotations = groupBy(document.annotations, (row) => row.node_id);
   const items = groupBy(document.checklist_items, (row) => row.task);
   const taskChecks = groupBy(document.task_checks, (row) => row.task);
@@ -538,6 +541,7 @@ function bundlesOf(
     // Both only go up, so a resume raises them instead of comparing them.
     const { counters: _counters, guidance_number: _number, ...record } = project;
     bundles.projects.set(project.key, {
+      agreements: byNumber(agreements.get(project.key) ?? []),
       history: (history.get(project.key) ?? []).map(comparableTransition),
       next: comparableNext(owned.get(project.key)?.next),
       // Compared as the target stores them: a description trimmed and blank as
@@ -991,6 +995,12 @@ async function applyImport(
   await staging.fill(artifacts.map((artifact) => renderArtifactRef(artifact)));
   const newDeliveries = document.deliveries.filter((delivery) => settle('deliveries', delivery.id));
   await insertExportedDeliveries(tx, newDeliveries);
+  // Each project's numbered history is compared as a whole on resume.
+  await insertAgreements(
+    tx,
+    dialect,
+    document.agreements.filter(({ project }) => newProjects.has(project)),
+  );
   const importedDeliveries = new Set(newDeliveries.map((delivery) => delivery.id));
   await insertExportedDeliveryFindings(
     tx,
@@ -1152,6 +1162,7 @@ function importedCounters(carried: CarriedSequences, project: ExportedProject): 
 
 /** An otherwise-valid document with no records — the `fresh` mode's empty target. */
 const EMPTY_COLLECTIONS = {
+  agreements: [],
   annotations: [],
   artifacts: [],
   bodySections: [],

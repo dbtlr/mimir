@@ -28,6 +28,9 @@ entries have a null owner.
   id that does not exist is `not_found`, and a task, initiative, or another
   record's id is a `validation` error. The Engine's `deliveryCreate` takes no
   `project`.
+- **Recorded approval.** `get` includes [`agreement_status`](agreements.md) when
+  a paired device has recorded an answer for the delivery. Editing the
+  delivery's `agreement` never records a new approval.
 - **Terms.** Agreement is replaced whole, and `--clear-agreement` clears it;
   blank `--agreement` text is refused with a `validation` error that names
   `--clear-agreement` (on create, that omitting the flag starts without one).

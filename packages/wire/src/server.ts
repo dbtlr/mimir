@@ -218,6 +218,10 @@ function nodeWriteProcedures(engine: Engine) {
 /** Adapt an Engine without giving the router access to a Store. */
 export function createEngineRouter(engine: Engine) {
   const procedures = {
+    agreement: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.agreement.input, value))
+      .output(engineSchemas.agreement.output)
+      .query(({ input }) => engine.agreement(input)),
     artifacts: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.artifacts.input, value))
       .output(engineSchemas.artifacts.output)
@@ -516,6 +520,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.projectsByRemote.input, value))
       .output(engineSchemas.projectsByRemote.output)
       .query(({ input }) => engine.projectsByRemote(input)),
+    recordAgreement: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.recordAgreement.input, value))
+      .output(engineSchemas.recordAgreement.output)
+      .mutation(({ input }) => engine.recordAgreement(input)),
     saveBrief: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.saveBrief.input, value))
       .output(engineSchemas.saveBrief.output)

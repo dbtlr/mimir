@@ -182,6 +182,7 @@ function task(seq: number, overrides: Partial<Node> = {}): Node {
 /** A whole document holding project `MMR` and whatever collections the case sets. */
 function document(overrides: Partial<StoreExport> = {}): StoreExport {
   return {
+    agreements: [],
     annotations: [],
     artifacts: [],
     bodySections: [],
@@ -459,6 +460,7 @@ function wideDocument(count: number): StoreExport {
     });
   }
   return {
+    agreements: [],
     annotations: [],
     artifacts: [],
     bodySections: [],

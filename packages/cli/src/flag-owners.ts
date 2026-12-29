@@ -70,8 +70,8 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
   },
   {
     flag: 'history',
-    hint: `'--history' adds every check of a task: mimir get <id> --col guidance --history; a node's log is '--col history'`,
-    owner: ['get'],
+    hint: `'--history' adds every answer with agreement or every task check with get --col guidance. A node's log is '--col history'`,
+    owner: ['agreement', 'get'],
   },
   // Retired as a list window; `get KEY-dN --since` is the delivery change feed.
   {
@@ -112,13 +112,13 @@ export const FLAG_OWNERS: readonly FlagOwner[] = [
   },
   {
     flag: 'summary',
-    hint: `'--summary' sets the summary at create/update/attach/scratch; list/next filter with '--eq summary:KEY'`,
-    owner: ['create', 'update', 'attach', 'scratch'],
+    hint: `'--summary' names the proposal at agree or sets the summary at create/update/attach/scratch; list/next filter with '--eq summary:KEY'`,
+    owner: ['agree', 'create', 'update', 'attach', 'scratch'],
   },
   {
     flag: 'target',
-    hint: `'--target' sets a phase's target at create/update; list/next filter with '--eq target:KEY'`,
-    owner: ['create', 'update'],
+    hint: `'--target' names the branch at agree or sets a phase's target at create/update; list/next filter with '--eq target:KEY'`,
+    owner: ['agree', 'create', 'update'],
   },
   {
     flag: 'ref',

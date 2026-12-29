@@ -1,4 +1,5 @@
 import type {
+  AgreementRecord,
   BriefView,
   DeliveryFollowUpRecord,
   ChecklistRecord,
@@ -104,7 +105,7 @@ export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 24;
+export const STORE_EXPORT_SCHEMA_VERSION = 25;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -122,7 +123,8 @@ export const STORE_EXPORT_SCHEMA_VERSION = 24;
  * change imports with none, and its approved changes are numbered by when they closed;
  * one older than version 23 predates guidance follow-ups and where a check ran, so
  * each change imports with no links and each check with neither; one older than
- * version 24 predates task checks, so it imports with none. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * version 24 predates task checks, so it imports with none. Before version 25
+ * there are no agreements. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
  */
@@ -150,6 +152,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   21,
   22,
   23,
+  24,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 
@@ -273,6 +276,8 @@ export type StoreExport = {
   artifacts: readonly ExportedArtifact[];
   /** Seeds with their description prose and lifecycle history. */
   seeds: readonly ExportedSeed[];
+  /** Each project's agreements by number, with member order preserved. */
+  agreements: readonly AgreementRecord[];
   /** Task checks, in project-key, task-sequence, then number order. */
   task_checks: readonly ExportedTaskCheck[];
   deliveries: readonly (DeliveryRecord & { history: DeliveryHistory[] })[];
@@ -403,6 +408,7 @@ export function writeExportedDocument(
  */
 export async function collectStoreExport(stream: StoreExportStream): Promise<StoreExport> {
   return {
+    agreements: await Array.fromAsync(stream.agreements),
     annotations: await Array.fromAsync(stream.annotations),
     artifacts: await Array.fromAsync(stream.artifacts),
     bodySections: await Array.fromAsync(stream.bodySections),

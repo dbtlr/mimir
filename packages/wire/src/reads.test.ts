@@ -182,6 +182,10 @@ type ReadCase<K extends ReadMethod> = {
 };
 
 const reads: { [K in ReadMethod]: ReadCase<K> } = {
+  agreement: {
+    check: (view) => expect(view.members[0]?.id).toBe(ids.checked),
+    input: () => ({ id: ids.checked }),
+  },
   artifacts: {
     check: (set) => {
       expect(set.items.map((item) => item.id)).toEqual([ids.artifact]);

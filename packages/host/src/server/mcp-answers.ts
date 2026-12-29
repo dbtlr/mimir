@@ -1,4 +1,5 @@
 import {
+  agreementEncoder,
   encodeChecklist,
   encodeDecision,
   encodeDelivery,
@@ -23,6 +24,7 @@ import type { ExpandedRow, Presentation } from '@mimir/render';
 import {
   nodeEchoRecords,
   recordsOf,
+  renderAgreement,
   renderArtifactFeed,
   renderArtifactRecords,
   renderDecision,
@@ -201,6 +203,9 @@ export const nodeText: Text<EngineNode> = (output, { presentation }) =>
     presentation,
     tableColumns: [],
   });
+
+export const agreementText: Text<EngineOutput<'agreement'>> = (output, { presentation }) =>
+  renderAgreement(agreementEncoder.parse(output), presentation);
 
 export const seedText: Text<EngineOutput<'getSeed'>> = (output, { presentation }) =>
   recordsOf({ kind: 'seed', presentation, seed: intentEncoders.seedDetail.parse(output) });

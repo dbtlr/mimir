@@ -98,6 +98,8 @@ tools cover everything its level allows.
 | Change records in those projects, including a project's description and direction | No | Yes | Yes |
 | Create, archive, or restore a project, or change its name, remote, pin, or brief setting | No | No | Yes |
 | Read or change anything in another project, including filing a seed there | No | No | It covers them all |
+| Read [task and group agreements](../output/agreements.md) in those projects | Yes | Yes | Yes |
+| Record approval, permission to start or who merges | No | No | No |
 | Check a guidance change | No | Yes | Yes |
 | Approve, send back, or decline a guidance change | No | No | No |
 | [Check a task](../schema/task-checks.md) against the rules | No | Yes | Yes |

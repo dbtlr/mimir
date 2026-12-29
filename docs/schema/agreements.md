@@ -1,0 +1,45 @@
+# Task and group agreements
+
+[Schema reference](../schema-reference.md) · [Commands and output](../output/agreements.md)
+
+An agreement records the operator’s answer about one task or a set in one
+project. A task can be approved for later, authorized to start, or both.
+Merge authority is separate. A task check records a comparison with project
+rules. Neither a check nor the task’s grooming state grants approval.
+
+## What stays on the board
+
+Each answer adds a numbered `agreement` row in its project and one
+`agreement_member` per task, in the agreed order. The number starts at one.
+Each answer keeps its own snapshot, including the exact task titles and
+descriptions, start permissions, the shared terms, proposed summary when
+supplied, merge target, method and owner. The time and recorder come from
+the host. The reply reports the operator’s words. The recorder identifies
+the device that reported them.
+
+An approval can name an existing delivery. Its live membership, agreement
+text and time cap must match when recorded. The order comes from the answer.
+The editable delivery text alone confers no authority. A later instruction
+can add start permission for selected members or change who merges for that
+same ordered set. A changed set needs its own delegation.
+
+A write names the version of every task seen before the answer. It compares
+them within the transaction that records the entire answer. A stale version
+refuses the write for the whole group. A version covers the current task
+text and the latest answer, so an intervening delegation also matters.
+The [transfer document](transfer.md) preserves full history. An older board
+starts without recorded approvals.
+
+## What holds today
+
+Read the newest answer for the task or delivery. Compare each stored member
+with the current task text and latest applicable answer. A different title
+or description invalidates that member. The same text restored brings its
+latest answer back into effect unless superseded. A later revocation still
+stands. Comparing text avoids treating a tag change as an edit.
+
+A changed member holds up its dependents within the group. Independent
+members can still have permission to begin. A changed set or shared terms
+requires confirmation. The group cannot rely on its merge delegation while
+any part is outdated. Read the recorded answer to see the original terms
+alongside the current state.

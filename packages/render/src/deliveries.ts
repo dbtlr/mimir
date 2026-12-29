@@ -1,6 +1,7 @@
 import type { DeliveryDetailView, DeliverySinceView, DeliveryView } from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
+import { agreementLine } from './agreement-status';
 import { byCaller, followUpLine, hangingIndent } from './node';
 import { arrow } from './presentation';
 import type { Presentation } from './presentation';
@@ -9,7 +10,10 @@ import { uncoveredText } from './task-guidance';
 /** A delivery as a verb echoes it (no lists) or `get` reads it (with them). */
 export type DeliveryShown = DeliveryView &
   Partial<
-    Pick<DeliveryDetailView, 'declined' | 'journal' | 'limitations' | 'follow_ups' | 'rule_changes'>
+    Pick<
+      DeliveryDetailView,
+      'declined' | 'journal' | 'limitations' | 'follow_ups' | 'rule_changes' | 'agreement_status'
+    >
   >;
 
 /** The `journal` line: the live pad's UUID, then the frozen journals' ids; null when it has neither. */
@@ -30,6 +34,7 @@ function journalLine(journal: DeliveryDetailView['journal']): string | null {
  */
 export function renderDelivery(delivery: DeliveryShown, p: Presentation): string {
   const {
+    agreement_status,
     history,
     limitations = [],
     declined = [],
@@ -56,6 +61,7 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
         hangingIndent(`${k}: `, k.endsWith('_at') ? formatInstant(String(v), p.zone) : String(v)),
       )
       .join('\n'),
+    ...(agreement_status === undefined ? [] : [agreementLine(delivery.id, agreement_status, p)]),
     ...follow_ups.map(followUpLine),
     ...(journalText === null ? [] : [journalText]),
     ...uncoveredText(rule_changes),

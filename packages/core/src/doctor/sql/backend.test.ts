@@ -675,6 +675,8 @@ describe.each(arms)('$name', (arm) => {
         // 0037 adds the discard columns; the step cannot add them twice.
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
+        await sql.raw('DROP TABLE agreement_member').execute(f.db);
+        await sql.raw('DROP TABLE agreement').execute(f.db);
         // 0042 adds the task-check tables, which name the rules that 0039 adds.
         await sql.raw('DROP TABLE task_check_rule').execute(f.db);
         await sql.raw('DROP TABLE task_check').execute(f.db);
@@ -739,6 +741,7 @@ describe.each(arms)('$name', (arm) => {
             '0040_guidance_check',
             '0041_guidance_follow_up',
             '0042_task_check',
+            '0043_agreement',
           ],
           from: 21,
           to: SCHEMA_VERSION,

@@ -55,6 +55,7 @@ import { statements as guidance } from './migrations/0039-guidance';
 import { statements as guidanceCheck } from './migrations/0040-guidance-check';
 import { statements as guidanceFollowUp } from './migrations/0041-guidance-follow-up';
 import { statements as taskCheck } from './migrations/0042-task-check';
+import { statements as agreement } from './migrations/0043-agreement';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -217,6 +218,7 @@ export const postgresDialect: StoreDialect = {
     '0040_guidance_check': guidanceCheck,
     '0041_guidance_follow_up': guidanceFollowUp,
     '0042_task_check': taskCheck,
+    '0043_agreement': agreement,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it.

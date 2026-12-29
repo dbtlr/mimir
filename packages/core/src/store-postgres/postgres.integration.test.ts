@@ -109,6 +109,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0040_guidance_check',
           '0041_guidance_follow_up',
           '0042_task_check',
+          '0043_agreement',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -1188,6 +1189,60 @@ lane('overlapping retries of a staged freeze share one Artifact on PostgreSQL', 
       await checkFreezeRetries(createPostgresStore(handle.db));
     } finally {
       await handle.close();
+    }
+  });
+});
+
+lane('an agreement overtaken at insert rechecks every member on replay', async () => {
+  await onFreshSchema(async (url) => {
+    const handles = [openPostgres(url), openPostgres(url)] as const;
+    try {
+      await upgradeSchema(handles[0].db);
+      const first = new LocalEngine(createPostgresStore(handles[0].db).withCaller('device:phone'));
+      const other = createPostgresStore(handles[1].db).withCaller('device:laptop');
+      await first.create({ key: 'AGR', name: 'Agreements', type: 'project' });
+      await first.create({ parent: 'AGR', title: 'Plan', type: 'initiative' });
+      const members = [];
+      for (const title of ['One', 'Two']) {
+        const { id } = await first.create({ parent: 'AGR-1', title, type: 'task' });
+        const { version } = await first.agreement({ id });
+        members.push({ id, version });
+      }
+      const answer: EngineInput<'recordAgreement'> = {
+        action: 'approve',
+        members,
+        method: 'squash',
+        reply: 'Yes',
+        target: 'main',
+        terms: 'Check both',
+      };
+      // The phone commits after the laptop has checked both versions but before its first insert.
+      let raced = false;
+      const second = new LocalEngine({
+        ...other,
+        transact: (apply) =>
+          other.transact((writer) =>
+            apply({
+              ...writer,
+              async insertAgreement(record) {
+                if (!raced) {
+                  raced = true;
+                  await first.recordAgreement({ ...answer, members: answer.members.slice(1) });
+                }
+                return writer.insertAgreement(record);
+              },
+            }),
+          ),
+      });
+      expect(await errorOf(second.recordAgreement(answer))).toMatchObject({
+        code: 'conflict',
+        message: expect.stringContaining('AGR-3'),
+      });
+      expect((await other.export()).agreements).toMatchObject([
+        { caller: 'device:phone', members: [{ id: 'AGR-3' }], number: 1 },
+      ]);
+    } finally {
+      await Promise.all(handles.map((handle) => handle.close()));
     }
   });
 });

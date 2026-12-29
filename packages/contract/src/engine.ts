@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { agreementSchemas } from './agreement';
 import { checklistSchemas } from './checklist';
 import { briefSchemas } from './daily-brief';
 import { decisionSchemas } from './decision';
@@ -181,6 +182,7 @@ export const engineSchemas = {
   ...decisionSchemas(project),
   ...guidanceSchemas(project),
   ...taskCheckSchemas(),
+  ...agreementSchemas,
   ...inboxSchemas(project),
   ...briefSchemas(project),
   ...checklistSchemas(),

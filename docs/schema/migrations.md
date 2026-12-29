@@ -150,3 +150,8 @@ every real instant.
 
 - `0042_task_check` adds `task_check` and `task_check_rule` on both backends. It backfills
   nothing, so every existing task reads as never checked once its project has a rule in force.
+
+- `0043_agreement` adds `agreement` and `agreement_member` on both backends.
+  Each answer has a project number and an ordered list of task snapshots.
+  Indexes on task and delivery IDs let readers reach an answer from either.
+  Existing projects start with no agreements.

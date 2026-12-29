@@ -7,6 +7,7 @@
  * more entries escape nothing: `./exact` for a reader that sends text back, and
  * `./marks` for the glyphs and line shapes a caller words its own text with.
  */
+import { renderAgreement as agreement } from './agreement';
 import { renderBrief as brief } from './briefs';
 import { renderItemEcho as itemEcho } from './checklist';
 import { visibleData } from './controls';
@@ -64,6 +65,7 @@ function visibly<Args extends unknown[]>(
   return (...args) => render(...visibleData(args)) as RenderedText;
 }
 
+export const renderAgreement = visibly(agreement);
 export const renderArtifactFeed = visibly(artifactFeed);
 export const renderArtifactRecords = visibly(artifactRecords);
 export const renderArtifactTable = visibly(artifactTable);

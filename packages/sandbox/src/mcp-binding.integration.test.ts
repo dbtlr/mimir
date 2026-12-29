@@ -111,13 +111,13 @@ async function withServer<T>(
 }
 
 test.skipIf(!enabled)(
-  'mimir mcp serves the host’s twenty tools, and names the project its directory is bound to',
+  'mimir mcp serves the host’s twenty-one tools, and names the project its directory is bound to',
   async () => {
     await withServer(bound, async (client) => {
       expect(await client.initialize()).toContain('is bound to the project DEMO');
       const names = (await client.tools()).map(({ name }) => name);
-      expect(new Set(names).size).toBe(20);
-      expect(names).toHaveLength(20);
+      expect(new Set(names).size).toBe(21);
+      expect(names).toHaveLength(21);
       const next = await client.call('next', { project: 'DEMO' });
       expect(next.text).toContain('the bound task');
       expect(next.text).not.toContain('the other task');
@@ -150,3 +150,32 @@ test.skipIf(!enabled)(
   // 30 s: the compiled CLI starts for binding, the MCP server and the read.
   30_000,
 );
+
+test.skipIf(!enabled)('a paired CLI approval survives pickup over stdio MCP', async () => {
+  const id = 'DEMO-2';
+  const { version } = await host.engine.agreement({ id });
+  await run(
+    [
+      binary,
+      'agree',
+      'approve',
+      '--task',
+      `${id}:${version}`,
+      '--reply',
+      'Approved for later',
+      '--target',
+      'main',
+      '--method',
+      'squash',
+      '--terms',
+      'Check the empty file',
+    ],
+    bound,
+  );
+  await withServer(bound, async (client) => {
+    await client.initialize();
+    const answer = await client.call('get', { id, view: 'agreement' });
+    expect(answer.text).toContain('Approved for later');
+    expect(answer.text).toContain(`device:${host.pairArgs.at(-1) ?? ''}`);
+  });
+});
