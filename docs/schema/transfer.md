@@ -221,8 +221,9 @@ marked `superseded` in the group snapshot. Import verifies that marker
 against the preceding answers and leaves the separate answer in force.
 Import checks that the order, shared terms and every
 other member's text and start permission are unchanged. The new answer
-leaves the previous summary in the history and has none of its own. Later permission
-changes keep the task ID and cannot delegate the merge. A new full approval
+leaves the previous summary in the history and has none of its own. A later
+console go-ahead names the member receiving permission. The group merge
+still requires confirmation. A new full approval
 can replace those terms. Versions 25 and 26 reject this field.
 
 Version 28 carries [workflow progress](workflow.md#workflow_progress) in `workflow_progress`,

@@ -13,7 +13,11 @@ function validContinuation(
 ): boolean {
   const scoped = record.member_only;
   const split = record.members.some((m) => m.superseded);
-  if (split || record.action === 'approve') {
+  if (
+    split ||
+    record.action === 'approve' ||
+    (scoped !== undefined && record.action === 'authorize' && record.caller === 'console')
+  ) {
     if (
       !scoped ||
       record.caller !== 'console' ||

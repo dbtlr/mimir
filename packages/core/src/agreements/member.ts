@@ -5,7 +5,7 @@ type Member = AgreementRecord['members'][number];
 /** Keep the original group for comparison and dependency checks. A sibling
  * with a separate answer must never acquire this record as its latest one. */
 export function memberAnswer(
-  prior: Pick<AgreementRecord, 'members' | 'number'>,
+  prior: Pick<AgreementRecord, 'members' | 'number' | 'member_only'>,
   latest: ReadonlyMap<string, AgreementRecord>,
   member: Member,
   approve: boolean,
@@ -19,7 +19,11 @@ export function memberAnswer(
   const split = members.some((m) => m.superseded);
   return {
     members,
-    ...(approve || split ? { member_only: member.id, merge_by: 'operator' as const } : {}),
+    // A prior member answer keeps the merge on hold. Its recipient does
+    // not carry over to the next member's permission.
+    ...(approve || split || prior.member_only !== undefined
+      ? { member_only: member.id, merge_by: 'operator' as const }
+      : {}),
     ...(approve ? { summary: null } : {}),
   };
 }

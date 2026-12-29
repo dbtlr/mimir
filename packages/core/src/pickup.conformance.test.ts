@@ -5,6 +5,7 @@ import { errorOf, sqliteInstance, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 import { saveWorkflowAsRead } from './testing/workflow';
 import { enableWorkflowForTest } from './testing/workflow-activation';
+import { documentSource } from './transfer-source';
 
 const project = 'AUR';
 const id = 'AUR-3';
@@ -272,6 +273,51 @@ test.each(['console', 'T3'])(
     expect((await engine.start({ id })).lifecycle).toBe('in_progress');
   },
 );
+
+test('a later go-ahead names the member who may start, including after transfer', async () => {
+  await on();
+  const other = (await engine.create({ parent: phase, title: 'Help', type: 'task' })).id;
+  const members = await Promise.all(
+    [id, other].map(async (key) => ({
+      id: key,
+      version: (await engine.agreement({ id: key })).version,
+    })),
+  );
+  await engine.recordAgreement({
+    ...choice,
+    members,
+    merge_by: 'agent',
+    reply: 'Approve for later',
+    terms: 'One PR',
+  });
+  await engine.update({ id, title: 'Change the import' });
+  await engine.console.answerPickup({ action: 'approve', ...(await seen()) });
+  const granted = await engine.console.answerPickup({
+    action: 'authorize',
+    ...(await seen(other)),
+  });
+  expect(granted.agreement.agreement).toMatchObject({
+    action: 'authorize',
+    member_only: other,
+    merge_by: 'operator',
+  });
+  expect(granted.agreement.group_current).toBe(false);
+  expect((await read()).agreement.status).toMatchObject({ authorized: false, state: 'current' });
+  expect((await errorOf(engine.start({ id }))).code).toBe('conflict');
+  const copy = await sqliteInstance();
+  try {
+    await copy.store.import(documentSource(await f.store.export()), {
+      dryRun: false,
+      mode: 'fresh',
+    });
+    const restored = new LocalEngine(copy.store.withCaller('console'));
+    expect(await restored.agreement({ id: other })).toEqual(granted.agreement);
+    expect((await restored.agreement({ id })).status.authorized).toBe(false);
+  } finally {
+    await copy.close();
+  }
+  expect((await engine.start({ id: other })).lifecycle).toBe('in_progress');
+});
 
 test('a member answer grants no other permissions and holds the group merge for confirmation', async () => {
   await on();

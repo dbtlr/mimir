@@ -59,8 +59,9 @@ The row keeps the earlier member order, other approved texts, permissions
 and shared terms. Only the named member’s approval and permission can
 change. The operator retains the merge. A member can proceed when its own
 requirements hold, but the group needs confirmation before submission.
-A later go-ahead or revocation keeps this scope. A full group answer
-replaces it. Transfer format 27 preserves and validates the distinction.
+A later console go-ahead names its actual recipient and keeps the group
+merge on hold. A full group answer replaces this restriction. Transfer
+format 27 and later preserve and validate the distinction.
 
 When another member has a newer, separate answer, its earlier text stays
 in the group for comparison. That `agreement_member` row has `superseded`
