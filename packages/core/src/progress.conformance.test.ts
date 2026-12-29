@@ -300,3 +300,26 @@ test.each([false, true])(
     expect(done.step?.step).toBe('deliver');
   },
 );
+
+test('a late Judge keeps the evidence through pickup and checkpoints until it is replaced', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  const review = { step: 'review' } as const;
+  const reviewer = { ...review, attempt: 'first', role: 'reviewer' } as const;
+  await send(review);
+  await send({ ...reviewer, model: 'one', provider: 'pair' });
+  await send({ ...reviewer, result: 'clean', state: 'completed' });
+  await send({ ...review, result: 'clean', state: 'completed' });
+  const judge = { ...review, role: 'judge' } as const;
+  await send({ ...judge, attempt: undefined, reason: 'PR comment 54', state: 'waiting' });
+  const running = { ...judge, attempt: 'second', model: 'two', provider: 'pair' };
+  await send(running);
+  expect((await author.progress({ id })).judge?.reason).toBe('PR comment 54');
+  await send({ ...running, next: 'Read the attachment' });
+  expect((await author.progress({ id })).judge?.reason).toBe('PR comment 54');
+  await send({ ...running, reason: 'PR comment 54 and attachment' });
+  await send({ ...running, result: 'AUR-a4', state: 'completed' });
+  expect((await author.progress({ id })).judge?.reason).toBe('PR comment 54 and attachment');
+  expect((await errorOf(send({ ...running, attempt: 'third' }))).code).toBe('conflict');
+  await send({ ...running, attempt: 'third', reason: 'PR comment 55' });
+  expect((await author.progress({ id })).judge?.reason).toBe('PR comment 55');
+});

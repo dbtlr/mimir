@@ -312,6 +312,10 @@ export function recordProgress(store: Store, input: Input) {
     // instructions must never come from the delivery step.
     const method = input.role ? (saved.current.reviewer ?? saved.current.step) : prior;
     const choice = settings.steps.find((item) => item.step === input.step)!;
+    // A waiting late Judge already has evidence, even before its model is pinned.
+    const { judge } = saved.current;
+    const continuingLateJudge =
+      input.role === 'judge' && lateReview(saved.current) && judge && judge.state !== 'completed';
     const entry = await w.insertProgress({
       ...chooseModel(input, settings, prior),
       at: now(),
@@ -321,7 +325,7 @@ export function recordProgress(store: Store, input: Input) {
       next: input.next,
       number: saved.history.length + 1,
       project: settings.project,
-      reason: input.reason ?? null,
+      reason: input.reason ?? (continuingLateJudge ? judge.reason : null),
       request_digest,
       request_id: input.request_id,
       result: input.result ?? null,
