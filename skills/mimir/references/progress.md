@@ -57,6 +57,11 @@ Record one of `triage`, `shape`, `work_together`, `groom`, `pick_up`,
 Keep pre-task work in its ordinary location. Do not create a task for
 tracking alone.
 
+To update the next action while work continues, record `started` again
+with the same attempt and work revision, a fresh version and a new request
+ID. Include the latest commit or evidence in the next action. This updates
+the handoff without launching another worker.
+
 Include `--attempt` for every state except `waiting`, which means the
 work has yet to start. Give `--reason` for waiting, uncertain or interrupted
 work. For `completed`, include `--result` with a durable location or

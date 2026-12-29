@@ -72,6 +72,21 @@ test('an acknowledged retry is harmless, a conflicting or stale write refuses, a
   expect((await errorOf(other.start({ id }))).code).toBe('conflict');
 });
 
+test('a checkpoint advances the next action on the same attempt without starting another one', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  await send({ next: 'Write a failing test' });
+  const next = 'Continue from failing test at commit sha-b';
+  const update = await author.recordProgress(await command({ next }));
+  expect(update.step).toMatchObject({
+    attempt: 'run-1',
+    next,
+    state: 'started',
+    work_revision: 'sha-a',
+  });
+  expect((await errorOf(send({ attempt: 'run-2', next }))).code).toBe('conflict');
+  expect((await other.progress({ id })).step).toEqual(update.step);
+});
+
 test('a paused method that never started can be replaced, an underway method survives a handoff and a switch off', async () => {
   await enableWorkflowForTest(fixture.db, project);
   const settings = emptyWorkflowSettings();

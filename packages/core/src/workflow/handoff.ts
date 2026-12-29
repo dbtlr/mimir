@@ -168,6 +168,15 @@ function pinned(input: Input, saved: Snapshot): Entry | null {
   if (input.step !== previous.step || input.work_revision !== previous.work_revision) {
     refused('the unfinished work is for another step or revision');
   }
+  // A checkpoint updates the handoff for a running attempt. It does not
+  // select a new method, change provider or permit a second worker.
+  if (
+    previous.state === 'started' &&
+    input.state === 'started' &&
+    previous.attempt === input.attempt
+  ) {
+    return previous;
+  }
   if (begins) {
     if (input.state !== 'started' || previous.state !== 'interrupted') {
       refused('establish that the earlier attempt stopped without a result before retrying');
@@ -217,10 +226,11 @@ function chooseModel(input: Input, settings: WorkflowView, prior: Entry | null) 
   if (selected && input.model && selected !== input.model) {
     refused(`the ${input.role} needs model ${selected}`);
   }
-  if (input.state === 'started' && (!input.model || !input.provider)) {
+  const starting = input.state === 'started' && prior?.state !== 'started';
+  if (starting && (!input.model || !input.provider)) {
     throw validation('name the actual model and authorized provider for this role');
   }
-  if (prior && input.state !== 'started' && input.provider && input.provider !== prior.provider) {
+  if (prior && !starting && input.provider && input.provider !== prior.provider) {
     refused('the running role has a different provider');
   }
   return { model: input.model ?? selected, provider: input.provider ?? prior?.provider ?? null };

@@ -63,7 +63,7 @@ next action in `next`. Include the harness `attempt` except when waiting.
 | `state` | What to record |
 | --- | --- |
 | `waiting` | Work has yet to begin. Give a `reason` and a way to resume. New settings can resolve the wait. |
-| `started` | Name the attempt. For a review role also give the actual `model` and `provider`. |
+| `started` | Name the attempt. For a review role also give the actual `model` and `provider`. Record the same running attempt and work revision again to update its next action without restarting. |
 | `uncertain` | Give the `reason` the outcome is unknown. Recover that attempt before starting another. |
 | `interrupted` | Explain in `reason` how you know the attempt stopped without a result. Retry just that part with a new attempt ID. |
 | `completed` | Give a durable `result` or reference. For a reviewer use `clean` only if there were no findings. |

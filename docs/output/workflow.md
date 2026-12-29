@@ -11,6 +11,7 @@ defaults. This page covers what the read and the save take and return.
 | --- | --- | --- |
 | `workflow` | `get` with a project ID and `view` `workflow` | `mimir workflow -p KEY` |
 | `console.saveWorkflow` | None | None |
+| `console.setWorkflowEnabled` | None | None |
 
 Only the console saves. The Engine refuses the save from a paired device, an access grant
 of any level, and a host agent run, and no other write takes these settings.
@@ -28,7 +29,8 @@ it), and an optional `history: true`. It returns:
 
 | Field | Contents |
 | --- | --- |
-| `project`, `enabled` | The project, and whether agents follow the settings. `enabled` is false in every project |
+| `project`, `enabled` | The project, and whether agents follow the settings for new steps. Initially off |
+| `generation` | Number of switches on this host, starting at zero |
 | `revision`, `saved_at` | The revision shown, and when it was saved: 0 and null for the defaults |
 | `latest_revision` | The newest revision |
 | `fields` | Each merge and model choice, as `value` and `source` |
@@ -67,3 +69,19 @@ does not exist.
 | A revision that was never saved | `not_found` | Its number, and the newest |
 | An unknown project, or a read of an archived one | `not_found` | Its key |
 | A save to an archived project | `conflict` | That it is archived |
+
+## Switch a saved workflow
+
+Only the console can call `console.setWorkflowEnabled` successfully. Send
+`project`, `revision`, `version` and `generation` from a read of the latest
+revision, plus the desired `enabled` value. Revision zero uses the defaults.
+The response is a fresh workflow view. A change increments `generation`
+once without saving a new revision or publishing an open draft.
+
+An intervening switch in either direction or a new saved revision makes
+the press stale. The Engine returns `conflict`. Reread the workflow and
+let the operator review it before another press. A paired device, an agent
+run or a grant cannot switch the workflow.
+
+Read [progress](progress.md) to find which revision an unfinished step
+or role uses. Turning off leaves that work and its recorded results in place.

@@ -6,8 +6,9 @@ A project's **workflow settings** say how its work should go through nine named 
 is proposed to merge, and which models review. The operator saves them in the console.
 [Reading the settings](../output/workflow.md) covers what each client gets.
 
-The workflow is off in every project, and nothing turns it on yet. Settings can be saved
-and read, and no agent follows them.
+Each project starts with the workflow off. Only the private console can
+[switch it on or off](../output/workflow.md#switch-a-saved-workflow).
+Activation and saved settings have independent counters.
 
 ## `workflow_activation`
 

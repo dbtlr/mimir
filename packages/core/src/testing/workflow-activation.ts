@@ -4,7 +4,7 @@ import type { Kysely } from 'kysely';
 import type { DB } from '../store-sql/schema';
 
 /**
- * Turn a project's workflow on behind the Engine, which has no way to do it yet. A project
+ * Seed an enabled project for tests outside the console switch path. A project
  * is off without this. `true` is a SQL literal, so one fixture serves either database.
  */
 export async function enableWorkflowForTest(db: Kysely<DB>, project: string): Promise<void> {

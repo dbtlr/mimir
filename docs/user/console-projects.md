@@ -29,7 +29,8 @@ URL to return to the same scope.
 
 ## Configure a workflow
 
-Open **Details → Workflow**. The workflow stays off while you configure it.
+Open **Details → Workflow**. Projects start with the workflow off.
+Saving settings leaves the switch where it is.
 You can save a revision and [read it from the CLI or MCP](../output/workflow.md).
 Only the private console can change it.
 
@@ -55,6 +56,26 @@ If another save overtakes yours, compare the latest revision with your draft
 and choose which edits to keep before saving again. If you lose connection,
 keep the page open and retry after reconnecting. The console never sends
 the draft automatically.
+
+## Switch a workflow on or off
+
+Choose **Turn on…**. Read what will change and check the saved revision
+named on the button. Unsaved changes stay in the editor. You can cancel
+without changing the project. When you confirm, agents use that revision
+for new steps. A later save changes steps that have yet to start.
+
+Starting a task now requires both [approval and permission to begin](#review-a-task).
+Switching on supplies neither. If an agent lacks a required skill or model,
+the affected work waits. Hand it to an agent with that skill or model, or
+edit the setting for the step or role that has yet to begin.
+
+Choose **Turn off…** to return to the ordinary project process. Current
+steps finish under their saved settings. Existing approvals, holds and
+merge limits still stand. The saved revisions remain available.
+
+If another window saves or switches first, check the latest state and
+choose again. An offline press is never sent on reconnect. When the host
+doesn't answer, check the current state before trying again.
 
 ## Review a task
 
