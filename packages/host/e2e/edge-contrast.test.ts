@@ -132,9 +132,9 @@ for (const scheme of ['dark', 'light'] as const) {
     await settled(red);
     await expectEdges(page, red, 'the red row, highlighted');
     const lit = await lookOf(red);
-    // Dark takes no fill, which would sink the red label, so its edge doubles; light takes the fill.
+    // Its edge doubles. Light adds a faint fill; dark takes none, which would sink the red label.
     expect(rest.edge).toBe('1');
-    expect(lit.edge).toBe(scheme === 'dark' ? '2' : '1');
+    expect(lit.edge).toBe('2');
     expect(lit.fill === rest.fill).toBe(scheme === 'dark');
     await shot(page, SHOTS, `red-row-highlighted-${scheme}`);
     const live = (await edgeSides(page, red)).left.outside;

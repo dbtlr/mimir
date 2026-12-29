@@ -446,9 +446,11 @@ text and washes. Rules:
   card, the page, and a menu in both themes, and at least 3:1 against its own
   fill when hovered (**adopted (MMR-1167)**; the 35% it replaced measured 1.7
   to 1.9:1). An action that removes nothing, such as Archive, is a neutral
-  outline. In the Action menu the red row takes the menu's wash when
-  highlighted in light. In dark the wash would take its label to 4.31:1, so it
-  keeps the menu's fill and its edge doubles to 2px of full `state-red`.
+  outline. Highlighted in the Action menu, the red row's edge
+  doubles to 2px of full `state-red` in both themes, since the other rows'
+  wash would take its label under 4.5:1. Light adds a fainter wash,
+  `line` at 50%, which keeps the label at 5.5:1; in dark that wash took it to
+  4.31:1, so the row keeps the menu's fill.
   Unavailable, it is an ordinary unavailable row whose red edge drops to 40%
   of its strength, as a disabled outline's does.
 

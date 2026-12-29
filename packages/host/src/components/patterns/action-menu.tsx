@@ -77,15 +77,15 @@ const SHEET_ROW_CLASS = cn(
 
 /**
  * The hairline row of an action that ends or removes something.
- * Highlighted in dark, the `line/50` wash over the menu's `well-800` measured
- * 4.31:1 under the red label (MMR-1021), so there the row keeps the menu's fill
- * (5.0:1) and its edge says where you are: 2px of full `state-red`, a step the
- * resting edge cannot be taken for (MMR-1167).
+ * Highlighted, its edge says where you are: 2px of full `state-red`, a step the
+ * resting edge cannot be taken for (MMR-1167). The other rows' wash would sink
+ * the red label under 4.5:1, so light takes the fainter `line/50` (5.5:1), and
+ * dark, where that measured 4.31:1 (MMR-1021), keeps the menu's fill (5.0:1).
  */
 const DESTRUCTIVE_ROW = cn(
   DESTRUCTIVE_OUTLINE,
-  'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red',
-  'dark:data-[highlighted]:bg-transparent dark:data-[highlighted]:inset-ring-2 dark:data-[highlighted]:inset-ring-state-red',
+  'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red data-[highlighted]:inset-ring-2 data-[highlighted]:inset-ring-state-red',
+  'dark:data-[highlighted]:bg-transparent',
 );
 
 /**
