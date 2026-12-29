@@ -102,6 +102,9 @@ export const agreementSchemas = {
   },
 } as const;
 
+/** Default terms when the console shows the task without additional terms from a chat. */
+export const CONSOLE_TERMS = 'The task title and description shown in the console.';
+
 /** One version of the task, its recorded agreement and the terms a new answer would use. */
 const pickup = z.strictObject({
   agreement: engineView,

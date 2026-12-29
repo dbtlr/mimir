@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { VERSION } from '@mimir/cli/src/version.ts';
 import { MIN_CLIENT } from '@mimir/contract';
-import type { ConsoleInput, EngineInput, EngineOutput } from '@mimir/contract';
+import type { ConsoleInput, ConsoleOutput, EngineInput, EngineOutput } from '@mimir/contract';
 import { RemoteEngine } from '@mimir/wire/client';
 
 import { assertPrecache } from '../scripts/assert-precache';
@@ -544,6 +544,44 @@ export class PwaFixture {
     return { description: description ?? null, grooming: grooming ?? null, parent, title };
   }
 
+  /** Turn a project's workflow on, which nothing in the product can do yet. */
+  async enableWorkflow(project: string): Promise<void> {
+    const script = resolvePath(HOST_ROOT, 'e2e/enable-workflow.ts');
+    await this.runBun([script, this.storeFile, project], 'turning the workflow on');
+  }
+
+  /** Where a task stands with its agreement, as the host's Engine reads it for a paired device. */
+  async agreement(id: string): Promise<EngineOutput<'agreement'>> {
+    return this.engine().agreement({ history: true, id });
+  }
+
+  /** Record an agreement as a paired device's agent does, over the tasks as they read now. */
+  async agree(
+    ids: readonly string[],
+    terms: Omit<EngineInput<'recordAgreement'>, 'action' | 'members'>,
+  ): Promise<void> {
+    const engine = this.engine();
+    const members = await Promise.all(
+      ids.map(async (id) => ({ id, version: (await engine.agreement({ id })).version })),
+    );
+    await engine.recordAgreement({ action: 'approve', members, ...terms });
+  }
+
+  /** Read a task's pickup as a paired device, which can see where it stands and answer nothing. */
+  async pickup(id: string): Promise<ConsoleOutput<'pickup'>> {
+    return this.engine().console.pickup({ id });
+  }
+
+  /** Try to answer a pickup as a paired device, which the host must refuse. */
+  async answerPickupAsDevice(input: ConsoleInput<'answerPickup'>): Promise<void> {
+    await this.engine().console.answerPickup(input);
+  }
+
+  /** Reserve a task for a T3 thread, as a launch does once T3 has answered. */
+  async queueFor(id: string, session: string, host: string): Promise<void> {
+    await this.engine().queue({ harness: 't3', host, id, session });
+  }
+
   /**
    * Write one statement straight into the host's store, as damage a host
    * could find there: the one way a case can make a read fault inside the host.
@@ -556,16 +594,19 @@ export class PwaFixture {
       'db.exec("PRAGMA busy_timeout = 5000");' +
       'db.query(sql).run(...params);' +
       'db.close();';
+    await this.runBun(['-e', script, this.storeFile, sql, ...params], 'store damage');
+  }
+
+  /** Run Bun over the host's store: Node, which runs the suite, cannot open it. */
+  private async runBun(args: readonly string[], what: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
-      const child = spawn('bun', ['-e', script, this.storeFile, sql, ...params], {
-        stdio: 'inherit',
-      });
+      const child = spawn('bun', [...args], { stdio: 'inherit' });
       child.once('error', reject);
       child.once('exit', (code) => {
         if (code === 0) {
           resolve();
         } else {
-          reject(new Error(`store damage exited ${String(code)}`));
+          reject(new Error(`${what} exited ${String(code)}`));
         }
       });
     });

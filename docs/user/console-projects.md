@@ -104,7 +104,8 @@ The agent can ask for one reply to agree and begin. For a current agreement
 the launch gives permission only when T3 has confirmed a thread and Mimir
 has reserved the same version for it.
 
-If a launch is interrupted, use **Retry** to continue that attempt.
+If a launch is interrupted, use **Retry** in the same tab to continue that
+attempt. Reloading the tab does not send a second request.
 **Open in T3** takes you to a known thread even if its reservation failed.
 A thread alone gives no permission. When a task changes during launch,
 review the new terms before choosing again. If the thread missed its

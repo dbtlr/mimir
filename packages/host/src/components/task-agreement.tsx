@@ -1,0 +1,834 @@
+import type { EngineNode, TaskPickup } from '@mimir/contract';
+import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
+
+import { refusedByHost } from '../api/errors';
+import type { T3LaunchInput, T3LaunchResult } from '../api/fns/t3';
+import { taskWrites } from '../api/node-mutations';
+import { nodeQuery } from '../api/node-queries';
+import { pickupQuery, rereadPickup, useAnswerPickup } from '../api/pickup-queries';
+import { launchKey, t3CatalogQuery, t3OriginQuery, useLaunchT3 } from '../api/t3-queries';
+import {
+  agreementWords,
+  answersOffered,
+  isAsShown,
+  mayBegin,
+  movedBetween,
+  nothingShown,
+  showsAgreement,
+  standingOf,
+} from '../lib/agreement';
+import type { MovedPickup } from '../lib/agreement';
+import { useBrowserOnline } from '../lib/connectivity';
+import { useFocusHandoff } from '../lib/focus-main';
+import {
+  carryLaunchAttempt,
+  dropLaunchAttempt,
+  keepLaunchAttempt,
+  launchAttempt,
+  sendingLaunch,
+  unheardStop,
+  unsendLaunch,
+  useLaunchAttempt,
+} from '../lib/launch-attempts';
+import type { LaunchAttempt, LaunchStop } from '../lib/launch-attempts';
+import type { AnswerOutcome, PickupAnswer } from '../lib/pickup-answer';
+import { projectKeyOf } from '../lib/project-key';
+import { STATE_MARKS } from '../lib/state-marks';
+import { newAttempt } from '../lib/t3-attempt';
+import { rememberChoice } from '../lib/t3-defaults';
+import type { LaunchChoice } from '../lib/t3-defaults';
+import { AgreementFacts } from './agreement-parts';
+import { AgreementSheet } from './agreement-sheet';
+import type { SheetOpening } from './agreement-sheet';
+import { Mono } from './mono';
+import { OpenInT3 } from './open-in-t3';
+import { Facts } from './patterns/facts';
+import { toast } from './patterns/notice';
+import {
+  BannerActions,
+  BannerFacts,
+  BannerText,
+  StateBanner,
+  pointAtBanner,
+} from './patterns/state-banner';
+import { announceLaunch, openAction } from './t3-launch-answers';
+import { canLaunchOnT3, launchableSystems } from './t3-launch-control';
+import { ActionButton } from './ui/action-button';
+import { StateMark } from './ui/state-mark';
+
+/*
+ * A task on a project whose workflow is on (MMR-1211): where it stands with
+ * its agreement, the sheet that answers it, and a launch in T3 that names the
+ * version the operator was shown. A project whose workflow is off has no
+ * pickup, and none of this shows.
+ */
+
+export type TaskAgreement = {
+  pickup: TaskPickup;
+  /** The launch this task still has to finish. */
+  attempt: LaunchAttempt | undefined;
+  /** A launch is on its way to T3. */
+  launching: boolean;
+  /** An answer, or another write to the task, is on its way. */
+  answering: boolean;
+  offline: boolean;
+  /** T3 can take the task from here now. */
+  launches: boolean;
+  /** The version a press names: the one the operator has been shown. */
+  shown: TaskPickup;
+  /** The operator has just edited the task here, so the version it became is one they have seen. */
+  catchUp: () => void;
+  review: (opener: HTMLElement | null) => void;
+  /** Lets the approved version on screen begin. */
+  begin: (opener: HTMLElement | null) => void;
+  launch: (choice: LaunchChoice, label: string, shown: TaskPickup) => void;
+  retry: () => void;
+  onDismiss: () => void;
+};
+
+/**
+ * The launch a task still has to finish, as the board now stands. A task that
+ * is queued can still have a thread to tell: nothing says it was, after a
+ * reservation or a host that never answered. Once an agent has started it, the
+ * launch is done. One whose task went to another session says so.
+ */
+function openAttempt(
+  attempt: LaunchAttempt | undefined,
+  { lifecycle, session }: Pick<EngineNode, 'lifecycle' | 'session'>,
+): LaunchAttempt | undefined {
+  if (attempt === undefined || lifecycle === 'todo' || attempt.stop === 'taken') {
+    return attempt;
+  }
+  const queued = lifecycle === 'queued';
+  if (attempt.thread === undefined) {
+    // The thread that holds the task may be this launch's, which only the host can tell.
+    return queued && attempt.stop === 'unheard' ? attempt : undefined;
+  }
+  if (session !== attempt.thread.threadId) {
+    return { ...attempt, stop: 'taken' };
+  }
+  if (queued && attempt.stop === 'unsure') {
+    return { ...attempt, stop: 'untold' };
+  }
+  return queued && (attempt.stop === 'untold' || attempt.stop === 'unheard') ? attempt : undefined;
+}
+
+/** How a launch that did not finish is kept, or undefined for an answer that leaves nothing to finish. */
+function stopOf(
+  answer: T3LaunchResult,
+  again: boolean,
+): Pick<LaunchAttempt, 'refusal' | 'stop' | 'thread'> | undefined {
+  const thread =
+    'threadId' in answer
+      ? {
+          environmentId: answer.environmentId,
+          label: answer.label,
+          threadId: answer.threadId,
+        }
+      : undefined;
+  switch (answer.state) {
+    case 'unreachable': {
+      return { stop: 'lost' };
+    }
+    case 'not_queued': {
+      return { refusal: answer.message, stop: 'unqueued', ...(thread && { thread }) };
+    }
+    case 'unconfirmed': {
+      return { stop: 'unsure', ...(thread && { thread }) };
+    }
+    case 'untold': {
+      return { stop: 'untold', ...(thread && { thread }) };
+    }
+    case 'taken': {
+      return answer.thread && { stop: 'taken', thread: answer.thread };
+    }
+    case 'changed': {
+      // The first press stopped before T3, so nothing is left to finish. A Retry's thread may exist.
+      return answer.thread === undefined && !again
+        ? undefined
+        : { stop: 'changed', thread: answer.thread };
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/** Whether T3 could not be asked, which leaves an earlier launch as it was. */
+const unasked = ({ state }: T3LaunchResult) =>
+  state === 'disconnected' || state === 'misconfigured' || state === 'unconfigured';
+
+/** What an answer recorded, as its Notice says it. */
+function answeredWords(id: string, { action }: PickupAnswer, before: TaskPickup): string {
+  if (action === 'approve_and_start' && mayBegin(before)) {
+    return 'Merge terms saved.';
+  }
+  return action === 'approve'
+    ? 'Approved for later. It can’t begin yet.'
+    : `Approved. ${id} may begin.`;
+}
+
+/** Whether two versions put the same thing before the operator, though something else in them moved. */
+const readsAlike = (a: TaskPickup, b: TaskPickup): boolean =>
+  !a.shared &&
+  !b.shared &&
+  nothingShown(movedBetween(a, b, 'reading')) &&
+  standingOf(a) === standingOf(b) &&
+  mayBegin(a) === mayBegin(b);
+
+/**
+ * The task's agreement and its launches, or undefined while its project's
+ * workflow is off, and what to place over the page: the sheet. `ready` is
+ * false until the read has said which.
+ *
+ * The version a press names is the one the operator has been shown, kept here
+ * apart from the poll: a newer one the page picked up in the background is
+ * never what a press approves or launches. That press stops, and the sheet
+ * shows what changed. Reading the sheet, or answering, moves it on.
+ */
+export function useTaskAgreement({
+  node,
+  offline: hostOffline,
+  onStop,
+  openTask,
+}: {
+  node: EngineNode;
+  offline: boolean;
+  /** Told as a launch stops, for a page whose Work tab, which says so, may not show. */
+  onStop?: () => void;
+  /** Opens the task's page, for a view of the task that is not that page: a launch that stops says so there. */
+  openTask?: () => void;
+}): { agreement: TaskAgreement | undefined; overlay: ReactNode; ready: boolean } {
+  const { id } = node;
+  const project = projectKeyOf(id);
+  const qc = useQueryClient();
+  const online = useBrowserOnline();
+  const offline = hostOffline || !online;
+  const read = useQuery({ ...pickupQuery(id), enabled: showsAgreement(node) });
+  const pickup = read.data ?? undefined;
+  const launchable = canLaunchOnT3(node);
+  const origin = useQuery({ ...t3OriginQuery, enabled: pickup !== undefined }).data?.origin ?? null;
+  const catalog = useQuery({
+    ...t3CatalogQuery(project),
+    enabled: launchable && pickup !== undefined && origin !== null,
+    refetchInterval: false,
+  });
+  const [held, setSeen] = useState<TaskPickup>();
+  // The inspector moves on to another task under the same hook.
+  const seen = held?.agreement.id === id ? held : undefined;
+  // The first reading on screen that is not about to be replaced: a cached one gives way at once.
+  const first = seen === undefined && !read.isFetching;
+  if (
+    pickup !== undefined &&
+    (first || (seen !== undefined && seen !== pickup && readsAlike(seen, pickup)))
+  ) {
+    setSeen(pickup);
+  }
+  const [opened, setSheet] = useState<SheetOpening>();
+  const sheet = opened?.pickup.agreement.id === id ? opened : undefined;
+  const [open, setOpen] = useState(false);
+  const answer = useAnswerPickup(id);
+  const answering = useIsMutating(taskWrites(id)) > 0;
+  const launching = useIsMutating({ mutationKey: launchKey(id) }) > 0;
+  const attempt = useLaunchAttempt(id);
+  const visible = openAttempt(attempt, node);
+  const settled = attempt !== undefined && visible === undefined;
+  // The console's saved copy can be older than the launch, so only a read since this load settles
+  // one, and never while its own call is still to answer.
+  const readAt = qc.getQueryState(nodeQuery(id).queryKey)?.dataUpdatedAt ?? 0;
+  const done = settled && !launching && readAt >= performance.timeOrigin;
+  useEffect(() => {
+    if (done) {
+      dropLaunchAttempt(id);
+    }
+  }, [done, id]);
+
+  const show = (next: Omit<SheetOpening, 'key'>) => {
+    setSeen(next.pickup);
+    setSheet((last) => ({ ...next, key: (last?.key ?? 0) + 1 }));
+    setOpen(true);
+  };
+
+  /** Reads the board and shows what changed since `before`. The press that led here did nothing. */
+  const showMoved = async (
+    before: TaskPickup,
+    by: MovedPickup['by'],
+    opener: HTMLElement | null,
+  ) => {
+    let latest: TaskPickup | null;
+    try {
+      latest = await rereadPickup(qc, id);
+    } catch {
+      toast.error('Couldn’t read the task again, so nothing was sent to T3.');
+      return;
+    }
+    if (latest === null) {
+      return;
+    }
+    const moved = movedBetween(before, latest, by);
+    const task = qc.getQueryData(nodeQuery(id).queryKey) ?? node;
+    // The page can lag behind the pickup it was read with. Then its own words are what was shown.
+    const lagged = moved.from === undefined && !isAsShown(latest, task);
+    void qc.invalidateQueries({ queryKey: nodeQuery(id).queryKey });
+    show({
+      moved: lagged
+        ? { ...moved, from: { description: task.description ?? null, title: task.title } }
+        : moved,
+      opener,
+      pickup: latest,
+    });
+  };
+
+  /** Takes the board's version as the one shown: a banner says it moved, or the operator's own edit moved it. */
+  const catchUp = async ({ ownEdit }: { ownEdit?: TaskPickup } = {}) => {
+    try {
+      const latest = await rereadPickup(qc, id);
+      const task = qc.getQueryData(nodeQuery(id).queryKey) ?? node;
+      const others =
+        ownEdit !== undefined &&
+        latest !== null &&
+        (!nothingShown({ ...movedBetween(ownEdit, latest, 'reading'), from: undefined }) ||
+          !isAsShown(latest, task));
+      if (latest !== null && !others) {
+        setSeen(latest);
+      }
+    } catch {
+      // The next poll brings it, and a press meanwhile stops and says what changed.
+    }
+  };
+
+  const settle = (result: T3LaunchResult, input: T3LaunchInput) => {
+    const from = pressed.get(input.attempt);
+    pressed.delete(input.attempt);
+    if (from === undefined) {
+      return;
+    }
+    const { approved, label, shown, version } = from;
+    const before = launchAttempt(id);
+    const context = { openTask, origin: origin ?? '', retry: () => undefined };
+    if (result.state === 'launched') {
+      dropLaunchAttempt(id);
+      rememberChoice(project, input);
+      const words = approved
+        ? `Launched on ${result.label}. ${id} is queued and may begin.`
+        : `Opened on ${result.label} to groom. Nothing is approved.`;
+      toast.success(before?.stop === 'untold' ? 'The thread was told.' : words, {
+        action: openAction(origin ?? '', {
+          harness: 't3',
+          host: result.environmentId,
+          session: result.threadId,
+        }),
+      });
+      return;
+    }
+    const stop = stopOf(result, before !== undefined);
+    if (stop === undefined) {
+      if (unasked(result)) {
+        unsendLaunch(id);
+      } else {
+        dropLaunchAttempt(id);
+      }
+      if (result.state === 'changed' && openTask === undefined && shown !== undefined) {
+        void showMoved(shown, 'launch', null);
+      } else {
+        announceLaunch(result, input, context);
+      }
+      return;
+    }
+    // An unanswered Retry of a launch whose thread is known leaves it as it was.
+    const known = stop.thread ?? before?.thread;
+    const unanswered = stop.stop === 'lost' && before?.thread !== undefined;
+    keepLaunchAttempt(id, {
+      approved,
+      input: { ...input, pickupVersion: version },
+      label,
+      refusal: stop.refusal,
+      shown,
+      stop: unanswered ? before.stop : stop.stop,
+      thread: known,
+    });
+    if (stop.stop === 'changed') {
+      void catchUp();
+    }
+    if (openTask !== undefined) {
+      announceLaunch(result, input, context);
+    } else if (unanswered) {
+      toast.error('T3 did not answer. The launch is where it was.');
+    }
+    onStop?.();
+  };
+
+  const mutation = useLaunchT3(settle, {
+    onFault: (error, input) => {
+      const from = pressed.get(input.attempt);
+      pressed.delete(input.attempt);
+      // The host's own refusal, and a press the browser never sent, left nothing behind.
+      if (from === undefined || refusedByHost(error) || !from.sent) {
+        unsendLaunch(id);
+        return false;
+      }
+      const { approved, label, shown, version } = from;
+      keepLaunchAttempt(id, {
+        approved,
+        input: { ...input, pickupVersion: version },
+        label,
+        shown,
+        stop: unheardStop(id),
+        thread: launchAttempt(id)?.thread,
+      });
+      if (openTask !== undefined) {
+        toast.error(`The host didn’t answer, so ${id} may be queued.`, {
+          action: { label: 'Open task', onClick: openTask },
+        });
+      }
+      onStop?.();
+      return true;
+    },
+    task: id,
+  });
+
+  /** Sends a launch over one version, which a reload during the call keeps with its attempt and thread. */
+  const send = (input: T3LaunchInput, over: Omit<Pressed, 'sent'>) => {
+    const named = { ...input, pickupVersion: over.version };
+    const sent = onlineManager.isOnline();
+    pressed.set(input.attempt, { ...over, sent });
+    if (sent) {
+      const { approved, label } = over;
+      sendingLaunch(id, { approved, input: named, label, thread: launchAttempt(id)?.thread });
+    }
+    mutation.mutate(named);
+  };
+
+  /** The page shows another version than `shown`: one it picked up since, or a text the two reads disagree on. */
+  const outOfDate = (shown: TaskPickup) =>
+    qc.getQueryData(pickupQuery(id).queryKey)?.version !== shown.version || !isAsShown(shown, node);
+
+  const stopped = (shown: TaskPickup, by: MovedPickup['by']) => {
+    if (openTask === undefined) {
+      void showMoved(shown, by, null);
+    } else {
+      toast.error(`${id} changed before it launched. Nothing was sent to T3.`, {
+        action: { label: 'Open task', onClick: openTask },
+      });
+    }
+  };
+
+  const idle = () =>
+    !offline && onlineManager.isOnline() && qc.isMutating({ mutationKey: launchKey(id) }) === 0;
+
+  const record = async (shown: TaskPickup, given: PickupAnswer): Promise<AnswerOutcome> => {
+    const outcome = await answer.mutateAsync({ answer: given, shown });
+    if (outcome.kind === 'recorded') {
+      setSeen(outcome.pickup);
+      carryLaunchAttempt(id, outcome.pickup);
+      toast.success(answeredWords(id, given, shown));
+    } else if (outcome.kind === 'moved') {
+      setSeen(outcome.latest);
+    } else if (outcome.kind === 'off') {
+      setOpen(false);
+      toast.info('This project’s workflow is off now, so nothing was recorded.');
+    }
+    return outcome;
+  };
+
+  const letBegin = async (over: TaskPickup, opener: HTMLElement | null) => {
+    const outcome = await record(over, { action: 'authorize' });
+    if (outcome.kind === 'moved') {
+      const { latest } = outcome;
+      show({ moved: movedBetween(over, latest, 'reading'), opener, pickup: latest });
+    } else if (outcome.kind === 'failed') {
+      show({ failure: outcome.note, opener, pickup: over });
+    }
+  };
+
+  const overlay = sheet !== undefined && (
+    <AgreementSheet
+      key={sheet.key}
+      opening={sheet}
+      open={open}
+      offline={hostOffline}
+      otherThread={node.lifecycle === 'queued' || visible !== undefined}
+      onAnswer={record}
+      onClose={() => {
+        setOpen(false);
+      }}
+    />
+  );
+  // A read that failed says nothing of the workflow: the host still refuses a launch with no version.
+  const ready = !showsAgreement(node) || read.data !== undefined || read.isError;
+  if (pickup === undefined) {
+    return { agreement: undefined, overlay, ready };
+  }
+  const shown = seen ?? pickup;
+  return {
+    agreement: {
+      answering,
+      attempt: visible,
+      begin: (opener) => {
+        if (offline || !onlineManager.isOnline() || qc.isMutating(taskWrites(id)) > 0) {
+          return;
+        }
+        void letBegin(shown, opener);
+      },
+      catchUp: () => void catchUp({ ownEdit: shown }),
+      launch: (choice, label, version) => {
+        if (!idle() || launchAttempt(id) !== undefined) {
+          return;
+        }
+        if (outOfDate(version)) {
+          stopped(version, 'launch');
+          return;
+        }
+        send({ ...choice, attempt: newAttempt(), task: id }, pressedOver(version, label));
+      },
+      launches: launchable && launchableSystems(catalog.data).length > 0,
+      launching,
+      offline,
+      onDismiss: () => {
+        dropLaunchAttempt(id);
+      },
+      pickup,
+      retry: () => {
+        const last = launchAttempt(id);
+        if (last === undefined || !idle()) {
+          return;
+        }
+        if (last.stop !== 'changed') {
+          const { approved, input, label, shown: over } = last;
+          send(input, { approved, label, shown: over, version: input.pickupVersion });
+          return;
+        }
+        // The task moved, and the banner said so: this press is a new choice, over what the page shows.
+        if (outOfDate(shown)) {
+          stopped(shown, 'during');
+          return;
+        }
+        send(last.input, pressedOver(shown, last.label));
+      },
+      review: (opener) => {
+        const moved =
+          visible?.stop === 'changed' && visible.input.pickupVersion !== pickup.version
+            ? {
+                moved:
+                  visible.shown === undefined
+                    ? { by: 'during' as const }
+                    : movedBetween(visible.shown, pickup, 'during'),
+              }
+            : {};
+        show({ ...moved, opener, pickup });
+      },
+      shown,
+    },
+    overlay,
+    ready,
+  };
+}
+
+type Pressed = Pick<LaunchAttempt, 'approved' | 'label' | 'shown'> & {
+  version: string;
+  /** The browser was online, so the press may have reached the host. */
+  sent: boolean;
+};
+
+const pressedOver = (shown: TaskPickup, label: string): Omit<Pressed, 'sent'> => ({
+  approved: shown.approved,
+  label,
+  shown,
+  version: shown.version,
+});
+
+/**
+ * What each launch on its way was pressed over, by its attempt: the version on
+ * screen and the system's name, which its answer is read with. It outlives the
+ * page that pressed it, as the answer does.
+ */
+const pressed = new Map<string, Pressed>();
+
+/** The stops whose Retry is the page's one solid button (seed MMR-s404): the header gives its own up meanwhile. */
+const RETRY_LEADS: ReadonlySet<LaunchStop> = new Set([
+  'lost',
+  'unheard',
+  'unqueued',
+  'unsure',
+  'untold',
+]);
+export const retryLeads = (agreement: TaskAgreement | undefined): boolean =>
+  agreement?.attempt !== undefined && RETRY_LEADS.has(agreement.attempt.stop);
+
+/** The header's action on a task that waits to start, in Start's place, or undefined for the task's own. */
+export function agreementAction(
+  agreement: TaskAgreement | undefined,
+  { hold, lifecycle }: Pick<EngineNode, 'hold' | 'lifecycle'>,
+): 'begin' | 'review' | undefined {
+  const waits = (lifecycle === 'todo' || lifecycle === 'queued') && (hold ?? 'none') === 'none';
+  if (agreement === undefined || !waits) {
+    return undefined;
+  }
+  const offered = answersOffered(agreement.pickup, false);
+  if (offered.length === 0) {
+    return undefined;
+  }
+  return offered.includes('authorize') ? 'begin' : 'review';
+}
+
+/** What the launch left, and what a Retry does about it. */
+function stopWords(
+  { input, label, refusal, shown, stop, thread }: LaunchAttempt,
+  { pickup }: TaskAgreement,
+  reviews: boolean,
+): { title: string; say: ReactNode } {
+  const on = <Mono>{label}</Mono>;
+  // A Retry names the version it was first pressed over, so another one's approval promises it nothing.
+  const same = input.pickupVersion === pickup.version;
+  const again = pickup.approved && same ? ' Once Retry queues it, it may begin.' : '';
+  const kept = mayBegin(pickup) && same ? ' The go-ahead you gave before still stands.' : again;
+  switch (stop) {
+    case 'lost': {
+      return {
+        say: `The thread may or may not have opened. Nothing was queued and no permission was given.${kept} Retry continues this same launch, so it can’t open a second thread.`,
+        title: 'T3 didn’t answer',
+      };
+    }
+    case 'unheard': {
+      return {
+        say: `The thread may have opened, and the task may be queued for it.${kept} Retry continues this same launch, so it can’t open a second thread or queue the task twice.`,
+        title: 'The host didn’t answer',
+      };
+    }
+    case 'unqueued': {
+      return {
+        say: (
+          <>
+            The thread on {on} is waiting and can’t begin. No permission was given.{kept}
+            {refusal !== undefined && ` Mimir’s reason: ${refusal}.`}
+          </>
+        ),
+        title: 'The thread opened, but the task isn’t queued',
+      };
+    }
+    case 'unsure': {
+      return {
+        say: (
+          <>
+            The thread on {on} opened, then the reply was lost. Retry reads the board first and
+            won’t queue or start it twice.{kept}
+          </>
+        ),
+        title: 'The task may already be queued',
+      };
+    }
+    case 'changed': {
+      const what = shown === undefined ? 'the version there is now' : 'what changed';
+      const where = `${reviews ? 'Review and approve' : 'Open agreement'} shows ${what}.`;
+      const begins = pickup.approved ? ' Retry launches that version, which may then begin.' : '';
+      const unapproved = pickup.approved ? '' : ' and the new version isn’t approved';
+      return {
+        say: (
+          <>
+            {thread === undefined ? (
+              'The thread may or may not have opened.'
+            ) : (
+              <>The thread on {on} opened and is waiting.</>
+            )}{' '}
+            The task wasn’t queued{unapproved}. {where}
+            {begins}
+          </>
+        ),
+        title: 'The task changed while T3 was starting',
+      };
+    }
+    case 'taken': {
+      return {
+        say: (
+          <>
+            Your thread on {on} opened but has no permission, so it won’t begin. The other session
+            holds the task.
+          </>
+        ),
+        title: 'Another session took this task',
+      };
+    }
+    default: {
+      return {
+        say: `The task is queued${mayBegin(pickup) ? ' and may begin' : ' for grooming'}. The thread sees that when it next reads the board, or you can tell it now.`,
+        title: 'Queued, but the thread wasn’t told',
+      };
+    }
+  }
+}
+
+/** The stops a banner has brought to the operator, so coming back to the page does not take focus to one again. */
+const told = new Set<string>();
+
+/** A launch that did not finish, and the way to finish it. */
+function LaunchBanner({
+  agreement,
+  attempt,
+  reviews,
+}: {
+  agreement: TaskAgreement;
+  attempt: LaunchAttempt;
+  reviews: boolean;
+}) {
+  const { stop, thread } = attempt;
+  const { onDismiss } = agreement;
+  const { say, title } = stopWords(attempt, agreement, reviews);
+  const failed = stop === 'lost' || stop === 'unheard' || stop === 'unqueued';
+  const held = agreement.offline || agreement.launching;
+  const banner = useRef<HTMLElement>(null);
+  useFocusHandoff({ block: banner });
+  const news = `${attempt.input.attempt} ${stop}`;
+  const { id } = agreement.pickup.agreement;
+  const reloaded = attempt.shown === undefined;
+  useEffect(() => {
+    if (told.has(news)) {
+      return;
+    }
+    told.add(news);
+    // A reload brought it back, and the page has just loaded: focus is not its to take.
+    if (reloaded) {
+      return;
+    }
+    // The press left focus on More, or on this banner's Retry. Anywhere else is the operator's own move.
+    const at = document.activeElement;
+    const waiting =
+      at === null ||
+      at === document.body ||
+      at.getAttribute('aria-label') === `More actions for ${id}` ||
+      banner.current?.contains(at) === true;
+    if (waiting && banner.current !== null) {
+      pointAtBanner(banner.current);
+    }
+  }, [id, news, reloaded]);
+  return (
+    <StateBanner
+      ref={banner}
+      tone="warning"
+      title={title}
+      dot={<StateMark mark={failed ? STATE_MARKS.signal.error : STATE_MARKS.signal.warning} />}
+    >
+      <BannerText>{say}</BannerText>
+      <BannerActions>
+        {stop !== 'taken' && (
+          <ActionButton
+            size="header"
+            variant={RETRY_LEADS.has(stop) ? 'action' : 'formOutline'}
+            className="max-w-full py-2 whitespace-normal"
+            aria-disabled={held ? true : undefined}
+            onClick={() => {
+              if (!held) {
+                agreement.retry();
+              }
+            }}
+          >
+            {stop === 'untold' ? 'Tell it again' : 'Retry'}
+          </ActionButton>
+        )}
+        {thread !== undefined && (
+          <OpenInT3
+            look="card"
+            harness="t3"
+            host={thread.environmentId}
+            session={thread.threadId}
+          />
+        )}
+        {stop === 'taken' && (
+          <ActionButton size="header" variant="formOutline" onClick={onDismiss}>
+            Dismiss
+          </ActionButton>
+        )}
+      </BannerActions>
+    </StateBanner>
+  );
+}
+
+/** The system a task's thread is on, as T3 names it, when the console has read T3's systems. */
+function useSystemName(project: string, host: string | null | undefined): string | undefined {
+  const catalog = useQuery({ ...t3CatalogQuery(project), enabled: false }).data;
+  const systems = catalog?.state === 'connected' ? catalog.systems : [];
+  return systems.find(({ environmentId }) => environmentId === host)?.label;
+}
+
+/** A task reserved for a T3 thread that has not begun: what the thread waits for. */
+function ThreadBanner({ node, pickup }: { node: EngineNode; pickup: TaskPickup }) {
+  const name = useSystemName(projectKeyOf(node.id), node.host);
+  const thread = (
+    <>
+      The thread
+      {name !== undefined && (
+        <>
+          {' '}
+          on <Mono>{name}</Mono>
+        </>
+      )}
+    </>
+  );
+  const unapproved =
+    'settles the task with you, then asks for one reply to agree and start. You can also approve it here.';
+  const waits = pickup.approved ? 'is waiting for your go-ahead.' : unapproved;
+  return (
+    <StateBanner title={pickup.approved ? 'Queued for a T3 thread' : 'The grooming thread is open'}>
+      <BannerText>
+        {thread} {mayBegin(pickup) ? 'checks the board, then begins.' : waits}
+      </BannerText>
+      <BannerActions>
+        <OpenInT3 look="card" harness={node.harness} host={node.host} session={node.session} />
+      </BannerActions>
+    </StateBanner>
+  );
+}
+
+/**
+ * Work's agreement banners: the launch left to finish, the thread that holds
+ * the task, then where the task stands, apart from its grooming and its check
+ * against the rules. The standing banner offers the agreement itself unless
+ * the header does.
+ */
+export function TaskAgreementBanners({
+  ref,
+  agreement,
+  node,
+}: {
+  ref: RefObject<HTMLElement | null>;
+  agreement: TaskAgreement;
+  node: EngineNode;
+}) {
+  const { attempt, launches, pickup, review } = agreement;
+  const reviews = agreementAction(agreement, node) === 'review';
+  const { say, title } = agreementWords(pickup, node, { launches: launches && !attempt });
+  return (
+    <>
+      {attempt !== undefined && (
+        <LaunchBanner agreement={agreement} attempt={attempt} reviews={reviews} />
+      )}
+      {attempt?.thread === undefined && node.lifecycle === 'queued' && node.harness === 't3' && (
+        <ThreadBanner node={node} pickup={pickup} />
+      )}
+      <StateBanner ref={ref} title={title}>
+        <BannerText>{say}</BannerText>
+        <BannerFacts>
+          <Facts>
+            <AgreementFacts pickup={pickup} />
+          </Facts>
+        </BannerFacts>
+        {!reviews && (
+          <BannerActions>
+            <ActionButton
+              size="header"
+              variant="formOutline"
+              className="max-w-full py-2 whitespace-normal"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                review(event.currentTarget);
+              }}
+            >
+              Open agreement
+            </ActionButton>
+          </BannerActions>
+        )}
+      </StateBanner>
+    </>
+  );
+}

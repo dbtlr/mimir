@@ -8,7 +8,7 @@ import type { T3OptionChoice, T3Provider, T3RuntimeMode } from '../server/t3-sta
  */
 
 /** A complete launch choice: everything the launch takes except the task and the attempt. */
-export type LaunchChoice = Omit<T3LaunchInput, 'attempt' | 'task'>;
+export type LaunchChoice = Omit<T3LaunchInput, 'attempt' | 'pickupVersion' | 'task'>;
 
 /** The part of a launched choice the browser remembers for one Mimir project. */
 export type RememberedChoice = {

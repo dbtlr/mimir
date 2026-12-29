@@ -685,7 +685,9 @@ Where the console shows how a text changed, such as a guidance rule's proposed
 wording against the wording in force, it marks the words. A mark has no hue,
 because teal, green, and violet each say something else here: it differs by
 wash, line, and weight (**adopted (MMR-1106)**). `MarkedWording` draws the text
-and `MarkKey` the key.
+and `MarkKey` the key. The key names late edits for the comparison in view.
+In a task agreement, **Just added** marks words added since the version
+on screen (**adopted (MMR-1211)**).
 
 | Mark | Look | Mark |
 | --- | --- | --- |
@@ -1932,6 +1934,12 @@ phone, full screen                      desktop, 640 panel
 - On a phone the close is in the top bar and the commit is full width in the
   bottom bar; there is no Cancel. On desktop the footer is Cancel then the
   commit, right-aligned, in that DOM order.
+- **Read before answering** (**adopted (MMR-1211)**). The Form sheet's
+  `reading` option puts focus on the title by default so the first field
+  cannot scroll the terms out of view. A stale answer puts focus on the
+  banner explaining what changed. The footer note has its own row at every
+  width. When there is no answer to send, the footer has a single outline
+  Done button. It closes the sheet without writing anything.
 - **A second commit** (**adopted (MMR-819)**). A form that creates may offer
   a second way to commit that also opens what it made (New task's Create &
   open). It is an outline button just before the commit and waits and holds

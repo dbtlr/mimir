@@ -97,7 +97,7 @@ answer with `agree`.
 
 ## Record an answer
 
-Only the CLI and MCP client of a paired device can record an answer. The host
+Only the CLI and MCP client of a paired device can record a chat answer. The host
 records the device as `caller` and supplies `at`. This identifies the device
 reporting the reply. It does not verify who spoke. [Access grants](../guides/access-grants.md)
 can read agreements in their projects, including history.

@@ -18,6 +18,7 @@ import { RECORD_TYPE_LABEL, recordTrail } from '../components/record-head';
 import { StandingChip } from '../components/standing-chip';
 import { T3LaunchSettingsHost, canLaunchOnT3 } from '../components/t3-launch-control';
 import { useTaskHeaderActions } from '../components/task-actions';
+import { useTaskAgreement } from '../components/task-agreement';
 import { useTaskCheckOverlays, useTaskCheckRead } from '../components/task-check';
 import { TaskDetails, TaskMargin, TaskWork } from '../components/task-page';
 import type { ScratchpadRow } from '../components/task-page';
@@ -207,12 +208,22 @@ function TaskRecord({
     (t) => !desktop || t.value !== 'details',
   );
   const tab = useShownTab(tabs, page.tab, page.recordReadAt >= page.since, page.onTab);
-  const head = useTaskHeaderActions(node, tree, offline, () => {
-    askWhyHeld(nodeId);
+  const showWork = () => {
     if (tab !== 'work') {
       page.onTab('work');
     }
-  });
+  };
+  const agreed = useTaskAgreement({ node, offline, onStop: showWork });
+  const head = useTaskHeaderActions(
+    node,
+    tree,
+    offline,
+    () => {
+      askWhyHeld(nodeId);
+      showWork();
+    },
+    agreed,
+  );
   // Work's banner and the Timeline say what the task waits on; Details and Artifacts do not.
   const said = opened && (tab === 'work' || tab === 'timeline');
   useMarkOpened(said ? { says: taskWords(node, annotations), subject: nodeId } : undefined, reads);
@@ -266,6 +277,7 @@ function TaskRecord({
               annotations={annotations}
               check={check}
               clearing={clearing}
+              agreement={agreed.agreement}
               offline={offline}
               margin={desktop}
             />
@@ -279,6 +291,7 @@ function TaskRecord({
       </RecordColumn>
       {head.overlays}
       {overlays}
+      {agreed.overlay}
     </>
   );
 }

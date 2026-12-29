@@ -110,8 +110,12 @@ export type FormSheetProps = {
    * an existing one: "Project key `MMR`", "`MMR-743` Form sheet pattern".
    */
   context?: ReactNode;
-  /** Names what the commit does: "File seed", "Create project", "Save", "Launch". */
-  commitLabel: string;
+  /**
+   * Names what the commit does: "File seed", "Create project", "Save",
+   * "Launch". Left out while there is nothing to send, when the footer holds
+   * an outline Done in its place.
+   */
+  commitLabel?: string;
   /**
    * Sends the form. A host call returns its promise (a mutation's
    * `mutateAsync`); it must not reopen this sheet before it returns.
@@ -145,6 +149,13 @@ export type FormSheetProps = {
   noteTone?: 'default' | 'error';
   /** The desktop footer's back-out button: Cancel, or Close once part of a commit has saved. */
   cancelLabel?: string;
+  /**
+   * The form is a text to read before it is answered (a task's agreement): it
+   * opens on its title, not on a field far below what the answer is about, and
+   * from `md` its note keeps a row of its own, so an answer that comes or goes
+   * beside it moves nothing.
+   */
+  reading?: boolean;
   /** The field focus starts on, when it is not the first (Seed, after Kind). */
   initialFocus?: RefObject<HTMLElement | null>;
   /** Where focus goes on close, for an opener that is not a trigger the sheet knows. */
@@ -180,6 +191,7 @@ export function FormSheet({
   note,
   noteTone = 'default',
   cancelLabel = 'Cancel',
+  reading = false,
   initialFocus,
   finalFocus,
   result,
@@ -207,7 +219,12 @@ export function FormSheet({
     }
   }, [shows]);
 
-  const sendable = () => !busy && !disabled && commitHeld !== true && onlineManager.isOnline();
+  const sendable = () =>
+    commitLabel !== undefined &&
+    !busy &&
+    !disabled &&
+    commitHeld !== true &&
+    onlineManager.isOnline();
 
   const send = () => {
     if (!sendable()) {
@@ -224,7 +241,9 @@ export function FormSheet({
   };
 
   const firstField = () => {
-    const field = initialFocus?.current ?? body.current?.querySelector<HTMLElement>(FOCUSABLE);
+    const field =
+      initialFocus?.current ??
+      (reading ? heading.current : body.current?.querySelector<HTMLElement>(FOCUSABLE));
     if (field === null || field === undefined) {
       return null;
     }
@@ -241,7 +260,7 @@ export function FormSheet({
       onClose={onClose}
       closeDisabled={busy}
       titleRef={heading}
-      titleTabIndex={shows ? -1 : undefined}
+      titleTabIndex={shows || reading ? -1 : undefined}
       className="pt-5 md:pt-7"
     />
   );
@@ -302,7 +321,8 @@ export function FormSheet({
                   <p
                     id={noteId}
                     className={cn(
-                      'basis-full text-meta leading-5 text-pretty md:min-w-40 md:flex-1 md:pr-4',
+                      'basis-full text-meta leading-5 text-pretty',
+                      !reading && 'md:min-w-40 md:flex-1 md:pr-4',
                       noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
                     )}
                   >
@@ -315,7 +335,18 @@ export function FormSheet({
                   data-slot="form-sheet-actions"
                   className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2"
                 >
-                  {desktop && (
+                  {commitLabel === undefined && (
+                    <ActionButton
+                      size="form"
+                      variant="formOutline"
+                      aria-describedby={note === undefined ? undefined : noteId}
+                      onClick={onClose}
+                      className={SHEET_FOOTER_BUTTON}
+                    >
+                      Done
+                    </ActionButton>
+                  )}
+                  {desktop && commitLabel !== undefined && (
                     <ActionButton
                       size="form"
                       variant="formOutline"
@@ -333,6 +364,7 @@ export function FormSheet({
                         size="form"
                         variant="formOutline"
                         aria-busy={busy}
+                        aria-disabled={commitHeld === true ? true : undefined}
                         aria-describedby={note === undefined ? undefined : noteId}
                         disabled={busy || disabled}
                         onClick={sendSecondary}
@@ -341,25 +373,27 @@ export function FormSheet({
                         {secondaryCommit.label}
                       </ActionButton>
                     )}
-                    <ActionButton
-                      ref={commitButton}
-                      type="submit"
-                      size="form"
-                      aria-busy={busy}
-                      aria-disabled={commitHeld === true ? true : undefined}
-                      aria-describedby={note === undefined ? undefined : noteId}
-                      disabled={busy || disabled}
-                      onClick={({ clientX: x, clientY: y, detail }) => {
-                        // The sheet stays, so a double press's second would land on what comes next:
-                        // on Done, which stands where this button did. A key's click has no detail.
-                        if (stayOpenOnCommit && detail > 0) {
-                          dropSecondPress({ x, y });
-                        }
-                      }}
-                      className={SHEET_FOOTER_BUTTON}
-                    >
-                      {commitLabel}
-                    </ActionButton>
+                    {commitLabel !== undefined && (
+                      <ActionButton
+                        ref={commitButton}
+                        type="submit"
+                        size="form"
+                        aria-busy={busy}
+                        aria-disabled={commitHeld === true ? true : undefined}
+                        aria-describedby={note === undefined ? undefined : noteId}
+                        disabled={busy || disabled}
+                        onClick={({ clientX: x, clientY: y, detail }) => {
+                          // The sheet stays, so a double press's second would land on what comes next:
+                          // on Done, which stands where this button did. A key's click has no detail.
+                          if (stayOpenOnCommit && detail > 0) {
+                            dropSecondPress({ x, y });
+                          }
+                        }}
+                        className={SHEET_FOOTER_BUTTON}
+                      >
+                        {commitLabel}
+                      </ActionButton>
+                    )}
                   </div>
                 </div>
               </div>,

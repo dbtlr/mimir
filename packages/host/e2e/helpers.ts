@@ -432,3 +432,80 @@ export async function serveT3Models(
     }),
   );
 }
+
+/** The answer of the Open in T3 origin's read on a host with no T3 set up, as the fixture host is. */
+const NO_ORIGIN = '"k":["origin"],"v":[{"t":2,"s":0}]';
+
+/** A thread a stood-in launch reached. */
+export const STAND_IN_THREAD = {
+  environmentId: 'fixture',
+  label: 'asgard',
+  threadId: 'thread-1',
+} as const;
+
+/**
+ * Stand in for a connected T3 with one system, `asgard`, on a page whose host
+ * has none: its origin, its catalog, and each launch, which `launch` answers
+ * from what the page sent. Everything else reaches the host. Answers what was
+ * launched so far, as sent.
+ */
+export async function serveT3Launches(
+  page: Page,
+  launch: (sent: string) => Promise<Record<string, Plain>>,
+): Promise<readonly string[]> {
+  const sent: string[] = [];
+  const system = {
+    configured: true,
+    defaultThreadEnvMode: null,
+    environmentId: STAND_IN_THREAD.environmentId,
+    label: STAND_IN_THREAD.label,
+    projects: [
+      {
+        defaultModelSelection: { instanceId: 'claude', model: 'opus' },
+        id: 'p1',
+        title: 'Fixture',
+      },
+    ],
+    providers: [
+      {
+        displayName: 'Claude',
+        models: [{ id: 'opus', label: 'Opus 5.6', options: [] }],
+        providerInstanceId: 'claude',
+        runtimeModes: ['full-access', 'auto', 'approval-required'],
+      },
+    ],
+    status: 'reachable',
+  };
+  await page.route(SERVER_FUNCTIONS, async (route) => {
+    const request = route.request();
+    const body = request.postData() ?? '';
+    if (request.method() === 'POST') {
+      if (body.includes('interactionMode')) {
+        sent.push(body);
+        await fulfill(route, await launch(body));
+      } else {
+        await route.continue();
+      }
+      return;
+    }
+    // Playwright's own fetch leaves out where the call came from, and the host refuses one that does.
+    const headers = { ...request.headers(), 'sec-fetch-site': 'same-origin' };
+    const text = await (await route.fetch({ headers })).text();
+    // The agent card's read names a project too, and its task with it.
+    const asked = decodeURIComponent(new URL(request.url()).search);
+    const asksProject = asked.includes('"project"') && !asked.includes('"task"');
+    if (text.includes(NO_ORIGIN)) {
+      await fulfill(route, { origin: 'https://t3.example' });
+    } else if (text.includes(PUSH_UNCONFIGURED) && asksProject) {
+      await fulfill(route, {
+        expiresAt: '2030-01-01T00:00:00.000Z',
+        noRemote: false,
+        state: 'connected',
+        systems: [system],
+      });
+    } else {
+      await route.continue();
+    }
+  });
+  return sent;
+}

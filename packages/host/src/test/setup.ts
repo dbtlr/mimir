@@ -9,6 +9,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 
 import { forgetReadings } from '../lib/last-reading';
+import { forgetLaunchAttempts } from '../lib/launch-attempts';
 import { forgetReplyDrafts } from '../lib/reply-drafts';
 import { forgetOpenerFocusRequest } from '../lib/walkthrough-mark';
 import { forgetWhyHeld } from '../lib/why-held';
@@ -150,6 +151,10 @@ vi.mock('../api/fns/workflow', async () => {
   const { workflowView } = await import('./workflow-fixtures');
   return { saveWorkflow: vi.fn(), workflow: vi.fn(async () => workflowView(0)) };
 });
+// A task page reads its task's pickup, so every file gets a project whose workflow is off by
+// default; an agreement test mocks the module itself (`vi.mock('../api/fns/pickup')`).
+// oxlint-disable-next-line vitest/require-hook
+vi.mock('../api/fns/pickup', () => ({ answerPickup: vi.fn(), pickup: vi.fn(async () => null) }));
 // oxlint-disable-next-line vitest/require-hook
 vi.mock('../api/health', () => ({
   fetchHealth: async () => ({
@@ -300,6 +305,7 @@ afterEach(() => {
   forgetOpenerFocusRequest();
   forgetWhyHeld();
   forgetReadings();
+  forgetLaunchAttempts();
   forgetReplyDrafts();
   forgetWorkflowDrafts();
   // Ends a watch for a double press's second (double-press.ts), which outlives its test: every

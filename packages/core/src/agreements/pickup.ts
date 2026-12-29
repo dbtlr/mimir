@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { agreementIntentView } from '@mimir/contract';
+import { CONSOLE_TERMS, agreementIntentView } from '@mimir/contract';
 import type { ConsoleInput, ConsoleOutput, TaskPickup } from '@mimir/contract';
 
 import { requireText } from '../engine-input';
@@ -179,9 +179,7 @@ export async function answerPickup(store: Store, input: Answer) {
           method,
           reply,
           target,
-          terms:
-            shown.agreement.agreement?.terms ??
-            'The task title and description shown in the console.',
+          terms: shown.agreement.agreement?.terms ?? CONSOLE_TERMS,
         });
       }
     }

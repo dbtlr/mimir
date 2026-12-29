@@ -1,4 +1,5 @@
 import type { EngineNode, EngineTree, Grooming } from '@mimir/contract';
+import { useRef } from 'react';
 
 import { useGroom } from '../api/node-mutations';
 import { nodeQuery } from '../api/node-queries';
@@ -57,7 +58,8 @@ export type TaskEditSheetProps = {
   /** The project's tree, for the Parent picker's initiatives and phases. */
   tree: EngineTree | undefined;
   open: boolean;
-  onClose: () => void;
+  /** `rewrote` says a save has changed the task's own title or description since the sheet opened. */
+  onClose: (rewrote: boolean) => void;
   finalFocus?: FinalFocus;
   /** The page's host read failed: Save holds on the draft until it recovers. */
   offline?: boolean;
@@ -73,21 +75,28 @@ function TaskEditForm({ node, tree, open, onClose, finalFocus, offline }: TaskEd
   // The sheet reports each failure on its field and in its footer, so its writes
   // raise no toast, and it reads the record back itself before it closes.
   const groom = useGroom(node.id, { readsBack: true, silent: true });
+  const rewrote = useRef(false);
   const { draft, change, error, sheet } = useRecordEdit({
     initial: taskDraft,
     model: TASK_EDIT,
     record: nodeQuery(node.id).queryKey,
     saved: node,
-    send: (write: EditWrite) =>
-      write.kind === 'groom'
-        ? groom.mutateAsync({ note: write.note, state: write.state })
-        : sendNode(write),
+    send: async (write: EditWrite) => {
+      if (write.kind === 'groom') {
+        return groom.mutateAsync({ note: write.note, state: write.state });
+      }
+      const sent = await sendNode(write);
+      rewrote.current ||= write.kind === 'content';
+      return sent;
+    },
   });
 
   return (
     <FormSheet
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        onClose(rewrote.current);
+      }}
       title="Edit task"
       context={
         <>

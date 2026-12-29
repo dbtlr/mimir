@@ -1035,6 +1035,7 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
         'idx_agreement_delivery',
         'workflow_activation',
         'workflow_revision',
+        'pickup_reservation',
       ].toSorted(),
     );
     expect(old.query('SELECT id, guidance_number AS n FROM guidance_change').all()).toEqual([

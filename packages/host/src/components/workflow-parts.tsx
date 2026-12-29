@@ -5,6 +5,7 @@ import { cn } from '../lib/cn';
 import { plainMarks } from '../lib/plain-marks';
 import type { PlainRun } from '../lib/plain-marks';
 import { SPOKEN } from '../lib/wording-marks';
+import type { MarkSpeech, WordMark } from '../lib/wording-marks';
 import { onlyLayoutChanged, placesOf, valueAt } from '../lib/workflow-draft';
 import type { WorkflowPlace } from '../lib/workflow-draft';
 import { MARK_CLASS } from './marked-wording';
@@ -85,13 +86,22 @@ export function PlaceValue({
   }
 }
 
-function Marked({ mark, children }: { mark: 'added' | 'removed'; children: ReactNode }) {
-  const Tag = mark === 'added' ? 'ins' : 'del';
+/** A run of plain text in its mark, announced as `MarkedWording` announces its own. */
+export function Marked({
+  mark,
+  spoken = SPOKEN,
+  children,
+}: {
+  mark: WordMark;
+  spoken?: MarkSpeech;
+  children: ReactNode;
+}) {
+  const Tag = mark === 'removed' ? 'del' : 'ins';
   return (
     <Tag className={MARK_CLASS[mark]}>
-      <span className="sr-only select-none">{SPOKEN[mark].start} </span>
+      <span className="sr-only select-none">{spoken[mark].start} </span>
       {children}
-      <span className="sr-only select-none"> {SPOKEN[mark].end}</span>
+      <span className="sr-only select-none"> {spoken[mark].end}</span>
     </Tag>
   );
 }
