@@ -207,10 +207,10 @@ export async function shot(page: Page, directory: string | undefined, name: stri
   }
 }
 
-/** The two hues a field's edge takes, as each theme computes them (`styles.css`). */
+/** The hues a field's edge, label, and error line take, as each theme computes them (`styles.css`). */
 export const FIELD_HUES = {
-  dark: { accent: 'rgb(89, 212, 196)', red: 'rgb(246, 108, 109)' },
-  light: { accent: 'rgb(16, 135, 128)', red: 'rgb(176, 29, 40)' },
+  dark: { accent: 'rgb(89, 212, 196)', ink: 'rgb(201, 198, 216)', red: 'rgb(246, 108, 109)' },
+  light: { accent: 'rgb(16, 135, 128)', ink: 'rgb(70, 67, 84)', red: 'rgb(176, 29, 40)' },
 } as const;
 
 /** What a field's box draws at its edge, once its color transition has ended: the edge, then the outline if any. */
@@ -225,6 +225,44 @@ export async function expectEdge(box: Locator, edge: string, outline?: string): 
       }),
     )
     .toBe(`${edge}, outline ${outline === undefined ? 'none' : `1px ${outline}`}`);
+}
+
+/**
+ * `target`, focused after a key was pressed, draws a button's ring: 2px of
+ * accent, 2px clear, painted on all four sides.
+ */
+export async function expectClearRing(target: Locator, accent: string): Promise<void> {
+  // Chromium draws a ring on focus a script moves only once the keyboard has moved it.
+  await target.page().keyboard.press('Tab');
+  await target.evaluate((el) => {
+    el.tabIndex = -1;
+    el.focus();
+  });
+  await expect(target).toBeFocused();
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return `${style.outlineWidth} ${style.outlineColor}, ${style.outlineOffset} clear`;
+      }),
+    )
+    .toBe(`2px ${accent}, 2px clear`);
+  // Painted on every side, so nothing cuts it: the ring covers the third and fourth pixels out.
+  const { height, width } = await boxOf(target);
+  const hue = accent.match(/\d+/g)?.map(Number);
+  const sides = {
+    bottom: (out: number) => [width / 2, height + out - 1] as const,
+    left: (out: number) => [-out, height / 2] as const,
+    right: (out: number) => [width + out - 1, height / 2] as const,
+    top: (out: number) => [width / 2, -out] as const,
+  };
+  for (const [side, at] of Object.entries(sides)) {
+    const painted = [
+      await paintedAt(target.page(), target, ...at(3)),
+      await paintedAt(target.page(), target, ...at(4)),
+    ];
+    expect(painted, `the ring's ${side}`).toContainEqual(hue);
+  }
 }
 
 /** Set the browser's default text size, as its settings would, for pages loaded after this. */

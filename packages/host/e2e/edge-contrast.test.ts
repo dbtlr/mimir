@@ -7,7 +7,7 @@ import { test } from './kit-worker';
 /*
  * An edge that says where a control or a floating menu is meets 3:1 against
  * the ground beside it, its own shadow included, and against its own fill
- * (DESIGN.md, Control edges; MMR-1047). Measured on the painted page: a light
+ * (DESIGN.md, Control edges; MMR-1047, MMR-1167). Measured on the painted page: a light
  * menu's shadow darkens the ground its edge sits on, which no token pair shows.
  */
 
@@ -28,6 +28,17 @@ async function settled(popup: Locator) {
   );
   return popup;
 }
+
+/** The row's inset edge, then its fill and label, as computed. */
+const lookOf = (row: Locator) =>
+  row.evaluate((el) => {
+    const { backgroundColor, boxShadow, color } = getComputedStyle(el);
+    return {
+      color,
+      edge: /0px 0px 0px (\d)px inset/.exec(boxShadow)?.[1],
+      fill: backgroundColor,
+    };
+  });
 
 for (const scheme of ['dark', 'light'] as const) {
   test(`in ${scheme}, every kind of floating menu's edge meets 3:1 on all four sides`, async ({
@@ -82,7 +93,7 @@ for (const scheme of ['dark', 'light'] as const) {
     for (const ground of ['page', 'card']) {
       const group = page.getByRole('group', { name: `Hued outlines on the ${ground}` });
       await group.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-      for (const name of ['Answer…']) {
+      for (const name of ['Answer…', 'Unpair']) {
         const button = group.getByRole('button', { exact: true, name });
         await page.mouse.move(0, 0);
         await settled(button);
@@ -94,5 +105,59 @@ for (const scheme of ['dark', 'light'] as const) {
       await page.mouse.move(0, 0);
       await shot(page, SHOTS, `outlines-${ground}-${scheme}`);
     }
+  });
+
+  test(`in ${scheme}, the Action menu's red row keeps its edge, says where the highlight is, and fades it while unavailable`, async ({
+    kitUrl,
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(kitUrl);
+    const main = page.getByRole('main');
+    const menu = page.getByRole('menu');
+    const openOn = async (name: string) => {
+      const opener = main.getByRole('button', { exact: true, name });
+      await opener.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await opener.click();
+      await settled(menu);
+    };
+
+    await openOn('More');
+    const red = menu.getByRole('menuitem', { name: 'Remove this browser' });
+    await expectEdges(page, red, 'the red row');
+    const rest = await lookOf(red);
+    await page.keyboard.press('End');
+    await expect(red).toHaveAttribute('data-highlighted');
+    await settled(red);
+    await expectEdges(page, red, 'the red row, highlighted');
+    const lit = await lookOf(red);
+    // Dark takes no fill, which would sink the red label, so its edge doubles; light takes the fill.
+    expect(rest.edge).toBe('1');
+    expect(lit.edge).toBe(scheme === 'dark' ? '2' : '1');
+    expect(lit.fill === rest.fill).toBe(scheme === 'dark');
+    await shot(page, SHOTS, `red-row-highlighted-${scheme}`);
+    const live = (await edgeSides(page, red)).left.outside;
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    await openOn('More, unavailable');
+    const abandon = menu.getByRole('menuitem', { name: 'Abandon…' });
+    const edit = menu.getByRole('menuitem', { name: 'Edit' });
+    const faded = (await edgeSides(page, abandon)).left.outside;
+    expect(faded).toBeLessThan(2);
+    expect(faded).toBeLessThan(live);
+    expect((await lookOf(abandon)).color).toBe((await lookOf(edit)).color);
+    // Highlighted, it reads as any other unavailable row does.
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    await expect(edit).toHaveAttribute('data-highlighted');
+    await settled(edit);
+    const { color, fill } = await lookOf(edit);
+    await page.keyboard.press('End');
+    await expect(abandon).toHaveAttribute('data-highlighted');
+    await settled(abandon);
+    expect(await lookOf(abandon)).toStrictEqual({ color, edge: '1', fill });
+    await shot(page, SHOTS, `red-row-unavailable-${scheme}`);
   });
 }

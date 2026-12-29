@@ -103,8 +103,10 @@ The Row group and the Needs you deck carry this rule. A page puts each group
 of entries in a `FeedSection`, which marks the heading the rule lands on.
 
 Limit motion to the live status halo, a panel or sheet sliding, a note
-expanding or collapsing, and the phone deck turning a card. Respect
-reduced motion and keep the page still underneath a moving drawer.
+expanding or collapsing, and the phone deck turning a card. A wait says so
+in words: _Checking for updates_ stands beside a still icon (**adopted
+(MMR-1167)**; the icon spun). Respect reduced motion and keep the page still
+underneath a moving drawer.
 
 ## Type
 
@@ -439,9 +441,16 @@ text and washes. Rules:
   for Unpair a 12px bar its label's width, set in the button's 28 slot). No
   caller sets a Skeleton's fill (**adopted (MMR-912)**, `skeleton.tsx`;
   `e2e/skeleton-line.test.ts`).
-- **Danger is a hairline, never a fill**: `DESTRUCTIVE_OUTLINE` (existing,
-  `action-button.tsx`). An action that removes nothing, such
-  as Archive, is a neutral outline.
+- **Danger is a hairline, never a fill**: `DESTRUCTIVE_OUTLINE`
+  (`action-button.tsx`), its edge at 75% `state-red`: 3.4:1 or better on a
+  card, the page, and a menu in both themes, and at least 3:1 against its own
+  fill when hovered (**adopted (MMR-1167)**; the 35% it replaced measured 1.7
+  to 1.9:1). An action that removes nothing, such as Archive, is a neutral
+  outline. In the Action menu the red row takes the menu's wash when
+  highlighted in light. In dark the wash would take its label to 4.31:1, so it
+  keeps the menu's fill and its edge doubles to 2px of full `state-red`.
+  Unavailable, it is an ordinary unavailable row whose red edge drops to 40%
+  of its strength, as a disabled outline's does.
 
 ## State marks
 
@@ -665,7 +674,8 @@ one).
   (**adopted (MMR-1131)**).
 - **The offline banner** leads with the solid red diamond (Error).
 - **An invalid field's edge** is `state-red`, with no mark. Its error line
-  under the control carries the words.
+  under the control carries the words, and its label stays `ink` (**adopted
+  (MMR-1167)**; it turned red with them).
 - **A device pairing request** takes the solid violet mark.
 - **The Brief tab's unread dot** stays a 7px `accent` dot. It is not a
   state: it marks a navigation target with something new to read, as a
@@ -1825,6 +1835,7 @@ other tap target keeps the 44 rule.
 | Focus on a field (Input, Textarea, Select trigger, Combobox) | the edge itself turns `accent` and a 1px `accent` outline at offset 0 joins it: one 2px ring at the control's edge, never a frame inside a frame. 8.9:1 dark, 4.4:1 light on `well-850` | existing border turn (`focus-visible:border-accent`); the joined outline **adopted (MMR-743)** |
 | Focus on a segment | 2px `accent` outline at offset −2, inset inside the segment; while focused it replaces the selection ring (the wash stays). 8.4:1 dark, 3.6:1 light on the `well-950` wash | **adopted (MMR-743)**: today the button ring, 2px out, which collides with the track |
 | Focus on a button, checkbox, or the close | 2px `accent` outline, 2px offset | existing (`actionButtonVariants`) |
+| Focus on a row of the phone Action sheet, and on a list's heading where focus lands (Focus and motion): the project drawer's Needs you head, Settings › Access grants' title, a Settings group's | a button's ring, 2px `accent` at 2px offset, on `:focus-visible` only; a heading's at 4 radius | **adopted (MMR-1167)**: both drew it at offset 0 |
 | A menu over a sheet | `well-800`, 1px `ink-faint` edge, `shadow-menu` in light, 8 radius, 4 inset | **adopted (MMR-743)**: `SelectContent` is `well-850` with `line-bright`, which vanishes over a `well-850` sheet |
 | Every other floating menu (the anchored Action menu, such as a record's More; a Popover; a Combobox's list) | the same 1px `ink-faint` edge and 8 radius in both themes, `shadow-menu` in light and no shadow in dark; each keeps its own fill and inset. A phone takes the Action menu sheet in place of the anchored menu | **adopted (MMR-939)**: the Action menu had a 6 radius and a `line-bright` edge, and the Popover and Combobox a `line-bright` edge, about 1.4:1, which without a dark shadow fused a menu into the card under it |
 | A Select's menu, desktop | opens 8 below the trigger, which clears the trigger's 1px focus ring by 7; at least the trigger's width. It either covers every block below it whole (a field, a hairline, a heading) or ends at least 12 above the next one; if neither fits, it flips above or caps its height and scrolls. Groups are set off by their heading (12 above it after the first group), not by a rule | **adopted (MMR-743)** |
