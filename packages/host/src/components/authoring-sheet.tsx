@@ -6,7 +6,13 @@ import type { ReactNode } from 'react';
 
 import { tasksQuery } from '../api/browse-queries';
 import { refusedByHost } from '../api/errors';
-import { DEPEND_OFFLINE, useCreateNode, useDepend } from '../api/node-mutations';
+import {
+  DEPEND_OFFLINE,
+  UNDEPEND_OFFLINE,
+  useCreateNode,
+  useDepend,
+  useUndepend,
+} from '../api/node-mutations';
 import type { CreateNodeInput } from '../api/node-mutations';
 import { nodeQuery } from '../api/node-queries';
 import { usePromoteSeed } from '../api/seed-mutations';
@@ -48,19 +54,27 @@ const DEP_CANDIDATES = 8;
 const DEP_HELP = "This task won't read ready until these are done.";
 
 /**
- * Why the dependency write after a saved create or promote did not attach:
- * refused offline before it was sent, refused by the host (nothing attached),
- * or unconfirmed (the host's answer never arrived, so some may have).
+ * Why a dependency write after a saved create or promote did not finish:
+ * refused offline before it was sent, refused by the host (nothing changed),
+ * or unconfirmed (the host's answer never arrived, so it may have landed).
  */
 type DepFailure =
   | { kind: 'offline' }
   | { kind: 'refused'; reason: string }
   | { kind: 'unconfirmed' };
 
-type FailedAttachment = DepFailure & { attached: number; total: number };
+/** `step` is what failed: adding the chosen dependencies, or first removing one taken off since. */
+type FailedAttachment = DepFailure & {
+  step: 'add' | 'remove';
+  attached: number;
+  total: number;
+};
 
 function depFailureOf(error: unknown): DepFailure {
-  if (error instanceof Error && error.message === DEPEND_OFFLINE) {
+  if (
+    error instanceof Error &&
+    (error.message === DEPEND_OFFLINE || error.message === UNDEPEND_OFFLINE)
+  ) {
     return { kind: 'offline' };
   }
   if (refusedByHost(error)) {
@@ -180,6 +194,10 @@ function AuthoringForm({
   const [created, setCreated] = useState<string | null>(null);
   // Why that depend did not attach, which Depends on's error and the footer note say.
   const [depFailure, setDepFailure] = useState<FailedAttachment | null>(null);
+  // The dependencies this sheet sent whose answer was lost, so they may have landed:
+  // a retry removes each one no longer chosen. One the host refused never landed,
+  // so if the task holds it, another edit added it and it stays (MMR-1043).
+  const maybeWritten = useRef(new Set<string>());
   // Depends on changed since the failure, so its error no longer describes the field.
   const [depsEdited, setDepsEdited] = useState(false);
   // A promotion that landed whose dependencies have not attached yet: the
@@ -295,6 +313,7 @@ function AuthoringForm({
   // itself (attachDeps), so a lost answer is never toasted as the transport's
   // own words; the hook stays silent.
   const depend = useDepend({ silent: true });
+  const undepend = useUndepend({ silent: true });
   const promoteSeed = usePromoteSeed(promote?.seedId ?? '');
   // The Form sheet holds both commits while one runs, so this is the form alone. A retry
   // attaches to the task already saved, so the form's Parent no longer decides it.
@@ -389,22 +408,43 @@ function AuthoringForm({
   // non-atomicity) and rethrows, so the Form sheet stays open; the footer note
   // and Depends on's error say what saved and why the rest did not (DESIGN.md,
   // A commit that partly failed). A retry first reads back the dependencies the
-  // task holds and sends only the missing ones, so an earlier write whose answer
-  // was lost is not sent twice.
+  // task holds. It removes those this sheet may have written that are no longer
+  // chosen, then sends only the missing ones, so an earlier write whose answer
+  // was lost is neither kept against the form nor sent twice. The removal goes
+  // first, so an unwanted dependency cannot make the host refuse a wanted one.
   async function attachDeps(nodeId: string) {
-    if (type !== 'task' || deps.length === 0) {
+    const chosen = deps.map((d) => d.id);
+    const dropped = [...maybeWritten.current].filter((id) => !chosen.includes(id));
+    if (type !== 'task' || (chosen.length === 0 && dropped.length === 0)) {
       return;
     }
+    let step: FailedAttachment['step'] = dropped.length > 0 ? 'remove' : 'add';
     let attached = 0;
+    let adding: string[] = [];
     try {
-      const on = created === null ? deps.map((d) => d.id) : await missingDeps(nodeId);
+      const held = created === null ? new Set<string>() : await heldDeps(nodeId, step);
+      const unwanted = dropped.filter((id) => held.has(id));
+      if (unwanted.length > 0) {
+        await undepend.mutateAsync({ id: nodeId, on: unwanted });
+        for (const id of unwanted) {
+          maybeWritten.current.delete(id);
+        }
+      }
+      step = 'add';
+      const missing = chosen.filter((id) => !held.has(id));
       // A refusal only applies to this batch. Keep the count from the retry's read.
-      attached = deps.length - on.length;
-      if (on.length > 0) {
-        await depend.mutateAsync({ id: nodeId, on });
+      attached = chosen.length - missing.length;
+      if (missing.length > 0) {
+        adding = missing;
+        await depend.mutateAsync({ id: nodeId, on: missing });
       }
     } catch (error) {
       const failure = depFailureOf(error);
+      if (failure.kind === 'unconfirmed') {
+        for (const id of adding) {
+          maybeWritten.current.add(id);
+        }
+      }
       // The outcome's one toast: a promote's first attempt recaps the promote
       // that saved; otherwise the host's reason, or that it didn't confirm.
       toast.error(
@@ -413,31 +453,31 @@ function AuthoringForm({
           : depsToast(nodeId, failure, error),
       );
       setCreated(nodeId);
-      setDepFailure({ ...failure, attached, total: deps.length });
+      setDepFailure({ ...failure, attached, step, total: chosen.length });
       setDepsEdited(false);
       setDepsOpen(true);
       throw error;
     }
   }
 
-  // The chosen dependencies the saved task does not hold yet, read from the host.
-  async function missingDeps(nodeId: string): Promise<string[]> {
+  // The dependencies the saved task holds, read from the host for the step that needs them.
+  async function heldDeps(nodeId: string, step: FailedAttachment['step']): Promise<Set<string>> {
     if (!onlineManager.isOnline()) {
-      throw new Error(DEPEND_OFFLINE);
+      throw new Error(step === 'remove' ? UNDEPEND_OFFLINE : DEPEND_OFFLINE);
     }
     const node = await queryClient.fetchQuery({
       ...nodeQuery(nodeId),
       networkMode: 'always',
       staleTime: 0,
     });
-    const held = new Set((node.deps?.dependsOn ?? []).map((ref) => ref.id));
-    return deps.map((d) => d.id).filter((id) => !held.has(id));
+    return new Set((node.deps?.dependsOn ?? []).map((ref) => ref.id));
   }
 
   // After a retry lands: leave the posture, then open the node when asked.
   function finish(nodeId: string, openAfter: boolean) {
     setCreated(null);
     setDepFailure(null);
+    maybeWritten.current.clear();
     if (openAfter) {
       void navigate(nodeLink(nodeId));
     }
@@ -736,19 +776,29 @@ function AuthoringForm({
  * Depends on's error after the dependency write failed: a refusal gives the
  * host's reason; offline says so while it lasts and drops it once Retry deps
  * can run; a lost answer says the dependencies may have
- * been added, which the retry checks before sending any.
+ * been added, which the retry checks before sending any. When the retry could
+ * not remove a dependency taken off since, it says that one may still be attached.
  */
-function depFailureText(failure: DepFailure, online: boolean): string {
+function depFailureText(failure: FailedAttachment, online: boolean): string {
+  const removing = failure.step === 'remove';
   switch (failure.kind) {
     case 'refused': {
-      return `Not added: ${failure.reason}.`;
+      return `Not ${removing ? 'removed' : 'added'}: ${failure.reason}.`;
     }
     case 'offline': {
+      if (removing) {
+        return online
+          ? 'Not checked while you were offline. Retry deps to check them.'
+          : "Not checked: you're offline. Retry deps once you're back online.";
+      }
       return online
         ? 'Not added while you were offline. Retry deps to add them.'
         : "Not added: you're offline. Retry deps once you're back online.";
     }
     case 'unconfirmed': {
+      if (removing) {
+        return "Not confirmed: the host didn't answer, so a dependency you removed may still be attached. Retry deps to check.";
+      }
       return "Not confirmed: the host didn't answer, so they may have been added. Retry deps to check and add any that are missing.";
     }
     default: {
@@ -758,7 +808,7 @@ function depFailureText(failure: DepFailure, online: boolean): string {
   }
 }
 
-/** The toast for a dependency write that did not attach: its refusal, or that the host didn't confirm it. */
+/** The toast for a dependency write that did not finish: its refusal, or that the host didn't confirm it. */
 function depsToast(nodeId: string, failure: DepFailure, error: unknown): string {
   if (failure.kind === 'unconfirmed') {
     return `The host didn't confirm ${nodeId}'s dependencies.`;
@@ -788,7 +838,8 @@ function promotedDepsToast(seedId: string, spawnedId: string, failure: DepFailur
 
 /**
  * The footer note of a partial create or promote, in the danger ink: what saved,
- * its task linked, then that its dependencies did not attach or are unconfirmed.
+ * its task linked, then that its dependencies did not attach, were not updated
+ * (a refused removal), or are unconfirmed.
  */
 function PartialSaveNote({
   id,
@@ -815,8 +866,12 @@ function PartialSaveNote({
       {id}
     </Link>
   );
-  const confirmed = failure?.kind !== 'unconfirmed';
-  let rest: ReactNode = " Its dependencies didn't attach.";
+  const removing = failure?.step === 'remove';
+  // A removal refused offline leaves what the task holds unread, so it is unconfirmed too.
+  const confirmed = failure?.kind !== 'unconfirmed' && !(removing && failure?.kind === 'offline');
+  let rest: ReactNode = removing
+    ? " Its dependencies weren't updated."
+    : " Its dependencies didn't attach.";
   if (failure !== null && failure.attached > 0) {
     rest = ` ${String(failure.attached)} of ${String(failure.total)} dependencies ${confirmed ? 'attached' : 'confirmed'}.`;
   } else if (!confirmed) {

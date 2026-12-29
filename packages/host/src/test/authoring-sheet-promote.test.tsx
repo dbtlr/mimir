@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import { seedPromote } from '../api/fns/browse';
-import { depend } from '../api/fns/nodes';
+import { depend, undepend } from '../api/fns/nodes';
 import { create } from '../api/fns/shell';
 import {
   cycleRefusal,
@@ -130,6 +130,30 @@ describe('promote mode (24a, MMR-248)', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(seedPromote).toHaveBeenCalledOnce();
     expect(depend).toHaveBeenCalledOnce();
+  });
+
+  it('Retry deps after promote removes a landed dependency taken off since, and never promotes again (MMR-1043)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(seedPromote).mockResolvedValue(promotion);
+    const { onOpenChange } = await renderSheet({
+      prefill: { title: 'Tree lens scroll' },
+      promote: { kind: 'bug', seedId: 'MMR-s1' },
+    });
+    vi.mocked(depend).mockRejectedValueOnce(lostResponse());
+    await promoteReady();
+
+    await user.click(screen.getByRole('button', { name: /^depends on/i }));
+    await fill(user, depsBox(), 'auth');
+    await user.click(await screen.findByRole('option', { name: /MMR-40/ }));
+    await user.click(screen.getByRole('button', { name: 'Promote' }));
+    const retry = await screen.findByRole('button', { name: 'Retry deps' });
+
+    serveNodes({ nodes: savedTasks({ 'MMR-42': ['MMR-40'] }) });
+    await user.click(screen.getByRole('button', { name: 'Remove MMR-40' }));
+    await user.click(retry);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(undepend).toHaveBeenCalledExactlyOnceWith({ data: { id: 'MMR-42', on: ['MMR-40'] } });
+    expect(seedPromote).toHaveBeenCalledOnce();
   });
 
   it('a refused dependency after promote names the promote that saved and the host’s reason', async () => {
