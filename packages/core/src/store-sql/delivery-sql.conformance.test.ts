@@ -332,9 +332,18 @@ test.each(backends)(
       await e.create({ parent: 'DEL-1', title: 'Phase', type: 'phase' });
       // Ten members, so that an order by id as text would show.
       const tasks = Array.from({ length: 10 }, (_, index) => `DEL-${String(index + 3)}`);
-      for (const title of tasks) {
-        await e.create({ parent: 'DEL-2', title, type: 'task' });
-      }
+      await e.create({ parent: 'DEL-2', title: 'Member', type: 'task' });
+      const member = await f.db
+        .selectFrom('node')
+        .selectAll()
+        .where('id', '=', 'DEL-3')
+        .executeTakeFirstOrThrow();
+      // The rest are copies, last to first, so that rows read in the order they were stored would show too.
+      const copies = tasks
+        .slice(1)
+        .toReversed()
+        .map((id) => ({ ...member, id, seq: Number(id.slice('DEL-'.length)) }));
+      await f.db.insertInto('node').values(copies).execute();
       const { id } = await e.deliveryCreate({ agreement: 'a', phase: 'DEL-2', title: 'Run' });
       await e.deliveryStart({ id });
       const approve = async (name: string) => {
@@ -342,13 +351,13 @@ test.each(backends)(
         const change = await e.guidanceOpen({ ...rule, session: 's' });
         await approveGuidanceChange(f, change.id);
       };
+      await f.db
+        .updateTable('node')
+        .set({ lifecycle: 'staged' })
+        .where('type', '=', 'task')
+        .execute();
       await approve('one');
-      for (const task of tasks) {
-        await checkTaskAsRead(e, task);
-        await e.start({ id: task });
-        await e.submit({ id: task });
-        await e.stage({ id: task });
-      }
+      await checkTaskAsRead(e, 'DEL-3');
       await approve('two');
       await checkTaskAsRead(e, 'DEL-4');
       await e.deliverySubmit({ id });
