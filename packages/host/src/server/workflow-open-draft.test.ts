@@ -24,6 +24,9 @@ const names = (places: readonly WorkflowPlace[]) => places.map(placeName);
 
 const base = workflowView(3);
 const latest = workflowView(4, workflowSettings({ fields: { judge_model: 'theirs' } }));
+/** The save after `latest`. */
+const after = (settings: Parameters<typeof workflowSettings>[0]) =>
+  workflowView(5, workflowSettings(settings));
 
 afterEach(forgetWorkflowDrafts);
 
@@ -68,6 +71,64 @@ describe('an open workflow draft', () => {
       expect(settingsOf(settled.draft).fields.merge_owner).toBe(kept);
     },
   );
+
+  describe('moved again, as when two stale saves were out at once', () => {
+    const theirs = { judge_model: 'theirs' };
+    const mine = editPlace(openDraft(undefined, base), JUDGE, 'mine');
+    const moved = moveOnto(mine, latest);
+
+    it('changes nothing for a second answer with the same revision, settled or not', () => {
+      expect(moveOnto(moved, latest, base)).toStrictEqual(moved);
+      const settled = editPlace(moved, JUDGE, 'mine');
+      expect(moveOnto(settled, latest, base)).toStrictEqual(settled);
+    });
+
+    it('still waits on the clash after an unrelated save, and says whose value it is against', () => {
+      const again = moveOnto(moved, after({ fields: { ...theirs, merge_owner: 'agent' } }), base);
+      expect(again.base.revision).toBe(5);
+      expect(again.moved?.clashes).toStrictEqual([
+        { mine: 'mine', place: JUDGE, settled: false, theirs: 'theirs' },
+      ]);
+      expect(settingsOf(again.draft).fields).toMatchObject({
+        judge_model: 'mine',
+        merge_owner: 'agent',
+      });
+      expect(unsettled(editPlace(again, JUDGE, 'mine'))).toStrictEqual([]);
+    });
+
+    it('sets the clash against the newest value of that place', () => {
+      const again = moveOnto(moved, after({ fields: { judge_model: 'theirs again' } }), base);
+      expect(again.moved?.clashes).toStrictEqual([
+        { mine: 'mine', place: JUDGE, settled: false, theirs: 'theirs again' },
+      ]);
+    });
+
+    it('stays held when that place goes back to what the draft was opened from', () => {
+      expect(names(unsettled(moveOnto(moved, after({}), base)))).toStrictEqual(['judge_model']);
+    });
+
+    it('lets go of the clash once both hold the same value', () => {
+      const again = moveOnto(moved, after({ fields: { judge_model: 'mine' } }), base);
+      expect(again.moved?.clashes).toStrictEqual([]);
+      expect(changesIn(again)).toStrictEqual([]);
+    });
+
+    it('does not ask again about a clash the operator settled, unless it changed since', () => {
+      const settled = editPlace(moved, JUDGE, 'mine');
+      const unrelated = after({ fields: { ...theirs, merge_owner: 'agent' } });
+      expect(unsettled(moveOnto(settled, unrelated, base))).toStrictEqual([]);
+      const changed = after({ fields: { judge_model: 'theirs again' } });
+      expect(names(unsettled(moveOnto(settled, changed, base)))).toStrictEqual(['judge_model']);
+    });
+
+    it('ignores an older answer that arrives late, and still takes a restored board', () => {
+      const newest = after({ fields: { judge_model: 'theirs again' } });
+      const ahead = moveOnto(mine, newest);
+      expect(moveOnto(ahead, latest, base)).toStrictEqual(ahead);
+      // The same answer to a save sent from where the draft now stands is the board put back.
+      expect(moveOnto(ahead, latest, newest).moved).toMatchObject({ restored: true, revision: 4 });
+    });
+  });
 
   it('tells a restored board from a newer save', () => {
     const mine = editPlace(openDraft(undefined, base), JUDGE, 'mine');

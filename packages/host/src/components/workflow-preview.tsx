@@ -313,7 +313,7 @@ function Changes({
       className="m-0 grid scroll-mt-6 grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-1 md:grid-cols-[104px_minmax(0,1fr)_auto]"
     >
       <dt className="pt-px text-meta text-ink-dim">{placeLabel(place)}</dt>
-      <dd className="m-0 min-w-0 text-label whitespace-pre-line wrap-anywhere text-ink-bright">
+      <dd className="m-0 min-w-0 text-label whitespace-pre-wrap wrap-anywhere text-ink-bright">
         <MarkedValue place={place} saved={saved} settings={settings} />
       </dd>
       <dd className="m-0 pt-px text-meta leading-5 max-md:col-start-2">

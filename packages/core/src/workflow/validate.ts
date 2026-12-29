@@ -11,6 +11,19 @@ export type WorkflowFault = {
   revision: number | null;
 };
 
+/** Revisions can arrive in any order, but must cover 1 to their count exactly once. */
+export function consecutiveRevisions(revisions: readonly number[]) {
+  const seen = new Uint8Array(revisions.length);
+  for (const revision of revisions) {
+    // Outside 1..length the lookup is undefined, and a repeat reads back 1.
+    if (seen[revision - 1] !== 0) {
+      return false;
+    }
+    seen[revision - 1] = 1;
+  }
+  return true;
+}
+
 /**
  * Every way stored or imported workflow revisions break their contract
  * (docs/schema/workflow.md): import refuses what this finds, and doctor reports it.
@@ -32,9 +45,7 @@ export function workflowFaults({
     if (!keys.has(project)) {
       fail('is of a missing project');
     }
-    const numbers = new Set(revisions.map(({ revision }) => revision));
-    // Numbers that count up from 1 without a gap or a repeat are exactly 1 to their count.
-    if (numbers.size !== revisions.length || Math.max(...numbers) !== revisions.length) {
+    if (!consecutiveRevisions(revisions.map(({ revision }) => revision))) {
       fail('revisions do not count up from 1 without a gap');
     }
     for (const { revision, saved_at, settings } of revisions) {

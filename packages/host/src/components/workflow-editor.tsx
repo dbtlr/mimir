@@ -204,7 +204,7 @@ export function WorkflowEditor({
     const now = keptDraft(project);
     if (now !== undefined) {
       if (outcome.kind === 'moved') {
-        keepDraft(project, moveOnto(now, outcome.latest));
+        keepDraft(project, moveOnto(now, outcome.latest, base));
       } else {
         // A switch is the preview's to tell: the draft and what it was opened from still hold.
         keepDraft(project, {

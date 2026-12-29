@@ -300,6 +300,147 @@ test('a save from another window is compared and settled before this one can sav
   expect(settings.steps.implement.instructions).toBe('Run the whole check before you commit.');
 });
 
+/** Holds each write the page sends until its turn is let go, in the order they were pressed. */
+async function holdSaves(page: Page): Promise<{ held: () => number; letGo: () => void }> {
+  const waiting: (() => void)[] = [];
+  let held = 0;
+  await page.route('**/_serverFn/**', async (route) => {
+    if (route.request().method() === 'POST') {
+      held += 1;
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      });
+    }
+    await route.continue();
+  });
+  return { held: () => held, letGo: () => waiting.shift()?.() };
+}
+
+test('two saves out at once, across Back and Forward, never save over a clash the operator has not settled', async ({
+  browser,
+  page,
+  pwaFixture: fixture,
+}) => {
+  await project(fixture, 'WFD');
+  await page.setViewportSize(DESKTOP);
+  await page.goto(`${fixture.origin}/p/WFD?tab=details`);
+  await page.getByRole('link', { name: 'Open workflow' }).click();
+  await step(page, 'Review').click();
+  await model(page, 'Judge model').fill('gpt-6.2-sol');
+  const { held, letGo } = await holdSaves(page);
+  const sheet = await openPreview(page);
+  await saveOf(page).click();
+  await expect.poll(held).toBe(1);
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Open workflow' })).toBeVisible();
+  await page.goForward();
+  await openPreview(page);
+  await saveOf(page).click();
+  await expect.poll(held).toBe(2);
+
+  const other = await browser.newPage({ viewport: DESKTOP });
+  await openPage(other, fixture, 'WFD');
+  await step(other, 'Review').click();
+  await model(other, 'Judge model').fill('claude-opus-5-6');
+  await openPreview(other);
+  await saveOf(other).click();
+  await layersGone(other);
+  letGo();
+  const choice = sheet.getByRole('radiogroup', { name: 'Which Review, Judge model to keep' });
+  await expect(choice).toBeVisible();
+
+  await step(other, 'Groom').click();
+  await other
+    .getByRole('region', { name: 'Plan' })
+    .getByRole('textbox', { name: /^Extra instructions/u })
+    .fill('Ask about rollout.');
+  await openPreview(other);
+  await saveOf(other).click();
+  await layersGone(other);
+  await other.close();
+  letGo();
+  const save = sheet.getByRole('button', { name: 'Save revision 3' });
+  await expect(save).toBeVisible();
+  await expect(choice).toBeVisible();
+  await expect(choice.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await save.click({ force: true });
+  expect(held()).toBe(2);
+  expect((await fixture.workflow('WFD')).latest_revision).toBe(2);
+  await shot(page, SHOTS, 'desk-two-stale-saves');
+
+  await choice.getByRole('radio', { name: 'gpt-6.2-sol' }).click();
+  await save.click();
+  await expect.poll(held).toBe(3);
+  letGo();
+  await layersGone(page);
+  const { latest_revision: latest, settings } = await fixture.workflow('WFD');
+  expect(latest).toBe(3);
+  expect(settings.fields.judge_model).toBe('gpt-6.2-sol');
+  expect(settings.steps.groom.instructions).toBe('Ask about rollout.');
+});
+
+/** How far in from its text's left edge the line that starts with `words` is drawn, and whether that line wraps. */
+const indentOf = (row: Locator, words: string) =>
+  row.evaluate((el, start) => {
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      const at = node.data.indexOf(start);
+      if (at !== -1) {
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + start.length);
+        const lines = [...range.getClientRects()];
+        return {
+          indent: Math.round((lines[0]?.left ?? 0) - el.getBoundingClientRect().left),
+          wraps: new Set(lines.map(({ top }) => Math.round(top))).size > 1,
+        };
+      }
+    }
+    throw new Error(`no line starts with ${start}`);
+  }, words);
+
+test('the preview keeps the indentation of instructions whose words changed, in both views, on a desktop and a phone', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  const command = 'bun run check --every-package --with-a-report-that-is-long-enough-to-wrap';
+  await project(fixture, 'WFI');
+  await page.setViewportSize(DESKTOP);
+  await openPage(page, fixture, 'WFI');
+  await step(page, 'Groom').click();
+  const field = page.getByRole('textbox', { name: /^Extra instructions/u });
+  await field.fill(`Before you agree:\n${command}`);
+  await openPreview(page);
+  await saveOf(page).click();
+  await layersGone(page);
+  await step(page, 'Groom').click();
+  // The words change, so the marks show, and the command moves into a code block.
+  await field.fill(`Before you ask:\n        ${command}`);
+  const sheet = await openPreview(page);
+  for (const [name, size] of [
+    ['desk', DESKTOP],
+    ['phone', PHONE],
+  ] as const) {
+    await page.setViewportSize(size);
+    await atRest(sheet);
+    for (const view of ['Changes 1', 'Whole workflow']) {
+      await sheet.getByRole('radio', { name: view }).click();
+      const value = sheet.locator('dd').filter({ hasText: 'Before you' });
+      await expect(value.locator('del')).toContainText('agree:');
+      const { indent, wraps } = await indentOf(value, command);
+      // Eight spaces at 14 px; collapsed, the line starts at the edge.
+      expect.soft(indent, `${name}, ${view}`).toBeGreaterThan(16);
+      if (name === 'phone') {
+        expect.soft(wraps, `${name}, ${view}`).toBe(true);
+      }
+      expect.soft(await pastTheSides(sheet), `${name}, ${view}`).toBe(0);
+      await shot(page, SHOTS, `${name}-indented-${view.startsWith('Whole') ? 'whole' : 'changes'}`);
+    }
+  }
+});
+
 test('a lost connection keeps the draft, sends nothing by itself, and saves once on the next press', async ({
   page,
   pwaFixture: fixture,

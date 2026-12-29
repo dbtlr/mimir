@@ -198,7 +198,7 @@ export function StepFacts({
         const model = place.part === 'judge_model' || place.part === 'reviewer_model';
         return (
           <Fact key={place.part} label={placeLabel(place)}>
-            <span className="whitespace-pre-line">
+            <span className="whitespace-pre-wrap">
               <MarkedValue place={place} saved={saved} settings={settings} />
             </span>
             {/* A changed value says so itself. */}

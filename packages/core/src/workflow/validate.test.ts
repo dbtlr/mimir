@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { emptyWorkflowSettings } from '@mimir/contract';
 
-import { workflowFaults } from './validate';
+import { consecutiveRevisions, workflowFaults } from './validate';
 
 /* What an import refuses and doctor reports about workflow settings, over one good board. */
 
@@ -43,4 +43,9 @@ test.each([
   ],
 ])('%s is one fault', (_what, revisions, fault) => {
   expect(faults(...revisions)).toEqual([fault]);
+});
+
+test('checking a long revision history does not depend on the runtime argument limit', () => {
+  const revisions = Array.from({ length: 1_100_000 }, (_, index) => index + 1);
+  expect(consecutiveRevisions(revisions)).toBe(true);
 });

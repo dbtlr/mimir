@@ -1,6 +1,7 @@
+import { MimirError } from '@mimir/contract';
 import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveWorkflow, workflow } from '../api/fns/workflow';
 import { workflowSettings, workflowView } from './workflow-fixtures';
@@ -31,6 +32,11 @@ vi.mock('../api/fns/browse');
 vi.mock('../api/fns/views');
 vi.mock('../api/fns/workflow');
 vi.mock('../api/fns/t3');
+
+// Details is a lazy route: load it here rather than inside a test's wait.
+beforeAll(async () => {
+  await import('../routes/project');
+});
 
 beforeEach(serveWorkflowPage);
 afterEach(endWorkflowPage);
@@ -244,5 +250,92 @@ describe('saving a workflow', () => {
       settings: revisionAt(0)?.settings,
       version: 'v2',
     });
+  });
+});
+
+/** The choice the clash waits on, while the preview shows one. */
+const whose = () =>
+  within(sheet()).queryByRole('radiogroup', { name: 'Which Review, Judge model to keep' });
+
+/** Presses Save, leaves the page while it is out, comes back, and presses Save again. */
+async function pressTwice() {
+  const { user, view } = await openWorkflow();
+  const first = Promise.withResolvers<never>();
+  const second = Promise.withResolvers<never>();
+  vi.mocked(saveWorkflow)
+    .mockImplementationOnce(async () => first.promise)
+    .mockImplementationOnce(async () => second.promise);
+  await judge(user, 'mine');
+  await preview(user);
+  await user.click(saveButton());
+  await screen.findByText('Saving…');
+  await act(() =>
+    view.router.navigate({ params: { key: 'MMR' }, search: { tab: 'details' }, to: '/p/$key' }),
+  );
+  await screen.findByRole('link', { name: 'Open workflow' });
+  await act(() => view.router.navigate({ params: { key: 'MMR' }, to: '/p/$key/workflow' }));
+  await screen.findByText('1 change');
+  await preview(user);
+  await user.click(saveButton());
+  await screen.findByText('Saving…');
+  expect(saveWorkflow).toHaveBeenCalledTimes(2);
+  return { first, second, user };
+}
+
+describe('two stale saves of one draft, out at once', () => {
+  const stale = new MimirError('conflict', 'the settings moved on');
+  const theirs = { judge_model: 'theirs' };
+  it.each([
+    ['the same newer revision', undefined],
+    ['an unrelated save after it', { ...theirs, group_merge_method: 'merge' as const }],
+  ])('keeps the clash held when the second finds %s', async (_, later) => {
+    const { first, second, user } = await pressTwice();
+    push(workflowSettings({ fields: theirs }));
+    first.reject(stale);
+    await waitFor(() => {
+      expect(whose()).not.toBeNull();
+    });
+    if (later !== undefined) {
+      push(workflowSettings({ fields: later }));
+    }
+    second.reject(stale);
+    await waitFor(() => {
+      expect(saveButton()).toHaveTextContent(`Save revision ${String(newest().revision + 1)}`);
+    });
+    expect(whose()).not.toBeNull();
+    expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(saveButton());
+    expect(saveWorkflow).toHaveBeenCalledTimes(2);
+
+    await user.click(within(sheet()).getByRole('radio', { name: 'mine' }));
+    await user.click(saveButton());
+    await sheetGone();
+    expect(newest().settings.fields).toMatchObject({ ...later, judge_model: 'mine' });
+  });
+
+  it('stays on the newest revision when the first one’s older answer comes last', async () => {
+    const { first, second, user } = await pressTwice();
+    const older = push(workflowSettings({ fields: theirs }));
+    const answer = Promise.withResolvers<typeof older>();
+    vi.mocked(workflow).mockImplementationOnce(async () => answer.promise);
+    first.reject(stale);
+    await waitFor(() => {
+      expect(vi.mocked(workflow).mock.results.at(-1)?.value).toBeInstanceOf(Promise);
+    });
+    push(workflowSettings({ fields: { judge_model: 'theirs again' } }));
+    second.reject(stale);
+    await within(sheet()).findByRole('region', { name: /^Revision 4 was saved/u });
+    await act(async () => {
+      answer.resolve(older);
+      await answer.promise;
+    });
+    await waitFor(() => {
+      expect(saveButton()).toHaveTextContent('Save revision 5');
+    });
+    expect(within(sheet()).getByRole('region', { name: /^Revision 4 was saved/u })).toBeDefined();
+    expect(within(sheet()).getByRole('radio', { name: 'theirs again' })).toBeDefined();
+    expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(saveButton());
+    expect(saveWorkflow).toHaveBeenCalledTimes(2);
   });
 });

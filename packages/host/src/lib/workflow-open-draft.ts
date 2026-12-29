@@ -7,6 +7,7 @@ import {
   mergeDraft,
   samePlace,
   settingsOf,
+  valueAt,
   withValue,
 } from './workflow-draft';
 import type { WorkflowClash, WorkflowDraft, WorkflowPlace } from './workflow-draft';
@@ -68,24 +69,47 @@ export const replaceDraft = ({ base }: OpenDraft, settings: WorkflowSettings): O
   draft: draftOf(settings),
 });
 
-/** The draft moved onto settings saved since it was opened. */
-export function moveOnto({ base, draft }: OpenDraft, latest: WorkflowView): OpenDraft {
-  const { clashes, draft: merged, incoming } = mergeDraft(base.settings, draft, latest.settings);
+/** The clashes the operator has not settled, which hold the save. */
+export const unsettled = ({ moved }: OpenDraft): WorkflowPlace[] =>
+  (moved?.clashes ?? []).filter((clash) => !clash.settled).map((clash) => clash.place);
+
+/**
+ * The draft moved onto settings that a stale save found. A clash the operator
+ * has not settled goes with it, against the newest value, until they settle it
+ * or both sides hold the same.
+ *
+ * `sent` is what that save named. Leaving the page and coming back can put two
+ * saves out at once, so the draft may have moved since: an answer it already
+ * stands on changes nothing, and neither does an older one. If that was a board
+ * put back to an older copy, the next save names newer settings and finds out.
+ */
+export function moveOnto(open: OpenDraft, latest: WorkflowView, sent = open.base): OpenDraft {
+  const { base, draft, moved } = open;
+  const overtaken = sent.version !== base.version && latest.revision < base.revision;
+  if (latest.version === base.version || overtaken) {
+    return { base, draft, moved };
+  }
+  const merged = mergeDraft(base.settings, draft, latest.settings);
+  const typed = settingsOf(merged.draft);
+  const waiting = [...merged.clashes.map(({ place }) => place), ...unsettled(open)];
   return {
     base: latest,
-    draft: merged,
+    draft: merged.draft,
     moved: {
-      clashes,
-      incoming,
+      clashes: changedPlaces(latest.settings, typed)
+        .filter((place) => waiting.some((each) => samePlace(each, place)))
+        .map((place) => ({
+          mine: valueAt(typed, place),
+          place,
+          settled: false,
+          theirs: valueAt(latest.settings, place),
+        })),
+      incoming: merged.incoming,
       restored: latest.revision <= base.revision,
       revision: latest.revision,
     },
   };
 }
-
-/** The clashes the operator has not settled, which hold the save. */
-export const unsettled = ({ moved }: OpenDraft): WorkflowPlace[] =>
-  (moved?.clashes ?? []).filter((clash) => !clash.settled).map((clash) => clash.place);
 
 const drafts = new Map<string, OpenDraft>();
 const listeners = new Set<() => void>();
