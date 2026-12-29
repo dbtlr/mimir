@@ -1,10 +1,11 @@
+import { describe, expect, it, mock } from 'bun:test';
+
 import { MimirError } from '@mimir/contract';
 import type { WorkflowSettings } from '@mimir/contract';
-import { describe, expect, it, vi } from 'vitest';
 
 import { sendWorkflow } from '../lib/workflow-save';
 import type { WorkflowHost } from '../lib/workflow-save';
-import { workflowSettings, workflowView } from './workflow-fixtures';
+import { workflowSettings, workflowView } from '../test/workflow-fixtures';
 
 /*
  * One save of a workflow draft, and what the console can say of it. A save is
@@ -24,8 +25,8 @@ function hostOf({
   save: () => ReturnType<typeof workflowView>;
 }) {
   return {
-    read: vi.fn<WorkflowHost['read']>(async () => read()),
-    save: vi.fn<WorkflowHost['save']>(async () => save()),
+    read: mock<WorkflowHost['read']>(async () => read()),
+    save: mock<WorkflowHost['save']>(async () => save()),
   };
 }
 const fail = (error: Error) => () => {
@@ -38,7 +39,7 @@ describe('sendWorkflow', () => {
   it('sends the draft over the revision and version it was opened from, then reads that revision back', async () => {
     const saved = workflowView(4, mine);
     const host = hostOf({ read: () => saved, save: () => saved });
-    await expect(send(host)).resolves.toStrictEqual({ kind: 'saved', view: saved });
+    expect(await send(host)).toStrictEqual({ kind: 'saved', view: saved });
     expect(host.save.mock.calls).toStrictEqual([[{ revision: 3, settings: mine, version: 'v3' }]]);
     expect(host.read.mock.calls).toStrictEqual([[4]]);
   });
@@ -54,7 +55,7 @@ describe('sendWorkflow', () => {
   it('hands a refused save the newer settings, and sends nothing again', async () => {
     const latest = workflowView(4, workflowSettings({ fields: { merge_owner: 'agent' } }));
     const host = hostOf({ read: () => latest, save: fail(conflict) });
-    await expect(send(host)).resolves.toStrictEqual({ kind: 'moved', latest });
+    expect(await send(host)).toStrictEqual({ kind: 'moved', latest });
     expect(host.save).toHaveBeenCalledTimes(1);
   });
 
@@ -63,7 +64,7 @@ describe('sendWorkflow', () => {
       version: 'restored',
     });
     const host = hostOf({ read: () => restored, save: fail(conflict) });
-    await expect(send(host)).resolves.toStrictEqual({ kind: 'moved', latest: restored });
+    expect(await send(host)).toStrictEqual({ kind: 'moved', latest: restored });
   });
 
   it('says so when the newer settings do not load', async () => {
@@ -72,11 +73,15 @@ describe('sendWorkflow', () => {
   });
 
   it.each([
-    ['the save landed', workflowView(4, mine), { kind: 'held', view: workflowView(4, mine) }],
-    ['it did not', base, { kind: 'failed', note: expect.stringMatching(/^Not saved\./u) }],
+    [
+      'the save landed',
+      workflowView(4, mine),
+      { kind: 'held' as const, view: workflowView(4, mine) },
+    ],
+    ['it did not', base, { kind: 'failed' as const, note: expect.stringMatching(/^Not saved\./u) }],
   ])('reads the host when no answer came, and finds that %s', async (_case, newest, outcome) => {
     const host = hostOf({ read: () => newest, save: fail(lost) });
-    await expect(send(host)).resolves.toStrictEqual(outcome);
+    expect(await send(host)).toStrictEqual(outcome);
     expect(host.save).toHaveBeenCalledTimes(1);
   });
 
@@ -88,7 +93,7 @@ describe('sendWorkflow', () => {
   it('gives any other refusal in the host’s words', async () => {
     const refusal = new MimirError('validation', 'a skill name holds letters');
     const host = hostOf({ read: () => base, save: fail(refusal) });
-    await expect(send(host)).resolves.toStrictEqual({
+    expect(await send(host)).toStrictEqual({
       kind: 'failed',
       note: 'Not saved: a skill name holds letters. Your draft is still here.',
     });

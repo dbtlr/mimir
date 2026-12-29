@@ -41,6 +41,9 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Job | Pattern |
 | --- | --- |
 | Pick fixed values or search records | Choice or Record picker |
+| Type an exact ID with optional suggestions | [Suggest input](src/components/patterns/suggest-input.tsx) |
+| Open a step in a framed list | [Fold row](src/components/patterns/fold-row.tsx) |
+| Resolve two edits to the same field | [Version choice](src/components/patterns/version-choice.tsx) |
 | Create or edit several fields | Form sheet |
 | Add text in place or ask for a reason | Composer or Reason |
 | Answer a task that is blocked on you | Reply |
@@ -50,6 +53,22 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Offer a one-time prompt or report a result | Suggestion or Notice |
 | Give the operator text to take somewhere else | Copy value |
 | Navigate below the sidebar breakpoint | Navigation drawer |
+
+### Workflow controls
+
+- **Suggest input.** The text in the field is the value. Show an exact ID in
+  mono. Typing filters the suggestions and the chevron opens the full list.
+  Keep a typed ID even when no provider lists it. With no suggestions, use
+  the plain text field. If the list arrives while the field has focus, wait
+  for blur before switching controls.
+- **Fold row.** A framed group has 16 on each side and a hairline between
+  rows. The whole heading opens the row. Show the step name and result on
+  the left, the status and chevron on the right. When the row opens, show
+  the result once with the step’s other facts. Closing it keeps the draft.
+- **Version choice.** Name the field that changed in both versions. Give
+  each value a radio row with its source underneath. The whole row takes
+  the press and shows focus. Leave both choices clear until the operator
+  picks one. Keep Save disabled while any choice is outstanding.
 
 ### When to ask for confirmation
 

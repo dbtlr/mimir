@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 
 import { offeredModels } from '../lib/workflow-models';
-import { connectedCatalog, reachableSystem, unreachableSystem } from './t3-fixtures';
+import { connectedCatalog, reachableSystem, unreachableSystem } from '../test/t3-fixtures';
 
 const provider = (displayName: string, ...ids: string[]) => ({
   displayName,

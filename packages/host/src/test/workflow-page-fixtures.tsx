@@ -8,6 +8,7 @@ import { saveWorkflow, workflow } from '../api/fns/workflow';
 import { NoticeHost, toast } from '../components/patterns/notice';
 import type { WorkflowView } from '../lib/workflow-save';
 import { projectRoute, workflowRoute } from '../router';
+import { serveBrowse } from './browse-fns';
 import { engineProject } from './engine-fixtures';
 import { serveNodes } from './node-fns';
 import { renderRoute } from './router';
@@ -48,6 +49,7 @@ export function serveWorkflowPage(): void {
   revisions = [];
   push(workflowSettings({ fields: { merge_owner: 'agent' } }));
   push(SAVED);
+  serveBrowse();
   serveShell({ projects: [engineProject({ id: 'MMR', title: 'Mimir' })] });
   serveNodes({ nodes: [engineProject({ id: 'MMR', title: 'Mimir' })] });
   vi.mocked(workflow).mockImplementation(async ({ data }) => {

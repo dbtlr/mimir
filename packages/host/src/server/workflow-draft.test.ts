@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 
 import {
   changedPlaces,
@@ -11,7 +11,7 @@ import {
   withValue,
 } from '../lib/workflow-draft';
 import type { WorkflowPlace } from '../lib/workflow-draft';
-import { workflowSettings } from './workflow-fixtures';
+import { workflowSettings } from '../test/workflow-fixtures';
 
 /*
  * A workflow draft: what the operator has typed over the settings it was opened

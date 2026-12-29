@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 
 import { placeName, settingsOf, valueAt } from '../lib/workflow-draft';
 import type { WorkflowPlace } from '../lib/workflow-draft';
@@ -14,7 +14,7 @@ import {
   replaceDraft,
   unsettled,
 } from '../lib/workflow-open-draft';
-import { workflowSettings, workflowView } from './workflow-fixtures';
+import { workflowSettings, workflowView } from '../test/workflow-fixtures';
 
 /* The draft a project has open: what it was opened from, and what settles it. */
 
