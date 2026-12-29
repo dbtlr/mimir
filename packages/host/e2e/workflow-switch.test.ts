@@ -144,6 +144,110 @@ test('from Details, an operator turns the workflow on, saves while it is on, and
   });
 });
 
+/** The console's stored snapshot, as the persister writes it. */
+const snapshotOf = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string | undefined>((resolve, reject) => {
+        const opened = indexedDB.open('keyval-store');
+        opened.addEventListener('error', () => reject(new Error('IndexedDB did not open')));
+        opened.addEventListener('success', () => {
+          const read = opened.result
+            .transaction('keyval')
+            .objectStore('keyval')
+            .get('mimir-query-cache');
+          opened.result.close();
+          read.addEventListener('error', () => reject(new Error('Snapshot read failed')));
+          read.addEventListener('success', () =>
+            resolve(typeof read.result === 'string' ? read.result : undefined),
+          );
+        });
+      }),
+  );
+
+/**
+ * Every load of the page from here on restores `snapshot`, its workflow reads
+ * stamped as just answered: what a reload finds when it beats the persister's
+ * next write. The script opens the database before the console can.
+ */
+const restoreOnLoad = (page: Page, snapshot: string) =>
+  page.addInitScript((text) => {
+    const client = JSON.parse(text) as {
+      json: {
+        clientState: { queries: { queryKey: unknown[]; state: { dataUpdatedAt: number } }[] };
+        timestamp: number;
+      };
+    };
+    client.json.timestamp = Date.now();
+    for (const { queryKey, state } of client.json.clientState.queries) {
+      if (queryKey[0] === 'workflow') {
+        state.dataUpdatedAt = Date.now();
+      }
+    }
+    const opened = indexedDB.open('keyval-store');
+    opened.addEventListener('success', () => {
+      const write = opened.result.transaction('keyval', 'readwrite');
+      write.objectStore('keyval').put(JSON.stringify(client), 'mimir-query-cache');
+      write.addEventListener('complete', () => opened.result.close());
+    });
+  }, snapshot);
+
+test('a reload onto a snapshot from before the last switch reads the host at once, and still shows it when there is no host', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'WSR', name: 'Switch R', type: 'project' });
+  await page.setViewportSize(DESKTOP);
+  await openPage(page, fixture, 'WSR');
+  await openReview(page);
+  await commitOf(page).click();
+  await layersGone(page);
+  await expect(switchOf(page)).toHaveText('Turn off…');
+  // Capture the verified read itself, independent of the order of serialized fields.
+  let on = '';
+  await expect
+    .poll(async () => {
+      on = (await snapshotOf(page)) ?? '';
+      return on === '' ? undefined : JSON.parse(on);
+    })
+    .toMatchObject({
+      json: {
+        clientState: {
+          queries: expect.arrayContaining([
+            expect.objectContaining({
+              queryKey: ['workflow', 'WSR'],
+              state: expect.objectContaining({
+                data: expect.objectContaining({ enabled: true, generation: 1 }),
+              }),
+            }),
+          ]),
+        },
+      },
+    });
+  await openReview(page);
+  await commitOf(page).click();
+  await layersGone(page);
+  await expect(switchOf(page)).toHaveText('Turn on…');
+  expect(await fixture.workflow('WSR')).toMatchObject({ enabled: false, generation: 2 });
+
+  await restoreOnLoad(page, on);
+  await page.reload();
+  await expect(switchOf(page)).toHaveText('Turn on…');
+  await page.goto(`${fixture.origin}/p/WSR?tab=details`);
+  await expect(page.getByRole('region', { name: 'Workflow' })).toContainText('Off.');
+
+  await page.goto(`${fixture.origin}/p/WSR/workflow`);
+  await expect(switchOf(page)).toHaveText('Turn on…');
+  fixture.setHostOnline(false);
+  try {
+    await page.reload();
+    await expect(page.getByText('The workflow was on at the last sync.')).toBeVisible();
+    await expect(switchOf(page)).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    fixture.setHostOnline(true);
+  }
+});
+
 test('a press over older settings switches nothing, on or off, and the next one does, on a phone', async ({
   page,
   pwaFixture: fixture,

@@ -102,21 +102,18 @@ export function endWorkflowPage(): void {
   vi.unstubAllGlobals();
 }
 
-export async function openWorkflow() {
+export async function openWorkflow({
+  at = '/p/MMR/workflow',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+}: { at?: string; client?: QueryClient } = {}) {
   const user = setupUser();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = await renderRoute(
-    [workflowRoute, projectRoute],
-    '/p/MMR/workflow',
-    client,
-    ({ children }) => (
-      <>
-        {children}
-        <NoticeHost />
-      </>
-    ),
-  );
-  await screen.findByText('Workflow', { selector: 'h1' });
+  const view = await renderRoute([workflowRoute, projectRoute], at, client, ({ children }) => (
+    <>
+      {children}
+      <NoticeHost />
+    </>
+  ));
+  await screen.findByText('Workflow', { selector: 'h1, h2' });
   return { client, user, view };
 }
 

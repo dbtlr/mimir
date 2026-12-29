@@ -1,20 +1,27 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t3Catalog } from '../api/fns/t3';
 import { saveWorkflow } from '../api/fns/workflow';
+import { createQueryClient } from '../api/query-client';
+import { workflowHistoryQuery, workflowQuery } from '../api/workflow-queries';
 import { connectedCatalog, reachableSystem } from './t3-fixtures';
 import { fill } from './user-session';
 import {
   endWorkflowPage,
   judge,
+  newest,
   openWorkflow,
   preview,
+  push,
   saveButton,
   serveWorkflowPage,
   sheet,
   sheetGone,
   step,
+  switchButton,
+  switchTo,
 } from './workflow-page-fixtures';
 
 /*
@@ -50,6 +57,51 @@ const layouts = () =>
   ['Saved', 'Your draft'].map(
     (label) => within(sheet()).getByText(label).nextElementSibling?.textContent,
   );
+
+/** The console's own client over a snapshot saved seconds before the last write, as a reload restores it. */
+function restoredClient() {
+  const client = createQueryClient();
+  const old = switchTo(true);
+  client.setQueryData(workflowQuery('MMR').queryKey, old);
+  client.setQueryData(workflowHistoryQuery('MMR').queryKey, {
+    ...old,
+    history: [
+      { revision: 2, saved_at: new Date() },
+      { revision: 1, saved_at: new Date() },
+    ],
+  });
+  switchTo(false);
+  push(newest().settings);
+  return client;
+}
+
+describe('a console reloaded onto a snapshot from before the last write', () => {
+  it('asks the host at once whether the workflow is on, and which revision is saved', async () => {
+    const { user } = await openWorkflow({ client: restoredClient() });
+    await waitFor(() => {
+      expect(switchButton()).toHaveTextContent('Turn on…');
+    });
+    expect(screen.getByText(/^Revision 3, saved/u)).toBeDefined();
+    await user.click(screen.getByText('Earlier revisions'));
+    await expect(screen.findByText('Revision 3 is the saved one.')).resolves.toBeDefined();
+  });
+
+  it('asks from Details too', async () => {
+    await openWorkflow({ at: '/p/MMR?tab=details', client: restoredClient() });
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'Workflow' })).toHaveTextContent(/Off\./u);
+    });
+  });
+
+  it('still shows the snapshot offline', async () => {
+    const client = restoredClient();
+    onlineManager.setOnline(false);
+    await openWorkflow({ client });
+    expect(switchButton()).toHaveTextContent('Turn off…');
+    expect(switchButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/^Revision 2, saved/u)).toBeDefined();
+  });
+});
 
 describe('the workflow page', () => {
   it('lists the nine steps in order under their stages, off, with what the project sets', async () => {

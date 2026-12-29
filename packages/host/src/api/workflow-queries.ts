@@ -19,18 +19,25 @@ import { saveWorkflow, setWorkflowEnabled, workflow } from './fns/workflow';
  */
 export const WORKFLOW_CACHE_VERSION = 2;
 
-/** A project's newest workflow settings. */
+/**
+ * A project's newest workflow settings, and whether the workflow is on. The
+ * answer is never fresh enough to skip a read: a reload can restore a snapshot
+ * from just before the last switch or save, and would show it until the next
+ * poll. It still shows at once, and is all there is while the host is away.
+ */
 export const workflowQuery = (project: string) =>
   queryOptions({
     queryFn: () => workflow({ data: { project } }),
     queryKey: ['workflow', project],
+    staleTime: 0,
   });
 
-/** The newest settings with when each revision was saved. */
+/** The newest settings with when each revision was saved, read anew each time for the reason above. */
 export const workflowHistoryQuery = (project: string) =>
   queryOptions({
     queryFn: () => workflow({ data: { history: true, project } }),
     queryKey: ['workflow', project, 'history'],
+    staleTime: 0,
   });
 
 /**
