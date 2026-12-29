@@ -58,6 +58,11 @@ keep moving while its own approval and the shared terms hold. Reopening
 can reuse a current answer. Neither a reservation nor a change of agent
 grants permission.
 
+A landed task keeps its old delivery link for history. To reopen the task
+on its own, record standalone approval and permission to begin. Reopening
+clears that link. The delivery keeps its history and its merge delegation
+does not carry over to the task.
+
 When finishing a task from review or staging, or landing a delivery, a late
 mismatch alone does not refuse the closeout. The result includes
 `agreement_changes`, an array of changed task IDs and shared differences

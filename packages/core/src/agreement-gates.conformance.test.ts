@@ -293,6 +293,42 @@ test('an enabled group cannot submit an empty, unapproved or reduced set', async
   await refused(submit, 'member');
 });
 
+test('a fresh standalone answer can reopen a landed member without rejoining its delivery', async () => {
+  await on();
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: terms,
+    phase,
+    tasks: [id],
+    title: 'Files',
+  });
+  await approve([id], [id], delivery);
+  const { version } = await engine.agreement({ id });
+  await engine.recordAgreement({
+    action: 'delegate',
+    members: [{ id, version }],
+    reply: 'Merge this delivery when green',
+  });
+  await engine.deliveryStart({ id: delivery });
+  await stage(id);
+  await engine.deliverySubmit({ id: delivery });
+  await engine.deliveryLand({ id: delivery });
+  const landed = await engine.getDelivery({ id: delivery });
+  await refused(() => engine.reopen({ id }), id, 'membership');
+  await approve([id], []);
+  await refused(() => engine.reopen({ id }), id, 'permission');
+  await approve();
+  const answer = await engine.agreement({ id });
+  expect(answer.status).toMatchObject({ authorized: true, merge_by: 'operator', state: 'current' });
+  expect(answer.live).toBeUndefined();
+  expect((await engine.getNode({ id })).delivery).toBe(delivery);
+  expect(await engine.reopen({ id })).toMatchObject({ delivery: null, lifecycle: 'in_progress' });
+  // Elapsed time is computed at each read, even after landing.
+  expect(await engine.getDelivery({ id: delivery })).toEqual({
+    ...landed,
+    elapsed_minutes: expect.any(Number),
+  });
+});
+
 test('disabled projects retain their ordinary transitions with stale agreements', async () => {
   await approve();
   await edit();

@@ -129,6 +129,22 @@ function nextAction(status: AgreementStatus, groupCurrent: boolean) {
   return 'Check the remaining rules, holds and ownership before proceeding.';
 }
 
+function taskDelivery(id: string, tasks: Node[], answer: AgreementRecord | undefined) {
+  const own = tasks.find((task) => task.id === id);
+  // Land keeps the link for history. Only a group answer still needs that
+  // context, including a group approved before the delivery existed.
+  if (
+    own &&
+    !isLiveTask(own.lifecycle) &&
+    !answer?.delivery &&
+    tasks.length === 1 &&
+    !answer?.time_cap_minutes
+  ) {
+    return undefined;
+  }
+  return own?.delivery ?? answer?.delivery ?? tasks.find((task) => task.delivery)?.delivery;
+}
+
 export async function agreementOf(
   read: AgreementReader,
   id: string,
@@ -141,11 +157,7 @@ export async function agreementOf(
   const initial = history[0];
   const firstIds = initial?.members.map((m) => m.id) ?? (ref.kind === 'node' ? [id] : []);
   const tasks = await currentTasks(read, firstIds);
-  const own = tasks.find((t) => t.id === id);
-  const delivery =
-    ref.kind === 'delivery'
-      ? id
-      : (own?.delivery ?? initial?.delivery ?? tasks.find((t) => t.delivery)?.delivery);
+  const delivery = ref.kind === 'delivery' ? id : taskDelivery(id, tasks, initial);
   const group = delivery ? await groupOf(read, delivery) : undefined;
   if (!initial && delivery && ref.kind === 'node') {
     history = await read.agreementHistory(delivery, limit);
