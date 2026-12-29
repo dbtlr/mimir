@@ -1,6 +1,6 @@
 /**
  * A project's workflow settings as text. A reader may be an agent that has just
- * loaded them, so the first lines say that they are off, and that a merge
+ * loaded them, so the first lines name the activation state, and that a merge
  * setting only proposes terms.
  */
 import { WORKFLOW_STAGE_VALUES } from '@mimir/contract';
@@ -19,7 +19,7 @@ const sourced = ({ source, value }: Sourced, unset: string): string =>
   `${value ?? unset} (${source})`;
 
 const OFF =
-  'The workflow is off, so agents do not follow these settings. They show what would apply.';
+  'Finish any underway step with its saved settings. New steps follow the ordinary project process.';
 const PROPOSAL = 'Merge settings are proposals. Each agreement says who may merge, and how.';
 
 function stepText(step: WorkflowView['steps'][number], p: Presentation): string {

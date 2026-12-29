@@ -15,14 +15,36 @@ review record to the actual commits and continue from the first unmet step.
 For several tasks together, read [the group method](references/group.md)
 before **Pick up**. It says what the group adds to each step below.
 
+## Check the project workflow
+
+Read `mimir workflow` for the project and follow
+[workflow progress](../../../skills/mimir/references/progress.md) before
+each step and on resumption. Use the board's `pick_up`, `implement`,
+`review`, `deliver` and `close` choices for new steps when enabled.
+Record starts, results and waits on the task or shared delivery. Recover
+an outstanding attempt before starting another. Finish an underway step
+with its saved method even after switch-off, then use the ordinary process.
+If a configured method or model is missing, pause that part and name the
+choice and how to resume. A failed read does not establish that the
+workflow is off.
+
 ## Pick up
 
 Read the named task with all notes, decisions, dependencies and history.
-Find the latest agreement. Require the operator's yes, the text fingerprint
-and who merges. Apply later explicit changes to merge authority.
-A grooming flag alone carries no authority.
+Read [the agreement](../../../skills/mimir/references/agreements.md) for
+the task and its group. With the workflow on, require current approved
+text, a recorded go-ahead, and explicit delegation for an agent merge.
+If only an older note is available, confirm it once at pickup. A paired agent may
+record the operator's answer. With a remote grant, wait for that record
+from the console or a paired device. A task queued for T3 must name this
+thread and system before it starts. A queue or a wake alone grants nothing.
+Apply later explicit changes to merge authority. A grooming flag alone
+carries no authority.
 
-Compare the agreement's fingerprint with the first 12 characters of the Git
+With the workflow off, preserve earlier approvals, holds and limits. Use
+the ordinary agreement procedure. Require the operator's yes, the approved
+text and who merges. When relying on an agreement note, compare its
+fingerprint with the first 12 characters of the Git
 blob ID of the exact title, one newline and the description, with no added
 trailing newline. Use the full fields from the same read. For
 example, with the CLI and a task ID in `$task`:
@@ -35,8 +57,8 @@ Check later rulings, the rules in force and the premise against the
 checkout. Reproduce a reported bug. Carry a current agreement forward
 without asking again. If it is missing or stale, settle just what is open
 with the operator. When the answer changes the promise, update the task's
-title or description first. Fingerprint the resulting text and record the
-new agreement before building.
+title or description first. Record the new agreement on the exact text
+before building. For an agreement note, fingerprint the resulting text.
 
 Record the target and permitted merge method alongside the agreement.
 Reuse settled project defaults. Ask about unresolved terms before starting.
@@ -58,6 +80,12 @@ Prove the agreed behavior with the project's checks. Commit the change and
 record the base, commit and results.
 
 ## Review
+
+When recording workflow progress, start the reviewer and Judge as
+separate roles. Read the model choice before each role starts. Keep
+the method for the entire review. After a handoff, retrieve the recorded
+findings and rulings. A new Judge selection applies only to an unstarted
+Judge. Record a clean review explicitly and skip the Judge in that case.
 
 Give one independent reviewer a fresh context with the recorded agreement,
 the task text it covers, the exact revision and diff, acceptance criteria,
@@ -102,8 +130,9 @@ text, agreement, later notes, decisions, dependencies, rules and holds.
 For a group, refresh the delivery too, including its terms, membership,
 state and decisions of every status. Check each member against the agreed
 set and its recorded fingerprint. Require a milestone with all members
-staged, all answers applied and no holds. Check rules that changed after
-staging. Refresh the PR target, base, head, findings and check results.
+staged, all answers applied and no holds. Reread board approvals, go-aheads and merge delegation for this exact set,
+including later revocations. Resolve any mismatch before handoff or merge.
+Check rules that changed after staging. Refresh the PR target, base, head, findings and check results.
 Stop on any material mismatch. Reconcile it with the operator's authority,
 return affected work for correction and repeat affected checks before
 trying again. Save essential inputs and evidence on the task or design

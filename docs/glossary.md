@@ -194,7 +194,7 @@ _Avoid_: waiver, override
 **Workflow settings**: What a project chooses for the nine steps its work goes through:
 the skill that replaces a step's method, extra instructions, who is proposed to merge and
 how, and which models review. Only the console saves them, each save is a revision, and
-they are apart from **Guidance**. The workflow is off, so agents do not follow them yet.
+they are apart from **Guidance**. A project starts off. When enabled, new steps follow the saved revision.
 A merge setting proposes terms and grants nothing.
 
 **Decisions walkthrough**: The console flow that takes the operator through a

@@ -99,10 +99,15 @@ and `mcp`.
 `workflow` (`get` with a project id and `view: workflow` over MCP) shows what the
 operator chose for each step of the project's work, from `triage` to `close`: the
 skill that replaces a step's method, extra instructions, merge proposals, and
-review models. Read its first line before anything else. While it says `off`, the
-settings are a preview: do not follow them, and keep to the project's own
-instructions. A merge setting never lets you merge; the agreement on the work
-does. Only the operator changes these settings, in the console.
+review models. Only the operator changes these settings, in the console.
+A merge setting proposes terms. Only an explicit agreement delegates a merge.
+
+Read [workflow progress](references/progress.md) for task or delivery
+handoffs, before beginning a step or review role and after a settings change.
+Use the board's saved method for unfinished work. When off, finish that
+step and use the ordinary project process for the next one. Read
+[agreements](references/agreements.md) separately for approval, permission
+to begin and merge authority. Progress never grants any of them.
 
 ## The operator's inbox
 

@@ -32,6 +32,7 @@ options accepted by a particular command.
 | Read, search, draft, check, and rule on guidance | [Rules and changes](output/guidance.md) |
 | Read and record how a task stands against the rules | [Task checks](output/task-checks.md) |
 | Read a project's workflow settings | [What applies, and where it comes from](output/workflow.md) |
+| Resume a step or review role | [Workflow progress](output/progress.md) |
 | Handle failures | [Doctor, exit codes, and error responses](output/diagnostics.md) |
 
 ## Record IDs

@@ -5,6 +5,11 @@ description: Talk an idea through with the user until there is a decision, which
 
 # Shape
 
+For a bound board, read `mimir workflow` before the `shape` step. Follow
+[the project method](../../../skills/mimir/references/progress.md) when
+enabled, including any replacement skill and extra instructions. Keep
+pre-task work off the task list until the user decides to file it.
+
 Turn a rough idea into a decision the user can act on. No is as good a result
 as yes. This is talk: the code stays as it is, and tasks are filed only after
 the user decides to build.

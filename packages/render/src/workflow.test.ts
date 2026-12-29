@@ -23,7 +23,7 @@ test('settings nobody saved read as off, with the defaults named as defaults', (
   const text = renderWorkflow(view(emptyWorkflowSettings()), p);
   expect(text.split('\n\n').slice(0, 4).join('\n\n')).toBe(
     `AUR workflow · off · revision 0 · defaults
-The workflow is off, so agents do not follow these settings. They show what would apply.
+Finish any underway step with its saved settings. New steps follow the ordinary project process.
 Merge settings are proposals. Each agreement says who may merge, and how.
 
 merge_owner: operator (default)

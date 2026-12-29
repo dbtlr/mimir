@@ -1,6 +1,11 @@
 # The agreement note
 
-An agreement is a note on the task. Record what the user agreed to and
+For an enabled project use the [board agreement](../../../../skills/mimir/references/agreements.md).
+The short fingerprint can help compare the text. Only a current recorded
+answer establishes approval. Include any approved summary, the actual
+reply and the versions read before asking.
+
+In the ordinary process an agreement is a note on the task. Record what the user agreed to and
 fingerprint the task text that expresses those terms. Editing the title or
 description leaves no history entry.
 
