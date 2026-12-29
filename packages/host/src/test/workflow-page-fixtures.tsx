@@ -1,0 +1,125 @@
+import { MimirError } from '@mimir/contract';
+import type { WorkflowSettings } from '@mimir/contract';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, screen, within } from '@testing-library/react';
+
+import { t3Catalog } from '../api/fns/t3';
+import { saveWorkflow, workflow } from '../api/fns/workflow';
+import { NoticeHost, toast } from '../components/patterns/notice';
+import type { WorkflowView } from '../lib/workflow-save';
+import { projectRoute, workflowRoute } from '../router';
+import { engineProject } from './engine-fixtures';
+import { serveNodes } from './node-fns';
+import { renderRoute } from './router';
+import { serveShell } from './shell-fns';
+import { fill, setupUser } from './user-session';
+import { stubViewport } from './viewport';
+import { workflowSettings, workflowView } from './workflow-fixtures';
+
+/*
+ * The workflow page over a host that keeps revisions as the Engine does. A test
+ * file mocks the modules first (`nodes`, `shell`, `browse`, `views`, `workflow`,
+ * `t3`), then calls `serveWorkflowPage` before each test and `endWorkflowPage` after.
+ */
+
+const SAVED = workflowSettings({
+  fields: { judge_model: 'gpt-6.1-sol', merge_owner: 'agent' },
+  steps: { review: { instructions: 'Check a phone.' } },
+});
+
+/** The host's revisions, oldest first, which a save adds to. */
+let revisions: WorkflowView[] = [];
+
+/** The host's revisions from now on, as a restore puts them back. */
+export function restoreTo(views: WorkflowView[]): void {
+  revisions = views;
+}
+export const newest = (): WorkflowView => revisions.at(-1) ?? workflowView(0);
+export const revisionAt = (index: number): WorkflowView | undefined => revisions[index];
+/** Saves one more revision, as this page or another does. */
+export function push(settings: WorkflowSettings): WorkflowView {
+  const view = workflowView(newest().revision + 1, settings);
+  revisions.push(view);
+  return view;
+}
+
+export function serveWorkflowPage(): void {
+  stubViewport('desktop');
+  revisions = [];
+  push(workflowSettings({ fields: { merge_owner: 'agent' } }));
+  push(SAVED);
+  serveShell({ projects: [engineProject({ id: 'MMR', title: 'Mimir' })] });
+  serveNodes({ nodes: [engineProject({ id: 'MMR', title: 'Mimir' })] });
+  vi.mocked(workflow).mockImplementation(async ({ data }) => {
+    const shown = revisions.find((each) => each.revision === data.revision) ?? newest();
+    return {
+      ...shown,
+      latest_revision: newest().revision,
+      ...(data.history === true && {
+        history: revisions
+          .map(({ revision, saved_at }) => ({ revision, saved_at: saved_at ?? new Date(0) }))
+          .toReversed(),
+      }),
+    };
+  });
+  vi.mocked(saveWorkflow).mockImplementation(async ({ data }) => {
+    if (data.version !== newest().version) {
+      throw new MimirError('conflict', 'the settings moved on');
+    }
+    return push(data.settings);
+  });
+  vi.mocked(t3Catalog).mockResolvedValue({ state: 'unconfigured' });
+}
+
+export function endWorkflowPage(): void {
+  act(() => {
+    toast.dismiss();
+    onlineManager.setOnline(true);
+  });
+  vi.unstubAllGlobals();
+}
+
+export async function openWorkflow() {
+  const user = setupUser();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = await renderRoute(
+    [workflowRoute, projectRoute],
+    '/p/MMR/workflow',
+    client,
+    ({ children }) => (
+      <>
+        {children}
+        <NoticeHost />
+      </>
+    ),
+  );
+  await screen.findByText('Workflow', { selector: 'h1' });
+  return { user, view };
+}
+
+/** A step's head, by its name. */
+export function step(name: string): HTMLElement {
+  const head = screen.getByText(name, { selector: 'h3 span' }).closest('button');
+  if (head === null) {
+    throw new Error(`${name} has no head`);
+  }
+  return head;
+}
+
+export const sheet = () => screen.getByRole('dialog', { name: 'Preview' });
+export const saveButton = () => within(sheet()).getByRole('button', { name: /^Save/u });
+
+/** Opens Review and types a Judge model, the draft most cases need. */
+export async function judge(user: ReturnType<typeof setupUser>, model: string) {
+  if (step('Review').getAttribute('aria-expanded') === 'false') {
+    await user.click(step('Review'));
+  }
+  const field = await screen.findByLabelText(/^Judge model/u);
+  await user.clear(field);
+  await fill(user, field, model);
+}
+
+export async function preview(user: ReturnType<typeof setupUser>) {
+  await user.click(screen.getByText('Preview', { selector: 'button' }));
+  await screen.findByRole('dialog', { name: 'Preview' });
+}

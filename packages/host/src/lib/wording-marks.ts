@@ -77,7 +77,7 @@ const textOf = ({ from, leaf, to }: Word): string => {
   return ATOMS.has(leaf.type) ? (leaf.alt ?? '') : (leaf.value ?? '').slice(from, to);
 };
 
-const SENTENCE_END = /[.!?:;…]["'”’)\]]*$/u;
+export const SENTENCE_END = /[.!?:;…]["'”’)\]]*$/u;
 
 const childrenOf = (node: MdNode): MdNode[] => node.children ?? [];
 
@@ -177,7 +177,7 @@ type Drawn = {
 };
 
 /** How each mark is announced around its words, since most screen readers do not announce `ins` and `del`. */
-const SPOKEN: Record<WordMark, { start: string; end: string }> = {
+export const SPOKEN: Record<WordMark, { start: string; end: string }> = {
   added: { end: 'end of added', start: 'added' },
   late: { end: 'end of edit', start: 'edited after the check' },
   removed: { end: 'end of removed', start: 'removed' },

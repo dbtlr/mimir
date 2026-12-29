@@ -1,0 +1,448 @@
+import { WORKFLOW_STAGE_VALUES, WORKFLOW_STEPS, WORKFLOW_STEP_VALUES } from '@mimir/contract';
+import type { WorkflowStage, WorkflowStep } from '@mimir/contract';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+
+import { STATE_MARKS } from '../lib/state-marks';
+import { placeName, settingsOf, valueAt } from '../lib/workflow-draft';
+import type { WorkflowFault, WorkflowPlace } from '../lib/workflow-draft';
+import { changesIn, unsettled } from '../lib/workflow-open-draft';
+import type { MovedWorkflow, OpenDraft } from '../lib/workflow-open-draft';
+import { MarkKey } from './marked-wording';
+import { Fact, Facts } from './patterns/facts';
+import { BLOCK_PROPS } from './patterns/form-block';
+import { FormSheet } from './patterns/form-sheet';
+import { useLeaveFocus } from './patterns/leave-focus';
+import type { FinalFocus } from './patterns/opener';
+import { BannerFacts, BannerText, StateBanner, pointAtBanner } from './patterns/state-banner';
+import { VersionChoice } from './patterns/version-choice';
+import { SegmentedControl } from './ui/segmented-control';
+import { StateMark } from './ui/state-mark';
+import {
+  ExactName,
+  MarkedValue,
+  PlaceValue,
+  StepFacts,
+  StepSource,
+  TextAction,
+} from './workflow-parts';
+import type { Compared } from './workflow-parts';
+import type { ModelOffer } from './workflow-step-form';
+import { changesWord, placeLabel, placeTitle, stepName } from './workflow-words';
+
+export const STAGE_NAME: Record<WorkflowStage, string> = {
+  build: 'Build',
+  close: 'Close',
+  plan: 'Plan',
+};
+
+/** Each stage with its steps, in order. */
+export const STAGES = WORKFLOW_STAGE_VALUES.map((stage) => ({
+  stage,
+  steps: WORKFLOW_STEP_VALUES.filter((step) => WORKFLOW_STEPS[step].stage === stage),
+}));
+
+type Edit = (place: WorkflowPlace, value: string | null) => void;
+
+/** What holds the save, as its note says it, and whether that is something wrong. */
+type Held = { note: ReactNode; wrong?: boolean };
+
+function heldBy({
+  open,
+  faults,
+  offline,
+  onFix,
+}: {
+  open: OpenDraft;
+  faults: readonly WorkflowFault[];
+  offline: boolean;
+  onFix: (step: WorkflowStep) => void;
+}): Held | undefined {
+  if (offline) {
+    return { note: 'You’re offline. Your draft stays here until you can save it.' };
+  }
+  const [fault] = faults;
+  if (fault !== undefined) {
+    return { note: <FaultNote fault={fault} onFix={onFix} />, wrong: true };
+  }
+  const waiting = unsettled(open);
+  if (waiting.length > 0) {
+    // A narrow phone's note keeps to one line: the choices stand right above it.
+    return {
+      note: (
+        <>
+          <span className="md:hidden">Choose which to keep above.</span>
+          <span className="max-md:hidden">
+            Choose what to keep for {waiting.map(placeTitle).join(' and ')}.
+          </span>
+        </>
+      ),
+    };
+  }
+  return changesIn(open).length === 0 ? { note: 'Nothing to save yet.' } : undefined;
+}
+
+/** What is wrong with the draft, and the way to it. */
+export function FaultNote({
+  fault: { place, text },
+  onFix,
+}: {
+  fault: WorkflowFault;
+  onFix: (step: WorkflowStep) => void;
+}) {
+  return (
+    <>
+      {stepName(place.step)}: {text}{' '}
+      <TextAction
+        onClick={() => {
+          onFix(place.step);
+        }}
+      >
+        Open {stepName(place.step)}
+      </TextAction>
+    </>
+  );
+}
+
+/**
+ * The whole draft before it is saved (MMR-1210): what it changes, or the whole
+ * workflow with the changes marked, then what they would do. Its one Save makes
+ * the draft a revision, and it is where a save that found newer settings says so.
+ */
+export function WorkflowPreview({
+  shown,
+  onClose,
+  open,
+  faults,
+  offer,
+  offline,
+  saving,
+  onEdit,
+  onFix,
+  onSave,
+  finalFocus,
+}: {
+  /** The sheet is open. */
+  shown: boolean;
+  onClose: () => void;
+  open: OpenDraft;
+  faults: readonly WorkflowFault[];
+  offer: ModelOffer;
+  offline: boolean;
+  saving: boolean;
+  onEdit: Edit;
+  /** Leaves the preview for the step a fault is in. */
+  onFix: (step: WorkflowStep) => void;
+  /** Rejects when the draft did not become the saved settings, so the sheet stays. */
+  onSave: () => Promise<void>;
+  finalFocus: FinalFocus;
+}) {
+  const [view, setView] = useState<'changes' | 'whole'>('changes');
+  const banner = useRef<HTMLElement>(null);
+  const { base, moved, note } = open;
+  const compared: Compared = { saved: base.settings, settings: settingsOf(open.draft) };
+  const changes = changesIn(open);
+  const next = String(base.revision + 1);
+  const held = heldBy({ faults, offline, onFix, open });
+
+  // A save that found newer settings: the operator reads what changed first.
+  const arrived = moved?.incoming;
+  useEffect(() => {
+    if (shown && arrived !== undefined && banner.current !== null) {
+      pointAtBanner(banner.current);
+    }
+  }, [arrived, shown]);
+
+  let footer: Held = { note: `Saves ${changesWord(changes.length)} together.` };
+  if (saving) {
+    footer = { note: 'Saving the whole draft as one revision.' };
+  } else if (held !== undefined) {
+    footer = held;
+  } else if (note !== undefined) {
+    footer = { note, wrong: true };
+  }
+
+  return (
+    <FormSheet
+      open={shown}
+      onClose={onClose}
+      title="Preview"
+      context={`Revision ${next}. The workflow stays off.`}
+      commitLabel={saving ? 'Saving…' : `Save revision ${next}`}
+      cancelLabel="Keep editing"
+      commitHeld={held !== undefined}
+      note={<span role="status">{footer.note}</span>}
+      noteTone={footer.wrong === true ? 'error' : 'default'}
+      onCommit={onSave}
+      finalFocus={finalFocus}
+    >
+      {moved !== undefined && (
+        <div {...BLOCK_PROPS}>
+          <MovedBanner ref={banner} moved={moved} open={open} onEdit={onEdit} />
+        </div>
+      )}
+      <div {...BLOCK_PROPS}>
+        <SegmentedControl
+          size="field"
+          ariaLabel="What the preview shows"
+          options={[
+            { label: `Changes ${String(changes.length)}`, value: 'changes' },
+            { label: 'Whole workflow', value: 'whole' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </div>
+      {changes.length > 0 && (
+        <div {...BLOCK_PROPS}>
+          <MarkKey />
+        </div>
+      )}
+      {view === 'changes' ? (
+        <Changes changes={changes} compared={compared} onEdit={onEdit} />
+      ) : (
+        <Whole compared={compared} />
+      )}
+      <Effects compared={compared} offer={offer} />
+    </FormSheet>
+  );
+}
+
+const HEADING = 'm-0 text-base leading-6 font-semibold text-ink-bright';
+
+function Changes({
+  changes,
+  compared: { saved, settings },
+  onEdit,
+}: {
+  changes: readonly WorkflowPlace[];
+  compared: Compared;
+  onEdit: Edit;
+}) {
+  if (changes.length === 0) {
+    return (
+      <p {...BLOCK_PROPS} className="m-0 scroll-mt-6 text-body text-ink">
+        Nothing has changed.
+      </p>
+    );
+  }
+  return WORKFLOW_STEP_VALUES.filter((step) => changes.some((place) => place.step === step)).map(
+    (step) => (
+      <section
+        key={step}
+        aria-label={stepName(step)}
+        className="flex flex-col gap-5 [section+&]:mt-2"
+      >
+        <h3 {...BLOCK_PROPS} className={HEADING}>
+          {stepName(step)}
+        </h3>
+        <dl className="m-0 flex flex-col gap-6">
+          {changes
+            .filter((place) => place.step === step)
+            .map((place) => (
+              <div
+                key={place.part}
+                data-form-block=""
+                className="grid scroll-mt-6 grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-1 md:grid-cols-[104px_minmax(0,1fr)_auto]"
+              >
+                <dt className="pt-px text-meta text-ink-dim">{placeLabel(place)}</dt>
+                <dd className="m-0 min-w-0 text-label whitespace-pre-line wrap-anywhere text-ink-bright">
+                  <MarkedValue
+                    place={place}
+                    was={valueAt(saved, place)}
+                    is={valueAt(settings, place)}
+                  />
+                </dd>
+                <dd className="m-0 max-md:col-start-2">
+                  <PutBack
+                    place={place}
+                    onPress={() => {
+                      onEdit(place, valueAt(saved, place));
+                    }}
+                  />
+                </dd>
+              </div>
+            ))}
+        </dl>
+      </section>
+    ),
+  );
+}
+
+/** Undoes one change. Its row goes with it, so focus moves on by the console's rule. */
+function PutBack({ place, onPress }: { place: WorkflowPlace; onPress: () => void }) {
+  const button = useRef<HTMLSpanElement>(null);
+  useLeaveFocus(button);
+  return (
+    <span ref={button}>
+      <TextAction reach="down" aria-label={`Put back ${placeTitle(place)}`} onClick={onPress}>
+        Put back
+      </TextAction>
+    </span>
+  );
+}
+
+function Whole({ compared }: { compared: Compared }) {
+  return STAGES.map(({ stage, steps }) => (
+    <section
+      key={stage}
+      aria-label={STAGE_NAME[stage]}
+      className="flex flex-col gap-6 [section+&]:mt-2"
+    >
+      <h3 {...BLOCK_PROPS} className={`${HEADING} -mb-1`}>
+        {STAGE_NAME[stage]}
+      </h3>
+      {steps.map((step) => (
+        <div key={step} {...BLOCK_PROPS}>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h4 className="m-0 text-base leading-[1.375rem] font-medium text-ink-bright">
+                {stepName(step)}
+              </h4>
+              <p className="m-0 text-meta leading-5 text-pretty text-ink-dim">
+                {WORKFLOW_STEPS[step].leaves_behind}
+              </p>
+            </div>
+            <span className="mt-px shrink-0 text-meta leading-5">
+              <StepSource step={step} {...compared} />
+            </span>
+          </div>
+          <StepFacts step={step} {...compared} className="mt-3" />
+        </div>
+      ))}
+    </section>
+  ));
+}
+
+/** What the draft would do once the workflow can be turned on, said before it is saved. */
+function Effects({ compared: { settings }, offer }: { compared: Compared; offer: ModelOffer }) {
+  const { fields, steps } = settings;
+  const replaced = WORKFLOW_STEP_VALUES.filter((step) => (steps[step].skill ?? '') !== '');
+  const models = [
+    { id: fields.reviewer_model, role: 'reviewer' },
+    { id: fields.judge_model, role: 'Judge' },
+  ].flatMap(({ id, role }) => (id === null ? [] : [{ id, role }]));
+  const item = 'm-0 text-pretty [li+&]:pt-3';
+  return (
+    <section
+      {...BLOCK_PROPS}
+      aria-labelledby="workflow-effects"
+      className="mt-2 scroll-mt-6 border-t border-line pt-6"
+    >
+      <h3 id="workflow-effects" className={HEADING}>
+        Once the workflow is on
+      </h3>
+      <ul className="m-0 mt-3 list-none border-l-2 border-line-bright pl-3 text-body text-ink">
+        {replaced.map((step) => (
+          <li key={step} className={item}>
+            {stepName(step)} runs <ExactName>{steps[step].skill ?? ''}</ExactName> in place of the
+            default. It pauses if an agent can’t find that skill
+            {steps[step].instructions === null
+              ? '.'
+              : ' or your extra instructions conflict with it.'}
+          </li>
+        ))}
+        {models.map(({ id, role }) => (
+          <li key={role} className={item}>
+            Review pauses if no authorized provider offers <ExactName>{id}</ExactName> when the{' '}
+            {role} is needed.
+            {typeof offer !== 'string' &&
+              !offer.some((each) => each.id === id) &&
+              ' T3 doesn’t list it now.'}
+          </li>
+        ))}
+        {fields.merge_owner === 'agent' && (
+          <li className={item}>
+            Agreements start from “the agent merges when green”. The agent merges only where you
+            agree to that.
+          </li>
+        )}
+        <li className={item}>
+          A saved change reaches steps that haven’t started. Finished work stays valid.
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+/** What was saved while the draft was open, and each value both changed, for the operator to settle. */
+function MovedBanner({
+  moved: { clashes, incoming, restored, revision },
+  open,
+  onEdit,
+  ref,
+}: {
+  moved: MovedWorkflow;
+  open: OpenDraft;
+  onEdit: Edit;
+  ref: React.Ref<HTMLElement>;
+}) {
+  const number = String(revision);
+  const settings = settingsOf(open.draft);
+  return (
+    <StateBanner
+      ref={ref}
+      tone="warning"
+      inSheet
+      dot={<StateMark mark={STATE_MARKS.signal.warning} />}
+      title={
+        restored
+          ? `Revision ${number} is not the one you opened`
+          : `Revision ${number} was saved while you were editing`
+      }
+    >
+      <BannerText>
+        {restored && 'The board has other settings under that number, as a restored one can. '}
+        Nothing you did was saved, and your draft is still here. It now starts from revision{' '}
+        {number}.
+      </BannerText>
+      {incoming.length > 0 && (
+        <BannerFacts>
+          <Facts>
+            {incoming.map(({ place, value }) => (
+              <Fact key={placeName(place)} label={stepName(place.step)}>
+                <span className="whitespace-pre-line">
+                  {placeLabel(place)}: <PlaceValue place={place} value={value} />
+                </span>{' '}
+                <span className="text-meta text-ink-dim max-md:block md:ml-1 md:whitespace-nowrap">
+                  from revision {number}
+                </span>
+              </Fact>
+            ))}
+          </Facts>
+        </BannerFacts>
+      )}
+      {clashes.map(({ mine, place, settled, theirs }) => {
+        const now = valueAt(settings, place);
+        // An edit made since stands as the draft's version.
+        const draftValue = settled && now !== theirs ? now : mine;
+        return (
+          <BannerFacts key={placeName(place)}>
+            <p className="m-0 text-body text-ink">
+              <b className="font-semibold text-ink-bright">{placeTitle(place)}</b> changed in both.
+            </p>
+            <VersionChoice
+              label={`Which ${placeTitle(place)} to keep`}
+              value={settled ? (now === theirs ? 'theirs' : 'mine') : null}
+              versions={[
+                {
+                  id: 'mine',
+                  shown: <PlaceValue place={place} value={draftValue} />,
+                  whose: 'Your draft',
+                },
+                {
+                  id: 'theirs',
+                  shown: <PlaceValue place={place} value={theirs} />,
+                  whose: `Revision ${number}`,
+                },
+              ]}
+              onChange={(id) => {
+                onEdit(place, id === 'theirs' ? theirs : draftValue);
+              }}
+            />
+          </BannerFacts>
+        );
+      })}
+    </StateBanner>
+  );
+}

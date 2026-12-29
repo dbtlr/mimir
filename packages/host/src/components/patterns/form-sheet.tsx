@@ -386,6 +386,8 @@ export type FormFieldProps = {
   choice?: boolean;
   /** Marks the field optional, beside its label. A required field has no marker. */
   optional?: boolean;
+  /** A text button at the label line's end that acts on the field's value: Clear, or Use default. */
+  action?: ReactNode;
   /** Help, only for a surprising input: a format, or behavior its label does not say. */
   help?: ReactNode;
   /**
@@ -407,6 +409,7 @@ export function FormField({
   label,
   choice = false,
   optional = false,
+  action,
   help,
   error,
   children,
@@ -421,10 +424,14 @@ export function FormField({
       invalid={failed ? true : undefined}
       className={cn(BLOCK_PROPS.className, className)}
     >
-      <FieldLabel className="flex items-baseline">
-        {label}
-        {optional && <FieldOptional />}
-      </FieldLabel>
+      {/* The action is beside the label, not in it, so it never joins the control's name. */}
+      <div className="flex items-baseline justify-between gap-3">
+        <FieldLabel className="flex items-baseline">
+          {label}
+          {optional && <FieldOptional />}
+        </FieldLabel>
+        {action}
+      </div>
       {children}
       {failed ? (
         <FieldError match className="max-w-[440px] text-pretty">
@@ -618,6 +625,8 @@ export type FormGroupProps = {
   onOpenChange?: (open: boolean) => void;
   /** Marks the whole group optional, beside its heading, as a field's marker sits beside its label. */
   optional?: boolean;
+  /** The heading's level, one under the heading that holds the group. */
+  level?: 3 | 4;
   children?: ReactNode;
 };
 
@@ -634,8 +643,10 @@ export function FormGroup({
   open,
   onOpenChange,
   optional = false,
+  level = 3,
   children,
 }: FormGroupProps) {
+  const Heading = `h${level}` as const;
   const ownId = useId();
   const proseId = explanationId ?? ownId;
   const heading = 'text-base leading-6 font-semibold text-ink-bright';
@@ -685,9 +696,13 @@ export function FormGroup({
       aria-labelledby={`${proseId}-heading`}
       className="mt-2 flex flex-col gap-5 border-t border-line pt-6"
     >
-      <h3 {...BLOCK_PROPS} id={`${proseId}-heading`} className={cn(BLOCK_PROPS.className, heading)}>
+      <Heading
+        {...BLOCK_PROPS}
+        id={`${proseId}-heading`}
+        className={cn(BLOCK_PROPS.className, heading)}
+      >
         {label}
-      </h3>
+      </Heading>
       {prose}
       {/* The heading sits 20 above its first field; one field and the next, 24 (DESIGN.md, A form). */}
       <div className="flex flex-col gap-6">{children}</div>
