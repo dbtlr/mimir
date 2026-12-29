@@ -59,9 +59,12 @@ export function loopByMove(
   if (parent === undefined) {
     return undefined;
   }
-  // Each container it joined now waits on it.
-  const kept = now.filter((container) => before.has(container)).map(settle);
-  const held = pathBetween(board, settle(id), settle(parent), kept);
+  // Each container it joined now waits on it. The one above them already did, so the way
+  // from there down to it is not new; every other way through that one is.
+  const top = joined.at(-1) ?? parent;
+  const above = parents.get(top) ?? null;
+  const known = above === null ? undefined : { from: settle(above), to: settle(top) };
+  const held = pathBetween(board, settle(id), settle(parent), known);
   if (held !== undefined) {
     return loopOf(board, held);
   }
@@ -83,16 +86,15 @@ export function loopByTask(board: WaitBoard, id: string): WaitLoop | undefined {
 }
 
 /**
- * The shortest way from one point to another, both included, past none of
- * `avoiding`. A list and no recursion, so a long chain fits.
+ * The shortest way from one point to another, both included, that does not take
+ * the step `without`. A list and no recursion, so a long chain fits.
  */
 function pathBetween(
   board: WaitBoard,
   from: Point,
   to: Point,
-  avoiding: readonly Point[] = [],
+  without?: { readonly from: Point; readonly to: Point },
 ): Point[] | undefined {
-  const closed = new Set(avoiding.map(keyOf));
   const nodes = new Map(board.nodes.map((node) => [node.id, node]));
   const children = Map.groupBy(board.nodes, (node) => node.parent_id);
   const prereqs = Map.groupBy(board.edges, (edge) => edge.node_id);
@@ -125,7 +127,11 @@ function pathBetween(
       return path.toReversed();
     }
     for (const next of needs(point)) {
-      if (!cameFrom.has(keyOf(next)) && !closed.has(keyOf(next))) {
+      const left =
+        without !== undefined &&
+        keyOf(point) === keyOf(without.from) &&
+        keyOf(next) === keyOf(without.to);
+      if (!left && !cameFrom.has(keyOf(next))) {
         cameFrom.set(keyOf(next), point);
         reached.push(next);
       }

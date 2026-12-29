@@ -132,6 +132,17 @@ test('a move inside the container whose loop a task is already in closes no new 
   );
 });
 
+test('a move closes a loop through another task of a container it was already in', () => {
+  const board = boardOf({ NEXT: ['m'], RP: ['r'], TOP: ['OLD', 'NEXT', 'RP'], X: ['x'] }, [
+    ['X', 'TOP'],
+    ['m', 'x'],
+    ['r', 'NEXT'],
+  ]);
+  expect(worded(loopByMove(board, 'm', 'OLD'))).toBe(
+    'm waits on x, which waits on TOP through X, which holds r, which waits on NEXT, which holds m',
+  );
+});
+
 test('a new task closes the loop its container was free of while it was empty', () => {
   const waits = [
     ['Q', 'P'],

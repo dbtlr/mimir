@@ -383,6 +383,58 @@ test('create refuses the first task of a phase that waits on work the phase hold
   expect(nodes.filter((node) => node.parent_id === empty.id)).toHaveLength(0);
 });
 
+/** An empty phase, and another whose one task is done and waits on it: a loop here holds up no task, but breaks reads. */
+async function finishedBehind() {
+  const phase = async (title: string) =>
+    (await createPhase(store, { parentId: await initId(), title })).id;
+  const [empty, finished] = [await phase('Empty'), await phase('Finished')];
+  const { id } = await createTask(store, { parentId: finished, title: 'finished work' });
+  await depend(store, id, [empty]);
+  await completeTask(store, id);
+  return { empty, finished };
+}
+const BREAKS_READS = expect.stringContaining('derivation cycle through container rollups');
+
+test('depend refuses a loop through finished work, which would break reads', async () => {
+  const { empty, finished } = await finishedBehind();
+  await createTask(store, { parentId: empty, title: 'open' });
+  const refused = await depend(store, empty, [finished]).catch((error: unknown) => error);
+  expect(refused).toMatchObject({ code: 'validation', message: BREAKS_READS });
+});
+
+test('create refuses a loop through finished work, which would break reads', async () => {
+  const { empty, finished } = await finishedBehind();
+  await depend(store, empty, [finished]);
+  const refused = await createTask(store, { parentId: empty, title: 'x' }).catch(
+    (error: unknown) => error,
+  );
+  expect(refused).toMatchObject({ code: 'validation', message: BREAKS_READS });
+});
+
+test('move refuses a loop through finished work, which would break reads', async () => {
+  const { empty, finished } = await finishedBehind();
+  await depend(store, empty, [finished]);
+  const refused = await moveNode(store, await task('moved'), empty).catch(
+    (error: unknown) => error,
+  );
+  expect(refused).toMatchObject({ code: 'validation', message: BREAKS_READS });
+});
+
+test('a loop of waits through an archived project is refused, so unarchiving brings none back', async () => {
+  const { id: held } = await createPhase(store, { parentId: await initId(), title: 'Held' });
+  await createProject(store, { key: 'PTW', name: 'p2' });
+  const { id: away } = await createInitiative(store, { projectId: 'PTW', title: 'Away' });
+  const { id: inside } = await createTask(store, { parentId: away, title: 'inside' });
+  const moved = await task('moved');
+  await depend(store, away, [held]);
+  await depend(store, moved, [inside]);
+  await archiveProject(store, 'PTW');
+  const refused = await moveNode(store, moved, held).catch((error: unknown) => error);
+  expect(refused).toMatchObject({
+    message: `move would make a loop: ${moved} waits on ${inside}, which waits on ${held} through ${away}, which holds ${moved}`,
+  });
+});
+
 test('a stored loop of waits still reads, and a write beside it still works', async () => {
   const { first, second } = await waitingPhases();
   await rawDep(store, first.task, second.task); // an earlier version accepted this edge
