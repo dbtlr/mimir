@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page, Request, Route } from '@playwright/test';
 
-import { atRest, boxOf, layersGone, pastTheSides } from './helpers';
+import { atRest, boxOf, layersGone, pastTheSides, pressTwice } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -195,17 +195,16 @@ for (const size of [PHONE, DESKTOP]) {
     page,
     pwaFixture: fixture,
   }) => {
+    await page.clock.install();
     await open(page, fixture, size);
     const sheet = await fill(page, `double-${String(size.width)}`);
-    const commit = await boxOf(sheet.getByRole('button', { name: 'Create grant' }));
-    const at = [commit.x + commit.width / 2, commit.y + commit.height / 2] as const;
-    await page.mouse.click(...at);
-    await expect(sheet.getByRole('button', { name: 'Done' })).toBeVisible();
-    await page.mouse.click(...at);
+    const done = sheet.getByRole('button', { name: 'Done' });
+    await pressTwice(page, sheet.getByRole('button', { name: 'Create grant' }), done);
+    await expect(sheet).not.toHaveAttribute('data-closed');
     await expect(sheet.getByRole('button', { name: 'Copy token' })).toBeVisible();
     // The next press is its own, and Done takes it.
-    await sheet.getByRole('button', { name: 'Done' }).click();
-    await layersGone(page);
+    await done.click();
+    await expect(sheet).toHaveAttribute('data-closed');
     await fixture.grants('revoke', `double-${String(size.width)}`);
   });
 }
