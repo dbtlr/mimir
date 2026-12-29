@@ -1,6 +1,6 @@
-- Read a project's workflow settings with `mimir workflow`, or `get` with `view` `workflow` over MCP: the nine steps with their methods and extra instructions, the merge proposals, and the review models, each marked as a default or the project's own. `--revision N` reads an earlier save, and `--history` lists them. The workflow is off in every project, so agents do not follow the settings yet (MMR-1210).
+- Read a project's workflow settings with `mimir workflow`, or `get` with `view` `workflow` over MCP: the nine steps with their methods and extra instructions, the merge proposals, and the review models, each marked as a default or the project's own. `--revision N` reads an earlier save, and `--history` lists them. Projects start with the workflow off. Turn it on in the private console to apply the saved settings to new steps (MMR-1210).
 - Keep each save of the workflow settings as a revision of its own. A save names the exact settings it was opened over, so a draft never replaces settings its writer did not see. Only the console can save one: a paired device, an access grant of any level, and a host agent run are refused (MMR-1210).
-- Carry workflow settings in the transfer document, now version 26. An export from an earlier release imports with the defaults (MMR-1210).
+- Carry workflow settings in the version 28 transfer document. Documents from before version 26 import with the defaults (MMR-1210).
 
 ### Migration
 
