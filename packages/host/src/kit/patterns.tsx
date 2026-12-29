@@ -221,6 +221,22 @@ function ActionMenuSample() {
           { destructive: true, key: 'remove', kind: 'action', label: 'Remove this browser' },
         ]}
       />
+      <ActionMenu
+        title="MMR-730"
+        trigger={<ActionButton variant="outline">More, unavailable</ActionButton>}
+        entries={[
+          { key: 'copy', kind: 'action', label: 'Copy link' },
+          { disabled: true, key: 'edit', kind: 'action', label: 'Edit' },
+          { key: 'sep', kind: 'separator' },
+          {
+            destructive: true,
+            disabled: true,
+            key: 'abandon',
+            kind: 'action',
+            label: 'Abandon…',
+          },
+        ]}
+      />
     </Sample>
   );
 }

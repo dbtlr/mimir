@@ -25,10 +25,10 @@ export function Field({ className, ...props }: ComponentProps<typeof SdkField>) 
 
 /**
  * A form value's label: 14/20 ink at 500, so it reads before its control and a
- * step above its 13px help. Picker labels (Combobox) wear it too.
+ * step above its 13px help. Picker labels (Combobox) wear it too. It stays ink
+ * when the field is invalid: the edge and the error line say so (DESIGN.md).
  */
-export const FIELD_LABEL_CLASS =
-  'text-label font-medium text-ink data-[disabled]:text-ink-dim data-[invalid]:text-state-red';
+export const FIELD_LABEL_CLASS = 'text-label font-medium text-ink data-[disabled]:text-ink-dim';
 
 /** The prose measure of a form: help and a group's explanation wrap at 440 (DESIGN.md, Type). */
 export const FORM_PROSE_CLASS = 'max-w-[440px] text-meta leading-5 text-ink-dim text-pretty';

@@ -13,7 +13,7 @@ import { attentionMark, openLink } from './needs-you-cards';
 import { needsYouCards } from './needs-you-deck-model';
 import type { NeedsYouCard, NeedsYouLead, NeedsYouOpen } from './needs-you-deck-model';
 import { FEED_LINK_TEXT } from './patterns/feed/link';
-import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
+import { LANDING_RING, ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
 import { WayLink } from './patterns/way-link';
 import { useProjectStructure } from './sidebar-containers';
 import { SIDEBAR_ROW } from './sidebar-selection';
@@ -209,7 +209,10 @@ function Headed({
       <p
         ref={heading}
         id={head}
-        className="mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
+        className={cn(
+          'mb-1 flex items-baseline gap-2 px-2 text-label font-semibold text-ink-bright',
+          LANDING_RING,
+        )}
         {...{ [ROW_LIST_HEADING]: '' }}
       >
         Needs you

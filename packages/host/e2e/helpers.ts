@@ -24,6 +24,9 @@ export const contrast = (a: Rgb, b: Rgb) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+/** How far apart two colours are, channel by channel. */
+const apart = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
 /** The opaque colour the page paints at one point of `target`, read back from a screenshot. */
 export async function paintedAt(page: Page, target: Locator, dx: number, dy: number): Promise<Rgb> {
   const box = await target.boundingBox();
@@ -207,10 +210,10 @@ export async function shot(page: Page, directory: string | undefined, name: stri
   }
 }
 
-/** The two hues a field's edge takes, as each theme computes them (`styles.css`). */
+/** The hues a field's edge, label, and error line take, as each theme computes them (`styles.css`). */
 export const FIELD_HUES = {
-  dark: { accent: 'rgb(89, 212, 196)', red: 'rgb(246, 108, 109)' },
-  light: { accent: 'rgb(16, 135, 128)', red: 'rgb(176, 29, 40)' },
+  dark: { accent: 'rgb(89, 212, 196)', ink: 'rgb(201, 198, 216)', red: 'rgb(246, 108, 109)' },
+  light: { accent: 'rgb(16, 135, 128)', ink: 'rgb(70, 67, 84)', red: 'rgb(176, 29, 40)' },
 } as const;
 
 /** What a field's box draws at its edge, once its color transition has ended: the edge, then the outline if any. */
@@ -225,6 +228,50 @@ export async function expectEdge(box: Locator, edge: string, outline?: string): 
       }),
     )
     .toBe(`${edge}, outline ${outline === undefined ? 'none' : `1px ${outline}`}`);
+}
+
+/**
+ * `target`, focused after a key was pressed, draws a button's ring: 2px of
+ * accent, 2px clear, painted on all four sides.
+ */
+export async function expectClearRing(target: Locator, accent: string): Promise<void> {
+  // Chromium draws a ring on focus a script moves only once the keyboard has moved it.
+  await target.page().keyboard.press('Tab');
+  await target.evaluate((el) => {
+    el.tabIndex = -1;
+    el.focus();
+  });
+  await expect(target).toBeFocused();
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return `${style.outlineWidth} ${style.outlineColor}, ${style.outlineOffset} clear`;
+      }),
+    )
+    .toBe(`2px ${accent}, 2px clear`);
+  // Painted on every side, so nothing cuts it: the ring covers the third and fourth pixels out.
+  const { height, width } = await boxOf(target);
+  const [r = 0, g = 0, b = 0] = (accent.match(/\d+/g) ?? []).map(Number);
+  const hue: Rgb = [r, g, b];
+  const sides = {
+    bottom: (out: number) => [width / 2, height + out - 1] as const,
+    left: (out: number) => [-out, height / 2] as const,
+    right: (out: number) => [width + out - 1, height / 2] as const,
+    top: (out: number) => [width / 2, -out] as const,
+  };
+  for (const [side, at] of Object.entries(sides)) {
+    const ground = await paintedAt(target.page(), target, ...at(6));
+    /** How much of the way from the ground to the accent a pixel is: 1 is the ring, 0 is no ring. */
+    const inked = async (out: number) => {
+      const pixel = await paintedAt(target.page(), target, ...at(out));
+      return 1 - apart(pixel, hue) / apart(ground, hue);
+    };
+    // A sheet can rest on a fraction of a pixel, which blends one of the ring's two; a cut ring loses one.
+    const ring = [await inked(3), await inked(4)];
+    expect(Math.max(...ring), `the ring's ${side}, at its fullest`).toBeCloseTo(1, 1);
+    expect(Math.min(...ring), `the ring's ${side}, at its faintest`).toBeGreaterThan(0.4);
+  }
 }
 
 /** Set the browser's default text size, as its settings would, for pages loaded after this. */

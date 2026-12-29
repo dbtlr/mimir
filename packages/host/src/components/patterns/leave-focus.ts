@@ -35,6 +35,10 @@ export const ROW_LIST = 'data-row-list';
 /** Marks a list's heading, where focus lands once no row follows. */
 export const ROW_LIST_HEADING = 'data-row-list-heading';
 
+/** The ring of a list's heading while focus rests on it: a button's, 2px clear (DESIGN.md, Radii). */
+export const LANDING_RING =
+  'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
 /** Marks the control in a row where focus lands in place of its actions: an inbox entry's title, never its Dismiss. */
 export const ROW_TARGET = 'data-row-target';
 

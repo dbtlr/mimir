@@ -1,7 +1,16 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-import { atRest, boxOf, dropWrites, servePushOn, setTextSize, shot } from './helpers';
+import {
+  FIELD_HUES,
+  atRest,
+  boxOf,
+  dropWrites,
+  expectClearRing,
+  servePushOn,
+  setTextSize,
+  shot,
+} from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -214,6 +223,7 @@ test("a change the admin command makes shows on the open page, and focus on a ki
   page,
   pwaFixture: fixture,
 }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
   await servePushOn(page, () => page.goto(`${fixture.origin}${PATH}`), 'Linux · Chrome');
   await open(page, fixture, 1280);
   const list = page.getByRole('region', { name: 'Notify this device about' });
@@ -227,9 +237,9 @@ test("a change the admin command makes shows on the open page, and focus on a ki
     await expect(list.getByRole('switch')).toHaveCount(2);
     await expect(list.getByRole('switch', { name: 'Decisions at milestone' })).toBeFocused();
     await fixture.kinds('set', 'decisions_milestone', 'push', 'off');
-    await expect(list.getByRole('heading', { name: 'Notify this device about' })).toBeFocused({
-      timeout: 20_000,
-    });
+    const landing = list.getByRole('heading', { name: 'Notify this device about' });
+    await expect(landing).toBeFocused({ timeout: 20_000 });
+    await expectClearRing(landing, FIELD_HUES.dark.accent);
     await fixture.kinds('set', 'blocked_holding', 'push', 'off');
     await expect(
       page.getByText('No kind has Notify on, so this device gets no notifications.'),

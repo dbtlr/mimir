@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 import { FIELD_HUES, expectEdge, shot } from './helpers';
 import { test } from './kit-worker';
@@ -12,6 +13,8 @@ import { test } from './kit-worker';
 
 const SHOTS = process.env.INVALID_FIELD_SHOTS;
 
+const hueOf = (text: Locator) => text.evaluate((el) => getComputedStyle(el).color);
+
 test('an invalid field of every kind draws one accent ring on focus, and its red edge again after', async ({
   kitUrl,
   page,
@@ -20,7 +23,7 @@ test('an invalid field of every kind draws one accent ring on focus, and its red
     { scheme: 'dark', width: 1280 },
     { scheme: 'light', width: 390 },
   ] as const) {
-    const { accent, red } = FIELD_HUES[scheme];
+    const { accent, ink, red } = FIELD_HUES[scheme];
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ height: 900, width });
     await page.goto(kitUrl);
@@ -48,6 +51,15 @@ test('an invalid field of every kind draws one accent ring on focus, and its red
       await expectEdge(box, accent, accent);
       await control.blur();
       await expectEdge(box, red);
+    }
+    // The edge and the error line carry the error, so every label stays ink (MMR-1167).
+    for (const label of ['Title', 'Summary', 'Kind', 'Tags', 'Parent', 'Project', 'Depends on']) {
+      expect(await hueOf(fields.getByText(label, { exact: true })), label).toBe(ink);
+    }
+    const errors = fields.getByText(/^Not (added|moved|saved): /);
+    await expect(errors).toHaveCount(7);
+    for (const line of await errors.all()) {
+      expect(await hueOf(line)).toBe(red);
     }
     // A pointer opens these without a focus ring; their open state still asks for the accent edge.
     for (const control of [kind, project]) {

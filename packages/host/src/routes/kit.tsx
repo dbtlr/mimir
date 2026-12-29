@@ -238,6 +238,10 @@ export function KitPage() {
             <ActionButton variant="attentionOutline" disabled>
               Answer, unavailable
             </ActionButton>
+            <ActionButton variant="destructiveOutline">Unpair</ActionButton>
+            <ActionButton variant="destructiveOutline" disabled>
+              Unpair, unavailable
+            </ActionButton>
           </div>
         ))}
       </Section>
