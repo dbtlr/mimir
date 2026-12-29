@@ -223,6 +223,23 @@ export function KitPage() {
             Archive project
           </ActionButton>
         </div>
+        {/* The outlines with a hue of their own, on the page and on a card, live then unavailable. */}
+        {(['page', 'card'] as const).map((ground) => (
+          <div
+            key={ground}
+            role="group"
+            aria-label={`Hued outlines on the ${ground}`}
+            className={cn(
+              'mt-4 flex flex-wrap items-center gap-3 p-4',
+              ground === 'card' && 'rounded-lg bg-well-850',
+            )}
+          >
+            <ActionButton variant="attentionOutline">Answer…</ActionButton>
+            <ActionButton variant="attentionOutline" disabled>
+              Answer, unavailable
+            </ActionButton>
+          </div>
+        ))}
       </Section>
 
       <Section title="Badges">

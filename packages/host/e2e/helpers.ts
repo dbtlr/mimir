@@ -82,6 +82,73 @@ export async function edgeRun(page: Page, target: Locator, reach = 3): Promise<R
   );
 }
 
+/** How an edge reads on each side: against the ground just outside it, and against its own fill. */
+export type EdgeContrast = { inside: number; outside: number };
+
+/**
+ * An edge's contrast on all four sides of `target`, each at the side's middle,
+ * read from one screenshot: a floating menu's shadow is deepest under it, so
+ * one side does not speak for the rest. The edge is the strongest of the three
+ * pixels at the box's side, since a popup can sit on a fraction of a pixel.
+ */
+export async function edgeSides(
+  page: Page,
+  target: Locator,
+): Promise<Record<'bottom' | 'left' | 'right' | 'top', EdgeContrast>> {
+  const box = await target.boundingBox();
+  if (box === null) {
+    throw new Error('the target has no box');
+  }
+  const pad = 4;
+  const left = Math.floor(box.x) - pad;
+  const top = Math.floor(box.y) - pad;
+  const width = Math.ceil(box.x + box.width) + pad - left;
+  const height = Math.ceil(box.y + box.height) + pad - top;
+  const shotOf = await page.screenshot({ clip: { height, width, x: left, y: top } });
+  const runs = await page.evaluate(
+    async ({ png, h, reach, w }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const context = canvas.getContext('2d');
+      context?.drawImage(image, 0, 0);
+      const at = (x: number, y: number) => {
+        const [r = 0, g = 0, b = 0] = context?.getImageData(x, y, 1, 1).data ?? [];
+        return [r, g, b] as const;
+      };
+      const [midX, midY] = [Math.floor(w / 2), Math.floor(h / 2)];
+      const run = (point: (step: number) => readonly [number, number, number]) =>
+        Array.from({ length: reach }, (_, step) => point(step));
+      return {
+        bottom: run((step) => at(midX, h - 1 - step)),
+        left: run((step) => at(step, midY)),
+        right: run((step) => at(w - 1 - step, midY)),
+        top: run((step) => at(midX, step)),
+      };
+    },
+    { h: height, png: shotOf.toString('base64'), reach: pad * 2 + 1, w: width },
+  );
+  const read = (run: Rgb[]): EdgeContrast => {
+    const [outside, inside] = [run[pad - 2], run[pad + 3]];
+    if (outside === undefined || inside === undefined) {
+      throw new Error('the run is too short to cross the edge');
+    }
+    const edge = run
+      .slice(pad - 1, pad + 2)
+      .reduce((best, pixel) => (contrast(pixel, outside) > contrast(best, outside) ? pixel : best));
+    return { inside: contrast(edge, inside), outside: contrast(edge, outside) };
+  };
+  return {
+    bottom: read(runs.bottom),
+    left: read(runs.left),
+    right: read(runs.right),
+    top: read(runs.top),
+  };
+}
+
 /** The page scroller's horizontal overflow, which must be none. */
 export const sideways = (page: Page) =>
   page.getByTestId('record-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);

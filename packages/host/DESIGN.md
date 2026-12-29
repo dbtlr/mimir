@@ -279,7 +279,7 @@ not the scheme. No element sets its own `color-scheme`.
 | Primary text | `ink-bright` | 14.3 / 16.0 / 16.9 | 15.8 / 13.9 / 15.1 | titles, control values, headings |
 | Body text | `ink` | 9.6 / 10.7 / 11.3 | 9.6 / 8.5 / 9.2 | prose, field labels |
 | Secondary text | `ink-dim` | 7.1 / 7.9 / 8.3 | 6.2 / 5.5 / 5.9 | help, meta, context line, optional marker |
-| Faint | `ink-faint` | 3.4 / 3.8 / 4.0 | 3.7 / 3.3 / 3.5 | non-text only: a control's edge, an off switch, a grip, a separator line that marks a value (the Shipped chart's baseline), disabled glyphs |
+| Faint | `ink-faint` | 3.4 / 3.8 / 4.0 | 4.1 / 3.6 / 3.9 | non-text only: a control's edge, an off switch, a grip, a separator line that marks a value (the Shipped chart's baseline), disabled glyphs |
 | Ghost | `ink-ghost` | 2.6 / 2.9 / 3.1 | 2.4 / 2.1 / 2.3 | decoration only, never placeholder ink; see the placeholder rule below. **Adopted (MMR-743)** in the text field and the search boxes of the Record picker and the jump palette; and, with MMR-744, the Composer and the Walkthrough's text boxes; the authoring sheet's and pairing's `ink-ghost` placeholders moved to `ink-dim` with MMR-718 |
 | Accent | `accent`, `accent-foreground` | 8.9, 10.5 on 850 | 4.4, 6.3 on 850 | focus, selection washes and rings, links (`-foreground` as text) |
 | Action | `action` / `action-foreground` | 9.2:1 | 9.5:1 | the one solid button per surface |
@@ -410,7 +410,7 @@ text and washes. Rules:
 - **Control edges meet 3:1 against the surface they sit on.** Where the edge
   is what identifies the control (Input, Textarea, Select trigger, Segmented
   track, Combobox, a floating menu, an outline button), the
-  edge is `ink-faint`: 3.4:1 on `well-850` in dark, 3.7:1 in light. Hover
+  edge is `ink-faint`: 3.4:1 on `well-850` in dark, 4.1:1 in light. Hover
   raises it to `ink-dim` (**adopted (MMR-743)**, `CONTROL_EDGE_CLASS`; the
   `line-bright` edge it replaced measured 1.4:1 dark and 1.5:1 light).
   An outline button on the page surface (`well-900`), such as a record
@@ -420,6 +420,17 @@ text and washes. Rules:
   measured 1.4:1 dark and 1.5:1 light), takes a
   stronger `ink-dim` edge instead (**adopted (MMR-726)**).
   Checkbox and radio boxes already use `ink-dim` (existing).
+  The violet outline (`attentionOutline`) draws its edge at 75% `attention`:
+  3.4:1 or better on a card and on the page in both themes, and at least 3.1:1
+  against its own fill when hovered, where 70% fell to 2.8:1 on the light page
+  (**adopted (MMR-1047)**; the 45% it replaced measured 2.0 to 2.4:1).
+  A floating menu's edge is measured where it is hardest to see, beside its own
+  light shadow: on a card or the page it holds 3.1:1 under the menu, where the
+  shadow is deepest, and 3.2:1 or better on the other sides (**adopted
+  (MMR-1047)**: light `ink-faint` was `#878395`, 2.8:1 there). In light, a
+  menu's edge falls under 3:1 where it crosses a tinted Notice banner: the
+  side edges of the top bar's More menu measure 2.6:1 against the Offline
+  banner, and 3.8:1 against the menu's own fill.
   `line` and `line-bright` stay for structure: rules, panel edges, a toast's
   edge, never the edge that tells you where to type.
 - **Accent is a wash, never a surface fill.** A selected segment is
