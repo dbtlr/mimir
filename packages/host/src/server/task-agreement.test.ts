@@ -90,8 +90,12 @@ test('compares with the approved text, else with what a note kept, and not with 
 test('says whether a pickup is the one the page’s own words came with', () => {
   expect(isAsShown(pickup(), TEXT)).toBe(true);
   expect(isAsShown(pickup(), { ...TEXT, title: 'Newer' })).toBe(false);
-  // A list row reads no description, so only its title can tell.
-  expect(isAsShown(pickup(), { title: TEXT.title })).toBe(true);
+  // A list row reads no description, so nothing says which one is on screen.
+  expect(isAsShown(pickup(), { title: TEXT.title })).toBe(false);
+  expect(isAsShown(pickup({ description: null }), { title: TEXT.title })).toBe(false);
+  // A full read says there is none.
+  expect(isAsShown(pickup({ description: null }), { ...TEXT, description: null })).toBe(true);
+  expect(isAsShown(pickup(), { ...TEXT, description: null })).toBe(false);
 });
 
 test('tells changed words from changed terms, and from anything else that moved', () => {
@@ -105,6 +109,10 @@ test('tells changed words from changed terms, and from anything else that moved'
     terms: [MINE, { ...MINE, method: 'rebase' }],
   });
   expect(movedBetween(shown, pickup({ version: 'v2' }), 'reading')).toEqual({ by: 'reading' });
+  // The words on screen come first, when they were not the ones the version holds.
+  const said = { ...TEXT, description: null };
+  expect(movedBetween(shown, pickup(), 'launch', [said])).toEqual({ by: 'launch', from: said });
+  expect(movedBetween(shown, pickup(), 'launch', [TEXT])).toEqual({ by: 'launch' });
 });
 
 describe('sending one answer', () => {

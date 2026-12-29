@@ -442,3 +442,13 @@ describe('an answer the host never heard', () => {
     expect(sent()).toEqual([]);
   });
 });
+
+test('lets nothing begin whose words the page has not shown, and shows them', async () => {
+  const words = 'Move a booking up to 45 minutes before it leaves.';
+  await open(task({ description: null }), pickupOf(task({ description: words }), { answer: {} }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Let it begin' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Agreement' });
+  within(sheet).getByRole('region', { name: 'The task changed while you were reading' });
+  expect(within(sheet).getByText(words)).toHaveAttribute('data-mark', 'late');
+  expect(sent()).toEqual([]);
+});

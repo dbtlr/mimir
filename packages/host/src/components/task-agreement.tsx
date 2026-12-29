@@ -1,5 +1,11 @@
 import type { EngineNode, TaskPickup } from '@mimir/contract';
-import { onlineManager, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  useIsFetching,
+  useIsMutating,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
@@ -18,8 +24,10 @@ import {
   nothingShown,
   showsAgreement,
   standingOf,
+  taskText,
+  wordsRead,
 } from '../lib/agreement';
-import type { MovedPickup } from '../lib/agreement';
+import type { MovedPickup, WordsOnScreen } from '../lib/agreement';
 import { useBrowserOnline } from '../lib/connectivity';
 import { useFocusHandoff } from '../lib/focus-main';
 import {
@@ -35,7 +43,7 @@ import {
   useLaunchAttempt,
   useStoppedLaunch,
 } from '../lib/launch-attempts';
-import type { LaunchAttempt, LaunchStop } from '../lib/launch-attempts';
+import type { LaunchAttempt, LaunchStop, ShownPickup } from '../lib/launch-attempts';
 import type { AnswerOutcome, PickupAnswer } from '../lib/pickup-answer';
 import { projectKeyOf } from '../lib/project-key';
 import { STATE_MARKS } from '../lib/state-marks';
@@ -82,6 +90,8 @@ export type TaskAgreement = {
   launches: boolean;
   /** The version a press names: the one the operator has been shown. */
   shown: TaskPickup;
+  /** This view does not show the task's description yet, so nothing here may launch it. */
+  unread: boolean;
   /** The operator has just edited the task here, so the version it became is one they have seen. */
   catchUp: () => void;
   review: (opener: HTMLElement | null) => void;
@@ -234,13 +244,16 @@ const readsAlike = (a: TaskPickup, b: TaskPickup): boolean =>
  * The version a press names is the one the operator has been shown, kept here
  * apart from the poll: a newer one the page picked up in the background is
  * never what a press approves or launches. That press stops, and the sheet
- * shows what changed. Reading the sheet, or answering, moves it on.
+ * shows what changed. Reading the sheet, or answering, moves it on. So it is
+ * with the task's words, which come from another read than the pickup's: a
+ * version whose words this view did not show is one the operator has not seen.
  */
 export function useTaskAgreement({
   node,
   offline: hostOffline,
   onStop,
   openTask,
+  words = node,
 }: {
   node: EngineNode;
   offline: boolean;
@@ -248,6 +261,8 @@ export function useTaskAgreement({
   onStop?: () => void;
   /** Opens the task's page, for a view of the task that is not that page: a launch that stops says so there. */
   openTask?: () => void;
+  /** The task's words as this view shows them, when `node` is not the read they come from. */
+  words?: WordsOnScreen;
 }): {
   agreement: TaskAgreement | undefined;
   overlay: ReactNode;
@@ -275,21 +290,33 @@ export function useTaskAgreement({
     enabled: launchable && pickup !== undefined && origin !== null,
     refetchInterval: false,
   });
-  const [held, setSeen] = useState<TaskPickup>();
+  const [held, setShown] = useState<ShownPickup>();
   // The inspector moves on to another task under the same hook.
-  const seen = held?.agreement.id === id ? held : undefined;
+  const screen = held?.pickup.agreement.id === id ? held : undefined;
+  const seen = screen?.pickup;
   // The first reading on screen that is not about to be replaced: a cached one gives way at once.
   // A launch that stopped in another view of the task was over an older one: this page compares it
   // before any new choice.
   const answersHere = openTask === undefined;
   const stoppedOver = answersHere ? stoppedLaunch(id) : undefined;
+  const reading = useIsFetching({ exact: true, queryKey: nodeQuery(id).queryKey }) > 0;
+  const onScreen = wordsRead(words);
+  const settledWords = reading ? undefined : onScreen;
   const first = seen === undefined && (!read.isFetching || stoppedOver !== undefined);
-  if (
-    pickup !== undefined &&
-    (first || (seen !== undefined && seen !== pickup && readsAlike(seen, pickup)))
-  ) {
-    setSeen(first ? (stoppedOver ?? pickup) : pickup);
+  if (pickup !== undefined && first) {
+    setShown(stoppedOver ?? { pickup, words: settledWords });
+  } else if (pickup !== undefined && screen !== undefined) {
+    const next =
+      screen.pickup !== pickup && readsAlike(screen.pickup, pickup) ? pickup : screen.pickup;
+    const said = screen.words ?? settledWords;
+    if (next !== screen.pickup || said !== screen.words) {
+      setShown({ pickup: next, words: said });
+    }
   }
+  /** The operator has read this version here, words and all. */
+  const setSeen = (next: TaskPickup) => {
+    setShown({ pickup: next, words: taskText(next) });
+  };
   const [opened, setSheet] = useState<SheetOpening>();
   const sheet = opened?.pickup.agreement.id === id ? opened : undefined;
   const [open, setOpen] = useState(false);
@@ -328,7 +355,7 @@ export function useTaskAgreement({
 
   /** Reads the board and shows what changed since `before`. The press that led here did nothing. */
   const showMoved = async (
-    before: TaskPickup,
+    { pickup: before, words: said }: ShownPickup,
     by: MovedPickup['by'],
     opener: HTMLElement | null,
   ) => {
@@ -336,24 +363,23 @@ export function useTaskAgreement({
     try {
       latest = await rereadPickup(qc, id);
     } catch {
-      toast.error('Couldn’t read the task again, so nothing was sent to T3.');
+      toast.error(
+        `Couldn’t read the task again, so nothing was ${by === 'reading' ? 'recorded' : 'sent to T3'}.`,
+      );
       return;
     }
     if (latest === null) {
       return;
     }
-    const moved = movedBetween(before, latest, by);
-    const task = qc.getQueryData(nodeQuery(id).queryKey) ?? node;
-    // The page can lag behind the pickup it was read with. Then its own words are what was shown.
-    const lagged = moved.from === undefined && !isAsShown(latest, task);
     void qc.invalidateQueries({ queryKey: nodeQuery(id).queryKey });
-    show({
-      moved: lagged
-        ? { ...moved, from: { description: task.description ?? null, title: task.title } }
-        : moved,
-      opener,
-      pickup: latest,
-    });
+    // What was on screen can differ from the pickup it was read beside. Then it is what was shown.
+    const moved = movedBetween(
+      before,
+      latest,
+      by,
+      [said, onScreen].filter((text) => text !== undefined),
+    );
+    show({ moved, opener, pickup: latest });
   };
 
   /** Takes the board's version as the one shown: a banner says it moved, or the operator's own edit moved it. */
@@ -374,7 +400,7 @@ export function useTaskAgreement({
     }
   };
 
-  const stopped = (shown: TaskPickup, by: MovedPickup['by']) => {
+  const stopped = (shown: ShownPickup, by: MovedPickup['by']) => {
     if (openTask === undefined) {
       void showMoved(shown, by, null);
     } else {
@@ -406,10 +432,10 @@ export function useTaskAgreement({
     if (result.state === 'launched') {
       dropLaunchAttempt(id);
       rememberChoice(project, input);
-      const words = approved
+      const launched = approved
         ? `Launched on ${result.label}. ${id} is queued and may begin.`
         : `Opened on ${result.label} to groom. Nothing is approved.`;
-      toast.success(notifyOnly ? 'The thread was told.' : words, {
+      toast.success(notifyOnly ? 'The thread was told.' : launched, {
         action: openAction(origin ?? '', {
           harness: 't3',
           host: result.environmentId,
@@ -435,7 +461,7 @@ export function useTaskAgreement({
       } else if (waits) {
         toast.error(`${id} can’t be launched now. This launch is kept, so you can retry it later.`);
       } else if (result.state === 'changed' && shown !== undefined) {
-        stopped(shown, 'launch');
+        stopped({ pickup: shown, words: taskText(shown) }, 'launch');
       } else {
         announceLaunch(result, input, context);
       }
@@ -510,9 +536,13 @@ export function useTaskAgreement({
     mutation.mutate(notifyOnly ? { ...named, notifyOnly } : named);
   };
 
-  /** The page shows another version than `shown`: one it picked up since, or a text the two reads disagree on. */
+  /** The words shown with this version are not its own, or not read yet: the two reads disagree. */
+  const otherWords = (shown: TaskPickup) =>
+    !isAsShown(shown, words) || (screen?.words !== undefined && !isAsShown(shown, screen.words));
+
+  /** The page shows another version than `shown`: one it picked up since, or with other words. */
   const outOfDate = (shown: TaskPickup) =>
-    qc.getQueryData(pickupQuery(id).queryKey)?.version !== shown.version || !isAsShown(shown, node);
+    qc.getQueryData(pickupQuery(id).queryKey)?.version !== shown.version || otherWords(shown);
 
   const idle = () =>
     !offline && onlineManager.isOnline() && qc.isMutating({ mutationKey: launchKey(id) }) === 0;
@@ -576,7 +606,7 @@ export function useTaskAgreement({
     }
     // The task moved, and the banner said so: this press is a new choice, over what the page shows.
     if (outOfDate(shown)) {
-      stopped(shown, 'during');
+      stopped({ pickup: shown, words: screen?.words }, 'during');
       return;
     }
     send(last.input, pressedOver(shown, last.label));
@@ -593,6 +623,10 @@ export function useTaskAgreement({
         if (offline || !onlineManager.isOnline() || qc.isMutating(taskWrites(id)) > 0) {
           return;
         }
+        if (otherWords(shown)) {
+          void showMoved({ pickup: shown, words: screen?.words }, 'reading', opener);
+          return;
+        }
         void letBegin(shown, opener);
       },
       catchUp: () => void catchUp({ ownEdit: shown }),
@@ -601,7 +635,7 @@ export function useTaskAgreement({
           return;
         }
         if (outOfDate(version)) {
-          stopped(version, 'launch');
+          stopped({ pickup: version, words: screen?.words ?? onScreen }, 'launch');
           return;
         }
         send({ ...choice, attempt: newAttempt(), task: id }, pressedOver(version, label));
@@ -625,6 +659,7 @@ export function useTaskAgreement({
         show({ ...moved, opener, pickup });
       },
       shown,
+      unread: onScreen === undefined,
     },
     overlay,
     pending: undefined,

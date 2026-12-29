@@ -42,13 +42,17 @@ export function taskText(pickup: TaskPickup): TaskText {
 const sameText = (a: TaskText, b: TaskText) =>
   a.title === b.title && (a.description ?? '') === (b.description ?? '');
 
-/** Whether the pickup was read with the words the page shows. A read with no description is told by its title. */
-export function isAsShown(pickup: TaskPickup, node: Pick<EngineNode, 'description' | 'title'>) {
-  const text = taskText(pickup);
-  return sameText(text, {
-    description: node.description === undefined ? text.description : node.description,
-    title: node.title,
-  });
+/** A task's words as a view of it shows them. With no `description` that is not known: a full read says null for none. */
+export type WordsOnScreen = Pick<EngineNode, 'description' | 'title'>;
+
+/** Those words, once all of them are known. */
+export const wordsRead = ({ description, title }: WordsOnScreen): TaskText | undefined =>
+  description === undefined ? undefined : { description, title };
+
+/** Whether the words on screen are the ones the pickup holds. Words not read yet are not. */
+export function isAsShown(pickup: TaskPickup, words: WordsOnScreen): boolean {
+  const read = wordsRead(words);
+  return read !== undefined && sameText(taskText(pickup), read);
 }
 
 /** Whether the group itself must be agreed again, or has never been: no one task's answer can do it. */
@@ -169,21 +173,27 @@ export type MovedPickup = {
   words?: string;
 };
 
+/**
+ * `words` are the task's words on screen with `shown`, when they were not the ones it holds:
+ * the first that differ from the latest are the ones to compare with.
+ */
 export function movedBetween(
   shown: TaskPickup,
   latest: TaskPickup,
   by: MovedPickup['by'],
+  words: readonly TaskText[] = [],
 ): MovedPickup {
-  const from = taskText(shown);
+  const now = taskText(latest);
+  const from = [...words, taskText(shown)].find((text) => !sameText(text, now));
   const terms = [startTerms(shown), startTerms(latest)] as const;
   // Without an approval the merge falls back to the operator by itself; with one, whoever has it was given it.
   const given = latest.approved ? terms[1] : { ...terms[1], merge_by: terms[0].merge_by };
-  const words = agreedWords(shown)?.now ?? '';
+  const agreed = agreedWords(shown)?.now ?? '';
   return {
     by,
-    ...(sameText(from, taskText(latest)) ? {} : { from }),
+    ...(from === undefined ? {} : { from }),
     ...(sameTerms(terms[0], given) ? {} : { terms }),
-    ...(words === (agreedWords(latest)?.now ?? '') ? {} : { words }),
+    ...(agreed === (agreedWords(latest)?.now ?? '') ? {} : { words: agreed }),
   };
 }
 

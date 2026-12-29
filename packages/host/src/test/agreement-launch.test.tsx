@@ -55,9 +55,15 @@ const task = engineTask({
 const edited = (spec: Spec = {}): TaskPickup =>
   pickupOf({ ...task, description: NEWER }, { version: 'v2', ...spec });
 
-async function open(spec: Spec = {}, answer: T3LaunchResult = LAUNCHED, node = task) {
+/** `now` is the task as the board has it, when the page read it earlier. */
+async function open(
+  spec: Spec = {},
+  answer: T3LaunchResult = LAUNCHED,
+  node = task,
+  now: Parameters<typeof pickupOf>[0] = node,
+) {
   const world = serveNodes({ nodes: [node] });
-  const board = servePickup(pickupOf(node, spec), () => edited({ answer: {}, version: 'v3' }));
+  const board = servePickup(pickupOf(now, spec), () => edited({ answer: {}, version: 'v3' }));
   serveT3Launch(connectedCatalog([reachableSystem()]), answer);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { router } = await renderRoute(consoleRoutes, '/p/MMR/7', client);
@@ -176,6 +182,23 @@ describe('a launch over a version that moved', () => {
     expect(start).toHaveTextContent('Approves nothing.');
     await userEvent.click(start);
     await screen.findByRole('region', { name: 'The task changed before it launched' });
+    expect(launches()).toEqual([]);
+  });
+});
+
+describe('a page that shows no description, when the board has one', () => {
+  it.each(['quick', 'configured'])('a %s launch stops and shows it', async (path) => {
+    await open({}, LAUNCHED, { ...task, description: null }, task);
+    if (path === 'quick') {
+      await quick();
+    } else {
+      await userEvent.click(await row(/^Start in T3…/u));
+      const form = await screen.findByRole('dialog', { name: 'Launch in T3' });
+      await userEvent.click(within(form).getByRole('button', { name: 'Launch' }));
+    }
+    const sheet = await screen.findByRole('dialog', { name: 'Review and approve' });
+    within(sheet).getByRole('region', { name: 'The task changed before it launched' });
+    expect(within(sheet).getByText(task.description ?? '')).toHaveAttribute('data-mark', 'late');
     expect(launches()).toEqual([]);
   });
 });

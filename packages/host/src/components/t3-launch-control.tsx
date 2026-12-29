@@ -192,7 +192,8 @@ export const explainedRow = (label: ReactNode, says: ReactNode): ReactNode => (
  * again. Call it under a {@link T3LaunchSettingsHost}.
  *
  * With an `agreement` each row says what it approves and allows, names the
- * version that was on screen, and waits for a launch left unfinished.
+ * version that was on screen, and waits for a launch left unfinished, or for
+ * the task's description, which a launch must not send unread.
  */
 export function useT3LaunchEntries(
   node: EngineNode,
@@ -296,7 +297,12 @@ export function useT3LaunchEntries(
       const defaults = launchDefaults(data.systems, remembered);
       const unfinished = agreement?.attempt !== undefined;
       const busy =
-        offline || !ready || launch.isPending || agreement?.launching === true || unfinished;
+        offline ||
+        !ready ||
+        launch.isPending ||
+        agreement?.launching === true ||
+        agreement?.unread === true ||
+        unfinished;
       const shown = agreement?.shown;
       const run = (choice: LaunchChoice) => {
         const label = systems.find((s) => s.environmentId === choice.environmentId)?.label;
@@ -311,8 +317,15 @@ export function useT3LaunchEntries(
         if (shown === undefined) {
           return label;
         }
-        const says = `${before}${lead} ${rest}`;
-        return explainedRow(label, unfinished ? 'Finish the launch on this page first.' : says);
+        if (unfinished) {
+          return explainedRow(label, 'Finish the launch on this page first.');
+        }
+        return explainedRow(
+          label,
+          agreement?.unread === true
+            ? 'Its description hasn’t loaded here. Open the task to read it.'
+            : `${before}${lead} ${rest}`,
+        );
       };
       const settings = (environmentId: string | undefined) => {
         openSettings?.({

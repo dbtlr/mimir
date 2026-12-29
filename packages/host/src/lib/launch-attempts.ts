@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { parseT3LaunchInput } from '../server/t3-input';
 import type { T3LaunchInput, T3LaunchedThread } from '../server/t3-states';
+import type { TaskText } from './agreement';
 
 /*
  * The launch each task still has to finish (MMR-1211). It outlives the page
@@ -201,22 +202,25 @@ export function carryLaunchAttempt(task: string, pickup: TaskPickup): void {
   });
 }
 
-/** The version each task was shown at when another view of it stopped a launch, for its page to compare. */
-const stopped = new Map<string, TaskPickup>();
+/** A version of a task as a view showed it, with the words on screen then, once they were read. */
+export type ShownPickup = { pickup: TaskPickup; words: TaskText | undefined };
 
-/** Keeps the version a launch stopped over, words included, so only in memory. */
-export function keepStoppedLaunch(task: string, shown: TaskPickup): void {
+/** What each task was shown as when another view of it stopped a launch, for its page to compare. */
+const stopped = new Map<string, ShownPickup>();
+
+/** Keeps what a launch stopped over, words included, so only in memory. */
+export function keepStoppedLaunch(task: string, shown: ShownPickup): void {
   stopped.set(task, shown);
 }
 
-/** That version, left where it is. */
-export const stoppedLaunch = (task: string): TaskPickup | undefined => stopped.get(task);
+/** That, left where it is. */
+export const stoppedLaunch = (task: string): ShownPickup | undefined => stopped.get(task);
 
-/** Hands that version to `compare` once, as soon as the view that answers the task is `ready`. */
+/** Hands it to `compare` once, as soon as the view that answers the task is `ready`. */
 export function useStoppedLaunch(
   task: string,
   ready: boolean,
-  compare: (shown: TaskPickup) => void,
+  compare: (shown: ShownPickup) => void,
 ): void {
   const show = useEffectEvent(compare);
   useEffect(() => {

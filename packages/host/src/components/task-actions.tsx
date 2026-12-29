@@ -29,6 +29,7 @@ import {
 import { agreementAction, retryLeads, useTaskAgreement } from './task-agreement';
 import type { PendingLaunch, TaskAgreement } from './task-agreement';
 import { TaskEditSheet } from './task-edit-sheet';
+import { usePreviewedDescription } from './task-preview-record';
 import { TaskReplyButton } from './task-reply';
 import type { ShownReply } from './task-reply';
 import { ActionButton, HeldWhy } from './ui/action-button';
@@ -544,6 +545,7 @@ function InspectorActions({
     openTask: () => {
       onWhyHeld(document.body);
     },
+    words: { description: usePreviewedDescription(node.id), title: node.title },
   });
   const model = useTaskActions({
     agreement,
