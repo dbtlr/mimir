@@ -69,17 +69,20 @@ async function pickup(read: AgreementReader, id: string): Promise<TaskPickup | n
   return { agreement, approved, group_title, legacy, proposal, shared, version };
 }
 
-export function readPickup(store: Store, { id, requestKey }: ConsoleInput<'pickup'>) {
-  return store.readAgreements(async (read) => {
-    const current = await pickup(read, id);
-    if (current && requestKey && store.workflow.caller === 'console') {
-      const reservation = await read.pickupReservation(id, requestKey);
-      if (reservation) {
-        return { ...current, reservation };
-      }
-    }
-    return current;
-  });
+export function readPickup(store: Store, { id }: ConsoleInput<'pickup'>) {
+  return store.readAgreements((read) => pickup(read, id));
+}
+
+/** A notification belongs to the confirmed reservation, even after the
+ * operator turns the workflow off. A receipt grants no permission. */
+export function readPickupReservation(
+  store: Store,
+  { id, requestKey }: ConsoleInput<'pickupReservation'>,
+) {
+  operator(store);
+  return store.readAgreements(
+    async (read) => (await read.pickupReservation(id, requestKey)) ?? null,
+  );
 }
 
 async function expected(w: StoreWriter, { id, version }: Answer | Reservation) {

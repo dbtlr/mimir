@@ -56,7 +56,8 @@ reservation. The host leaves that thread open and adds no permission.
 | The reservation succeeded but the thread missed its message | Retry the notification or open that thread and ask it to read the board. No new agreement is needed. |
 
 **Tell it again** only sends a notification for the original reservation.
-If someone released the task, it stays released. If a temporary hold stops
+This still works if someone turns the workflow off. If the task was
+released or reassigned, the old thread receives nothing. If a temporary hold stops
 a launch, retry the same attempt once the hold is lifted.
 
 The console keeps the attempt in the current tab until it finishes or you

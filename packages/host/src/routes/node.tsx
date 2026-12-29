@@ -278,6 +278,7 @@ function TaskRecord({
               check={check}
               clearing={clearing}
               agreement={agreed.agreement}
+              pending={agreed.pending}
               offline={offline}
               margin={desktop}
             />

@@ -129,7 +129,6 @@ const pickup = z.strictObject({
     })
     .nullable(),
   proposal: z.strictObject({ merge_by: mergeBy, method, target: z.string() }),
-  reservation: z.strictObject({ label: z.string(), threadId: z.string() }).optional(),
   shared: z.boolean(),
   version: z.string(),
 });
@@ -149,9 +148,14 @@ export const pickupSchemas = {
     output: pickup,
   },
   pickup: {
-    input: z.strictObject({ id: z.string(), requestKey: z.string().optional() }),
+    input: z.strictObject({ id: z.string() }),
     kind: 'query',
     output: pickup.nullable(),
+  },
+  pickupReservation: {
+    input: z.strictObject({ id: z.string(), requestKey: z.string().min(1) }),
+    kind: 'query',
+    output: z.strictObject({ label: z.string(), threadId: z.string() }).nullable(),
   },
   reservePickup: {
     input: z.strictObject({

@@ -97,7 +97,7 @@ export type T3AdapterOptions = {
   engine: Pick<
     Engine,
     'getBrief' | 'getGuidanceChange' | 'getNode' | 'getDelivery' | 'getDecision' | 'queue'
-  > & { console: Pick<Engine['console'], 'pickup' | 'reservePickup'> };
+  > & { console: Pick<Engine['console'], 'pickup' | 'pickupReservation' | 'reservePickup'> };
   /** The host build, sent as the MCP client version. */
   version: string;
   fetch?: T3Fetch;
@@ -882,17 +882,17 @@ export function createT3Adapter(options: T3AdapterOptions) {
     if (attempts.conflicts(input.attempt, input.task, choice)) {
       return { field: 'attempt', state: 'invalid' };
     }
-    const task = await engine.getNode({ facets: ['home'], id: input.task });
     const { pickupVersion } = input;
     const known = attempts.thread(input.attempt);
     // A receipt survives both a restart and an explicit unqueue. Once this
     // attempt reserved the task, it can only notify the original owner.
-    const saved =
+    const receipt =
       pickupVersion === undefined
-        ? undefined
-        : await engine.console.pickup({ id: input.task, requestKey: requestKey(input) });
-    if (saved?.reservation) {
-      const thread = { ...saved.reservation, environmentId: input.environmentId };
+        ? null
+        : await engine.console.pickupReservation({ id: input.task, requestKey: requestKey(input) });
+    const task = await engine.getNode({ facets: ['home'], id: input.task });
+    if (receipt) {
+      const thread = { ...receipt, environmentId: input.environmentId };
       if (isReservedFor(task, thread)) {
         return tellQueued(setup, connection, input, thread, task.lifecycle);
       }
@@ -917,7 +917,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
     // With the thread known, a hold or a delivery is the reservation's to refuse, by name.
     // Read after the task, so an edit between the two reads as changed.
-    const pickup = saved === undefined ? await engine.console.pickup({ id: input.task }) : saved;
+    const pickup = await engine.console.pickup({ id: input.task });
     if (pickup?.version !== pickupVersion) {
       return { state: 'changed', ...(known === undefined ? {} : { thread: known }) };
     }

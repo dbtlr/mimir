@@ -27,7 +27,7 @@ import {
   useT3LaunchEntries,
 } from './t3-launch-control';
 import { agreementAction, retryLeads, useTaskAgreement } from './task-agreement';
-import type { TaskAgreement } from './task-agreement';
+import type { PendingLaunch, TaskAgreement } from './task-agreement';
 import { TaskEditSheet } from './task-edit-sheet';
 import { TaskReplyButton } from './task-reply';
 import type { ShownReply } from './task-reply';
@@ -429,7 +429,15 @@ export function useTaskHeaderActions(
   tree: EngineTree | undefined,
   offline: boolean,
   onWhyHeld: () => void,
-  { agreement, ready }: { agreement: TaskAgreement | undefined; ready: boolean },
+  {
+    agreement,
+    pending,
+    ready,
+  }: {
+    agreement: TaskAgreement | undefined;
+    pending: PendingLaunch | undefined;
+    ready: boolean;
+  },
 ): { actions: ReactNode; overlays: ReactNode } {
   const model = useTaskActions({
     agreement,
@@ -441,7 +449,7 @@ export function useTaskHeaderActions(
     tree,
   });
   // An unfinished launch's Retry is the page's one solid button (seed MMR-s404).
-  const solid = retryLeads(agreement) ? 'pageOutline' : 'action';
+  const solid = retryLeads(agreement ?? pending) ? 'pageOutline' : 'action';
   return {
     actions: (
       <>

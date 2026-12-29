@@ -525,6 +525,8 @@ function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
     phaseDeliveries: (input: ConsoleInput<'phaseDeliveries'>) =>
       domainResult(client.console.phaseDeliveries.query(input)),
     pickup: (input: ConsoleInput<'pickup'>) => domainResult(client.console.pickup.query(input)),
+    pickupReservation: (input: ConsoleInput<'pickupReservation'>) =>
+      domainResult(client.console.pickupReservation.query(input)),
     projectWork: (input: ConsoleInput<'projectWork'>) =>
       domainResult(client.console.projectWork.query(input)),
     reservePickup: (input: ConsoleInput<'reservePickup'>) =>

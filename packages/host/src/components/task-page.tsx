@@ -43,7 +43,7 @@ import {
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
 import { TaskAgreementBanners } from './task-agreement';
-import type { TaskAgreement } from './task-agreement';
+import type { PendingLaunch, TaskAgreement } from './task-agreement';
 import { TaskCheckBanner } from './task-check';
 import type { TaskCheckRead, TaskClearing } from './task-check';
 import { TaskReplyButton, TaskReplyField, replyTaskOf, useTaskReply } from './task-reply';
@@ -445,6 +445,7 @@ export function TaskWork({
   check,
   clearing,
   agreement,
+  pending,
   offline,
   margin = false,
 }: {
@@ -455,6 +456,8 @@ export function TaskWork({
   clearing: TaskClearing;
   /** The task's agreement, while its project's workflow is on. */
   agreement: TaskAgreement | undefined;
+  /** The launch whose thread is still to be told, once the workflow is off. */
+  pending: PendingLaunch | undefined;
   offline: boolean;
   /** Work sits beside the record margin (from 1024, MMR-980), which holds what Details holds. */
   margin?: boolean;
@@ -489,13 +492,17 @@ export function TaskWork({
       {(banner !== undefined ||
         node.sentBack !== undefined ||
         agreement !== undefined ||
+        pending !== undefined ||
         shown !== undefined) && (
         <div className="flex flex-col gap-3">
           {stateBanner(node, annotations, margin, unsent)}
           {node.sentBack !== undefined && <SentBackBanner sentBack={node.sentBack} />}
-          {agreement !== undefined && (
-            <TaskAgreementBanners ref={agreementBanner} agreement={agreement} node={node} />
-          )}
+          <TaskAgreementBanners
+            ref={agreementBanner}
+            agreement={agreement}
+            node={node}
+            pending={pending}
+          />
           {shown !== undefined && (
             <TaskCheckBanner
               ref={checkBanner}

@@ -91,7 +91,11 @@ to begin the current task. None of these actions changes its lifecycle.
 
 The T3 adapter calls `console.reservePickup` only after it receives a thread.
 The reservation and any new permission commit together. A changed version
-refuses the operation without a partial write. A paired device cannot invoke
+refuses the operation without a partial write. For a missed message, the
+adapter looks up the receipt with `console.pickupReservation` using the
+task ID and original request key. This console-only read remains available
+after switch-off. It gives no permission to reserve the task again.
+A paired device cannot invoke
 the two console writes on the operator’s behalf. It may still record a chat
 answer with `agree`.
 

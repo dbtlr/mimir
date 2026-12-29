@@ -309,9 +309,16 @@ test('pickup returns the displayed version over the wire but only the operator m
   const saved = await operator.console.answerPickup(input);
   expect(saved.agreement.agreement?.at).toBeInstanceOf(Date);
   expect((await device.agreement({ id })).agreement?.caller).toBe('console');
-  const thread = { environmentId: 'local', id, threadId: 'first', version: saved.version };
+  const receipt = { label: 'Local', requestKey: 'original-attempt' };
+  const thread = { environmentId: 'local', id, receipt, threadId: 'first', version: saved.version };
   expect((await errorOf(device.console.reservePickup(thread))).code).toBe('validation');
   expect(await operator.console.reservePickup(thread)).toEqual({ purpose: 'work' });
+  const lookup = { id, requestKey: receipt.requestKey };
+  expect((await errorOf(device.console.pickupReservation(lookup))).code).toBe('validation');
+  expect(await operator.console.pickupReservation(lookup)).toEqual({
+    label: 'Local',
+    threadId: 'first',
+  });
   expect((await device.agreement({ id })).status.authorized).toBe(true);
 });
 

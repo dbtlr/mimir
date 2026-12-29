@@ -65,7 +65,8 @@ import { StateMark } from './ui/state-mark';
  * A task on a project whose workflow is on (MMR-1211): where it stands with
  * its agreement, the sheet that answers it, and a launch in T3 that names the
  * version the operator was shown. A project whose workflow is off has no
- * pickup, and none of this shows.
+ * pickup, and none of this shows, but for a thread its task was queued for
+ * before the switch and that still has to be told.
  */
 
 export type TaskAgreement = {
@@ -89,6 +90,15 @@ export type TaskAgreement = {
   launch: (choice: LaunchChoice, label: string, shown: TaskPickup) => void;
   retry: () => void;
   onDismiss: () => void;
+};
+
+/**
+ * A launch that queued its task, or may have, before the project's workflow went off. Its
+ * Retry only ever tells the thread: it opens none, queues nothing, and permits nothing.
+ */
+export type PendingLaunch = Pick<TaskAgreement, 'launching' | 'offline' | 'onDismiss' | 'retry'> & {
+  attempt: LaunchAttempt;
+  pickup?: undefined;
 };
 
 /**
@@ -131,6 +141,22 @@ const isReserved = (
   (thread === undefined
     ? stop === 'unheard' && harness === 't3' && host === input.environmentId
     : session === thread.threadId);
+
+/**
+ * What is left of a launch with no workflow to finish it under: a thread that holds
+ * the task and was not told, or one another session took the task from. A task that
+ * waits to start has neither, so it starts as any other.
+ */
+const leftToTell = (
+  visible: LaunchAttempt | undefined,
+  node: EngineNode,
+): LaunchAttempt | undefined =>
+  visible !== undefined &&
+  showsAgreement(node) &&
+  node.lifecycle !== 'todo' &&
+  (visible.stop === 'taken' || isReserved(visible, node))
+    ? visible
+    : undefined;
 
 /** How a launch that did not finish is kept, or undefined for an answer that leaves nothing to finish. */
 function stopOf(
@@ -202,7 +228,8 @@ const readsAlike = (a: TaskPickup, b: TaskPickup): boolean =>
 /**
  * The task's agreement and its launches, or undefined while its project's
  * workflow is off, and what to place over the page: the sheet. `ready` is
- * false until the read has said which.
+ * false until the read has said which. With no agreement, `pending` is the
+ * launch whose thread is still to be told.
  *
  * The version a press names is the one the operator has been shown, kept here
  * apart from the poll: a newer one the page picked up in the background is
@@ -221,7 +248,12 @@ export function useTaskAgreement({
   onStop?: () => void;
   /** Opens the task's page, for a view of the task that is not that page: a launch that stops says so there. */
   openTask?: () => void;
-}): { agreement: TaskAgreement | undefined; overlay: ReactNode; ready: boolean } {
+}): {
+  agreement: TaskAgreement | undefined;
+  overlay: ReactNode;
+  pending: PendingLaunch | undefined;
+  ready: boolean;
+} {
   const { id } = node;
   const project = projectKeyOf(id);
   const qc = useQueryClient();
@@ -229,8 +261,15 @@ export function useTaskAgreement({
   const offline = hostOffline || !online;
   const read = useQuery({ ...pickupQuery(id), enabled: showsAgreement(node) });
   const pickup = read.data ?? undefined;
+  // A read that failed says nothing of the workflow: the host still refuses a launch with no version.
+  const ready = !showsAgreement(node) || read.data !== undefined || read.isError;
+  const attempt = useLaunchAttempt(id);
+  const visible = openAttempt(attempt, node);
+  const untold = pickup === undefined && ready ? leftToTell(visible, node) : undefined;
   const launchable = canLaunchOnT3(node);
-  const origin = useQuery({ ...t3OriginQuery, enabled: pickup !== undefined }).data?.origin ?? null;
+  const origin =
+    useQuery({ ...t3OriginQuery, enabled: pickup !== undefined || untold !== undefined }).data
+      ?.origin ?? null;
   const catalog = useQuery({
     ...t3CatalogQuery(project),
     enabled: launchable && pickup !== undefined && origin !== null,
@@ -257,8 +296,6 @@ export function useTaskAgreement({
   const answer = useAnswerPickup(id);
   const answering = useIsMutating(taskWrites(id)) > 0;
   const launching = useIsMutating({ mutationKey: launchKey(id) }) > 0;
-  const attempt = useLaunchAttempt(id);
-  const visible = openAttempt(attempt, node);
   const settled = attempt !== undefined && visible === undefined;
   // The console's saved copy can be older than the launch, so only a read since this load settles
   // one, and never while its own call is still to answer.
@@ -518,12 +555,36 @@ export function useTaskAgreement({
       }}
     />
   );
-  // A read that failed says nothing of the workflow: the host still refuses a launch with no version.
-  const ready = !showsAgreement(node) || read.data !== undefined || read.isError;
-  if (pickup === undefined) {
-    return { agreement: undefined, overlay, ready };
+  const shown = pickup && (seen ?? pickup);
+  const onDismiss = () => {
+    dropLaunchAttempt(id);
+  };
+  const retry = () => {
+    const last = launchAttempt(id);
+    if (last === undefined || !idle()) {
+      return;
+    }
+    if (last.stop !== 'changed' || shown === undefined) {
+      const { approved, input, label, shown: over } = last;
+      const tells =
+        shown === undefined ||
+        last.stop === 'untold' ||
+        last.reserved === true ||
+        isReserved(last, node);
+      send(input, { approved, label, shown: over, version: input.pickupVersion }, tells);
+      return;
+    }
+    // The task moved, and the banner said so: this press is a new choice, over what the page shows.
+    if (outOfDate(shown)) {
+      stopped(shown, 'during');
+      return;
+    }
+    send(last.input, pressedOver(shown, last.label));
+  };
+  if (pickup === undefined || shown === undefined) {
+    const pending = untold && { attempt: untold, launching, offline, onDismiss, retry };
+    return { agreement: undefined, overlay, pending, ready };
   }
-  const shown = seen ?? pickup;
   return {
     agreement: {
       answering,
@@ -548,28 +609,9 @@ export function useTaskAgreement({
       launches: launchable && launchableSystems(catalog.data).length > 0,
       launching,
       offline,
-      onDismiss: () => {
-        dropLaunchAttempt(id);
-      },
+      onDismiss,
       pickup,
-      retry: () => {
-        const last = launchAttempt(id);
-        if (last === undefined || !idle()) {
-          return;
-        }
-        if (last.stop !== 'changed') {
-          const { approved, input, label, shown: over } = last;
-          const tells = last.stop === 'untold' || last.reserved === true || isReserved(last, node);
-          send(input, { approved, label, shown: over, version: input.pickupVersion }, tells);
-          return;
-        }
-        // The task moved, and the banner said so: this press is a new choice, over what the page shows.
-        if (outOfDate(shown)) {
-          stopped(shown, 'during');
-          return;
-        }
-        send(last.input, pressedOver(shown, last.label));
-      },
+      retry,
       review: (opener) => {
         const moved =
           visible?.stop === 'changed' && visible.input.pickupVersion !== pickup.version
@@ -585,6 +627,7 @@ export function useTaskAgreement({
       shown,
     },
     overlay,
+    pending: undefined,
     ready,
   };
 }
@@ -617,8 +660,8 @@ const RETRY_LEADS: ReadonlySet<LaunchStop> = new Set([
   'unsure',
   'untold',
 ]);
-export const retryLeads = (agreement: TaskAgreement | undefined): boolean =>
-  agreement?.attempt !== undefined && RETRY_LEADS.has(agreement.attempt.stop);
+export const retryLeads = (launch: PendingLaunch | TaskAgreement | undefined): boolean =>
+  launch?.attempt !== undefined && RETRY_LEADS.has(launch.attempt.stop);
 
 /** The header's action on a task that waits to start, in Start's place, or undefined for the task's own. */
 export function agreementAction(
@@ -639,14 +682,17 @@ export function agreementAction(
 /** What the launch left, and what a Retry does about it. */
 function stopWords(
   { input, label, refusal, shown, stop, thread }: LaunchAttempt,
-  { pickup }: TaskAgreement,
+  pickup: TaskPickup | undefined,
   reviews: boolean,
 ): { title: string; say: ReactNode } {
   const on = <Mono>{label}</Mono>;
   // A Retry names the version it was first pressed over, so another one's approval promises it nothing.
-  const same = input.pickupVersion === pickup.version;
-  const again = pickup.approved && same ? ' Once Retry queues it, it may begin.' : '';
-  const kept = mayBegin(pickup) && same ? ' The go-ahead you gave before still stands.' : again;
+  const same = input.pickupVersion === pickup?.version;
+  const again = pickup?.approved === true && same ? ' Once Retry queues it, it may begin.' : '';
+  const kept =
+    pickup !== undefined && mayBegin(pickup) && same
+      ? ' The go-ahead you gave before still stands.'
+      : again;
   switch (stop) {
     case 'lost': {
       return {
@@ -685,8 +731,9 @@ function stopWords(
     case 'changed': {
       const what = shown === undefined ? 'the version there is now' : 'what changed';
       const where = `${reviews ? 'Review and approve' : 'Open agreement'} shows ${what}.`;
-      const begins = pickup.approved ? ' Retry launches that version, which may then begin.' : '';
-      const unapproved = pickup.approved ? '' : ' and the new version isn’t approved';
+      const approved = pickup?.approved === true;
+      const begins = approved ? ' Retry launches that version, which may then begin.' : '';
+      const unapproved = approved ? '' : ' and the new version isn’t approved';
       return {
         say: (
           <>
@@ -700,7 +747,7 @@ function stopWords(
           </>
         ),
         title:
-          shown === undefined || same
+          shown === undefined || pickup === undefined || same
             ? 'The task changed while T3 was starting'
             : movedTitle(movedBetween(shown, pickup, 'during')),
       };
@@ -709,16 +756,20 @@ function stopWords(
       return {
         say: (
           <>
-            Your thread on {on} opened but has no permission, so it won’t begin. The other session
-            holds the task.
+            Your thread on {on} opened{' '}
+            {pickup === undefined
+              ? 'but the task isn’t queued for it.'
+              : 'but has no permission, so it won’t begin.'}{' '}
+            The other session holds the task.
           </>
         ),
         title: 'Another session took this task',
       };
     }
     default: {
+      const begins = pickup && (mayBegin(pickup) ? ' and may begin' : ' for grooming');
       return {
-        say: `The task is queued${mayBegin(pickup) ? ' and may begin' : ' for grooming'}. The thread sees that when it next reads the board, or you can tell it now.`,
+        say: `The task is queued${begins ?? ''}. The thread sees that when it next reads the board, or you can tell it now.`,
         title: 'Queued, but the thread wasn’t told',
       };
     }
@@ -730,23 +781,26 @@ const told = new Set<string>();
 
 /** A launch that did not finish, and the way to finish it. */
 function LaunchBanner({
-  agreement,
   attempt,
+  holder,
+  launch,
   reviews,
 }: {
-  agreement: TaskAgreement;
   attempt: LaunchAttempt;
+  /** The task, when no other banner opens the thread that holds it. */
+  holder: EngineNode | undefined;
+  launch: PendingLaunch | TaskAgreement;
   reviews: boolean;
 }) {
   const { rejected = false, stop, thread } = attempt;
-  const { launching, onDismiss } = agreement;
-  const { say, title } = stopWords(attempt, agreement, reviews);
+  const { launching, offline, onDismiss, pickup, retry } = launch;
+  const { say, title } = stopWords(attempt, pickup, reviews);
   const failed = stop === 'lost' || stop === 'unheard' || stop === 'unqueued';
-  const held = agreement.offline || launching;
+  const held = offline || launching;
   const banner = useRef<HTMLElement>(null);
   useFocusHandoff({ block: banner });
   const news = `${attempt.input.attempt} ${stop}`;
-  const { id } = agreement.pickup.agreement;
+  const id = attempt.input.task;
   const reloaded = attempt.shown === undefined;
   useEffect(() => {
     if (told.has(news)) {
@@ -793,7 +847,7 @@ function LaunchBanner({
             aria-disabled={held ? true : undefined}
             onClick={() => {
               if (!held) {
-                agreement.retry();
+                retry();
               }
             }}
           >
@@ -806,6 +860,14 @@ function LaunchBanner({
             harness="t3"
             host={thread.environmentId}
             session={thread.threadId}
+          />
+        )}
+        {thread === undefined && holder !== undefined && (
+          <OpenInT3
+            look="card"
+            harness={holder.harness}
+            host={holder.host}
+            session={holder.session}
           />
         )}
         {(stop === 'taken' || rejected) && (
@@ -867,9 +929,38 @@ function ThreadBanner({ node, pickup }: { node: EngineNode; pickup: TaskPickup }
  * Work's agreement banners: the launch left to finish, the thread that holds
  * the task, then where the task stands, apart from its grooming and its check
  * against the rules. The standing banner offers the agreement itself unless
- * the header does.
+ * the header does. With the workflow off only a launch still to tell its
+ * thread shows, in the same place, so one on screen keeps its focus.
  */
 export function TaskAgreementBanners({
+  ref,
+  agreement,
+  node,
+  pending,
+}: {
+  ref: RefObject<HTMLElement | null>;
+  agreement: TaskAgreement | undefined;
+  node: EngineNode;
+  pending: PendingLaunch | undefined;
+}) {
+  const launch = agreement ?? pending;
+  return (
+    <>
+      {launch?.attempt !== undefined && (
+        <LaunchBanner
+          attempt={launch.attempt}
+          holder={agreement === undefined ? node : undefined}
+          launch={launch}
+          reviews={agreementAction(agreement, node) === 'review'}
+        />
+      )}
+      {agreement !== undefined && <StandingBanners ref={ref} agreement={agreement} node={node} />}
+    </>
+  );
+}
+
+/** The thread that holds the task, then where the task stands. */
+function StandingBanners({
   ref,
   agreement,
   node,
@@ -883,9 +974,6 @@ export function TaskAgreementBanners({
   const { say, title } = agreementWords(pickup, node, { launches: launches && !attempt });
   return (
     <>
-      {attempt !== undefined && (
-        <LaunchBanner agreement={agreement} attempt={attempt} reviews={reviews} />
-      )}
       {attempt?.thread === undefined && node.lifecycle === 'queued' && node.harness === 't3' && (
         <ThreadBanner node={node} pickup={pickup} />
       )}

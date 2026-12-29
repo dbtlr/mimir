@@ -6,6 +6,7 @@ import type { ReactNode, RefObject } from 'react';
 import type { T3Catalog, T3System } from '../api/fns/t3';
 import { t3CatalogQuery, t3OriginQuery, useConnectT3, useLaunchT3 } from '../api/t3-queries';
 import { mayBegin } from '../lib/agreement';
+import { dropLaunchAttempt } from '../lib/launch-attempts';
 import { projectKeyOf } from '../lib/project-key';
 import { newAttempt } from '../lib/t3-attempt';
 import {
@@ -217,6 +218,8 @@ export function useT3LaunchEntries(
   });
   const launch = useLaunchT3((answer, input, retry) => {
     if (answer.state === 'launched') {
+      // One left from while the workflow was on is over: this launch's thread has the task now.
+      dropLaunchAttempt(node.id);
       rememberChoice(project, input);
     }
     if (origin !== null) {

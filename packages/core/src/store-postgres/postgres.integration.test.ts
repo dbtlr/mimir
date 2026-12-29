@@ -1486,8 +1486,8 @@ lane(
         const receipt = { label: 'Station', requestKey: 'launch' };
         const request = { environmentId: 'system', id, receipt, threadId: 'first', version };
         expect((await errorOf(launcher.console.reservePickup(request))).code).toBe('conflict');
-        const current = await editor.console.pickup({ id, requestKey: 'launch' });
-        expect(current?.reservation).toBeUndefined();
+        const current = await editor.console.pickup({ id });
+        expect(await editor.console.pickupReservation({ id, requestKey: 'launch' })).toBeNull();
         expect(current?.agreement.agreement?.method).toBe('rebase');
         expect(current?.agreement.status.authorized).toBe(false);
         expect(await editor.getNode({ id })).toMatchObject({ lifecycle: 'todo', session: null });
@@ -1495,8 +1495,10 @@ lane(
           throw new Error('workflow vanished');
         }
         await editor.console.reservePickup({ ...request, version: current.version });
-        const reserved = await editor.console.pickup({ id, requestKey: 'launch' });
-        expect(reserved?.reservation?.threadId).toBe('first');
+        const reserved = await editor.console.pickup({ id });
+        expect(
+          (await editor.console.pickupReservation({ id, requestKey: 'launch' }))?.threadId,
+        ).toBe('first');
         expect(reserved?.agreement.status.authorized).toBe(true);
       } finally {
         await Promise.all(handles.map((handle) => handle.close()));

@@ -279,6 +279,10 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.pickup.input, value))
         .output(consoleSchemas.pickup.output)
         .query(({ input }) => engine.console.pickup(input)),
+      pickupReservation: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.pickupReservation.input, value))
+        .output(consoleSchemas.pickupReservation.output)
+        .query(({ input }) => engine.console.pickupReservation(input)),
       projectWork: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.projectWork.input, value))
         .output(consoleSchemas.projectWork.output)

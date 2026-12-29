@@ -55,12 +55,34 @@
                 "properties": {
                   "id": {
                     "type": "string"
-                  },
-                  "requestKey": {
-                    "type": "string"
                   }
                 },
                 "required": ["id"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
+          "pickupReservation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "requestKey": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["id", "requestKey"],
                 "additionalProperties": false
               }
             },
@@ -757,6 +779,7 @@
         "required": [
           "answerPickup",
           "pickup",
+          "pickupReservation",
           "reservePickup",
           "briefChanges",
           "briefRecords",
@@ -5277,6 +5300,37 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "pickupReservation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "threadId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["label", "threadId"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "reservePickup": {
             "type": "object",
             "properties": {
@@ -6278,6 +6332,7 @@
         "required": [
           "answerPickup",
           "pickup",
+          "pickupReservation",
           "reservePickup",
           "briefChanges",
           "briefRecords",
@@ -9477,19 +9532,6 @@
               }
             },
             "required": ["merge_by", "method", "target"],
-            "additionalProperties": false
-          },
-          "reservation": {
-            "type": "object",
-            "properties": {
-              "label": {
-                "type": "string"
-              },
-              "threadId": {
-                "type": "string"
-              }
-            },
-            "required": ["label", "threadId"],
             "additionalProperties": false
           },
           "shared": {

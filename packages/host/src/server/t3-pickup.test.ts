@@ -145,6 +145,8 @@ function harness(launchReply: StubLaunchReply = 'answer') {
   const seen = {
     console: {
       pickup: (input: { id: string }) => engine.console.pickup(input),
+      pickupReservation: (input: { id: string; requestKey: string }) =>
+        engine.console.pickupReservation(input),
       reservePickup: (input: Parameters<Reserve>[0]) => {
         control.reservations += 1;
         return (control.reserve ?? ((sent, reserve) => reserve(sent)))(input, reserveForReal);
@@ -563,3 +565,52 @@ test('after a host restart only the original attempt can recover a missed reserv
   expect(retry.control.reservations).toBe(0);
   expect(await board()).toEqual(before);
 });
+
+test.each([false, true])(
+  'switch-off keeps a missed wake recoverable (host restarted: %s)',
+  async (restart) => {
+    await answer('approve');
+    const first = harness();
+    first.stub.setWakeReply('drop');
+    const shown = await pickupVersion();
+    expect(await first.launch(shown)).toEqual({ state: 'untold', ...THREAD });
+    const project = 'AUR';
+    const { generation, version, revision } = await engine.workflow({ project });
+    await engine.console.setWorkflowEnabled({
+      enabled: false,
+      generation,
+      project,
+      revision,
+      version,
+    });
+    expect(await engine.console.pickup({ id: ID })).toBeNull();
+    const before = await engine.agreement({ history: true, id: ID });
+    const retry = restart ? harness() : first;
+    const { reservations } = retry.control;
+    const { length: launches } = retry.stub.launches;
+    const { length: wakes } = retry.stub.wakes;
+    retry.stub.setWakeReply('answer');
+    expect(await retry.launch(shown, { notifyOnly: true })).toEqual({
+      state: 'launched',
+      ...THREAD,
+    });
+    expect(retry.stub.wakes).toHaveLength(wakes + 1);
+    expect(retry.stub.wakes.at(-1)).toEqual(first.stub.wakes[0]);
+    expect(retry.control.reservations).toBe(reservations);
+    expect(retry.stub.launches).toHaveLength(launches);
+    expect(await engine.agreement({ history: true, id: ID })).toEqual(before);
+    expect(await board()).toMatchObject(queuedHere);
+    await engine.unqueue({ id: ID, reason: 'Another session takes over' });
+    if (restart) {
+      await engine.queue({ id: ID, ...RIVAL });
+    }
+    const stale = harness();
+    expect(await stale.launch(shown, { notifyOnly: true })).toEqual({
+      released: true,
+      state: 'not_ready',
+    });
+    expect(stale.stub.wakes).toHaveLength(0);
+    expect(stale.stub.launches).toHaveLength(0);
+    expect(stale.control.reservations).toBe(0);
+  },
+);

@@ -9,6 +9,6 @@
 
 **Before and after.** Projects with the workflow off keep their previous launch behavior. Enabled projects use the displayed pickup version for approval and launch. The optional `member_only` field identifies an approval within a group. Older documents contain no such answers.
 
-**Steps.** Update the host before its clients and refresh open console tabs. Migration 0046 adds the task reference and host-local reservation receipts. Implement `console.pickup`, `console.answerPickup` and `console.reservePickup` in clients that implement the whole Engine. Update the destination host before importing a version 27 document.
+**Steps.** Update the host before its clients and refresh open console tabs. Migration 0046 adds the task reference and host-local reservation receipts. Implement `console.pickup`, `console.answerPickup`, `console.reservePickup` and `console.pickupReservation` in clients that implement the whole Engine. Update the destination host before importing a version 27 document.
 
 **Validation.** In an enabled test project, approve a task for later and check `mimir agreement KEY-N`. It should show current approval without permission. Give the go-ahead and verify that the task can begin without opening a thread.

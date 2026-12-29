@@ -17,7 +17,12 @@ import {
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
-import { answerPickup, readPickup, reservePickup } from './agreements/pickup';
+import {
+  answerPickup,
+  readPickup,
+  readPickupReservation,
+  reservePickup,
+} from './agreements/pickup';
 import { agreementOf, agreementStatus } from './agreements/read';
 import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
@@ -908,6 +913,12 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
     },
     pickup(input) {
       return readPickup(store, parseStoredInput(consoleSchemas.pickup.input, input));
+    },
+    pickupReservation(input) {
+      return readPickupReservation(
+        store,
+        parseStoredInput(consoleSchemas.pickupReservation.input, input),
+      );
     },
     async projectWork(input) {
       const { asOf, project, timeZone } = parseStoredInput(consoleSchemas.projectWork.input, input);
