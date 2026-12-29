@@ -104,6 +104,8 @@ export function WorkflowEditor({
   const heads = useRef(new Map<WorkflowStep, HTMLButtonElement>());
   /** Where focus lands when the preview closes, when that is not its button. */
   const landing = useRef<WorkflowStep | null>(null);
+  /** The notice that offers an Undo, by its id. */
+  const undoNotice = useRef<string | null>(null);
   const { attach, continues } = useScrollCue();
 
   const toTitle = () => title.current?.focus();
@@ -129,23 +131,29 @@ export function WorkflowEditor({
     setSheet(null);
   };
 
+  const dropUndo = () => {
+    if (undoNotice.current !== null) {
+      toast.dismiss(undoNotice.current);
+      undoNotice.current = null;
+    }
+  };
+  /** Offers an Undo in place of the last one: an older one no longer fits the draft. */
+  const offerUndo = (text: ReactNode, undo: () => void) => {
+    dropUndo();
+    undoNotice.current = toast(text, { action: { label: 'Undo', onClick: undo } });
+  };
   const cancel = () => {
     keepDraft(project, undefined);
     toTitle();
-    toast('Draft discarded. Nothing was saved.', {
-      action: { label: 'Undo', onClick: () => undoTo(project, open, undefined) },
+    offerUndo('Draft discarded. Nothing was saved.', () => {
+      undoTo(project, open, undefined);
     });
   };
   const replace = (next: OpenDraft, text: ReactNode) => {
     keepDraft(project, next);
-    toast(text, {
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          undoTo(project, open, next);
-          setSheet(null);
-        },
-      },
+    offerUndo(text, () => {
+      undoTo(project, open, next);
+      setSheet(null);
     });
   };
 
@@ -153,6 +161,7 @@ export function WorkflowEditor({
     const outcome = await save.mutateAsync({ base, settings });
     if (outcome.kind === 'saved' || outcome.kind === 'held') {
       dropDraft(project, open);
+      dropUndo();
       setSteps(new Set());
       toast.success(
         <>

@@ -93,6 +93,7 @@ async function fillDraft(page: Page): Promise<void> {
   ] as const) {
     await page.getByRole('combobox', { name: field }).click();
     await page.getByRole('option', { name: option }).click();
+    await expect(page.getByRole('option')).toHaveCount(0);
   }
   await step(page, 'Deliver').click();
 }

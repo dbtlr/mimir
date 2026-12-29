@@ -116,6 +116,18 @@ describe('the workflow page', () => {
     });
   });
 
+  it('offers one Undo at a time, for the last thing done to the draft', async () => {
+    const { user } = await openWorkflow();
+    await user.click(screen.getByText('Use all defaults'));
+    await user.click(await screen.findByText('Cancel'));
+    await screen.findByText('Draft discarded. Nothing was saved.');
+    await waitFor(() => {
+      expect(screen.getAllByText('Undo')).toHaveLength(1);
+    });
+    await user.click(screen.getByText('Undo'));
+    await expect(screen.findByText('3 changes')).resolves.toBeDefined();
+  });
+
   it('cancels without a write, and Undo brings the draft back', async () => {
     const { user } = await openWorkflow();
     await judge(user, 'gpt-6.2-sol');
