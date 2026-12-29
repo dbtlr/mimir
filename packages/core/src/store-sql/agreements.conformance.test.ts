@@ -113,6 +113,23 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
       }
       const before = await engine.agreement(past);
       expect(before.history?.map((entry) => entry.number)).toEqual([4, 3, 2, 1]);
+      const { id: other } = await engine.create({ parent: phase, title: 'B', type: 'task' });
+      for (const ids of [[id, other], [id]]) {
+        const members = [];
+        for (const taskId of ids) {
+          members.push({ id: taskId, version: (await engine.agreement({ id: taskId })).version });
+        }
+        await engine.recordAgreement({
+          action: 'approve',
+          authorize: ids,
+          members,
+          merge_by: 'operator',
+          method: 'squash',
+          reply: 'Different delivery',
+          target: ids.length === 1 ? 'next' : 'main',
+          terms,
+        });
+      }
       await engine.deliveryLand(group);
       const landed = await engine.agreement(past);
       expect(landed.history).toEqual(before.history);

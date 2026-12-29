@@ -101,6 +101,38 @@ export async function readAgreements(
         .select('approved.id')
         .where('approved.project', '=', ref.key)
         .where('approved.number', '=', last);
+      // A shared task alone cannot associate a different shipment. Compare
+      // both directions so neither a subset nor a superset can take its place.
+      const matching = ex
+        .selectFrom('agreement as candidate')
+        .innerJoin('agreement as original', 'original.project', 'candidate.project')
+        .select('candidate.number')
+        .where('candidate.project', '=', ref.key)
+        .where('original.number', '=', last)
+        .whereRef('candidate.terms', '=', 'original.terms')
+        .whereRef('candidate.target', '=', 'original.target')
+        .whereRef('candidate.method', '=', 'original.method')
+        .whereRef('candidate.time_cap_minutes', 'is not distinct from', 'original.time_cap_minutes')
+        .where((eb) => {
+          const members = eb
+            .selectFrom('agreement_member as m')
+            .select('m.id')
+            .whereRef('m.project', '=', 'candidate.project')
+            .whereRef('m.number', '=', 'candidate.number');
+          return eb.and([
+            eb.not(eb.exists(members.where('m.id', 'not in', approvedMembers))),
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom('agreement_member as prior')
+                  .select('prior.id')
+                  .whereRef('prior.project', '=', 'original.project')
+                  .whereRef('prior.number', '=', 'original.number')
+                  .where('prior.id', 'not in', members),
+              ),
+            ),
+          ]);
+        });
       const through = ex
         .selectFrom('delivery_history as ended')
         .select('ended.agreement_through')
@@ -116,7 +148,10 @@ export async function readAgreements(
             eb('a.delivery', 'is', null),
             eb('a.number', '>', last),
             eb('a.number', '<=', through),
-            eb('a.number', 'in', throughMember.where('link.id', 'in', approvedMembers)),
+            eb.or([
+              eb.exists(matching.where('candidate.number', '=', eb.ref('a.number'))),
+              eb('a.member_only', 'in', approvedMembers),
+            ]),
           ]),
           eb.and([
             eb('a.delivery', 'is', null),

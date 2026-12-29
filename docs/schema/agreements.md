@@ -29,8 +29,11 @@ the answer it used. That link lets a finished delivery show its approval
 even when a single task was approved before reservation and reopened
 after landing. The milestone confers no permission. The landing records
 how far the project’s answer history had reached. A revocation between
-readiness and landing stays visible, even after the task reopens. A new
-approval after landing belongs to the new work. Older milestones without
+readiness and landing stays visible, even after the task reopens. During
+that interval, an answer without a delivery ID must match the readiness
+members, terms, time limit, target and method, or name a specific member
+for a member-only answer. A shared task alone cannot link a different group.
+A new approval after landing belongs to the new work. Older milestones without
 a recorded number keep their existing history.
 
 An approval can name an existing delivery. Its live membership, agreement
