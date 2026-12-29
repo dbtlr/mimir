@@ -342,7 +342,9 @@ test.each(backends)(
       const copies = tasks
         .slice(1)
         .toReversed()
-        .map((id) => ({ ...member, id, seq: Number(id.slice('DEL-'.length)) }));
+        .map((id) =>
+          Object.assign(structuredClone(member), { id, seq: Number(id.slice('DEL-'.length)) }),
+        );
       await f.db.insertInto('node').values(copies).execute();
       const { id } = await e.deliveryCreate({ agreement: 'a', phase: 'DEL-2', title: 'Run' });
       await e.deliveryStart({ id });
