@@ -67,6 +67,7 @@ const caller = requiredCaller.default(null);
 const deliveryHistory = deliveryHistorySchema.extend({ caller });
 const milestoneHistory = deliveryHistory.extend({
   agreement_number: integer.positive().optional(),
+  agreement_through: integer.positive().optional(),
 });
 const history = z.object({
   at: text,

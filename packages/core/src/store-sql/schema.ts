@@ -383,6 +383,7 @@ export type DeliveryHistoryTable = DeliveryHistory & {
   id: RowId;
   delivery_id: string;
   agreement_number: number | null;
+  agreement_through: number | null;
 };
 
 /** A brief row: the view, with its pieces in the driver's JSON form. */

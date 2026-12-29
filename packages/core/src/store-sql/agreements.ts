@@ -93,11 +93,31 @@ export async function readAgreements(
         .where('ready.delivery_id', '=', id)
         .where('ready.agreement_number', 'is not', null)
         .where('d.lifecycle', 'in', ['landed', 'abandoned']);
-      const last = milestones.select((eb) => eb.fn.max('ready.agreement_number').as('number'));
+      const last = milestones.select('ready.agreement_number').orderBy('ready.id', 'desc').limit(1);
+      // A standalone amendment can still arrive after readiness. Recover its
+      // members from that milestone, independent of today's task pointers.
+      const approvedMembers = ex
+        .selectFrom('agreement_member as approved')
+        .select('approved.id')
+        .where('approved.project', '=', ref.key)
+        .where('approved.number', '=', last);
+      const through = ex
+        .selectFrom('delivery_history as ended')
+        .select('ended.agreement_through')
+        .where('ended.delivery_id', '=', id)
+        .where('ended.agreement_through', 'is not', null)
+        .orderBy('ended.id', 'desc')
+        .limit(1);
       query = query.where((eb) =>
         eb.or([
           eb('a.delivery', '=', id),
           eb('a.number', 'in', milestones.select('ready.agreement_number')),
+          eb.and([
+            eb('a.delivery', 'is', null),
+            eb('a.number', '>', last),
+            eb('a.number', '<=', through),
+            eb('a.number', 'in', throughMember.where('link.id', 'in', approvedMembers)),
+          ]),
           eb.and([
             eb('a.delivery', 'is', null),
             // Land leaves the pointer in place until reopen. It cannot link a

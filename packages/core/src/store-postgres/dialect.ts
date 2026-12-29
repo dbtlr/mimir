@@ -61,6 +61,7 @@ import { statements as workflowActivation } from './migrations/0045-workflow-act
 import { statements as agreementMemberOnly } from './migrations/0046-agreement-member-only';
 import { statements as workflowProgress } from './migrations/0047-workflow-progress';
 import { statements as deliveryApproval } from './migrations/0048-delivery-approval';
+import { statements as deliveryCloseout } from './migrations/0049-delivery-closeout';
 import { serializable, snapshotRead } from './tx';
 
 /**
@@ -229,6 +230,7 @@ export const postgresDialect: StoreDialect = {
     '0046_agreement_member_only': agreementMemberOnly,
     '0047_workflow_progress': workflowProgress,
     '0048_delivery_approval': deliveryApproval,
+    '0049_delivery_closeout': deliveryCloseout,
   },
   // A shared store is migrated by the host that owns it when it starts, never as
   // a side effect of another binary opening it.

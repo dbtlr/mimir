@@ -129,6 +129,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0046_agreement_member_only',
         '0047_workflow_progress',
         '0048_delivery_approval',
+        '0049_delivery_closeout',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -957,6 +958,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0046_agreement_member_only',
       '0047_workflow_progress',
       '0048_delivery_approval',
+      '0049_delivery_closeout',
     ]);
     expect(rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -1025,6 +1027,7 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
       '0046_agreement_member_only',
       '0047_workflow_progress',
       '0048_delivery_approval',
+      '0049_delivery_closeout',
     ]);
     expect(rows()).toEqual(before);
     expect(objects()).toEqual(
@@ -1111,6 +1114,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0046_agreement_member_only',
       '0047_workflow_progress',
       '0048_delivery_approval',
+      '0049_delivery_closeout',
     ]);
     expect(checks()).toEqual([{ ...before, harness: null, host: null }]);
     old.run('PRAGMA foreign_keys = ON');
@@ -1179,7 +1183,11 @@ test('0047_workflow_progress keeps the work, starts it with no progress, and tak
 
   const handle = await openSqlite(path);
   try {
-    expect(handle.upgrade.applied).toEqual(['0047_workflow_progress', '0048_delivery_approval']);
+    expect(handle.upgrade.applied).toEqual([
+      '0047_workflow_progress',
+      '0048_delivery_approval',
+      '0049_delivery_closeout',
+    ]);
     expect(work()).toEqual(before);
     expect(old.query('SELECT * FROM workflow_progress').all()).toEqual([]);
     old.run('PRAGMA foreign_keys = ON');

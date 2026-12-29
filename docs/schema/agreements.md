@@ -27,9 +27,11 @@ answers, but no longer connects it to groups approved after it left.
 When the workflow checks readiness, the milestone records the number of
 the answer it used. That link lets a finished delivery show its approval
 even when a single task was approved before reservation and reopened
-after landing. The milestone confers no permission. A later approval of
-the task belongs to the new work. Older milestones without a recorded
-number keep their existing history.
+after landing. The milestone confers no permission. The landing records
+how far the project’s answer history had reached. A revocation between
+readiness and landing stays visible, even after the task reopens. A new
+approval after landing belongs to the new work. Older milestones without
+a recorded number keep their existing history.
 
 An approval can name an existing delivery. Its live membership, agreement
 text and time cap must match when recorded. The order comes from the answer.

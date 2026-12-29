@@ -103,11 +103,20 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
       await engine.submit({ id });
       await engine.stage({ id });
       expect((await engine.deliverySubmit(group)).lifecycle).toBe('milestone');
-      await engine.deliveryLand(group);
       const past = { ...group, history: true };
+      for (const action of ['revoke', 'delegate', 'revoke'] as const) {
+        await engine.recordAgreement({
+          action,
+          members: [{ id, version: (await engine.agreement({ id })).version }],
+          reply: action,
+        });
+      }
+      const before = await engine.agreement(past);
+      expect(before.history?.map((entry) => entry.number)).toEqual([4, 3, 2, 1]);
+      await engine.deliveryLand(group);
       const landed = await engine.agreement(past);
-      expect(landed.history).toEqual([task.agreement!]);
-      expect(landed.status).toMatchObject({ authorized: false, merge_by: 'operator', number: 1 });
+      expect(landed.history).toEqual(before.history);
+      expect(landed.status).toMatchObject({ authorized: false, merge_by: 'operator', number: 4 });
 
       // Land leaves the task pointer in place until reopen. Even a later
       // capped answer must not become part of this delivery.
@@ -203,6 +212,11 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
         expect((await engine.agreement({ id })).status.number).toBe(3);
       }
       expect((await engine.deliverySubmit({ id: delivery })).lifecycle).toBe('milestone');
+      // The last answer on the project belongs to the other group.
+      await approve([b, c], false);
+      await engine.deliveryLand({ id: delivery });
+      const past = await engine.agreement({ history: true, id: delivery });
+      expect(past.history?.map((entry) => entry.number)).toEqual([2, 1]);
     } finally {
       await close();
     }
@@ -368,7 +382,7 @@ test('a prior format carries no permission and a resume cannot replace a project
   }
 });
 
-test('an imported milestone cannot refer to an absent approval or put one on a membership change', async () => {
+test('import rejects missing or misplaced readiness and landing references', async () => {
   const { store, close } = await sqliteInstance();
   try {
     await seed(store);
@@ -387,6 +401,18 @@ test('an imported milestone cannot refer to an absent approval or put one on a m
       expect(() => parseTransferDocument({ ...document, deliveries })).toThrow(
         'milestone approval',
       );
+    }
+    const end = {
+      ...member,
+      agreement_through: 1,
+      from_value: 'milestone',
+      kind: 'lifecycle',
+      task: null,
+      to_value: 'landed',
+    };
+    for (const entry of [end, { ...member, agreement_through: 1 }]) {
+      const deliveries = [{ ...document.deliveries[0]!, history: [entry], lifecycle: 'landed' }];
+      expect(() => parseTransferDocument({ ...document, deliveries })).toThrow('agreement cutoff');
     }
   } finally {
     await close();

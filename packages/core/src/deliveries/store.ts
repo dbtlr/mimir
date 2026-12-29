@@ -12,7 +12,10 @@ import type { StoreWriter } from '../store';
 import type { SinceSources } from './since';
 
 /** The milestone link is a stored fact. The agreement read resolves it for clients. */
-export type StoredDeliveryEvent = DeliveryHistory & { agreement_number?: number };
+export type StoredDeliveryEvent = DeliveryHistory & {
+  agreement_number?: number;
+  agreement_through?: number;
+};
 export type NewDeliveryHistory = Omit<StoredDeliveryEvent, 'caller'>;
 
 /** One status change a member task logged while it was a member: a lifecycle or hold row. */

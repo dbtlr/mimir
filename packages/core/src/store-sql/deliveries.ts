@@ -61,11 +61,19 @@ async function historiesOf(
       .where('delivery_id', 'in', chunk)
       .orderBy('id')
       .execute();
-    for (const { id: _id, delivery_id: delivery, agreement_number, ...entry } of rows) {
-      // The agreement read exposes the full answer. Only board transfer needs the internal link.
-      out
-        .get(delivery)
-        ?.push(transfer && agreement_number !== null ? { ...entry, agreement_number } : entry);
+    for (const {
+      id: _id,
+      delivery_id: delivery,
+      agreement_number,
+      agreement_through,
+      ...entry
+    } of rows) {
+      // Clients read the answers through agreements. Only transfer needs the internal links.
+      out.get(delivery)?.push({
+        ...entry,
+        ...(transfer && agreement_number !== null ? { agreement_number } : {}),
+        ...(transfer && agreement_through !== null ? { agreement_through } : {}),
+      });
     }
   }
   return out;
@@ -322,6 +330,21 @@ export function createSqlDeliveryStore(
           .set({ ...patch, updated_at: now() })
           .where('id', '=', id)
           .execute();
+        // Answer numbers follow the board's write order, even when a subsequent
+        // approval and the landing share a millisecond. Store the cutoff once.
+        if (patch.lifecycle === 'landed') {
+          const end = history.find((entry) => entry.to_value === 'landed');
+          const last = await tx
+            .selectFrom('agreement')
+            .select('number')
+            .where('project', '=', key)
+            .orderBy('number', 'desc')
+            .limit(1)
+            .executeTakeFirst();
+          if (end && last) {
+            end.agreement_through = last.number;
+          }
+        }
         await appendDeliveryHistory(tx, id, byCaller(history, caller));
         const updated = await tx
           .selectFrom('delivery')

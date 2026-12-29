@@ -177,3 +177,8 @@ every real instant.
   `delivery_history` in both stores. Only a readiness milestone can name
   an answer. Older rows stay empty because the task may have received
   other answers since the delivery finished.
+
+- `0049_delivery_closeout` adds a nullable `agreement_through` to
+  `delivery_history` in both stores. Landing records the last project
+  answer visible in that transaction. This keeps later decisions out of
+  the delivery even if they share its timestamp. Older rows stay empty.

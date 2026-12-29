@@ -536,8 +536,20 @@ function assertReferences(document: StoreExport): void {
       faults.push(`${delivery.id} ${problem}`);
     }
     const members = new Set<string>();
+    let ready = 0;
     for (const entry of delivery.history) {
+      if (
+        entry.agreement_through !== undefined &&
+        (entry.kind !== 'lifecycle' ||
+          entry.to_value !== 'landed' ||
+          delivery.lifecycle !== 'landed' ||
+          entry.agreement_through < ready ||
+          !approvals.has(`${delivery.project_key}/${String(entry.agreement_through)}`))
+      ) {
+        faults.push(`${delivery.id} landing must name a valid agreement cutoff for its project`);
+      }
       if (entry.agreement_number !== undefined) {
+        ready = entry.agreement_number;
         const approval = approvals.get(`${delivery.project_key}/${String(entry.agreement_number)}`);
         if (
           entry.kind !== 'lifecycle' ||
