@@ -85,11 +85,24 @@ export async function readAgreements(
       // An answer without a delivery can precede reservation. A former
       // member links its earlier answers, never a new group after it left.
       const linked = throughMember.innerJoin('node as n', 'n.id', 'link.id');
+      // A finished delivery has no live members and a reopened task loses its
+      // delivery pointer. The milestones keep the exact answers used at readiness.
+      const milestones = ex
+        .selectFrom('delivery_history as ready')
+        .innerJoin('delivery as d', 'd.id', 'ready.delivery_id')
+        .where('ready.delivery_id', '=', id)
+        .where('ready.agreement_number', 'is not', null)
+        .where('d.lifecycle', 'in', ['landed', 'abandoned']);
+      const last = milestones.select((eb) => eb.fn.max('ready.agreement_number').as('number'));
       query = query.where((eb) =>
         eb.or([
           eb('a.delivery', '=', id),
+          eb('a.number', 'in', milestones.select('ready.agreement_number')),
           eb.and([
             eb('a.delivery', 'is', null),
+            // Land leaves the pointer in place until reopen. It cannot link a
+            // subsequent standalone answer to this finished delivery.
+            eb('a.number', '<=', eb.fn.coalesce(last, eb.ref('a.number'))),
             eb.exists(
               linked
                 .where('link.number', '=', eb.ref('a.number'))

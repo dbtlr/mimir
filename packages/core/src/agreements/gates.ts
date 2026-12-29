@@ -64,7 +64,8 @@ export async function requireAgreement(
 }
 
 /** One readiness refusal names all outstanding tasks and decisions, including
- * decisions linked only to the delivery. Readiness never grants a merge. */
+ * decisions linked only to the delivery. Return the approval used at this
+ * milestone for history. Readiness never grants a merge. */
 export async function requireReadiness(
   w: StoreWriter,
   project: string,
@@ -72,7 +73,7 @@ export async function requireReadiness(
   members: Node[],
 ) {
   if (!(await w.workflowEnabled(project))) {
-    return;
+    return undefined;
   }
   const obstacles: string[] = [];
   if (!members.length) {
@@ -100,6 +101,7 @@ export async function requireReadiness(
       'confirm the current group and terms, stage each member, clear holds and answer all linked decisions before submitting again',
     );
   }
+  return view.agreement?.number;
 }
 
 /** Accepted work can have landed already. Report any late change instead of

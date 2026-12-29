@@ -1,14 +1,15 @@
-import type {
-  Caller,
-  DeliveryFindingRecord,
-  DeliveryHistory,
-  NewDeliveryHistory,
-} from '@mimir/contract';
+import type { Caller, DeliveryFindingRecord, DeliveryHistory } from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
 import { joinable, joinDelivery } from '../deliveries/membership';
 import { assertLiveDelivery, isTerminalDelivery } from '../deliveries/store';
-import type { DeliveryRead, DeliveryStore, StoredDelivery } from '../deliveries/store';
+import type {
+  DeliveryRead,
+  DeliveryStore,
+  StoredDelivery,
+  NewDeliveryHistory,
+  StoredDeliveryEvent,
+} from '../deliveries/store';
 import { notFound, validation } from '../errors';
 import type { StoreExport } from '../export';
 import { renderDeliveryRef } from '../ids';
@@ -50,8 +51,9 @@ async function historiesOf(
   ex: Executor,
   dialect: StoreDialect,
   ids: readonly string[],
-): Promise<Map<string, DeliveryHistory[]>> {
-  const out = new Map<string, DeliveryHistory[]>(ids.map((id) => [id, []]));
+  transfer = false,
+): Promise<Map<string, StoredDeliveryEvent[]>> {
+  const out = new Map<string, StoredDeliveryEvent[]>(ids.map((id) => [id, []]));
   for (const chunk of inLists(ids, dialect.maxParameters)) {
     const rows = await ex
       .selectFrom('delivery_history')
@@ -59,8 +61,11 @@ async function historiesOf(
       .where('delivery_id', 'in', chunk)
       .orderBy('id')
       .execute();
-    for (const { id: _id, delivery_id: delivery, ...entry } of rows) {
-      out.get(delivery)?.push(entry);
+    for (const { id: _id, delivery_id: delivery, agreement_number, ...entry } of rows) {
+      // The agreement read exposes the full answer. Only board transfer needs the internal link.
+      out
+        .get(delivery)
+        ?.push(transfer && agreement_number !== null ? { ...entry, agreement_number } : entry);
     }
   }
   return out;
@@ -345,6 +350,7 @@ export async function exportDeliveries(
     ex,
     dialect,
     rows.map((row) => row.id),
+    true,
   );
   return rows.map((row) => Object.assign(row, { history: histories.get(row.id) ?? [] }));
 }

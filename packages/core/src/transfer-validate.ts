@@ -520,6 +520,9 @@ function assertReferences(document: StoreExport): void {
       }
     }
   }
+  const approvals = new Map(
+    document.agreements.map((a) => [`${a.project}/${String(a.number)}`, a]),
+  );
   for (const delivery of document.deliveries) {
     projectRef(delivery.project_key, delivery.id);
     const phase = nodes.get(delivery.phase);
@@ -532,8 +535,28 @@ function assertReferences(document: StoreExport): void {
     for (const problem of deliveryFaults(delivery)) {
       faults.push(`${delivery.id} ${problem}`);
     }
+    const members = new Set<string>();
     for (const entry of delivery.history) {
+      if (entry.agreement_number !== undefined) {
+        const approval = approvals.get(`${delivery.project_key}/${String(entry.agreement_number)}`);
+        if (
+          entry.kind !== 'lifecycle' ||
+          entry.to_value !== 'milestone' ||
+          !approval ||
+          approval.member_only !== undefined ||
+          (approval.delivery !== null && approval.delivery !== delivery.id) ||
+          approval.members.length !== members.size ||
+          approval.members.some((member) => !members.has(member.id))
+        ) {
+          faults.push(`${delivery.id} milestone approval must name an answer for its members`);
+        }
+      }
       if (entry.task !== null) {
+        if (entry.to_value === 'joined') {
+          members.add(entry.task);
+        } else {
+          members.delete(entry.task);
+        }
         nodeRef(entry.task, delivery.id, delivery.project_key);
         const named = nodes.get(entry.task);
         if (named !== undefined && named.type !== 'task') {

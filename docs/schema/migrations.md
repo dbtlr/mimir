@@ -172,3 +172,8 @@ every real instant.
 
 - `0047_workflow_progress` adds `workflow_progress` on both backends. It backfills nothing,
   so every existing task and delivery starts with no recorded progress.
+
+- `0048_delivery_approval` adds a nullable `agreement_number` to
+  `delivery_history` in both stores. Only a readiness milestone can name
+  an answer. Older rows stay empty because the task may have received
+  other answers since the delivery finished.

@@ -9,6 +9,7 @@ import type { Store } from '../store';
 import { bootPglite } from '../store-postgres/testing';
 import { backends, errorOf, sqliteInstance } from '../testing/conformance';
 import { documentSource, textSource } from '../transfer-source';
+import { parseTransferDocument } from '../transfer-validate';
 
 beforeAll(bootPglite);
 
@@ -102,6 +103,48 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
       await engine.submit({ id });
       await engine.stage({ id });
       expect((await engine.deliverySubmit(group)).lifecycle).toBe('milestone');
+      await engine.deliveryLand(group);
+      const past = { ...group, history: true };
+      const landed = await engine.agreement(past);
+      expect(landed.history).toEqual([task.agreement!]);
+      expect(landed.status).toMatchObject({ authorized: false, merge_by: 'operator', number: 1 });
+
+      // Land leaves the task pointer in place until reopen. Even a later
+      // capped answer must not become part of this delivery.
+      await engine.recordAgreement({
+        action: 'approve',
+        authorize: [id],
+        members: [{ id, version: (await engine.agreement({ id })).version }],
+        merge_by: 'operator',
+        method: 'squash',
+        reply: 'Yes, with a limit',
+        target: 'main',
+        terms: 'Another reservation',
+        time_cap_minutes: 30,
+      });
+      expect((await engine.agreement(past)).history).toEqual(landed.history);
+      await engine.recordAgreement({
+        action: 'approve',
+        authorize: [id],
+        members: [{ id, version: (await engine.agreement({ id })).version }],
+        merge_by: 'operator',
+        method: 'squash',
+        reply: 'Yes, separately',
+        target: 'main',
+        terms: 'New work',
+      });
+      await engine.reopen({ id });
+      expect((await engine.agreement(past)).history).toEqual(landed.history);
+      const copy = await make();
+      try {
+        const document = await store.export();
+        await copy.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
+        const restored = await new LocalEngine(copy.store).agreement(past);
+        expect(restored.history).toEqual(landed.history);
+        expect(restored.status).toEqual(landed.status);
+      } finally {
+        await copy.close();
+      }
     } finally {
       await close();
     }
@@ -322,5 +365,30 @@ test('a prior format carries no permission and a resume cannot replace a project
   } finally {
     await close();
     await older.close();
+  }
+});
+
+test('an imported milestone cannot refer to an absent approval or put one on a membership change', async () => {
+  const { store, close } = await sqliteInstance();
+  try {
+    await seed(store);
+    const document = await store.export();
+    const member = document.deliveries[0]!.history[0]!;
+    const milestone = {
+      ...member,
+      agreement_number: 1,
+      from_value: 'running',
+      kind: 'lifecycle' as const,
+      task: null,
+      to_value: 'milestone',
+    };
+    for (const entry of [milestone, { ...member, agreement_number: 1 }]) {
+      const deliveries = [{ ...document.deliveries[0]!, history: [entry] }];
+      expect(() => parseTransferDocument({ ...document, deliveries })).toThrow(
+        'milestone approval',
+      );
+    }
+  } finally {
+    await close();
   }
 });

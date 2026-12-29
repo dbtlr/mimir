@@ -1,6 +1,7 @@
-import type { Caller, DeliveryHistory } from '@mimir/contract';
+import type { Caller } from '@mimir/contract';
 import type { Transaction } from 'kysely';
 
+import type { StoredDeliveryEvent } from '../deliveries/store';
 import { now } from '../time';
 import type { DB } from './schema';
 
@@ -13,7 +14,7 @@ import type { DB } from './schema';
 export async function appendDeliveryHistory(
   tx: Transaction<DB>,
   id: string,
-  history: readonly DeliveryHistory[],
+  history: readonly StoredDeliveryEvent[],
 ): Promise<void> {
   for (const entry of history) {
     await tx

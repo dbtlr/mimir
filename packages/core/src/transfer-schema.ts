@@ -65,6 +65,9 @@ const requiredCaller = text
 // Absent before version 19, on every history row.
 const caller = requiredCaller.default(null);
 const deliveryHistory = deliveryHistorySchema.extend({ caller });
+const milestoneHistory = deliveryHistory.extend({
+  agreement_number: integer.positive().optional(),
+});
 const history = z.object({
   at: text,
   caller,
@@ -222,7 +225,7 @@ export const transferSchema = z.object({
     )
     .default([]),
   deliveries: z
-    .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
+    .array(deliveryRecordSchema.extend({ history: z.array(milestoneHistory) }))
     .default([]),
   delivery_findings: z.array(deliveryFindingRecordSchema).default([]),
   delivery_follow_ups: z.array(deliveryFollowUpRecordSchema).default([]),
@@ -492,6 +495,9 @@ const changeBeforeFollowUps = guidanceChange.extend({
 
 /** Version 27, written before workflow progress (MMR-1212). */
 export const transferSchemaBeforeProgress = transferSchema.extend({
+  deliveries: z
+    .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
+    .default([]),
   workflow_progress: before((): StoreExport['workflow_progress'] => []),
 }) satisfies z.ZodType<StoreExport>;
 

@@ -716,6 +716,7 @@ describe.each(arms)('$name', (arm) => {
           await sql.raw(`ALTER TABLE ${table} DROP COLUMN caller`).execute(f.db);
         }
         await sql.raw('ALTER TABLE delivery_history DROP COLUMN caller').execute(f.db);
+        await sql.raw('ALTER TABLE delivery_history DROP COLUMN agreement_number').execute(f.db);
         // 0037 adds the discard columns; the step cannot add them twice.
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discarded_at').execute(f.db);
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
@@ -796,6 +797,7 @@ describe.each(arms)('$name', (arm) => {
             '0045_workflow_activation',
             '0046_agreement_member_only',
             '0047_workflow_progress',
+            '0048_delivery_approval',
           ],
           from: 21,
           to: SCHEMA_VERSION,

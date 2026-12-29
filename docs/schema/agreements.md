@@ -24,6 +24,13 @@ An answer naming a delivery stays in its history. For answers without a
 delivery ID, a former member connects the delivery to earlier group
 answers, but no longer connects it to groups approved after it left.
 
+When the workflow checks readiness, the milestone records the number of
+the answer it used. That link lets a finished delivery show its approval
+even when a single task was approved before reservation and reopened
+after landing. The milestone confers no permission. A later approval of
+the task belongs to the new work. Older milestones without a recorded
+number keep their existing history.
+
 An approval can name an existing delivery. Its live membership, agreement
 text and time cap must match when recorded. The order comes from the answer.
 The editable delivery text alone confers no authority. A later instruction

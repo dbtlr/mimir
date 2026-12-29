@@ -379,7 +379,11 @@ export type DeliveryTable = {
 };
 
 /** A delivery's append-only log; its insertion id is its order. */
-export type DeliveryHistoryTable = DeliveryHistory & { id: RowId; delivery_id: string };
+export type DeliveryHistoryTable = DeliveryHistory & {
+  id: RowId;
+  delivery_id: string;
+  agreement_number: number | null;
+};
 
 /** A brief row: the view, with its pieces in the driver's JSON form. */
 export type BriefTable = Omit<BriefView, 'pieces'> & { pieces: Stored<BriefPiece[]> };

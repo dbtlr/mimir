@@ -2,7 +2,6 @@ import { DELIVERY_OP_FACTS } from '@mimir/contract';
 import type {
   BlockOwner,
   DeliveryHistory,
-  NewDeliveryHistory,
   DeliveryDetailView,
   DeliverySinceView,
   DeliveryLifecycle,
@@ -37,6 +36,7 @@ import type {
   DeliveryPatch,
   DeliveryRead,
   NewDeliveryFinding,
+  NewDeliveryHistory,
   StoredDelivery,
 } from './store';
 
@@ -428,6 +428,7 @@ export async function transitionDelivery(
       let reason = reasonOf(verb, id, input.reason);
       const patch: DeliveryStatePatch = {};
       const history: NewDeliveryHistory[] = [];
+      let approval: number | undefined;
       const log = (
         kind: 'hold' | 'lifecycle',
         from: string,
@@ -435,6 +436,7 @@ export async function transitionDelivery(
         owner: BlockOwner | null = null,
       ) => {
         history.push({
+          ...(approval === undefined ? {} : { agreement_number: approval }),
           at: now(),
           block_owner: owner,
           from_value: from,
@@ -505,7 +507,7 @@ export async function transitionDelivery(
         }
       }
       if (verb === 'submit') {
-        await requireReadiness(w, key, id, members);
+        approval = await requireReadiness(w, key, id, members);
       }
       if (verb === 'land') {
         for (const task of members) {

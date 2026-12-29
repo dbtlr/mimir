@@ -6,7 +6,6 @@ import type {
   DecisionView,
   DeliveryFindingRecord,
   DeliveryRecord,
-  DeliveryHistory,
   GuidanceChangeView,
   GuidanceCheckView,
   GuidanceDraftView,
@@ -23,6 +22,7 @@ import type {
 
 import type { ArtifactRecord } from './artifacts/store';
 import type { NextFacet } from './body-sections/store';
+import type { StoredDeliveryEvent } from './deliveries/store';
 import { parseId } from './ids';
 import type { Dependency, Node, Project } from './model';
 import type { SeedRecord } from './seeds/store';
@@ -300,7 +300,9 @@ export type StoreExport = {
   workflow_revisions: readonly ExportedWorkflowRevision[];
   /** The progress of tasks and deliveries, by id in {@link canonicalStringOrder}, then number. */
   workflow_progress: readonly WorkflowProgressRecord[];
-  deliveries: readonly (DeliveryRecord & { history: DeliveryHistory[] })[];
+  deliveries: readonly (DeliveryRecord & {
+    history: StoredDeliveryEvent[];
+  })[];
   /** Temporary episode documents, whole (their body sections are typed state). */
   scratchpads: readonly Scratchpad[];
   /** The owned prose sections of projects and nodes. */

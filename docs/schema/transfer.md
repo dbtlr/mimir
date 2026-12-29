@@ -226,6 +226,10 @@ console go-ahead names the member receiving permission. The group merge
 still requires confirmation. A new full approval
 can replace those terms. Versions 25 and 26 reject this field.
 
+Version 28 preserves the optional `agreement_number` on a delivery's
+readiness milestone. Import checks that it names an answer in the same
+project for the members at that milestone. Earlier formats carry no such link.
+
 Version 28 carries [workflow progress](workflow.md#workflow_progress) in `workflow_progress`,
 each entry with the `id` of its task or delivery and every field stated. An older document
 imports with none, whatever it holds under that name. Progress never turns the workflow on.
