@@ -47,6 +47,7 @@ import { renderOverview as overview, renderStatus as status, renderTree as tree 
 import { renderScratchpad as scratchpad, renderScratchRows as scratchRows } from './scratch';
 import { renderTriageReport as triageReport, seedRecordsOf as seedReceipt } from './seeds';
 import { renderTaskGuidance as taskGuidance } from './task-guidance';
+import { renderWorkflow as workflow } from './workflow';
 import {
   nodeEchoRecords as nodeRecords,
   nodeEchoTable as nodeTable,
@@ -101,6 +102,7 @@ export const renderTable = visibly(table);
 export const renderTaskGuidance = visibly(taskGuidance);
 export const renderTree = visibly(tree);
 export const renderTriageReport = visibly(triageReport);
+export const renderWorkflow = visibly(workflow);
 export const nodeEchoRecords = visibly(nodeRecords);
 export const nodeEchoTable = visibly(nodeTable);
 export const recordsOf = visibly(shownRecords);

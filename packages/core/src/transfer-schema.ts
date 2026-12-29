@@ -30,6 +30,7 @@ import {
   guidanceCaseSchema,
   guidanceSnapshotSchema,
   parseCaller,
+  workflowSettingsSchema,
 } from '@mimir/contract';
 import type { Hold } from '@mimir/contract';
 import { z } from 'zod';
@@ -352,6 +353,7 @@ export const transferSchema = z.object({
       z.literal(22),
       z.literal(23),
       z.literal(24),
+      z.literal(25),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -431,6 +433,14 @@ export const transferSchema = z.object({
       to_value: nullableText,
     }),
   ),
+  workflow_revisions: z.array(
+    z.object({
+      project_key: key,
+      revision: positive,
+      saved_at: text,
+      settings: workflowSettingsSchema(),
+    }),
+  ),
 }) satisfies z.ZodType<StoreExport>;
 
 /** A hold history row carries the owner on both sides of a stop. */
@@ -476,7 +486,13 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
-export const transferSchemaBeforeAgreements = transferSchema.extend({
+/** Version 25, written before workflow settings (MMR-1210). */
+export const transferSchemaBeforeWorkflow = transferSchema.extend({
+  workflow_revisions: before((): StoreExport['workflow_revisions'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
+/** Version 24, written before agreements (MMR-1208). */
+export const transferSchemaBeforeAgreements = transferSchemaBeforeWorkflow.extend({
   agreements: before((): StoreExport['agreements'] => []),
 }) satisfies z.ZodType<StoreExport>;
 

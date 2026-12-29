@@ -229,6 +229,7 @@ function document(overrides: Partial<StoreExport> = {}): StoreExport {
     tags: [],
     task_checks: [],
     transitions: [],
+    workflow_revisions: [],
     ...overrides,
   };
 }
@@ -507,6 +508,7 @@ function wideDocument(count: number): StoreExport {
     tags: [],
     task_checks: [],
     transitions: [],
+    workflow_revisions: [],
   };
 }
 

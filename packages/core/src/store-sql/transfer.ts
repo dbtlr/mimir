@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { encodeCaller } from '@mimir/contract';
+import { encodeCaller, storedWorkflowSettings } from '@mimir/contract';
 import type { GuidanceHistory } from '@mimir/contract';
 import type { Expression, Insertable, Kysely, Transaction } from 'kysely';
 
@@ -78,6 +78,7 @@ import type {
 import { exportScratchpads, insertScratchpads } from './scratchpads';
 import { exportSeeds, insertExportedSeeds } from './seeds';
 import { exportTaskChecks, insertExportedTaskChecks } from './task-checks';
+import { exportWorkflow, insertExportedWorkflow } from './workflow';
 import { loadWorkingSet } from './working-set';
 
 /**
@@ -272,6 +273,7 @@ export async function streamSqlStore(
     tags: rowsOf(tags),
     task_checks: readWhenReached(() => exportTaskChecks(ex)),
     transitions: rowsOf(transitions),
+    workflow_revisions: readWhenReached(() => exportWorkflow(ex, dialect)),
   };
 }
 
@@ -477,6 +479,7 @@ function bundlesOf(
     inJoinOrder(document.guidance_changes, document.guidance_history),
     ({ draft }) => draft.rule,
   );
+  const workflows = groupBy(document.workflow_revisions, (row) => row.project_key);
   // A pair rides with its newer rule, whose own first write may have made it.
   const related = groupBy(document.guidance_relations, (pair) => pair.related_id);
   const bundles: Bundles = {
@@ -552,6 +555,14 @@ function bundlesOf(
         remote: storedRemote(record.remote),
       },
       tags: tagsFor(tags, 'project', project.key),
+      // A document may list a project's revisions in any order.
+      workflow: (workflows.get(project.key) ?? [])
+        .map(({ revision, saved_at, settings }) => ({
+          revision,
+          saved_at,
+          settings: storedWorkflowSettings(settings),
+        }))
+        .toSorted((a, b) => a.revision - b.revision),
     });
   }
   for (const node of document.nodes) {
@@ -959,6 +970,11 @@ async function applyImport(
   for (const project of stale) {
     await raiseCounters(tx, project);
   }
+  await insertExportedWorkflow(
+    tx,
+    dialect,
+    document.workflow_revisions.filter((row) => newProjects.has(row.project_key)),
+  );
   await insertBatched(nodeRows, dialect.maxParameters, (chunk) =>
     tx.insertInto('node').values(chunk).execute(),
   );
@@ -1184,6 +1200,7 @@ const EMPTY_COLLECTIONS = {
   tags: [],
   task_checks: [],
   transitions: [],
+  workflow_revisions: [],
 } satisfies Omit<StoreExport, 'exported_at' | 'schema_version'>;
 
 /**

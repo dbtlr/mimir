@@ -56,6 +56,7 @@ export const MIGRATIONS = [
   { name: '0041_guidance_follow_up', version: 41 },
   { name: '0042_task_check', version: 42 },
   { name: '0043_agreement', version: 43 },
+  { name: '0044_workflow_settings', version: 44 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

@@ -7,6 +7,7 @@ import {
   guidanceEncoders,
   intentEncoders,
   taskGuidanceEncoder,
+  workflowEncoder,
 } from '@mimir/contract';
 import type {
   EngineChecklist,
@@ -51,6 +52,7 @@ import {
   renderTaskGuidance,
   renderTree,
   renderTriageReport,
+  renderWorkflow,
   seedRecordsOf,
 } from '@mimir/render/exact';
 import { countLine, noteLabel, warnGlyph } from '@mimir/render/marks';
@@ -242,6 +244,10 @@ export const taskGuidanceText: Text<EngineOutput<'taskGuidance'>> = (output, { p
 /** How a check left a task, without the words its caller has just compared. */
 export const taskCheckedText: Text<EngineOutput<'checkTask'>> = (output, { presentation }) =>
   renderTaskGuidance(taskGuidanceEncoder.parse(output), presentation);
+
+/** What a project's workflow settings come to, and that agents do not follow them yet. */
+export const workflowText: Text<EngineOutput<'workflow'>> = (output, { presentation }) =>
+  renderWorkflow(workflowEncoder.parse(output), presentation);
 
 /** A whole pad. Its `updated at` stays the exact text the next write sends back. */
 export const scratchpadText: Text<EngineOutput<'scratchGet'>> = (output, { presentation }) =>

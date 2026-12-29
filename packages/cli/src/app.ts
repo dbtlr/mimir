@@ -122,6 +122,7 @@ import { treeCommand } from './commands/tree';
 import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
+import { workflowCommand } from './commands/workflow';
 import { failures, MimirUsageError } from './failures';
 import { LAST_LOCAL_VERSION } from './last-local-version';
 import type { Diagnosis, Machine } from './machine';
@@ -875,6 +876,7 @@ export function createApp(source: CliSource) {
       .command(dismissCommand(ports))
       .command(decisionsCommand(ports))
       .command(rulesCommand(ports))
+      .command(workflowCommand(ports))
       .command(decideCommand(ports))
       .command(decisionAnswerCommand(ports, 'confirm'))
       .command(decisionAnswerCommand(ports, 'overturn'))

@@ -23,6 +23,7 @@ import {
   VERDICT_VALUES,
 } from './query';
 import { taskCheckSchemas } from './task-check';
+import { workflowSchemas } from './workflow';
 
 export { engineViews, intentEncoders, intentViews } from './engine-views';
 export type { UniformArgs } from './engine-node-writes';
@@ -189,6 +190,7 @@ export const engineSchemas = {
   ...nodeWriteSchemas(project),
   ...outlineSchemas(),
   ...seedScratchSchemas(project),
+  ...workflowSchemas(project),
 } as const;
 
 type EngineSchemas = typeof engineSchemas;

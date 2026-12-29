@@ -377,6 +377,8 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   update: { names: (input) => [input.id, input.delivery, input.upstream], redact: asNode },
   updateArtifact: { names: byId, redact: asArtifact },
   updateProject: { ...onNode, manages: changesSetting },
+  // The read alone. The save is the console's, in a namespace no grant reaches.
+  workflow: { names: byProject, redact: unchanged },
 };
 
 /** What a call to `method` does that only a manage grant may, or undefined. */

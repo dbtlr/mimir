@@ -102,6 +102,8 @@ tools cover everything its level allows.
 | Record approval, permission to start or who merges | No | No | No |
 | Check a guidance change | No | Yes | Yes |
 | Approve, send back, or decline a guidance change | No | No | No |
+| Read a project's [workflow settings](../output/workflow.md) | Yes | Yes | Yes |
+| Change a project's workflow settings | No | No | No |
 | [Check a task](../schema/task-checks.md) against the rules | No | Yes | Yes |
 | Let a task depart from a rule | No | No | No |
 | Use the inbox and its marks, or read briefs | No | No | No |

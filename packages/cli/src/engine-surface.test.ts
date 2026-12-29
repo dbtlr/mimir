@@ -64,6 +64,8 @@ const SURFACES: readonly Surface[] = [
   command('dismiss', 'inboxDismiss'),
   command('decisions'),
   command('rules', 'guidanceRules'),
+  // The read alone: `saveWorkflow` is the console's (MMR-1210).
+  command('workflow'),
   command('land', 'deliveryLand'),
   command('create delivery', 'deliveryCreate'),
   command('status'),

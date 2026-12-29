@@ -70,7 +70,7 @@ describe.each(backends)('guidance transfer ($name)', ({ make, name }) => {
   });
 
   test('the document states every rule, change, link and log row in its order', () => {
-    expect(document.schema_version).toBe(25);
+    expect(document.schema_version).toBe(26);
     expect(document.projects.map(({ counters, key }) => [key, counters])).toMatchObject([
       ['GDN', { guidance_change: 7, guidance_rule: 10 }],
       ['OTH', { guidance_change: 1, guidance_rule: 1 }],

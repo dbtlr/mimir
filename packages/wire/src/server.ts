@@ -279,6 +279,10 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.review.input, value))
         .output(consoleSchemas.review.output)
         .query(({ input }) => engine.console.review(input)),
+      saveWorkflow: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.saveWorkflow.input, value))
+        .output(consoleSchemas.saveWorkflow.output)
+        .mutation(({ input }) => engine.console.saveWorkflow(input)),
       search: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.search.input, value))
         .output(consoleSchemas.search.output)
@@ -622,6 +626,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.triage.input, value))
       .output(engineSchemas.triage.output)
       .mutation(({ input }) => engine.triage(input)),
+    workflow: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.workflow.input, value))
+      .output(engineSchemas.workflow.output)
+      .query(({ input }) => engine.workflow(input)),
     ...nodeWriteProcedures(engine),
   } satisfies EngineProcedures;
   return t.router(procedures);

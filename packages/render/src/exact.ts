@@ -27,4 +27,5 @@ export { renderOverview, renderStatus, renderTree } from './report';
 export { renderScratchpad, renderScratchRows } from './scratch';
 export { renderTaskGuidance } from './task-guidance';
 export { renderTriageReport, seedRecordsOf } from './seeds';
+export { renderWorkflow } from './workflow';
 export { nodeEchoRecords, nodeEchoTable, renderNotice, renderProjectEcho } from './writes';

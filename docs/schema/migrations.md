@@ -155,3 +155,6 @@ every real instant.
   Each answer has a project number and an ordered list of task snapshots.
   Indexes on task and delivery IDs let readers reach an answer from either.
   Existing projects start with no agreements.
+
+- `0044_workflow_settings` adds `workflow_revision` on both backends. It backfills nothing,
+  so every project starts at revision 0 with the defaults, and the workflow off.

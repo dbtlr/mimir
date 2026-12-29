@@ -12,6 +12,7 @@ import {
   parseEngineInput,
   storedTags,
   taskGuidanceIntentView,
+  workflowIntentView,
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
@@ -117,6 +118,7 @@ import {
   updateSeed,
 } from './seeds';
 import type { Store } from './store';
+import { readWorkflow, saveWorkflow } from './workflow/intent';
 
 /** What the host supplies to the Engine. Core never runs doctor itself. */
 export type LocalEngineOptions = {
@@ -300,6 +302,12 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async exceptTask(input: EngineInput<'exceptTask'>) {
     const args = parseStoredInput(engineSchemas.exceptTask.input, input);
     return taskGuidanceIntentView.parse(await exceptTask(this.store, args));
+  }
+
+  // Read only here: the save is in the console's own namespace.
+  async workflow(input: EngineInput<'workflow'>) {
+    const args = parseStoredInput(engineSchemas.workflow.input, input);
+    return workflowIntentView.parse(await readWorkflow(this.store, args));
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {
@@ -885,6 +893,10 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
       return consoleIntentViews.review.parse(
         await reviewPageOf(store, options.findings, { asOf: isoOf(asOf), timeZone }),
       );
+    },
+    async saveWorkflow(input) {
+      const args = parseStoredInput(consoleSchemas.saveWorkflow.input, input);
+      return workflowIntentView.parse(await saveWorkflow(store, args));
     },
     async search(input) {
       const opts = parseStoredInput(consoleSchemas.search.input, input);

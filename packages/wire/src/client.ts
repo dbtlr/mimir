@@ -148,6 +148,10 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.taskGuidance.query(input));
   }
 
+  workflow(input: EngineInput<'workflow'>) {
+    return domainResult(this.client.workflow.query(input));
+  }
+
   checkTask(input: EngineInput<'checkTask'>) {
     return domainResult(this.client.checkTask.mutate(input));
   }
@@ -513,6 +517,8 @@ function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
     projectWork: (input: ConsoleInput<'projectWork'>) =>
       domainResult(client.console.projectWork.query(input)),
     review: (input: ConsoleInput<'review'>) => domainResult(client.console.review.query(input)),
+    saveWorkflow: (input: ConsoleInput<'saveWorkflow'>) =>
+      domainResult(client.console.saveWorkflow.mutate(input)),
     search: (input: ConsoleInput<'search'>) => domainResult(client.console.search.query(input)),
     upstreamTasks: (input: ConsoleInput<'upstreamTasks'>) =>
       domainResult(client.console.upstreamTasks.query(input)),

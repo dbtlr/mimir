@@ -25,6 +25,8 @@ export * from './guidance';
 
 export * from './task-check';
 
+export * from './workflow';
+
 export * from './checklist';
 
 export * from './daily-brief';

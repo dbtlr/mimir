@@ -6,6 +6,7 @@ import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
 import { consoleInboxRowSchema } from './engine-inbox';
 import { engineViews, nodeRefSchema, nodeSchema } from './engine-views';
 import { NODE_TYPE_VALUES } from './enums';
+import { saveWorkflowSchema } from './workflow';
 
 /** A work-page row tagged with the project it belongs to, as the review page lists them. */
 const tagged = <S extends z.ZodRawShape>(shape: S) => z.object({ ...shape, project: z.string() });
@@ -317,6 +318,10 @@ export const consoleSchemas = {
     kind: 'query',
     output: consoleEngineViews.review,
   },
+  // Save a project's workflow settings whole, as one new revision over the exact settings
+  // the draft was opened from. The Engine refuses every caller but the console, because a paired device's
+  // requests reach this namespace too.
+  saveWorkflow: saveWorkflowSchema,
   search: {
     input: z.strictObject({
       limit: z.number().int().optional(),

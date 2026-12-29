@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 25. Import
-  accepts versions 1 through 25.
+  independently of the database schema. Export writes version 26. Import
+  accepts versions 1 through 26.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -201,6 +201,16 @@ for every member, with the same members in order, task text and shared terms.
 An authorization can only add permission to start. Delegation and revocation
 can only change who merges. A resume compares the whole history of an
 existing project, including member order, before it skips that project.
+
+Version 26 carries [workflow settings](workflow.md) in `workflow_revisions`, each save with
+its `project_key`, `revision`, `saved_at`, and `settings`. An older document imports with
+none, so each of its projects has the defaults. No document turns the workflow on. A
+project's revisions travel with it, so a resume refuses a project whose stored revisions
+differ. Import refuses, and `mimir-host doctor` reports:
+
+- a revision of a missing project, and revisions that skip or repeat a number;
+- a `saved_at` that is not a canonical UTC instant;
+- `settings` that leave a choice out, name an unknown one, or hold a malformed value.
 
 ## Ordering and validation
 

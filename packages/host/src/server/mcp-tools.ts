@@ -54,6 +54,7 @@ import {
   treeText,
   triageText,
   untaggedText,
+  workflowText,
 } from './mcp-answers';
 import { operation } from './mcp-catalog';
 import type { Args, CatalogTool, FieldDoc } from './mcp-catalog';
@@ -261,7 +262,7 @@ const RECORD_KINDS: ReadonlySet<string> = new Set([
 
 /** Which read an id asks for: ids name their own kind. */
 function pickRecord({ id, since, view }: Args): string {
-  if (view === 'agreement' || view === 'status' || view === 'guidance') {
+  if (view === 'agreement' || view === 'status' || view === 'guidance' || view === 'workflow') {
     return view;
   }
   if (typeof id !== 'string') {
@@ -282,12 +283,13 @@ const GET: CatalogTool = {
     draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
     history:
-      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. With view agreement: all recorded answers. Seed: false to leave its history out.',
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. With view agreement: all recorded answers. With view workflow: when each revision was saved. Seed: false to leave its history out.',
     id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
+    revision: 'With view workflow: an earlier revision’s number, or 0 for the defaults.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
     version: 'Rule: an earlier version’s number.',
-    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force. agreement for task or delivery approval, permission to start and who merges.',
+    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force. agreement for task or delivery approval, permission to start and who merges. workflow for a project’s workflow settings.',
   },
   name: 'get',
   operations: {
@@ -365,6 +367,14 @@ const GET: CatalogTool = {
       example: { id: 'ENG-12' },
       says: 'ENG-12 or ENG: the whole record, with notes, checklist, links, and dependencies.',
       text: nodeText,
+      zoned: true,
+    }),
+    workflow: operation('workflow', {
+      example: { id: 'ENG', view: 'workflow' },
+      picks: { view: { enum: ['workflow'], type: 'string' } },
+      renamed: { project: 'id' },
+      says: 'With view workflow: a project’s workflow settings, each step with its method and extra instructions, and where each value comes from. They are a preview while the workflow is off, and a merge setting is a proposal that grants nothing. Only the operator changes them, in the console.',
+      text: workflowText,
       zoned: true,
     }),
   },

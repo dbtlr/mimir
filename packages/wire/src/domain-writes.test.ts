@@ -8,6 +8,7 @@ import {
   errorOf,
   pairTestDevice,
   WINDOW_VERSION,
+  workflowDraft,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
@@ -233,6 +234,39 @@ test('a task check and an exception cross the wire with Date instants and read b
   const excepted = await remote.exceptTask({ ...read, departs_from: ['TCK-g1'], reason: 'Later' });
   expect(excepted.exceptions[0]?.at).toBeInstanceOf(Date);
   expect(await local.taskGuidance({ id: task.id })).toEqual(excepted);
+});
+
+test('a paired device reaches the console save at the wire, and the Engine refuses it', async () => {
+  await createProject(fixture.store, { key: 'WRK', name: 'Workflow' });
+  const token = await pairTestDevice(fixture.tokens, 'laptop');
+  const as = (engineFor: (device: string) => LocalEngine) => {
+    const handle = createEngineHandler(engineFor, {
+      verifyToken: fixture.tokens.verify,
+      version: WINDOW_VERSION,
+    });
+    return new RemoteEngine({
+      fetch: async (input, init) => {
+        const response = await handle(new Request(input, init));
+        return { json: () => response.json(), ok: response.ok };
+      },
+      headers: { authorization: `Bearer ${token}` },
+      url: 'http://engine.test/trpc',
+      version: WINDOW_VERSION,
+    });
+  };
+  const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
+  const { revision, version } = await device.workflow({ project: 'WRK' });
+  const draft = { project: 'WRK', revision, settings: workflowDraft(), version };
+  expect(await errorOf(device.console.saveWorkflow(draft))).toMatchObject({
+    code: 'validation',
+    message: 'workflow settings are changed only in the console',
+  });
+  expect((await local.workflow({ project: 'WRK' })).latest_revision).toBe(0);
+  // The same procedure over the operator's Engine, so the refusal is the caller's alone.
+  const operator = as(() => new LocalEngine(fixture.store.withCaller('console')));
+  const saved = await operator.console.saveWorkflow(draft);
+  expect(saved.saved_at).toBeInstanceOf(Date);
+  expect(await device.workflow({ project: 'WRK' })).toEqual(saved);
 });
 
 const never = (task: string) => [{ rules: [], state: 'never_checked' as const, task }];

@@ -31,6 +31,7 @@ import type { SearchStore } from './search/store';
 import type { SeedStore } from './seeds/store';
 import type { TransferSource } from './transfer-source';
 import type { TransitionsFeed } from './transitions/store';
+import type { WorkflowStore } from './workflow/store';
 
 /**
  * The coarse storage seam. The core reads work state as
@@ -464,6 +465,8 @@ export type Store = {
 
   /** Guidance rules, their versions, and the changes that draft them. */
   readonly guidance: GuidanceStore;
+  /** Each project's workflow settings, as the revisions the console saved. */
+  readonly workflow: WorkflowStore;
   /** The daily brief slice — project-anchored, keyed by `KEY-bN`. */
   readonly briefs: BriefStore;
   /** The inbox's stored entries: episodes and marks only; membership is derived. */

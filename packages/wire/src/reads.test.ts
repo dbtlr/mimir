@@ -21,6 +21,7 @@ import {
   createTestStore,
   errorOf,
   pairTestDevice,
+  saveWorkflowAsRead,
   approveGuidanceChange,
   checkTaskAsRead,
   WINDOW_VERSION,
@@ -133,6 +134,7 @@ beforeAll(async () => {
   });
   await approveGuidanceChange(fixture, 'OTH-c1');
   await checkTaskAsRead(local, checked.id);
+  await saveWorkflowAsRead(new LocalEngine(store.withCaller('console')), 'OTH');
   await updateProject(store, 'OTH', { briefed: true });
   await local.saveBrief({
     brief: {
@@ -404,6 +406,13 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
       expect(tree.children[0]?.children[0]?.createdAt).toBeInstanceOf(Date);
     },
     input: () => ({ id: 'ENG' }),
+  },
+  workflow: {
+    check: (workflow) => {
+      expect(workflow).toMatchObject({ enabled: false, revision: 1 });
+      expect(workflow.history?.[0]?.saved_at).toBeInstanceOf(Date);
+    },
+    input: () => ({ history: true, project: 'OTH' }),
   },
 };
 

@@ -598,6 +598,7 @@ const queries = (): Partial<Record<Method, object>> => ({
   status: { id: ids.task },
   taskGuidance: { history: true, id: ids.task },
   tree: { facets: FACET_NAMES, id: 'ENG' },
+  workflow: { history: true, project: 'ENG' },
 });
 
 const search = (query: string, limit?: number) =>

@@ -33,6 +33,7 @@ import type {
   TaskCheckOutcome,
   TaskCheckRelation,
   TransitionKind,
+  WorkflowSettings,
 } from '@mimir/contract';
 import type {
   ColumnType,
@@ -505,6 +506,14 @@ export type TaskCheckRuleTable = {
   granted_in: number | null;
 };
 
+/** One save of a project's workflow settings. No code updates or deletes a row. */
+export type WorkflowRevisionTable = {
+  project_key: string;
+  revision: number;
+  saved_at: string;
+  settings: Stored<WorkflowSettings>;
+};
+
 /** The operator's settings for one inbox kind; a null setting takes its default. */
 export type InboxKindSettingTable = {
   kind: InboxKind;
@@ -576,6 +585,7 @@ export type DB = {
   task_check: TaskCheckTable;
   task_check_rule: TaskCheckRuleTable;
   transition_log: TransitionLogTable;
+  workflow_revision: WorkflowRevisionTable;
 };
 
 export type ProjectRow = Selectable<ProjectTable>;

@@ -95,7 +95,7 @@ Every level of grant sees the tools that read:
 | `overview` | Shows where one project stands. |
 | `next` | Lists a project's ready tasks, in the order to take them. |
 | `list` | Lists one `kind` of record: `tasks`, `seeds`, `artifacts`, `deliveries`, `decisions`, `rules`, `changes`, or `scratchpads`. |
-| `get` | Reads any record by its ID, a delivery's changes since an instant, only a status, a [task or delivery agreement](../output/agreements.md) with `view` set to `agreement`, or [how a task stands against the rules](../output/task-checks.md#read-how-a-task-stands). |
+| `get` | Reads any record by its ID, a delivery's changes since an instant, only a status, a [task or delivery agreement](../output/agreements.md) with `view` set to `agreement`, or [how a task stands against the rules](../output/task-checks.md#read-how-a-task-stands), or a project's [workflow settings](../output/workflow.md). |
 | `tree` | Shows the work under a project, initiative, or phase. |
 | `search` | Finds records by words or ID, or with `kind` `rules` or `rule_history`, a project's [rules](../output/guidance.md#search-rules). |
 | `help` | Explains a tool or one of its actions, with an example. |
@@ -135,8 +135,8 @@ The tool list leaves out the tools, actions, and fields its grant's level cannot
 use. If the agent calls one anyway, the host refuses, and the refusal names the
 level it needs. No tool deletes a record. What
 [stays with the operator](access-grants.md#know-what-each-level-can-do), such as
-reading the inbox or a brief, ruling on a guidance change, or letting a task depart from
-a rule, has no tool.
+reading the inbox or a brief, ruling on a guidance change, letting a task depart from a
+rule, or changing a project's workflow settings, has no tool.
 
 Answers are the text the CLI prints, with every ID in full. Times are in UTC and
 say so. A read that prints or filters by time takes a `timeZone`, such as

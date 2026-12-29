@@ -32,7 +32,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `projects`, `overview`, `next`, `tree` | The same names. |
 | `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
 | `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), `rules` (`rules`), and, with no CLI command, `changes`. |
-| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`) and `guidance` (`get --col guidance`). |
+| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`), `guidance` (`get --col guidance`), and, for a project, `workflow` (`workflow`). |
 | `agree` | Paired device only. `agree` records `approve`, `authorize`, `delegate` or `revoke`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
@@ -93,6 +93,16 @@ and `mcp`.
    tasks whose upstream seed went terminal (resolved or rejected). It changes
    no status and is safe to repeat; `--dry-run`, or `dryRun` on the tool, reports the same and writes
    nothing (`references/seeds.md`).
+
+## Workflow settings
+
+`workflow` (`get` with a project id and `view: workflow` over MCP) shows what the
+operator chose for each step of the project's work, from `triage` to `close`: the
+skill that replaces a step's method, extra instructions, merge proposals, and
+review models. Read its first line before anything else. While it says `off`, the
+settings are a preview: do not follow them, and keep to the project's own
+instructions. A merge setting never lets you merge; the agreement on the work
+does. Only the operator changes these settings, in the console.
 
 ## The operator's inbox
 
