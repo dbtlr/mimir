@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page, Request } from '@playwright/test';
+import type { Locator, Page, Request, Route } from '@playwright/test';
 
 import { atRest, boxOf, layersGone, pastTheSides } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
@@ -106,6 +106,18 @@ test('a grant made here works until it is revoked here, and its token is only in
       );
     }
   });
+  /** While the page leaves, the calls that wait short of the host. */
+  const held = new Map<Request, Route>();
+  let leaving = false;
+  // Set before the first call and never removed: a call made while either happens can be answered
+  // with no event here.
+  await page.route('**/_serverFn/**', async (route) => {
+    if (leaving) {
+      held.set(route.request(), route);
+    } else {
+      await route.continue();
+    }
+  });
   await open(page, fixture, DESKTOP);
   const sheet = await fill(page, 'errand');
   await page.keyboard.press('Tab');
@@ -127,10 +139,13 @@ test('a grant made here works until it is revoked here, and its token is only in
 
   await sheet.getByRole('button', { name: 'Done' }).click();
   await layersGone(page);
-  // A reload throws away the body of an answer still being read.
-  await expect.poll(() => unread.size).toBe(0);
+  // A reload throws away the body of an answer still being read, so none may be on its way.
+  leaving = true;
+  await expect.poll(() => [...unread].filter((request) => !held.has(request))).toHaveLength(0);
   // The list reads the grant again, now used, and the snapshot is written behind it.
-  await page.reload();
+  await page.reload({ waitUntil: 'commit' });
+  leaving = false;
+  await Promise.all([...held.values()].map((route) => route.continue()));
   await expect(row(page, 'errand')).toContainText('Used just now.');
   // The snapshot holds the board by now, so what it leaves out is left out.
   await expect.poll(() => stored(page)).toContain('Offline-ready operator project');
