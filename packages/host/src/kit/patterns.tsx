@@ -10,6 +10,7 @@ import {
   FormField,
   FormGroup,
   FormGrowTextArea,
+  FormMultiRecordPicker,
   FormProseEditor,
   FormRecordPicker,
   FormSheet,
@@ -42,6 +43,14 @@ import {
   WalkthroughRow,
 } from '../components/patterns/walkthrough';
 import { ActionButton } from '../components/ui/action-button';
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from '../components/ui/combobox';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '../components/ui/select';
 import { writeClipboard } from '../lib/clipboard';
 import { Sample, Section } from './section';
 
@@ -67,6 +76,7 @@ export function PatternsKit() {
       <NoticeSample />
       <FormSheetSample />
       <EditSheetSample />
+      <InvalidFieldsSample />
       <RecordPickerSample />
       <RecordSwitcherSample />
       <ComposerSample />
@@ -396,6 +406,83 @@ const KIT_PROJECTS = [
   { id: 'NRN', title: 'Norn' },
   { id: 'MUN', title: 'Muninn' },
 ];
+
+const KIT_KINDS = [
+  { label: 'Principle', value: 'principle' },
+  { label: 'Constraint', value: 'constraint' },
+];
+
+/** Every kind of form field with an error: a red edge at rest, the one accent ring on focus. */
+function InvalidFieldsSample() {
+  const [project, setProject] = useState('MMR');
+  const [waits, setWaits] = useState([{ id: 'MMR-40', title: 'Auth tokens' }]);
+  const [query, setQuery] = useState('');
+  return (
+    <Sample label="form fields · invalid">
+      <div
+        role="group"
+        aria-label="Invalid fields"
+        className="flex w-full max-w-[576px] flex-col gap-6"
+      >
+        <FormField label="Title" error="Not saved: the host refused it.">
+          <FormTextInput defaultValue="Wire auth" />
+        </FormField>
+        <FormField label="Summary" error="Not saved: the host refused it.">
+          <FormTextArea defaultValue="Tokens first, then the page." />
+        </FormField>
+        <FormField label="Kind" error="Not saved: the host refused it.">
+          <Select items={KIT_KINDS} defaultValue="principle">
+            <SelectTrigger />
+            <SelectContent>
+              {KIT_KINDS.map((kind) => (
+                <SelectItem key={kind.value} value={kind.value}>
+                  {kind.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Tags" error="Not saved: the host refused it.">
+          <FormTokenInput defaultValue={['navigation']} />
+        </FormField>
+        <FormField label="Parent" error="Not moved: the host refused it.">
+          <Combobox defaultValue="MMR" itemToLabel={(id) => id}>
+            <ComboboxInput />
+            <ComboboxContent>
+              <ComboboxList>
+                {KIT_PROJECTS.map(({ id, title }) => (
+                  <ComboboxItem key={id} value={id}>
+                    {title}
+                  </ComboboxItem>
+                ))}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+        </FormField>
+        <FormRecordPicker
+          label="Project"
+          records={KIT_PROJECTS}
+          value={project}
+          onValueChange={setProject}
+          placeholder="Choose a project…"
+          searchLabel="Find a project"
+          emptyText="No projects match."
+          error="Not moved: the host refused it."
+        />
+        <FormMultiRecordPicker
+          label="Depends on"
+          value={waits}
+          onValueChange={setWaits}
+          query={query}
+          onQueryChange={setQuery}
+          records={[]}
+          emptyText="No open tasks match."
+          error="Not added: the host refused it."
+        />
+      </div>
+    </Sample>
+  );
+}
 
 function RecordPickerSample() {
   const [project, setProject] = useState<string | null>('MMR');

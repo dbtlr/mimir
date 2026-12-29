@@ -1835,7 +1835,7 @@ other tap target keeps the 44 rule.
 | Card | 10 | existing (`Card`) |
 | Chart bar, top corners | 3 | **adopted (MMR-719)** |
 | Structure line (section rule, header and footer edges, panel edge; the preview panel's desktop edge is its own, under Feed blocks) | 1px `line` | existing |
-| Control edge | 1px `ink-faint`, `ink-dim` on hover, `state-red` when invalid (hovered or not), `accent` on focus | **adopted (MMR-743)** `ink-faint` (today `line-bright`, 1.4:1); invalid existing (`TEXT_FIELD_CLASS`) |
+| Control edge | 1px `ink-faint`, `ink-dim` on hover, `state-red` when invalid (hovered or not), `accent` on focus. Focus wins over invalid: a focused invalid field draws the `accent` ring below, its error line still red, and its edge is `state-red` again when focus leaves | **adopted (MMR-743)** `ink-faint` (today `line-bright`, 1.4:1); invalid existing (`TEXT_FIELD_CLASS`); focus over invalid **adopted (MMR-1044)** |
 | Focus on a field (Input, Textarea, Select trigger, Combobox) | the edge itself turns `accent` and a 1px `accent` outline at offset 0 joins it: one 2px ring at the control's edge, never a frame inside a frame. 8.9:1 dark, 4.4:1 light on `well-850` | existing border turn (`focus-visible:border-accent`); the joined outline **adopted (MMR-743)** |
 | Focus on a segment | 2px `accent` outline at offset −2, inset inside the segment; while focused it replaces the selection ring (the wash stays). 8.4:1 dark, 3.6:1 light on the `well-950` wash | **adopted (MMR-743)**: today the button ring, 2px out, which collides with the track |
 | Focus on a button, checkbox, or the close | 2px `accent` outline, 2px offset | existing (`actionButtonVariants`) |
