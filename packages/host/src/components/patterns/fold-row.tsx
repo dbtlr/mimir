@@ -56,23 +56,28 @@ export function FoldRow({
           animated={false}
           className="-mx-4 w-[calc(100%+2rem)] items-start gap-3 rounded-[9px] px-4 py-3 font-normal hover:text-ink-bright focus-visible:-outline-offset-3 [&>svg]:mt-[0.1875rem] data-[open]:[&>svg]:mt-1"
         >
-          <span className="min-w-0 flex-1">
-            <span
-              className={cn(
-                'block text-ink-bright',
-                open
-                  ? 'text-dossier leading-6 font-semibold'
-                  : 'text-base leading-[1.375rem] font-medium',
+          {/* Where large text leaves the name too little beside it, the note takes the line under. */}
+          <span className="flex min-w-0 flex-1 flex-wrap gap-x-3">
+            <span className="min-w-0 flex-[1_1_7rem]">
+              <span
+                className={cn(
+                  'block wrap-anywhere text-ink-bright',
+                  open
+                    ? 'text-dossier leading-6 font-semibold'
+                    : 'text-base leading-[1.375rem] font-medium',
+                )}
+              >
+                {name}
+              </span>{' '}
+              {!open && (
+                <span className="block text-meta leading-5 text-pretty text-ink-dim">
+                  {detail}{' '}
+                </span>
               )}
-            >
-              {name}
-            </span>{' '}
-            {!open && (
-              <span className="block text-meta leading-5 text-pretty text-ink-dim">{detail} </span>
-            )}
-          </span>
-          <span className={cn('shrink-0 text-meta leading-5', open ? 'mt-0.5' : 'mt-px')}>
-            {note}
+            </span>
+            <span className={cn('shrink-0 text-meta leading-5', open ? 'mt-0.5' : 'mt-px')}>
+              {note}
+            </span>
           </span>
         </CollapsibleTrigger>
       </h3>

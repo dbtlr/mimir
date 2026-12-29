@@ -79,7 +79,7 @@ export function WorkflowDraftBar({
         <ActionButton
           size="form"
           variant="formOutline"
-          className="max-md:flex-1"
+          className="max-md:flex-1 max-md:px-3"
           onClick={onCancel}
         >
           Cancel
@@ -88,7 +88,7 @@ export function WorkflowDraftBar({
           ref={previewRef}
           size="form"
           aria-haspopup="dialog"
-          className="max-md:flex-2"
+          className="max-md:flex-2 max-md:px-3"
           onClick={onPreview}
         >
           Preview

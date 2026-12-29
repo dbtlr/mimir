@@ -425,7 +425,7 @@ export function FormField({
       className={cn(BLOCK_PROPS.className, className)}
     >
       {/* The action is beside the label, not in it, so it never joins the control's name. */}
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <FieldLabel className="flex items-baseline">
           {label}
           {optional && <FieldOptional />}

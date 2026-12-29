@@ -1,7 +1,7 @@
 import { MimirError } from '@mimir/contract';
 import type { WorkflowSettings } from '@mimir/contract';
 import { QueryClient, onlineManager } from '@tanstack/react-query';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 
 import { t3Catalog } from '../api/fns/t3';
 import { saveWorkflow, workflow } from '../api/fns/workflow';
@@ -106,8 +106,23 @@ export function step(name: string): HTMLElement {
   return head;
 }
 
-export const sheet = () => screen.getByRole('dialog', { name: 'Preview' });
-export const saveButton = () => within(sheet()).getByRole('button', { name: /^Save/u });
+/** The open preview, or null: found by its title, since a role query reads the whole page. */
+export const openSheet = () =>
+  screen.queryByText('Preview', { selector: 'h2' })?.closest<HTMLElement>('[role="dialog"]') ??
+  null;
+export function sheet(): HTMLElement {
+  const open = openSheet();
+  if (open === null) {
+    throw new Error('the preview is not open');
+  }
+  return open;
+}
+export const saveButton = () => within(sheet()).getByText(/^Sav(?:e revision|ing)/u);
+/** Waits for a save that landed, which closes the preview. */
+export const sheetGone = () =>
+  waitFor(() => {
+    expect(openSheet()).toBeNull();
+  });
 
 /** Opens Review and types a Judge model, the draft most cases need. */
 export async function judge(user: ReturnType<typeof setupUser>, model: string) {
@@ -121,5 +136,5 @@ export async function judge(user: ReturnType<typeof setupUser>, model: string) {
 
 export async function preview(user: ReturnType<typeof setupUser>) {
   await user.click(screen.getByText('Preview', { selector: 'button' }));
-  await screen.findByRole('dialog', { name: 'Preview' });
+  await screen.findByText('Preview', { selector: 'h2' });
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { STATE_MARKS } from '../lib/state-marks';
+import { useMediaQuery } from '../lib/use-media-query';
 import { placeName, settingsOf, valueAt } from '../lib/workflow-draft';
 import type { WorkflowFault, WorkflowPlace } from '../lib/workflow-draft';
 import { changesIn, unsettled } from '../lib/workflow-open-draft';
@@ -16,9 +17,11 @@ import { useLeaveFocus } from './patterns/leave-focus';
 import type { FinalFocus } from './patterns/opener';
 import { BannerFacts, BannerText, StateBanner, pointAtBanner } from './patterns/state-banner';
 import { VersionChoice } from './patterns/version-choice';
+import { DRAWER_DESKTOP_QUERY } from './ui/drawer';
 import { SegmentedControl } from './ui/segmented-control';
 import { StateMark } from './ui/state-mark';
 import {
+  EQUAL_SEGMENTS,
   ExactName,
   MarkedValue,
   PlaceValue,
@@ -28,7 +31,7 @@ import {
 } from './workflow-parts';
 import type { Compared } from './workflow-parts';
 import type { ModelOffer } from './workflow-step-form';
-import { changesWord, placeLabel, placeTitle, stepName } from './workflow-words';
+import { changesWord, placeLabel, placeTitle, stepName, stepText } from './workflow-words';
 
 export const STAGE_NAME: Record<WorkflowStage, string> = {
   build: 'Build',
@@ -184,6 +187,8 @@ export function WorkflowPreview({
       <div {...BLOCK_PROPS}>
         <SegmentedControl
           size="field"
+          fit
+          segmentClassName={EQUAL_SEGMENTS}
           ariaLabel="What the preview shows"
           options={[
             { label: `Changes ${String(changes.length)}`, value: 'changes' },
@@ -219,6 +224,7 @@ function Changes({
   compared: Compared;
   onEdit: Edit;
 }) {
+  const desktop = useMediaQuery(DRAWER_DESKTOP_QUERY);
   if (changes.length === 0) {
     return (
       <p {...BLOCK_PROPS} className="m-0 scroll-mt-6 text-body text-ink">
@@ -226,47 +232,49 @@ function Changes({
       </p>
     );
   }
-  return WORKFLOW_STEP_VALUES.filter((step) => changes.some((place) => place.step === step)).map(
-    (step) => (
+  const row = (place: WorkflowPlace, block: object) => (
+    <dl
+      key={placeName(place)}
+      {...block}
+      className="m-0 grid scroll-mt-6 grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-1 md:grid-cols-[104px_minmax(0,1fr)_auto]"
+    >
+      <dt className="pt-px text-meta text-ink-dim">{placeLabel(place)}</dt>
+      <dd className="m-0 min-w-0 text-label whitespace-pre-line wrap-anywhere text-ink-bright">
+        <MarkedValue place={place} was={valueAt(saved, place)} is={valueAt(settings, place)} />
+      </dd>
+      <dd className="m-0 pt-px text-meta leading-5 max-md:col-start-2">
+        <PutBack
+          place={place}
+          onPress={() => {
+            onEdit(place, valueAt(saved, place));
+          }}
+        />
+      </dd>
+    </dl>
+  );
+  // A phone's rows are a field gap apart, so its scroll may rest on each; a desktop's are 14, so
+  // only a whole step is a rest. A heading rests with its first row, which is 12 under it.
+  const whole = desktop ? BLOCK_PROPS : {};
+  const part = desktop ? {} : BLOCK_PROPS;
+  return WORKFLOW_STEP_VALUES.flatMap((step) => {
+    const [first, ...rest] = changes.filter((place) => place.step === step);
+    return first === undefined ? (
+      []
+    ) : (
       <section
         key={step}
+        {...whole}
         aria-label={stepName(step)}
-        className="flex flex-col gap-5 [section+&]:mt-2"
+        className="flex scroll-mt-6 flex-col gap-6 md:gap-3.5 [section+&]:mt-2"
       >
-        <h3 {...BLOCK_PROPS} className={HEADING}>
-          {stepName(step)}
-        </h3>
-        <dl className="m-0 flex flex-col gap-6">
-          {changes
-            .filter((place) => place.step === step)
-            .map((place) => (
-              <div
-                key={place.part}
-                data-form-block=""
-                className="grid scroll-mt-6 grid-cols-[104px_minmax(0,1fr)] gap-x-4 gap-y-1 md:grid-cols-[104px_minmax(0,1fr)_auto]"
-              >
-                <dt className="pt-px text-meta text-ink-dim">{placeLabel(place)}</dt>
-                <dd className="m-0 min-w-0 text-label whitespace-pre-line wrap-anywhere text-ink-bright">
-                  <MarkedValue
-                    place={place}
-                    was={valueAt(saved, place)}
-                    is={valueAt(settings, place)}
-                  />
-                </dd>
-                <dd className="m-0 max-md:col-start-2">
-                  <PutBack
-                    place={place}
-                    onPress={() => {
-                      onEdit(place, valueAt(saved, place));
-                    }}
-                  />
-                </dd>
-              </div>
-            ))}
-        </dl>
+        <div {...part} className="flex scroll-mt-6 flex-col gap-3">
+          <h3 className={HEADING}>{stepName(step)}</h3>
+          {row(first, {})}
+        </div>
+        {rest.map((place) => row(place, part))}
       </section>
-    ),
-  );
+    );
+  });
 }
 
 /** Undoes one change. Its row goes with it, so focus moves on by the console's rule. */
@@ -283,31 +291,38 @@ function PutBack({ place, onPress }: { place: WorkflowPlace; onPress: () => void
 }
 
 function Whole({ compared }: { compared: Compared }) {
-  return STAGES.map(({ stage, steps }) => (
+  const row = (step: WorkflowStep) => (
+    <div key={step}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h4 className="m-0 text-base leading-[1.375rem] font-medium text-ink-bright">
+            {stepName(step)}
+          </h4>
+          <p className="m-0 text-meta leading-5 text-pretty text-ink-dim">
+            {stepText(step).leaves}
+          </p>
+        </div>
+        <span className="mt-px shrink-0 text-meta leading-5">
+          <StepSource step={step} {...compared} />
+        </span>
+      </div>
+      <StepFacts step={step} {...compared} className="mt-3" />
+    </div>
+  );
+  return STAGES.map(({ stage, steps: [first, ...rest] }) => (
     <section
       key={stage}
       aria-label={STAGE_NAME[stage]}
       className="flex flex-col gap-6 [section+&]:mt-2"
     >
-      <h3 {...BLOCK_PROPS} className={`${HEADING} -mb-1`}>
-        {STAGE_NAME[stage]}
-      </h3>
-      {steps.map((step) => (
+      {/* The heading rests with its first step, which is 12 under it: less than a field gap. */}
+      <div {...BLOCK_PROPS} className="flex scroll-mt-6 flex-col gap-3">
+        <h3 className={HEADING}>{STAGE_NAME[stage]}</h3>
+        {first !== undefined && row(first)}
+      </div>
+      {rest.map((step) => (
         <div key={step} {...BLOCK_PROPS}>
-          <div className="flex items-start gap-3">
-            <div className="min-w-0 flex-1">
-              <h4 className="m-0 text-base leading-[1.375rem] font-medium text-ink-bright">
-                {stepName(step)}
-              </h4>
-              <p className="m-0 text-meta leading-5 text-pretty text-ink-dim">
-                {WORKFLOW_STEPS[step].leaves_behind}
-              </p>
-            </div>
-            <span className="mt-px shrink-0 text-meta leading-5">
-              <StepSource step={step} {...compared} />
-            </span>
-          </div>
-          <StepFacts step={step} {...compared} className="mt-3" />
+          {row(step)}
         </div>
       ))}
     </section>
@@ -404,7 +419,7 @@ function MovedBanner({
                 <span className="whitespace-pre-line">
                   {placeLabel(place)}: <PlaceValue place={place} value={value} />
                 </span>{' '}
-                <span className="text-meta text-ink-dim max-md:block md:ml-1 md:whitespace-nowrap">
+                <span className="text-meta text-ink-dim max-md:block md:whitespace-nowrap">
                   from revision {number}
                 </span>
               </Fact>

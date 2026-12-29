@@ -60,8 +60,9 @@ export function StateBanner({
     >
       {/* The age takes the line under a title it would squeeze, as large text does on a phone. */}
       <div className="flex flex-wrap items-center gap-x-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {dot}
+        {/* The mark keeps to the first line of a title that wraps. */}
+        <div className="flex min-w-0 items-start gap-2">
+          {dot !== undefined && <span className="flex h-[1.375rem] items-center">{dot}</span>}
           <h2 id={id} className="min-w-0 text-section font-semibold text-ink-bright">
             {title}
           </h2>

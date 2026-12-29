@@ -16,6 +16,7 @@ import {
   saveButton,
   serveWorkflowPage,
   sheet,
+  sheetGone,
 } from './workflow-page-fixtures';
 
 /*
@@ -37,7 +38,7 @@ describe('saving a workflow', () => {
   it('previews without a write, then saves the whole draft once and reads it back', async () => {
     const { user } = await openWorkflow();
     await judge(user, 'gpt-6.2-sol');
-    await user.click(screen.getByRole('button', { name: 'Clear extra instructions for Review' }));
+    await user.click(screen.getByLabelText('Clear extra instructions for Review'));
     await preview(user);
     expect(within(sheet()).getByText('Revision 3. The workflow stays off.')).toBeDefined();
     expect(within(sheet()).getByText('gpt-6.2-sol', { selector: 'ins *' })).toBeDefined();
@@ -45,9 +46,7 @@ describe('saving a workflow', () => {
 
     vi.mocked(workflow).mockClear();
     await user.click(saveButton());
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
+    await sheetGone();
     expect(vi.mocked(saveWorkflow).mock.calls).toEqual([
       [
         {
@@ -64,7 +63,7 @@ describe('saving a workflow', () => {
     ]);
     expect(workflow).toHaveBeenCalledWith({ data: { project: 'MMR', revision: 3 } });
     await expect(screen.findByText(/^Revision 3, saved/u)).resolves.toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByText('Preview', { selector: 'button' })).toBeNull();
   });
 
   it('keeps the draft over a newer save, asks which of two values to keep, and saves over the newer one', async () => {
@@ -82,9 +81,7 @@ describe('saving a workflow', () => {
 
     await user.click(within(banner).getByRole('radio', { name: 'mine' }));
     await user.click(saveButton());
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
+    await sheetGone();
     const second = vi.mocked(saveWorkflow).mock.calls[1]?.[0].data;
     expect(second).toMatchObject({ revision: 3, version: 'v3' });
     expect(second?.settings.fields).toMatchObject({
@@ -117,9 +114,7 @@ describe('saving a workflow', () => {
     ).resolves.toBeDefined();
     expect(saveWorkflow).toHaveBeenCalledTimes(1);
     await user.click(saveButton());
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
+    await sheetGone();
     expect(newest().settings.fields.judge_model).toBe('mine');
   });
 
@@ -148,7 +143,7 @@ describe('saving a workflow', () => {
     await user.click(
       await within(earlier).findByRole('button', { name: 'Put revision 1 in the draft' }),
     );
-    await screen.findByRole('dialog', { name: 'Preview' });
+    await screen.findByText('Preview', { selector: 'h2' });
     await user.click(saveButton());
     await waitFor(() => {
       expect(saveWorkflow).toHaveBeenCalledTimes(1);

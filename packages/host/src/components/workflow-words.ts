@@ -43,6 +43,11 @@ const PLACE_LABEL: Record<WorkflowPlace['part'], string> = {
 };
 
 export const stepName = (step: WorkflowStep): string => WORKFLOW_STEPS[step].title;
+/** What a step starts with and leaves, from the contract, with the console's own apostrophes. */
+export function stepText(step: WorkflowStep): { leaves: string; starts: string } {
+  const { leaves_behind, starts_with } = WORKFLOW_STEPS[step];
+  return { leaves: leaves_behind.replaceAll("'", '’'), starts: starts_with.replaceAll("'", '’') };
+}
 /** A place under its step's heading: "Judge model". */
 export const placeLabel = ({ part }: WorkflowPlace): string => PLACE_LABEL[part];
 /** A place on its own: "Review, Judge model". */

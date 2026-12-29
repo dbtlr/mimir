@@ -38,6 +38,9 @@ export function TextAction({
   );
 }
 
+/** Two segments share a phone's row equally, until large text makes a label need more (`fit`). */
+export const EQUAL_SEGMENTS = 'flex-1';
+
 /** A skill or a model ID: mono at the sans x-height. It moves whole to the next line and breaks only when wider than its column. */
 export function ExactName({ children }: { children: string }) {
   return (

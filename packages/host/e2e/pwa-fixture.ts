@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { VERSION } from '@mimir/cli/src/version.ts';
 import { MIN_CLIENT } from '@mimir/contract';
-import type { EngineInput } from '@mimir/contract';
+import type { ConsoleInput, EngineInput, EngineOutput } from '@mimir/contract';
 import { RemoteEngine } from '@mimir/wire/client';
 
 import { assertPrecache } from '../scripts/assert-precache';
@@ -112,6 +112,7 @@ export class PwaFixture {
   readonly buildB: string;
   origin = '';
   private hostOnline = true;
+  private losesAnswer = false;
   private healthVersion: string;
   private host: ChildProcess | undefined;
   private readonly hostLines: string[] = [];
@@ -169,6 +170,11 @@ export class PwaFixture {
 
   setHostOnline(online: boolean): void {
     this.hostOnline = online;
+  }
+
+  /** The host takes the next write, and the connection breaks before its answer has arrived. */
+  loseNextAnswer(): void {
+    this.losesAnswer = true;
   }
 
   setHealthVersion(version: string): void {
@@ -346,6 +352,16 @@ export class PwaFixture {
         await engine.guidanceDecline({ id, reason: 'The suite is done with it.', revision });
       }
     }
+  }
+
+  /** A project's workflow settings, as the host's Engine reads them now for a paired device. */
+  async workflow(project: string): Promise<EngineOutput<'workflow'>> {
+    return this.engine().workflow({ project });
+  }
+
+  /** Try to save workflow settings as a paired device, which the host must refuse. */
+  async saveWorkflowAsDevice(input: ConsoleInput<'saveWorkflow'>): Promise<void> {
+    await this.engine().console.saveWorkflow(input);
   }
 
   /** File a record on the host through its Engine, and answer its id. */
@@ -599,6 +615,12 @@ export class PwaFixture {
       }
     });
     response.writeHead(answer.status, relayed);
+    if (this.losesAnswer && method === 'POST') {
+      this.losesAnswer = false;
+      // Past the headers, so the browser cannot take it for a stale connection and send it again.
+      response.write('{', () => response.destroy());
+      return;
+    }
     response.end(Buffer.from(await answer.arrayBuffer()));
   }
 

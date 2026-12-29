@@ -1,4 +1,4 @@
-import { MERGE_METHOD_VALUES, MERGE_OWNER_VALUES, WORKFLOW_STEPS } from '@mimir/contract';
+import { MERGE_METHOD_VALUES, MERGE_OWNER_VALUES } from '@mimir/contract';
 import type { WorkflowStep } from '@mimir/contract';
 import type { MouseEvent } from 'react';
 
@@ -9,8 +9,8 @@ import { FormField, FormGroup, FormGrowTextArea, FormTextInput } from './pattern
 import { FormSuggestInput } from './patterns/suggest-input';
 import { SegmentedControl } from './ui/segmented-control';
 import { Select, SelectContent, SelectItem, SelectTrigger } from './ui/select';
-import { TextAction } from './workflow-parts';
-import { STEP_DOES, mergeWord } from './workflow-words';
+import { EQUAL_SEGMENTS, TextAction } from './workflow-parts';
+import { STEP_DOES, mergeWord, stepName, stepText } from './workflow-words';
 
 /** The models T3 offers, as far as the page knows: still asking, no T3 to ask, or the list. */
 export type ModelOffer = 'asking' | 'unconnected' | readonly OfferedModel[];
@@ -59,7 +59,8 @@ const lowerFirst = (text: string) => text.slice(0, 1).toLowerCase() + text.slice
 /** One step's form, in place under its head: what it is held to, its method, its instructions, and its fields. */
 export function StepForm(props: StepFormProps) {
   const { draft, faults, onEdit, step } = props;
-  const { leaves_behind: leaves, starts_with: starts, title } = WORKFLOW_STEPS[step];
+  const { leaves, starts } = stepText(step);
+  const title = stepName(step);
   const { instructions, replaced, skill } = draft.steps[step];
   const skillPlace: WorkflowPlace = { part: 'skill', step };
   return (
@@ -71,6 +72,8 @@ export function StepForm(props: StepFormProps) {
       <FormField label="Method" choice help={replaced ? undefined : STEP_DOES[step]}>
         <SegmentedControl
           size="field"
+          fit
+          segmentClassName={EQUAL_SEGMENTS}
           ariaLabel={`Method for ${title}`}
           options={METHODS}
           value={replaced ? 'replacement' : 'default'}

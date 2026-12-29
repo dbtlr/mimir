@@ -13,6 +13,7 @@ import {
   saveButton,
   serveWorkflowPage,
   sheet,
+  sheetGone,
   step,
 } from './workflow-page-fixtures';
 
@@ -52,8 +53,7 @@ describe('the workflow page', () => {
       'Build',
       'Close',
     ]);
-    const steps = screen.getAllByRole('heading', { level: 3 });
-    expect(steps.map((each) => each.querySelector('span > span')?.textContent)).toEqual([
+    const names = [
       'Triage',
       'Shape',
       'Work together',
@@ -63,29 +63,35 @@ describe('the workflow page', () => {
       'Review',
       'Deliver',
       'Close',
-    ]);
+    ];
+    const steps = [...document.querySelectorAll('h3')].map((each) => each.textContent);
+    expect(steps.map((text) => names.find((name) => text.startsWith(name)))).toEqual(names);
     expect(screen.getByText('Off')).toBeDefined();
     expect(screen.getByText('Revision 2, saved 22 December')).toBeDefined();
     expect(screen.getByText('3 set by this project')).toBeDefined();
     expect(within(step('Triage')).getByText('Default')).toBeDefined();
     expect(within(step('Review')).getByText('Set by project')).toBeDefined();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByText('Preview', { selector: 'button' })).toBeNull();
   });
 
   it('keeps an edit while steps close and open, and the instructions while the method switches', async () => {
     const { user } = await openWorkflow();
     await user.click(step('Review'));
-    await user.click(screen.getByRole('radio', { name: 'Replacement' }));
-    await fill(user, screen.getByRole('textbox', { name: 'Replacement skill' }), 'console-review');
-    await user.click(screen.getByRole('radio', { name: 'Default' }));
-    expect(screen.getByRole('textbox', { name: /^Extra instructions/u })).toHaveValue(
-      'Check a phone.',
+    await user.click(screen.getByText('Replacement', { selector: '[role="radio"] *' }));
+    await fill(
+      user,
+      screen.getByLabelText('Replacement skill', { selector: 'input, textarea' }),
+      'console-review',
     );
-    await user.click(screen.getByRole('radio', { name: 'Replacement' }));
+    await user.click(screen.getByText('Default', { selector: '[role="radio"] *' }));
+    expect(
+      screen.getByLabelText(/^Extra instructions/u, { selector: 'input, textarea' }),
+    ).toHaveValue('Check a phone.');
+    await user.click(screen.getByText('Replacement', { selector: '[role="radio"] *' }));
     await user.click(step('Review'));
     await user.click(step('Review'));
-    expect(screen.getByRole('textbox', { name: 'Replacement skill' })).toHaveValue(
+    expect(screen.getByLabelText('Replacement skill', { selector: 'input, textarea' })).toHaveValue(
       'console-review',
     );
     expect(screen.getByText('1 change')).toBeDefined();
@@ -114,7 +120,7 @@ describe('the workflow page', () => {
     const { user } = await openWorkflow();
     await judge(user, 'gpt-6.2-sol');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByText('Preview', { selector: 'button' })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await expect(screen.findByText('1 change')).resolves.toBeDefined();
     expect(saveWorkflow).not.toHaveBeenCalled();
@@ -128,10 +134,8 @@ describe('the workflow page', () => {
     await user.click(saveButton());
     expect(saveWorkflow).not.toHaveBeenCalled();
     await user.click(within(sheet()).getByRole('button', { name: 'Open Review' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    expect(screen.getByRole('textbox', { name: /^Judge model/u })).toBeInvalid();
+    await sheetGone();
+    expect(screen.getByLabelText(/^Judge model/u, { selector: 'input, textarea' })).toBeInvalid();
   });
 
   it('suggests each T3 model once with its providers, and keeps an ID T3 does not list', async () => {

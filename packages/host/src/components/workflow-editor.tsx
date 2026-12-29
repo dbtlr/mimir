@@ -40,7 +40,7 @@ import { FaultNote, STAGES, STAGE_NAME, WorkflowPreview } from './workflow-previ
 import { EarlierRevisions } from './workflow-revisions';
 import { StepForm } from './workflow-step-form';
 import type { ModelOffer } from './workflow-step-form';
-import { changesWord, setPlaces } from './workflow-words';
+import { changesWord, setPlaces, stepText } from './workflow-words';
 
 /** Thrown to keep the preview open when a save did not land: the draft already says why. */
 class NotSavedError extends Error {
@@ -244,7 +244,7 @@ export function WorkflowEditor({
                   <FoldRow
                     key={step}
                     name={WORKFLOW_STEPS[step].title}
-                    detail={WORKFLOW_STEPS[step].leaves_behind}
+                    detail={stepText(step).leaves}
                     note={<StepSource step={step} {...compared} />}
                     open={steps.has(step)}
                     onOpenChange={(on) => {
@@ -342,7 +342,7 @@ function Standing({ base: { revision, saved_at }, set }: { base: WorkflowView; s
   ];
   return (
     // Each part carries the rule before it, and the clip hides the one that would start a line.
-    <p className="mt-2 mb-0 -ml-[17px] flex flex-wrap items-center text-meta leading-5 text-ink-dim [clip-path:inset(0_0_0_17px)] *:relative *:pl-[17px] *:before:absolute *:before:top-[3px] *:before:left-2 *:before:h-3.5 *:before:w-px *:before:bg-line-bright *:before:content-['']">
+    <p className="mt-2 mb-0 -ml-[17px] flex flex-wrap items-center text-meta leading-5 text-ink-dim [clip-path:inset(0_0_0_17px)] *:relative *:pl-[17px] *:before:absolute *:before:top-[3px] *:before:left-[8px] *:before:h-3.5 *:before:w-px *:before:bg-line-bright *:before:content-['']">
       <b className="font-semibold text-ink-bright">Off</b>{' '}
       {parts.map((part) => (
         <span key={part}>{part}</span>

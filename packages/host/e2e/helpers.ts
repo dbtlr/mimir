@@ -391,3 +391,44 @@ export async function serveRunningAgent(
   await page.route(url, answer);
   return { end: () => page.unroute(url, answer) };
 }
+
+/**
+ * Answer the page's T3 catalog read as a connected T3 with one system that
+ * offers `providers`, each a name and its model IDs. The fixture host has no T3
+ * configured, so the read is learned from that answer while `open` asks for it;
+ * its next poll brings the stand-in.
+ */
+export async function serveT3Models(
+  page: Page,
+  open: () => Promise<unknown>,
+  providers: Record<string, string[]>,
+): Promise<void> {
+  const asked = page.waitForResponse(
+    async (response) =>
+      response.url().includes('/_serverFn/') && (await response.text()).includes(PUSH_UNCONFIGURED),
+  );
+  await open();
+  const url = (await asked).url();
+  const system = {
+    configured: true,
+    defaultThreadEnvMode: null,
+    environmentId: 'fixture',
+    label: 'Fixture',
+    projects: [],
+    providers: Object.entries(providers).map(([displayName, ids]) => ({
+      displayName,
+      models: ids.map((id) => ({ id, label: null, options: [] })),
+      providerInstanceId: displayName,
+      runtimeModes: [],
+    })),
+    status: 'reachable',
+  };
+  await page.route(url, (route) =>
+    fulfill(route, {
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      noRemote: false,
+      state: 'connected',
+      systems: [system],
+    }),
+  );
+}
