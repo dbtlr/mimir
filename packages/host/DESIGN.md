@@ -408,9 +408,10 @@ text and washes. Rules:
   A floating menu's edge is measured where it is hardest to see, beside its own
   light shadow: on a card or the page it holds 3.1:1 under the menu, where the
   shadow is deepest, and 3.2:1 or better on the other sides (**adopted
-  (MMR-1047)**: light `ink-faint` was `#878395`, 2.8:1 there). Where a
-  menu's lower edge crosses a tinted Notice banner it can fall to about
-  2.7:1 against the banner, and keeps 3.6:1 or better against its own fill.
+  (MMR-1047)**: light `ink-faint` was `#878395`, 2.8:1 there). In light, a
+  menu's edge falls under 3:1 where it crosses a tinted Notice banner: the
+  side edges of the top bar's More menu measure 2.6:1 against the Offline
+  banner, and 3.8:1 against the menu's own fill.
   `line` and `line-bright` stay for structure: rules, panel edges, a toast's
   edge, never the edge that tells you where to type.
 - **Accent is a wash, never a surface fill.** A selected segment is
