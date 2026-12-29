@@ -113,6 +113,20 @@ describe('Retry deps after a dependency is taken off (MMR-1043)', () => {
     expect(depend).toHaveBeenLastCalledWith({ data: { id: 'MMR-99', on: ['MMR-41'] } });
   });
 
+  it('leaves one another edit adds after a retry read that this sheet’s write never landed', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = await droppedAfter(user, lostResponse(), []);
+    await choose(user, 'MMR-41');
+    vi.mocked(depend).mockRejectedValueOnce(cycleRefusal());
+    await user.click(await retryButton());
+    await waitFor(() => expect(depsBox()).toHaveAccessibleDescription(/^Not added: /));
+
+    serveNodes({ nodes: savedTasks({ 'MMR-99': ['MMR-40'] }) });
+    await user.click(await retryButton());
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(undepend).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       error: 'Not removed: MMR-99 is archived.',

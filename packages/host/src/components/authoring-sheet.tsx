@@ -195,8 +195,9 @@ function AuthoringForm({
   // Why that depend did not attach, which Depends on's error and the footer note say.
   const [depFailure, setDepFailure] = useState<FailedAttachment | null>(null);
   // The dependencies this sheet sent whose answer was lost, so they may have landed:
-  // a retry removes each one no longer chosen. One the host refused never landed,
-  // so if the task holds it, another edit added it and it stays (MMR-1043).
+  // a retry removes each one no longer chosen. One the host refused, or that a
+  // retry read as absent, never landed, so if the task holds it later, another edit
+  // added it and it stays (MMR-1043).
   const maybeWritten = useRef(new Set<string>());
   // Depends on changed since the failure, so its error no longer describes the field.
   const [depsEdited, setDepsEdited] = useState(false);
@@ -423,6 +424,11 @@ function AuthoringForm({
     let adding: string[] = [];
     try {
       const held = created === null ? new Set<string>() : await heldDeps(nodeId, step);
+      for (const id of maybeWritten.current) {
+        if (!held.has(id)) {
+          maybeWritten.current.delete(id);
+        }
+      }
       const unwanted = dropped.filter((id) => held.has(id));
       if (unwanted.length > 0) {
         await undepend.mutateAsync({ id: nodeId, on: unwanted });
