@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { atRest, boxOf, dropWrites, shot } from './helpers';
+import { atRest, boxOf, dropWrites, pressTwice, shot } from './helpers';
 import type { PwaFixture } from './pwa-fixture';
 import { test } from './pwa-worker';
 
@@ -63,33 +63,6 @@ const pastDoublePress = (page: Page) => page.waitForTimeout(600);
 /** Sixteen window heights about `middle`. */
 const around = (middle: number) => Array.from({ length: 16 }, (_, i) => middle - 8 + i);
 
-/**
- * Press twice at `target`, as a double click does, once `between` has shown.
- * The page's clock, which the test installs, stands still from the first press
- * and moves only a little until the second, so the two stay one double press
- * however long the write takes.
- */
-const pressTwice = async (page: Page, target: Locator, between: Locator) => {
-  const { height, width, x, y } = await boxOf(target);
-  // From the page's own clock, which an earlier double press left ahead of this process's.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
-  await page.mouse.move(x + width / 2, y + height / 2);
-  await page.mouse.down({ clickCount: 1 });
-  await page.mouse.up({ clickCount: 1 });
-  // The answer is drawn on the page's timers: 5 s of these steps move its clock under 400 ms.
-  await expect
-    .poll(
-      async () => {
-        await page.clock.runFor(4);
-        return between.isVisible();
-      },
-      { intervals: [50] },
-    )
-    .toBe(true);
-  await page.mouse.down({ clickCount: 2 });
-  await page.mouse.up({ clickCount: 2 });
-  await page.clock.resume();
-};
 const box = (surface: Locator) => surface.getByRole('textbox', { name: /^Your reply/u });
 const footer = (panel: Locator) => panel.locator('[data-slot="preview-footer"]');
 const field = (panel: Locator) => panel.locator('[data-slot="preview-reply"]');
