@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 26. Import
-  accepts versions 1 through 26.
+  independently of the database schema. Export writes version 27. Import
+  accepts versions 1 through 27.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -211,6 +211,15 @@ differ. Import refuses, and `mimir-host doctor` reports:
 - a revision of a missing project, and revisions that skip or repeat a number;
 - a `saved_at` that is not a canonical UTC instant;
 - `settings` that leave a choice out, name an unknown one, or hold a malformed value.
+
+Version 27 adds an optional `member_only` task ID to an agreement. The
+console can approve that member of an existing group while keeping the
+merge with the operator. The latest answer for every member must be the
+same group record. Import checks that the order, shared terms and every
+other member's text and start permission are unchanged. The new answer
+leaves the previous summary in the history and has none of its own. Later permission
+changes keep the task ID and cannot delegate the merge. A new full approval
+can replace those terms. Versions 25 and 26 reject this field.
 
 ## Ordering and validation
 

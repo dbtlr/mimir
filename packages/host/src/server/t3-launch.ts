@@ -1,10 +1,14 @@
+import { taskStandingWords } from '@mimir/contract';
+import type { TaskStanding } from '@mimir/contract';
+
 import type { T3LaunchChoiceRequest } from './t3-input';
 import type { T3ChoiceField, T3LaunchedThread, T3System } from './t3-states';
 
 /*
  * The launch's host-memory parts and pure checks: the
- * attempt registry, one launch per task at a time, and the step-2 checks of a
- * choice against the system it names. The adapter in t3.ts runs the steps.
+ * attempt registry, one launch per task at a time, the step-2 checks of a
+ * choice against the system it names, and the words a launched task's thread
+ * is sent. The adapter in t3.ts runs the steps.
  */
 
 /** How long the host remembers an attempt, and how many it keeps. */
@@ -31,12 +35,19 @@ export function choiceKey(input: T3LaunchChoiceRequest): string {
   });
 }
 
+/** A new thread's request id, first message, and title. */
+export type ThreadOpening = { clientRequestId: string; message: string; title: string };
+
 type AttemptEntry = {
   task: string;
   choice: string;
   createdAt: number;
+  /** What the first send opened the thread with; a resend under its request id repeats it. */
+  opening: ThreadOpening;
   /** Set once T3 answers with the thread. */
   thread?: T3LaunchedThread;
+  /** T3 took the message that tells the thread its task is queued. */
+  told?: boolean;
 };
 
 /**
@@ -61,8 +72,17 @@ export function createAttemptRegistry(clock: () => number) {
       const entry = read(attempt);
       return entry !== undefined && (entry.task !== task || entry.choice !== choice);
     },
+    /** Record that T3 took the message that the attempt's task is queued. */
+    markTold: (attempt: string): void => {
+      const entry = read(attempt);
+      if (entry !== undefined) {
+        entry.told = true;
+      }
+    },
+    /** What a known attempt opened its thread with. */
+    opening: (attempt: string): ThreadOpening | undefined => read(attempt)?.opening,
     /** Remember an attempt about to be sent to T3; a known one keeps its entry. */
-    remember: (attempt: string, task: string, choice: string): void => {
+    remember: (attempt: string, task: string, choice: string, opening: ThreadOpening): void => {
       if (read(attempt) !== undefined) {
         return;
       }
@@ -78,7 +98,7 @@ export function createAttemptRegistry(clock: () => number) {
         }
         attempts.delete(oldest);
       }
-      attempts.set(attempt, { choice, createdAt: clock(), task });
+      attempts.set(attempt, { choice, createdAt: clock(), opening, task });
     },
     /** Record the thread T3 answered for a remembered attempt. */
     settle: (attempt: string, thread: T3LaunchedThread): void => {
@@ -89,6 +109,8 @@ export function createAttemptRegistry(clock: () => number) {
     },
     /** The thread a known attempt reached, if T3 has answered it. */
     thread: (attempt: string): T3LaunchedThread | undefined => read(attempt)?.thread,
+    /** Whether T3 took the message that an attempt's task is queued. An unknown attempt was never told. */
+    told: (attempt: string): boolean => read(attempt)?.told === true,
   };
 }
 
@@ -119,6 +141,47 @@ export function createTaskLocks() {
     }
   };
 }
+
+/** The first message of a launched task. The launch only queues it, and `start` needs a check. */
+export const workMessage = (task: string, guidance: TaskStanding | undefined): string =>
+  guidance === undefined || taskStandingWords(guidance) === undefined
+    ? `Work ${task}.`
+    : `Work ${task}. ${checkFirst(task)}`;
+
+const checkFirst = (task: string) =>
+  `Check it against the project’s rules before you start it: mimir get ${task} --col guidance`;
+
+/** What a thread does about its task before it is queued, and how it learns that it is. */
+const waitFirst = (task: string) =>
+  `but wait: a message here will say when it is queued for this thread. Then read it and its agreement, and check that it names this thread: mimir get ${task} and mimir agreement ${task}.`;
+
+/**
+ * The first message of a task whose workflow is on. The thread exists before
+ * its task is queued, so an agent that reads this early is told to wait, and
+ * the board, not a message, says what it may do.
+ */
+export function pickupMessage(
+  task: string,
+  approved: boolean,
+  guidance: TaskStanding | undefined,
+): string {
+  if (!approved) {
+    return `Groom ${task}, ${waitFirst(task)} Settle its text and terms with the operator, then ask for one reply that both agrees to the terms and tells you to start. This message gives neither approval nor permission.`;
+  }
+  const checks =
+    guidance === undefined || taskStandingWords(guidance) === undefined
+      ? ''
+      : ` ${checkFirst(task)}`;
+  return `Work ${task}, ${waitFirst(task)} Start it only while the agreement is current and gives permission to begin.${checks}`;
+}
+
+/**
+ * The message that ends the wait of {@link pickupMessage}. One text for work
+ * and grooming alike, so a resend repeats it exactly and the agent reads the
+ * board for which it is.
+ */
+export const queuedMessage = (task: string): string =>
+  `Mimir: ${task} is queued for this thread. Read what the board says now: mimir get ${task} and mimir agreement ${task}. Start it only if the agreement is current and gives permission to begin. Otherwise groom it with the operator first.`;
 
 const BRANCH_TEXT = /^[A-Za-z0-9._/-]{1,200}$/;
 

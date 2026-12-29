@@ -26,6 +26,8 @@ function record<T extends z.ZodType>(at: T) {
     at,
     caller: z.string(),
     delivery: z.string().nullable(),
+    /** A task-only answer carries forward the other members without approving the group. */
+    member_only: z.string().optional(),
     members: z.array(task.extend({ authorized: z.boolean() })).min(1),
     merge_by: mergeBy,
     method,
@@ -97,5 +99,58 @@ export const agreementSchemas = {
     }),
     kind: 'mutation',
     output: engineView,
+  },
+} as const;
+
+/** One version of the task, its recorded agreement and the terms a new answer would use. */
+const pickup = z.strictObject({
+  agreement: engineView,
+  approved: z.boolean(),
+  group_title: z.string().nullable(),
+  legacy: z
+    .strictObject({
+      at: z.date(),
+      description: z.string().nullable(),
+      fingerprint: z.string().nullable(),
+      matches: z.boolean().nullable(),
+      note: z.string(),
+      title: z.string().nullable(),
+    })
+    .nullable(),
+  proposal: z.strictObject({ merge_by: mergeBy, method, target: z.string() }),
+  reservation: z.strictObject({ label: z.string(), threadId: z.string() }).optional(),
+  shared: z.boolean(),
+  version: z.string(),
+});
+export type TaskPickup = z.output<typeof pickup>;
+
+const taskVersion = { id: z.string(), version: z.string().min(1) };
+export const pickupSchemas = {
+  answerPickup: {
+    input: z.strictObject({
+      ...taskVersion,
+      action: z.enum(['approve', 'approve_and_start', 'authorize']),
+      merge_by: mergeBy.optional(),
+      method: method.optional(),
+      target: z.string().optional(),
+    }),
+    kind: 'mutation',
+    output: pickup,
+  },
+  pickup: {
+    input: z.strictObject({ id: z.string(), requestKey: z.string().optional() }),
+    kind: 'query',
+    output: pickup.nullable(),
+  },
+  reservePickup: {
+    input: z.strictObject({
+      ...taskVersion,
+      branch: z.string().optional(),
+      environmentId: z.string().min(1),
+      receipt: z.strictObject({ label: z.string(), requestKey: z.string().min(1) }).optional(),
+      threadId: z.string().min(1),
+    }),
+    kind: 'mutation',
+    output: z.strictObject({ purpose: z.enum(['groom', 'work']) }),
   },
 } as const;

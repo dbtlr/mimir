@@ -16,6 +16,7 @@ import {
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
+import { answerPickup, readPickup, reservePickup } from './agreements/pickup';
 import { agreementOf, agreementStatus } from './agreements/read';
 import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
@@ -847,6 +848,9 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 /** The console's views: core assembles them, the schemas decode their instants into `Date`s. */
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
+    answerPickup(input) {
+      return answerPickup(store, parseStoredInput(consoleSchemas.answerPickup.input, input));
+    },
     briefChanges(input) {
       const { id } = parseStoredInput(consoleSchemas.briefChanges.input, input);
       return briefChangesOf(store, id);
@@ -890,11 +894,17 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
         parseStoredInput(consoleSchemas.phaseDeliveries.input, input).id,
       );
     },
+    pickup(input) {
+      return readPickup(store, parseStoredInput(consoleSchemas.pickup.input, input));
+    },
     async projectWork(input) {
       const { asOf, project, timeZone } = parseStoredInput(consoleSchemas.projectWork.input, input);
       return consoleIntentViews.work.parse(
         await projectWorkOf(store, project, { asOf: isoOf(asOf), timeZone }),
       );
+    },
+    reservePickup(input) {
+      return reservePickup(store, parseStoredInput(consoleSchemas.reservePickup.input, input));
     },
     async review(input) {
       const { asOf, timeZone } = parseStoredInput(consoleSchemas.review.input, input);

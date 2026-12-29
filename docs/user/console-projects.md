@@ -73,6 +73,44 @@ under review, choose the outcome that matches the work.
 
 On a phone, **Approve** completes the task and **Stage** is under **More**.
 
+### Approve a task before work starts
+
+With the project workflow on, open the task and choose **Review and approve**.
+Read the title, description and marked changes. An old agreement note is
+evidence only. If just a fingerprint survives, Mimir can compare it with
+the task today but cannot show the old wording. Confirm the version you see.
+Other tasks on the board stay as they were.
+
+Check **Who merges**, the method and the target branch. Choose **Agent**
+only if the agent may merge when the checks pass without asking again.
+A project preference does not grant that permission. For a shared agreement
+the sheet names the group. An answer here covers only the task in front of you.
+
+- **Approve for later** records the agreement. Work still needs a go-ahead.
+- **Approve and let it begin** also gives permission to start. An agent
+  waiting on the board can then start once the normal checks pass.
+- **Let it begin** gives just the go-ahead for a current agreement.
+
+None of these opens a T3 thread. Close the sheet to leave the task for
+grooming. If it changed while you were reading, compare the changes before
+answering again. Reconnect before answering offline. Nothing is sent on
+reconnect without a new press.
+
+### Start a conversation in T3
+
+From **More**, use the shortcut for a connected system or **Start in T3** to
+choose launch settings. A task without current approval opens for grooming.
+The agent can ask for one reply to agree and begin. For a current agreement
+the launch gives permission only when T3 has confirmed a thread and Mimir
+has reserved the same version for it.
+
+If a launch is interrupted, use **Retry** to continue that attempt.
+**Open in T3** takes you to a known thread even if its reservation failed.
+A thread alone gives no permission. When a task changes during launch,
+review the new terms before choosing again. If the thread missed its
+notification, retrying the message leaves the saved agreement in place.
+See [T3 launch recovery](../guides/host-integrations.md#recover-a-task-launch).
+
 ## Read a daily brief
 
 With [agent runs configured](../guides/host-agents.md), open **Brief** and

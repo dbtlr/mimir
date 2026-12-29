@@ -58,6 +58,7 @@ export const MIGRATIONS = [
   { name: '0043_agreement', version: 43 },
   { name: '0044_workflow_settings', version: 44 },
   { name: '0045_workflow_activation', version: 45 },
+  { name: '0046_agreement_member_only', version: 46 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

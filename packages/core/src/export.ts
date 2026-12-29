@@ -114,7 +114,7 @@ export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 26;
+export const STORE_EXPORT_SCHEMA_VERSION = 27;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -134,7 +134,8 @@ export const STORE_EXPORT_SCHEMA_VERSION = 26;
  * each change imports with no links and each check with neither; one older than
  * version 24 predates task checks, so it imports with none. Before version 25
  * there are no agreements, and before version 26 no workflow settings, so each
- * project imports with the defaults. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * project imports with the defaults. Versions 25 and 26 have only full approvals.
+ * At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
  */
@@ -164,6 +165,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   23,
   24,
   25,
+  26,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 

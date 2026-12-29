@@ -571,7 +571,7 @@ export type DB = {
   device_tokens: DeviceTokenTable;
   host_secrets: HostSecretTable;
   push_subscriptions: PushSubscriptionTable;
-  agreement: Omit<AgreementRecord, 'members'>;
+  agreement: Omit<AgreementRecord, 'members' | 'member_only'> & { member_only: string | null };
   agreement_member: {
     project: string;
     number: number;
@@ -595,6 +595,7 @@ export type DB = {
   task_check: TaskCheckTable;
   task_check_rule: TaskCheckRuleTable;
   transition_log: TransitionLogTable;
+  pickup_reservation: { task: string; request_key: string; thread_id: string; label: string };
   workflow_activation: WorkflowActivationTable;
   workflow_revision: WorkflowRevisionTable;
 };

@@ -48,3 +48,21 @@ members can still have permission to begin. A changed set or shared terms
 requires confirmation. The group cannot rely on its merge delegation while
 any part is outdated. Read the recorded answer to see the original terms
 alongside the current state.
+
+## Task pickup
+
+An answer for a single member of an existing group carries `member_only`.
+The row keeps the earlier member order, other approved texts, permissions
+and shared terms. Only the named member’s approval and permission can
+change. The operator retains the merge. A member can proceed when its own
+requirements hold, but the group needs confirmation before submission.
+A later go-ahead or revocation keeps this scope. A full group answer
+replaces it. Transfer format 27 preserves and validates the distinction.
+
+A host keeps one `pickup_reservation` row per task with a confirmed T3
+reservation. It records the thread ID, system label and a request key
+derived from the task, launch attempt, destination, options and displayed
+version. It is written in the same transaction as the queue entry and any
+permission. A matching retry can notify only the thread still named by
+the board. The receipt never grants permission and does not transfer with
+the board.

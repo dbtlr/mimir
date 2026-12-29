@@ -879,6 +879,27 @@ const authorized: AgreementRecord = {
   number: 3,
   reply: 'Both can start',
 };
+const refreshed: AgreementRecord = {
+  ...approval,
+  caller: 'console',
+  member_only: secondTask.id,
+  members: [firstTask, { ...secondTask, authorized: true, title: 'Revised' }],
+  number: 2,
+  reply: 'Approve the revised task and begin.',
+};
+
+test.each([25, 26])(
+  'version %i accepts full agreements and refuses a member-only answer',
+  (version) => {
+    const legacy = { ...exported, schema_version: version };
+    expect(parseTransferDocument({ ...legacy, agreements: [approval] }).agreements).toEqual([
+      approval,
+    ]);
+    expect(() => parseTransferDocument({ ...legacy, agreements: [approval, refreshed] })).toThrow(
+      'agreement',
+    );
+  },
+);
 
 test('an older format cannot supply agreements and a current document must state them', () => {
   const { agreements: _agreements, ...rest } = exported;
@@ -895,7 +916,51 @@ test('an older format cannot supply agreements and a current document must state
   expect(parseTransferDocument({ ...rest, agreements }).agreements).toEqual(agreements);
 });
 
+test('a member approval holds a delegated merge through later permissions and another refresh', () => {
+  const agreements: AgreementRecord[] = [
+    { ...approval, merge_by: 'agent' },
+    refreshed,
+    { ...refreshed, action: 'authorize', caller: 'device:laptop', number: 3 },
+    { ...refreshed, action: 'revoke', number: 4 },
+    { ...refreshed, member_only: firstTask.id, number: 5 },
+  ];
+  expect(parseTransferDocument({ ...exported, agreements }).agreements).toEqual(agreements);
+});
+
 test.each([
+  ['a member approval without a prior group', [{ ...refreshed, number: 1 }]],
+  ['a member approval by a device', [approval, { ...refreshed, caller: 'device:laptop' }]],
+  ['a member approval outside the group', [approval, { ...refreshed, member_only: 'MMR-98' }]],
+  [
+    'a member approval for a solo task',
+    [
+      { ...approval, members: [secondTask] },
+      { ...refreshed, members: [secondTask] },
+    ],
+  ],
+  ['a member approval switching target', [approval, { ...refreshed, target: 'stable' }]],
+  [
+    'a member approval changing another task',
+    [approval, { ...refreshed, member_only: firstTask.id }],
+  ],
+  ['a member approval shrinking the group', [approval, { ...refreshed, members: [secondTask] }]],
+  [
+    'a member approval reordering the group',
+    [approval, { ...refreshed, members: [secondTask, firstTask] }],
+  ],
+  ['a member approval delegating merge', [approval, { ...refreshed, merge_by: 'agent' }]],
+  [
+    'a later delegation of a member approval',
+    [approval, refreshed, { ...refreshed, action: 'delegate', merge_by: 'agent', number: 3 }],
+  ],
+  [
+    'a permission dropping member scope',
+    [
+      approval,
+      refreshed,
+      { ...approval, action: 'authorize', members: refreshed.members, number: 3 },
+    ],
+  ],
   ['a remote caller', [{ ...approval, caller: 'grant:ci' }]],
   ['an unsigned caller', [{ ...approval, caller: null }]],
   ['an unnamed device', [{ ...approval, caller: 'device:' }]],

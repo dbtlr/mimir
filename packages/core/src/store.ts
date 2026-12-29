@@ -31,7 +31,7 @@ import type { SearchStore } from './search/store';
 import type { SeedStore } from './seeds/store';
 import type { TransferSource } from './transfer-source';
 import type { TransitionsFeed } from './transitions/store';
-import type { WorkflowStore } from './workflow/store';
+import type { StoredWorkflow, WorkflowStore } from './workflow/store';
 
 /**
  * The coarse storage seam. The core reads work state as
@@ -225,6 +225,14 @@ export type RankedTask = {
 };
 
 export type AgreementReader = {
+  pickupReservation: (
+    id: string,
+    key: string,
+  ) => Promise<{ threadId: string; label: string } | undefined>;
+  pickupWorkflow: (
+    project: string,
+  ) => Promise<{ workflow: StoredWorkflow; generation: number } | undefined>;
+  pickupNotes: (id: string) => Promise<{ content: string; created_at: string }[]>;
   /** The latest answer first, reached through any member or its associated delivery. */
   agreementHistory: (id: string, history?: 'latest') => Promise<AgreementRecord[]>;
   agreementLatest: (ids: readonly string[]) => Promise<ReadonlyMap<string, AgreementRecord>>;
@@ -235,7 +243,10 @@ export type AgreementReader = {
   agreementDelivery: (
     id: string,
   ) => Promise<
-    | Pick<StoredDelivery, 'members' | 'agreement' | 'time_cap_minutes' | 'lifecycle' | 'key'>
+    | Pick<
+        StoredDelivery,
+        'members' | 'agreement' | 'time_cap_minutes' | 'lifecycle' | 'key' | 'title'
+      >
     | undefined
   >;
 };
@@ -252,6 +263,7 @@ export type AgreementReader = {
  * it (MMR-379).
  */
 export type StoreWriter = AgreementReader & {
+  rememberPickup: (id: string, key: string, thread: string, label: string) => Promise<void>;
   insertAgreement: (record: Omit<AgreementRecord, 'caller' | 'number'>) => Promise<AgreementRecord>;
   loadDelivery: (
     id: string,

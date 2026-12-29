@@ -39,3 +39,17 @@ apply again when exact text returns, including any later revocation. Unchanged
 independent work can remain authorized while the group merge waits. A smaller
 group needs its own answer and explicit merge delegation. Holds, ownership
 and guidance checks remain separate.
+
+## Pickup from the console
+
+Check `mimir get KEY-N` and `mimir agreement KEY-N` again when a T3 thread
+opens or wakes. Wait for the reservation to name this thread. A launch
+message cannot approve work or give permission. If the agreement is
+missing, use earlier notes only as evidence, settle the exact terms and
+ask for one reply to agree and begin. A paired agent may record that
+answer. A remote agent waits for the operator or a paired device.
+
+A console answer may cover just one member of a shared agreement.
+`member_only` identifies it. A `group confirmation` difference holds the
+group submission and merge until the operator confirms the whole set.
+Never infer permission for another member or inherit an earlier delegation.

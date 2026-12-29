@@ -354,6 +354,7 @@ export const transferSchema = z.object({
       z.literal(23),
       z.literal(24),
       z.literal(25),
+      z.literal(26),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -486,8 +487,13 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
+/** Version 26. Dropping a member-only marker would widen an approval, so reject it. */
+export const transferSchemaBeforeMemberOnly = transferSchema.extend({
+  agreements: z.array(agreementRecordSchema.omit({ member_only: true })),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Version 25, written before workflow settings (MMR-1210). */
-export const transferSchemaBeforeWorkflow = transferSchema.extend({
+export const transferSchemaBeforeWorkflow = transferSchemaBeforeMemberOnly.extend({
   workflow_revisions: before((): StoreExport['workflow_revisions'] => []),
 }) satisfies z.ZodType<StoreExport>;
 

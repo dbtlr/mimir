@@ -43,7 +43,7 @@ export async function workflowEnabled(
   return row !== undefined && dialect.codecs.bool.decode(row.enabled);
 }
 
-async function readWorkflow(
+export async function readWorkflow(
   ex: Executor,
   dialect: StoreDialect,
   project: string,

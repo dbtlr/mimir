@@ -48,6 +48,7 @@ import {
   transferSchemaBeforeChecks,
   transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
+  transferSchemaBeforeMemberOnly,
   transferSchemaBeforeTaskChecks,
   transferSchemaBeforeWorkflow,
 } from './transfer-schema';
@@ -203,7 +204,10 @@ function schemaOf(version: number) {
   if (version < 25) {
     return transferSchemaBeforeAgreements;
   }
-  return version < 26 ? transferSchemaBeforeWorkflow : transferSchema;
+  if (version < 26) {
+    return transferSchemaBeforeWorkflow;
+  }
+  return version < 27 ? transferSchemaBeforeMemberOnly : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 
 import type { AgreementRecord } from '@mimir/contract';
 
+import { versionsOf } from '../agreements/read';
 import { LocalEngine } from '../engine';
 import { writeExportedDocument } from '../export';
 import type { Store } from '../store';
@@ -82,6 +83,16 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
         });
         expect(await w.agreementTasks(['ABC-3'])).toMatchObject([{ description: 'New text' }]);
       });
+      const refreshed = {
+        ...answer,
+        member_only: 'ABC-3',
+        members: answer.members.map((member) =>
+          member.id === 'ABC-3' ? { ...member, description: 'New text' } : member,
+        ),
+        reply: 'Approve the new A.',
+        summary: null,
+      };
+      const third = await store.withCaller('console').transact((w) => w.insertAgreement(refreshed));
       const target = await make();
       try {
         let text = '';
@@ -90,11 +101,16 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
         });
         await target.store.import(textSource(text, 47), { dryRun: false, mode: 'fresh' });
         const backup = await target.store.export();
-        expect(backup.agreements).toEqual([first, next]);
+        expect(backup.agreements).toStrictEqual([first, next, third]);
+        const task = { description: 'New text', id: 'ABC-3', title: 'A' };
+        const latest = await target.store.readAgreements((w) => w.agreementLatest([task.id]));
+        expect(versionsOf(latest)(task)).toBe(versionsOf(new Map([[task.id, third]]))(task));
         const restored = await target.store
           .withCaller('device:other')
-          .transact((w) => w.insertAgreement({ ...answer, action: 'revoke', reply: 'I merge.' }));
-        expect(restored.number).toBe(3);
+          .transact((w) =>
+            w.insertAgreement({ ...refreshed, action: 'revoke', reply: 'I merge.' }),
+          );
+        expect(restored.number).toBe(4);
       } finally {
         await target.close();
       }

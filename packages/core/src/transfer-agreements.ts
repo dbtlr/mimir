@@ -5,8 +5,8 @@ import type { AgreementRecord } from '@mimir/contract';
 
 import { isCanonicalInstant } from './time';
 
-/** A permission change can carry forward only the latest answer for every named task. */
-function validAmendment(
+/** Only a full approval can replace the group's scope and terms. */
+function validContinuation(
   record: AgreementRecord,
   latest: ReadonlyMap<string, AgreementRecord>,
 ): boolean {
@@ -17,7 +17,23 @@ function validAmendment(
   }
   const { action, reply, at, caller, number } = record;
   const expected = { ...prior, action, at, caller, number, reply };
-  if (action === 'authorize') {
+  if (action === 'approve') {
+    const { member_only } = record;
+    const index = prior.members.findIndex((member) => member.id === member_only);
+    const replacement = record.members[index];
+    if (
+      caller !== 'console' ||
+      (prior.members.length === 1 && prior.delivery === null && prior.time_cap_minutes === null) ||
+      !replacement ||
+      replacement.id !== member_only
+    ) {
+      return false;
+    }
+    expected.member_only = member_only;
+    expected.members = prior.members.with(index, replacement);
+    expected.merge_by = 'operator';
+    expected.summary = null;
+  } else if (action === 'authorize') {
     if (!record.members.some((member) => member.authorized)) {
       return false;
     }
@@ -28,6 +44,9 @@ function validAmendment(
       title,
     }));
   } else {
+    if (action === 'delegate' && prior.member_only !== undefined) {
+      return false;
+    }
     expected.merge_by = action === 'delegate' ? 'agent' : 'operator';
   }
   return isDeepStrictEqual(record, expected);
@@ -75,7 +94,10 @@ export function agreementFaults(
           fail(`${task} is not a task in this project`);
         }
       }
-      if (record.action !== 'approve' && !validAmendment(record, latest)) {
+      if (
+        (record.action !== 'approve' || record.member_only !== undefined) &&
+        !validContinuation(record, latest)
+      ) {
         fail(`${record.action} does not match the latest approval and permissions`);
       }
       for (const task of ids) {

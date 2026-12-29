@@ -142,32 +142,38 @@ export async function queueTask(
   id: string,
   handles: MainHandleFields = {},
 ): Promise<Node> {
-  return store.transact(async (w) => {
-    const task = await requireTask(w, id);
-    await refuseMember(w, task);
-    if (task.lifecycle !== 'todo') {
-      throw validation(`only a todo task can be queued (is ${String(task.lifecycle)})`);
-    }
-    if (task.hold !== 'none') {
-      throw validation(`cannot queue a ${String(task.hold)} task`);
-    }
-    const patch: NodePatch = { lifecycle: 'queued' };
-    clearHandles(patch, task);
-    applyHandlePatch(patch, handles);
-    if (typeof patch.session !== 'string' || patch.session.trim() === '') {
-      throw validation('queue requires a nonblank session');
-    }
-    await w.updateNode(id, patch);
-    await logTransition(w, {
-      from_value: 'todo',
-      handles: handlesOf(await reloadNode(w, id)),
-      kind: 'lifecycle',
-      node_id: id,
-      to_value: 'queued',
-    });
-    await stamp(w, id);
-    return reloadNode(w, id);
+  return store.transact((w) => queueTaskInTransaction(w, id, handles));
+}
+
+export async function queueTaskInTransaction(
+  w: StoreWriter,
+  id: string,
+  handles: MainHandleFields,
+) {
+  const task = await requireTask(w, id);
+  await refuseMember(w, task);
+  if (task.lifecycle !== 'todo') {
+    throw validation(`only a todo task can be queued (is ${String(task.lifecycle)})`);
+  }
+  if (task.hold !== 'none') {
+    throw validation(`cannot queue a ${String(task.hold)} task`);
+  }
+  const patch: NodePatch = { lifecycle: 'queued' };
+  clearHandles(patch, task);
+  applyHandlePatch(patch, handles);
+  if (typeof patch.session !== 'string' || patch.session.trim() === '') {
+    throw validation('queue requires a nonblank session');
+  }
+  await w.updateNode(id, patch);
+  await logTransition(w, {
+    from_value: 'todo',
+    handles: handlesOf(await reloadNode(w, id)),
+    kind: 'lifecycle',
+    node_id: id,
+    to_value: 'queued',
   });
+  await stamp(w, id);
+  return reloadNode(w, id);
 }
 
 /** Cancel a reservation, retaining its rank and recording the cleared run handles. */

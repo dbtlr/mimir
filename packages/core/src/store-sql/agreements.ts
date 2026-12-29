@@ -14,7 +14,30 @@ import type { StoreDialect } from './dialect';
 import { nextSeq } from './next-seq';
 import { storedProse } from './prose';
 import type { DB, Executor } from './schema';
+import { readWorkflow } from './workflow';
 import { toNode, toProject } from './working-set';
+
+/** versionsOf hashes JSON. Keep the same key order on writes, reads and restored boards. */
+function agreementRecord(row: DB['agreement']): AgreementRecord {
+  // eslint-disable-next-line sort-keys -- Preserve the SQL column order used for existing version tokens.
+  return {
+    project: row.project,
+    number: row.number,
+    at: row.at,
+    caller: row.caller,
+    action: row.action,
+    reply: row.reply,
+    summary: row.summary,
+    terms: row.terms,
+    target: row.target,
+    method: row.method,
+    merge_by: row.merge_by,
+    delivery: row.delivery,
+    time_cap_minutes: row.time_cap_minutes,
+    ...(row.member_only === null ? {} : { member_only: row.member_only }),
+    members: [],
+  };
+}
 
 /** A task and its delivery each have an index into the same ordered history. Export reads it all. */
 export async function readAgreements(
@@ -88,7 +111,7 @@ export async function readAgreements(
   let current: AgreementRecord | undefined;
   for (const { id: task, title, description, authorized, ...record } of rows) {
     if (current?.number !== record.number || current.project !== record.project) {
-      current = { ...record, members: [] };
+      current = agreementRecord(record);
       out.push(current);
     }
     if (task !== null && title !== null && authorized !== null) {
@@ -108,7 +131,7 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
     async agreementDelivery(id) {
       const row = await ex
         .selectFrom('delivery')
-        .select(['project_key as key', 'agreement', 'time_cap_minutes', 'lifecycle'])
+        .select(['project_key as key', 'agreement', 'time_cap_minutes', 'lifecycle', 'title'])
         .where('id', '=', id)
         .executeTakeFirst();
       if (row === undefined) {
@@ -206,6 +229,34 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
         .executeTakeFirst();
       return row === undefined ? undefined : toProject(row, dialect);
     },
+    pickupNotes: (id) =>
+      ex
+        .selectFrom('annotation')
+        .select(['content', 'created_at'])
+        .where('node_id', '=', id)
+        .orderBy('id', 'desc')
+        .execute(),
+    pickupReservation: (id, key) =>
+      ex
+        .selectFrom('pickup_reservation')
+        .select(['thread_id as threadId', 'label'])
+        .where('task', '=', id)
+        .where('request_key', '=', key)
+        .executeTakeFirst(),
+    async pickupWorkflow(project) {
+      const activation = await ex
+        .selectFrom('workflow_activation')
+        .select(['enabled', 'generation'])
+        .where('project_key', '=', project)
+        .executeTakeFirst();
+      if (!activation || !dialect.codecs.bool.decode(activation.enabled)) {
+        return undefined;
+      }
+      return {
+        generation: activation.generation,
+        workflow: await readWorkflow(ex, dialect, project),
+      };
+    },
   };
 }
 
@@ -216,7 +267,10 @@ export async function insertAgreements(
   records: readonly AgreementRecord[],
 ): Promise<void> {
   await insertBatched(
-    records.map(({ members: _members, ...record }) => record),
+    records.map(({ members: _members, ...record }) => ({
+      ...record,
+      member_only: record.member_only ?? null,
+    })),
     dialect.maxParameters,
     (chunk) => ex.insertInto('agreement').values(chunk).execute(),
   );
@@ -261,11 +315,18 @@ export function createAgreementWriter(
         .orderBy('number', 'desc')
         .limit(1)
         .executeTakeFirst();
-      const record = {
+      const record = agreementRecord({
         ...input,
         caller,
+        member_only: input.member_only ?? null,
         number: nextSeq(last?.number ?? 0, input.project, 'agreement'),
-      };
+      });
+      record.members = input.members.map(({ authorized, description, id, title }) => ({
+        authorized,
+        description,
+        id,
+        title,
+      }));
       await insertAgreements(tx, dialect, [record]);
       return record;
     },

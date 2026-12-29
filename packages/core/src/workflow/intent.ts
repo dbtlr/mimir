@@ -46,7 +46,7 @@ function versionOf(project: string, revision: number, settings: WorkflowSettings
     .digest('hex');
 }
 
-function viewOf(
+export function workflowViewOf(
   project: string,
   { enabled, history, latest, shown }: StoredWorkflow,
   asked = latest,
@@ -80,7 +80,7 @@ export async function readWorkflow(
   if (stored === undefined) {
     throw projectNotFound(project);
   }
-  return viewOf(project, stored, options.revision);
+  return workflowViewOf(project, stored, options.revision);
 }
 
 type Opened = Pick<ConsoleInput<'saveWorkflow'>, 'revision' | 'version'>;
@@ -97,7 +97,7 @@ async function staleDraft(w: WorkflowWriter, current: WorkflowView, opened: Open
   }
   const base =
     opened.revision < latest
-      ? viewOf(project, await w.read({ revision: opened.revision }), opened.revision)
+      ? workflowViewOf(project, await w.read({ revision: opened.revision }), opened.revision)
       : undefined;
   // Only the settings the draft was opened from can say what changed since.
   const changed =
@@ -128,7 +128,7 @@ export async function saveWorkflow(
     throw projectNotFound(project);
   }
   return store.workflow.write(project, async (w) => {
-    const current = viewOf(project, await w.read());
+    const current = workflowViewOf(project, await w.read());
     if (current.revision !== revision || current.version !== version) {
       throw await staleDraft(w, current, { revision, version });
     }
@@ -137,6 +137,6 @@ export async function saveWorkflow(
       return current;
     }
     await w.insert({ revision: revision + 1, saved_at: now(), settings: draft });
-    return viewOf(project, await w.read());
+    return workflowViewOf(project, await w.read());
   });
 }

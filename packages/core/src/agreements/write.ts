@@ -149,19 +149,21 @@ async function amendment(w: StoreWriter, input: Answer, id: string): Promise<New
 }
 
 export function recordAgreement(store: Store, input: Answer) {
+  return store.transact((w) => recordAgreementIn(w, input));
+}
+
+export async function recordAgreementIn(w: StoreWriter, input: Answer) {
   requireText(input.reply, 'reply');
   const id = input.members[0]?.id;
   if (!id) {
     throw validation('name at least one task');
   }
-  return store.transact(async (w) => {
-    const { key } = await subject(w, id);
-    const members = await checkedMembers(w, input, key);
-    const answer =
-      input.action === 'approve'
-        ? await approval(w, input, key, members)
-        : await amendment(w, input, id);
-    const saved = await w.insertAgreement(answer);
-    return agreementOf(w, id, false, [saved]);
-  });
+  const { key } = await subject(w, id);
+  const members = await checkedMembers(w, input, key);
+  const answer =
+    input.action === 'approve'
+      ? await approval(w, input, key, members)
+      : await amendment(w, input, id);
+  const saved = await w.insertAgreement(answer);
+  return agreementOf(w, id, false, [saved]);
 }

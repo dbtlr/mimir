@@ -235,6 +235,10 @@ export function createEngineRouter(engine: Engine) {
       .output(engineSchemas.confirm.output)
       .mutation(({ input }) => engine.confirm(input)),
     console: t.router({
+      answerPickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.answerPickup.input, value))
+        .output(consoleSchemas.answerPickup.output)
+        .mutation(({ input }) => engine.console.answerPickup(input)),
       briefChanges: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.briefChanges.input, value))
         .output(consoleSchemas.briefChanges.output)
@@ -271,10 +275,18 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.phaseDeliveries.input, value))
         .output(consoleSchemas.phaseDeliveries.output)
         .query(({ input }) => engine.console.phaseDeliveries(input)),
+      pickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.pickup.input, value))
+        .output(consoleSchemas.pickup.output)
+        .query(({ input }) => engine.console.pickup(input)),
       projectWork: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.projectWork.input, value))
         .output(consoleSchemas.projectWork.output)
         .query(({ input }) => engine.console.projectWork(input)),
+      reservePickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.reservePickup.input, value))
+        .output(consoleSchemas.reservePickup.output)
+        .mutation(({ input }) => engine.console.reservePickup(input)),
       review: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.review.input, value))
         .output(consoleSchemas.review.output)

@@ -72,6 +72,29 @@ found no differences. The transition reason records nonempty differences
 alongside any `rule_changes`. The field is absent when this check did not run.
 Existing guidance, ownership, membership and hold rules still apply.
 
+## Console pickup
+
+The task page uses `console.pickup` with a task ID. The result is null while
+the workflow is off. Otherwise it holds an `agreement` view, whether the
+approval is usable (`approved`), its group context, a merge proposal,
+any previous note offered as evidence and the displayed `version`. The
+version also covers the settings, evidence and shared terms. It differs
+from the individual task version used by `agree`.
+
+The private console uses `console.answerPickup` with the displayed version.
+For `approve` or `approve_and_start` on a standalone task it supplies the
+target, method and merge owner. For a group member it preserves the shared
+terms and changes that task alone. A `member_only` answer identifies the
+member, keeps the other tasks’ permissions and puts the group merge on hold
+until a full group agreement. The `authorize` action grants only permission
+to begin the current task. None of these actions changes its lifecycle.
+
+The T3 adapter calls `console.reservePickup` only after it receives a thread.
+The reservation and any new permission commit together. A changed version
+refuses the operation without a partial write. A paired device cannot invoke
+the two console writes on the operator’s behalf. It may still record a chat
+answer with `agree`.
+
 ## Record an answer
 
 Only the CLI and MCP client of a paired device can record an answer. The host

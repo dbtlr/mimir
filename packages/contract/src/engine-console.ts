@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { pickupSchemas } from './agreement';
 import { checklistItemEngineSchema } from './checklist';
 import { decisionViewSchema, decisionEngineSchema } from './decision';
 import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
@@ -191,6 +192,7 @@ function briefChangeCount<P extends string, S extends z.ZodRawShape>(to: P, sear
  * for the pages that place a shipped window.
  */
 export const consoleSchemas = {
+  ...pickupSchemas,
   // The strip: what changed on a brief's project after its predecessor's page
   // time, through its own, and when that predecessor was saved, which names it. A first
   // brief has no strip (null); an unknown brief is not found.

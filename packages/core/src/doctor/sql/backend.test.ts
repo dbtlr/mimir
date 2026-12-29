@@ -791,6 +791,7 @@ describe.each(arms)('$name', (arm) => {
             '0043_agreement',
             '0044_workflow_settings',
             '0045_workflow_activation',
+            '0046_agreement_member_only',
           ],
           from: 21,
           to: SCHEMA_VERSION,

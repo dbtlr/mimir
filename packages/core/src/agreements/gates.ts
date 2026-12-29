@@ -3,7 +3,7 @@ import type { AgreementView } from '@mimir/contract';
 import { conflict } from '../errors';
 import type { Node } from '../model';
 import type { StoreWriter } from '../store';
-import { agreementOf } from './read';
+import { agreementOf, changedSharedTerms } from './read';
 
 type TaskAction = 'start' | 'reopen' | 'submit' | 'stage' | 'done';
 export type AgreementReport = { agreement_changes?: string[] };
@@ -52,8 +52,7 @@ export async function requireAgreement(
   if (waiting.length) {
     needsApproval(id, action, `approval needed for prerequisites ${waiting.join(', ')}`);
   }
-  const memberIds = new Set(view.members.map((m) => m.id));
-  if (view.changed.some((change) => !memberIds.has(change))) {
+  if (changedSharedTerms(view).length) {
     needsApproval(id, action, `group approval outdated (${differences(view).join(', ')})`);
   }
   if (action !== 'submit' && action !== 'stage' && !view.status.authorized) {

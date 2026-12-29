@@ -163,3 +163,9 @@ every real instant.
   workflow is on, in `enabled`, and a positive `generation` that counts each switch. It
   backfills nothing, and a project without a row is off at generation 0. The state belongs to
   the host, so the table never enters the transfer document.
+
+- `0046_agreement_member_only` adds `agreement.member_only` on both backends.
+  It names the task approved separately within a group. A row with this
+  reference keeps the merge with the operator. Existing rows have null.
+  The same migration adds `pickup_reservation` for the latest confirmed T3
+  reservation per task on this host. A fresh import has no launch receipts.

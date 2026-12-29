@@ -13,6 +13,7 @@ function recorded(entry: AgreementRecord, p: Presentation) {
     bold(clauses(`answer ${String(number)}`, entry.action), p.plain),
     ...fieldLines([
       ['recorded', `${formatInstant(at, p.zone)} by ${caller}`],
+      ['member only', entry.member_only],
       ['reply', entry.reply],
       ['proposal shown', entry.summary],
       ['terms', entry.terms],
@@ -25,7 +26,9 @@ function recorded(entry: AgreementRecord, p: Presentation) {
     ...members.map(({ id, title, description, authorized }) =>
       [
         clauses(
-          `approved text for ${id}`,
+          entry.member_only && entry.member_only !== id
+            ? `previous approval retained for ${id}`
+            : `approved text for ${id}`,
           authorized ? 'start authorized' : 'start not authorized',
         ),
         ...fieldLines([

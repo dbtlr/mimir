@@ -69,4 +69,21 @@ test('an agreement identifies the edit, the approved terms, and the tasks affect
   expect(text).toContain('device:desktop');
   expect(text).toContain('terms: Check imports.\n       Build docs.');
   expect(text).toContain('Review the edit to ENG-1.');
+  if (!view.agreement) {
+    throw new Error('missing test agreement');
+  }
+  const scoped = renderAgreement(
+    {
+      ...view,
+      agreement: {
+        ...view.agreement,
+        caller: 'console',
+        member_only: 'ENG-1',
+        merge_by: 'operator',
+      },
+    },
+    { isTTY: false, plain: true, zone: 'UTC' },
+  );
+  expect(scoped).toContain('member only: ENG-1');
+  expect(scoped).toContain('previous approval retained for ENG-2');
 });

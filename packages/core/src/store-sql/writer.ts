@@ -333,6 +333,14 @@ export function createSqlWriter(
         text: storedProse(row?.next_text),
       };
     },
+    async rememberPickup(task, request_key, thread_id, label) {
+      const values = { label, request_key, thread_id };
+      await tx
+        .insertInto('pickup_reservation')
+        .values({ ...values, task })
+        .onConflict((c) => c.column('task').doUpdateSet(values))
+        .execute();
+    },
     async setNextSection(entityType, entityId, write) {
       // Presence is DERIVED, never asserted by the caller (see
       // {@link NextSectionWrite}): a null text is absence, and any text is

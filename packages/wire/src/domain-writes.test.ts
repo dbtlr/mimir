@@ -5,6 +5,7 @@ import {
   approveGuidanceChange,
   checkGuidanceChange,
   createTestStore,
+  enableWorkflowForTest,
   errorOf,
   pairTestDevice,
   WINDOW_VERSION,
@@ -236,10 +237,9 @@ test('a task check and an exception cross the wire with Date instants and read b
   expect(await local.taskGuidance({ id: task.id })).toEqual(excepted);
 });
 
-test('a paired device reaches the console save at the wire, and the Engine refuses it', async () => {
-  await createProject(fixture.store, { key: 'WRK', name: 'Workflow' });
-  const token = await pairTestDevice(fixture.tokens, 'laptop');
-  const as = (engineFor: (device: string) => LocalEngine) => {
+async function pairedClient(name: string) {
+  const token = await pairTestDevice(fixture.tokens, name);
+  return (engineFor: (device: string) => LocalEngine) => {
     const handle = createEngineHandler(engineFor, {
       verifyToken: fixture.tokens.verify,
       version: WINDOW_VERSION,
@@ -254,6 +254,11 @@ test('a paired device reaches the console save at the wire, and the Engine refus
       version: WINDOW_VERSION,
     });
   };
+}
+
+test('a paired device reaches the console save at the wire, and the Engine refuses it', async () => {
+  await createProject(fixture.store, { key: 'WRK', name: 'Workflow' });
+  const as = await pairedClient('laptop');
   const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
   const { revision, version } = await device.workflow({ project: 'WRK' });
   const draft = { project: 'WRK', revision, settings: workflowDraft(), version };
@@ -267,6 +272,36 @@ test('a paired device reaches the console save at the wire, and the Engine refus
   const saved = await operator.console.saveWorkflow(draft);
   expect(saved.saved_at).toBeInstanceOf(Date);
   expect(await device.workflow({ project: 'WRK' })).toEqual(saved);
+});
+
+test('pickup returns the displayed version over the wire but only the operator may commit it', async () => {
+  const project = 'PCK';
+  await createProject(fixture.store, { key: project, name: 'Pickup' });
+  const { id: parent } = await local.create({
+    parent: project,
+    title: 'Files',
+    type: 'initiative',
+  });
+  const { id } = await local.create({ parent, title: 'Read CSV', type: 'task' });
+  await local.annotate({ content: '**Agreement, 2026-11-28.** The user: "Agreed"', id });
+  await enableWorkflowForTest(fixture.db, project);
+  const as = await pairedClient('picker');
+  const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
+  const operator = as(() => new LocalEngine(fixture.store.withCaller('console')));
+  const opened = await operator.console.pickup({ id });
+  if (!opened) {
+    throw new Error('pickup missing');
+  }
+  expect(opened.legacy?.at).toBeInstanceOf(Date);
+  const input = { id, version: opened.version, ...opened.proposal, action: 'approve' as const };
+  expect((await errorOf(device.console.answerPickup(input))).code).toBe('validation');
+  const saved = await operator.console.answerPickup(input);
+  expect(saved.agreement.agreement?.at).toBeInstanceOf(Date);
+  expect((await device.agreement({ id })).agreement?.caller).toBe('console');
+  const thread = { environmentId: 'local', id, threadId: 'first', version: saved.version };
+  expect((await errorOf(device.console.reservePickup(thread))).code).toBe('validation');
+  expect(await operator.console.reservePickup(thread)).toEqual({ purpose: 'work' });
+  expect((await device.agreement({ id })).status.authorized).toBe(true);
 });
 
 const never = (task: string) => [{ rules: [], state: 'never_checked' as const, task }];

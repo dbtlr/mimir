@@ -114,6 +114,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0043_agreement',
           '0044_workflow_settings',
           '0045_workflow_activation',
+          '0046_agreement_member_only',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -1350,3 +1351,71 @@ lane('an agreement overtaken at insert rechecks every member on replay', async (
     }
   });
 });
+
+lane(
+  'a conflicting merge edit on another connection rolls back the T3 reservation and go-ahead',
+  async () => {
+    await onFreshSchema(async (url) => {
+      const handles = [openPostgres(url), openPostgres(url)] as const;
+      try {
+        await upgradeSchema(handles[0].db);
+        const editor = new LocalEngine(createPostgresStore(handles[0].db).withCaller('console'));
+        const attempt = createPostgresStore(handles[1].db).withCaller('console');
+        await editor.create({ key: 'TST', name: 'Pickup', type: 'project' });
+        await enableWorkflowForTest(handles[0].db, 'TST');
+        await editor.create({ parent: 'TST', title: 'Files', type: 'initiative' });
+        const { id } = await editor.create({ parent: 'TST-1', title: 'Read CSV', type: 'task' });
+        const initial = await editor.console.pickup({ id });
+        if (!initial) {
+          throw new Error('expected an enabled workflow');
+        }
+        const proposal = {
+          action: 'approve',
+          id,
+          merge_by: 'operator',
+          method: 'squash',
+          target: 'main',
+        } as const;
+        const { version } = await editor.console.answerPickup({
+          ...proposal,
+          version: initial.version,
+        });
+        let raced = false;
+        const launcher = new LocalEngine({
+          ...attempt,
+          transact: (apply) =>
+            attempt.transact((w) =>
+              apply({
+                ...w,
+                async insertAgreement(record) {
+                  // The reservation is written but not committed. A new answer wins the project lock.
+                  if (!raced) {
+                    raced = true;
+                    await editor.console.answerPickup({ ...proposal, method: 'rebase', version });
+                  }
+                  return w.insertAgreement(record);
+                },
+              }),
+            ),
+        });
+        const receipt = { label: 'Station', requestKey: 'launch' };
+        const request = { environmentId: 'system', id, receipt, threadId: 'first', version };
+        expect((await errorOf(launcher.console.reservePickup(request))).code).toBe('conflict');
+        const current = await editor.console.pickup({ id, requestKey: 'launch' });
+        expect(current?.reservation).toBeUndefined();
+        expect(current?.agreement.agreement?.method).toBe('rebase');
+        expect(current?.agreement.status.authorized).toBe(false);
+        expect(await editor.getNode({ id })).toMatchObject({ lifecycle: 'todo', session: null });
+        if (!current) {
+          throw new Error('workflow vanished');
+        }
+        await editor.console.reservePickup({ ...request, version: current.version });
+        const reserved = await editor.console.pickup({ id, requestKey: 'launch' });
+        expect(reserved?.reservation?.threadId).toBe('first');
+        expect(reserved?.agreement.status.authorized).toBe(true);
+      } finally {
+        await Promise.all(handles.map((handle) => handle.close()));
+      }
+    });
+  },
+);
