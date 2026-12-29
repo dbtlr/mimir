@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { edgeSides, shot } from './helpers';
+import { atRest, edgeSides, shot } from './helpers';
 import { test } from './kit-worker';
 
 /*
@@ -18,6 +18,12 @@ async function expectEdges(page: Page, target: Locator, what: string) {
     expect.soft(outside, `${what}, ${side}, on its ground`).toBeGreaterThanOrEqual(3);
     expect.soft(inside, `${what}, ${side}, on its fill`).toBeGreaterThanOrEqual(3);
   }
+}
+
+/** An unavailable row's edge is still there, at 40% of its strength: about 1.6:1 to 1.7:1, where none is 1:1. */
+function expectFaded(ratio: number) {
+  expect(ratio).toBeGreaterThan(1.2);
+  expect(ratio).toBeLessThan(2);
 }
 
 /** The popup with its opening move ended. */
@@ -145,7 +151,7 @@ for (const scheme of ['dark', 'light'] as const) {
     const abandon = menu.getByRole('menuitem', { name: 'Abandon…' });
     const edit = menu.getByRole('menuitem', { name: 'Edit' });
     const faded = (await edgeSides(page, abandon)).left.outside;
-    expect(faded).toBeLessThan(2);
+    expectFaded(faded);
     expect(faded).toBeLessThan(live);
     expect((await lookOf(abandon)).color).toBe((await lookOf(edit)).color);
     // Highlighted, it reads as any other unavailable row does.
@@ -159,5 +165,17 @@ for (const scheme of ['dark', 'light'] as const) {
     await settled(abandon);
     expect(await lookOf(abandon)).toStrictEqual({ color, edge: '1', fill });
     await shot(page, SHOTS, `red-row-unavailable-${scheme}`);
+
+    // The phone's sheet draws its rows itself.
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(kitUrl);
+    const opener = main.getByRole('button', { exact: true, name: 'More, unavailable' });
+    await opener.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await opener.click();
+    const sheet = page.getByRole('dialog', { name: 'MMR-730' });
+    await atRest(sheet);
+    expectFaded(
+      (await edgeSides(page, sheet.getByRole('button', { name: 'Abandon…' }))).left.outside,
+    );
   });
 }

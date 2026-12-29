@@ -24,6 +24,9 @@ export const contrast = (a: Rgb, b: Rgb) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+/** How far apart two colours are, channel by channel. */
+const apart = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
 /** The opaque colour the page paints at one point of `target`, read back from a screenshot. */
 export async function paintedAt(page: Page, target: Locator, dx: number, dy: number): Promise<Rgb> {
   const box = await target.boundingBox();
@@ -249,7 +252,8 @@ export async function expectClearRing(target: Locator, accent: string): Promise<
     .toBe(`2px ${accent}, 2px clear`);
   // Painted on every side, so nothing cuts it: the ring covers the third and fourth pixels out.
   const { height, width } = await boxOf(target);
-  const hue = accent.match(/\d+/g)?.map(Number);
+  const [r = 0, g = 0, b = 0] = (accent.match(/\d+/g) ?? []).map(Number);
+  const hue: Rgb = [r, g, b];
   const sides = {
     bottom: (out: number) => [width / 2, height + out - 1] as const,
     left: (out: number) => [-out, height / 2] as const,
@@ -257,11 +261,16 @@ export async function expectClearRing(target: Locator, accent: string): Promise<
     top: (out: number) => [width / 2, -out] as const,
   };
   for (const [side, at] of Object.entries(sides)) {
-    const painted = [
-      await paintedAt(target.page(), target, ...at(3)),
-      await paintedAt(target.page(), target, ...at(4)),
-    ];
-    expect(painted, `the ring's ${side}`).toContainEqual(hue);
+    const ground = await paintedAt(target.page(), target, ...at(6));
+    /** How much of the way from the ground to the accent a pixel is: 1 is the ring, 0 is no ring. */
+    const inked = async (out: number) => {
+      const pixel = await paintedAt(target.page(), target, ...at(out));
+      return 1 - apart(pixel, hue) / apart(ground, hue);
+    };
+    // A sheet can rest on a fraction of a pixel, which blends one of the ring's two; a cut ring loses one.
+    const ring = [await inked(3), await inked(4)];
+    expect(Math.max(...ring), `the ring's ${side}, at its fullest`).toBeCloseTo(1, 1);
+    expect(Math.min(...ring), `the ring's ${side}, at its faintest`).toBeGreaterThan(0.4);
   }
 }
 
