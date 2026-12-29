@@ -194,6 +194,36 @@ export async function numberOn(link: Locator): Promise<number> {
 export const layersGone = (page: Page) =>
   expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0);
 
+/**
+ * Press twice at `target`, as a double click does, once `between` has shown.
+ * The page's clock, which the test installs, stands still from the first press
+ * and moves only a little until the second, so the two stay one double press
+ * however long the write takes. It leaves the clock about a minute ahead, and a
+ * sheet that closes afterwards keeps its closing animation waiting that long:
+ * check its `data-closed`, not `layersGone`.
+ */
+export const pressTwice = async (page: Page, target: Locator, between: Locator) => {
+  const { height, width, x, y } = await boxOf(target);
+  // From the page's own clock, which an earlier double press left ahead of this process's.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down({ clickCount: 1 });
+  await page.mouse.up({ clickCount: 1 });
+  // The answer is drawn on the page's timers: 5 s of these steps move its clock under 400 ms.
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(4);
+        return between.isVisible();
+      },
+      { intervals: [50] },
+    )
+    .toBe(true);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await page.clock.resume();
+};
+
 /** A record's page path: `/p/KEY/N` for `KEY-N`. */
 export const recordPath = (id: string) => {
   const [key, number] = id.split('-');
