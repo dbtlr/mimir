@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { emptyWorkflowSettings } from '@mimir/contract';
+import { sql } from 'kysely';
 
 import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
@@ -8,6 +9,7 @@ import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, sqliteInstance, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 import { saveWorkflowAsRead, workflowDraft } from './testing/workflow';
+import { enableWorkflowForTest } from './testing/workflow-activation';
 import { documentSource } from './transfer-source';
 import { parseTransferDocument } from './transfer-validate';
 
@@ -83,6 +85,81 @@ describe.each(backends)('$name', ({ make }) => {
     expect(saw).toEqual([1, 1]);
     const { history } = await engine.workflow({ history: true, project: 'OTH' });
     expect(history?.map(({ revision }) => revision)).toEqual([2, 1]);
+  });
+
+  test('a project turned on reads as on to a read, a save and a transition, on this host alone', async () => {
+    const here = await make();
+    const there = await make();
+    try {
+      const board = await seed(here);
+      const { version } = await board.workflow({ project: 'WRK' });
+      await enableWorkflowForTest(here.db, 'WRK');
+      const seenByTransition = (project: string) =>
+        here.store.transact((w) => w.workflowEnabled(project));
+      expect(await board.workflow({ project: 'WRK' })).toMatchObject({ enabled: true, version });
+      expect(await saveWorkflowAsRead(board, 'WRK')).toMatchObject({ enabled: true, revision: 3 });
+      expect(await seenByTransition('WRK')).toBe(true);
+      expect((await board.workflow({ project: 'OTH' })).enabled).toBe(false);
+      expect(await seenByTransition('OTH')).toBe(false);
+
+      const document = await here.store.export();
+      expect(JSON.stringify(document)).not.toContain('workflow_activation');
+      await there.store.import(documentSource(document), fresh);
+      const restored = new LocalEngine(there.store);
+      expect((await restored.workflow({ project: 'WRK' })).enabled).toBe(false);
+
+      await sql`update workflow_activation set enabled = false, generation = 2`.execute(here.db);
+      expect((await board.workflow({ project: 'WRK' })).enabled).toBe(false);
+      expect(await seenByTransition('WRK')).toBe(false);
+    } finally {
+      await here.close();
+      await there.close();
+    }
+  });
+
+  test('a delivery’s provisional decisions are its own, of every class, in the order they were asked', async () => {
+    const board = await make();
+    try {
+      const asker = new LocalEngine(board.store);
+      await asker.create({ key: 'DEC', name: 'Decisions', type: 'project' });
+      const { id: initiative } = await asker.create({
+        parent: 'DEC',
+        title: 'Plan',
+        type: 'initiative',
+      });
+      const { id: phase } = await asker.create({
+        parent: initiative,
+        title: 'Phase',
+        type: 'phase',
+      });
+      const { id: task } = await asker.create({ parent: phase, title: 'Build', type: 'task' });
+      const { id: delivery } = await asker.deliveryCreate({ phase, tasks: [], title: 'One' });
+      const { id: other } = await asker.deliveryCreate({ phase, tasks: [], title: 'Two' });
+      const ask = async (
+        about: Pick<Parameters<typeof asker.decide>[0], 'class' | 'delivery' | 'tasks'>,
+      ) => {
+        const question = { options: ['A', 'B'], project: 'DEC', question: 'Which?' };
+        return (await asker.decide({ ...question, recommended: 1, ...about })).id;
+      };
+      const confirmed = await ask({ class: 'other', delivery });
+      const overturned = await ask({ class: 'product', delivery });
+      // Ten more, so an order by ID as text would differ.
+      const open: string[] = [];
+      for (const kind of ['product', 'architecture', 'other', 'other', 'other'] as const) {
+        open.push(await ask({ class: kind, delivery }));
+        open.push(await ask({ class: 'other', delivery, tasks: [task] }));
+      }
+      await ask({ class: 'other', delivery: other });
+      await ask({ class: 'other', tasks: [task] });
+      await asker.confirm({ id: confirmed });
+      await asker.overturn({ id: overturned, option: 2 });
+
+      const provisional = (id: string) => board.store.transact((w) => w.provisionalDecisions(id));
+      expect(await provisional(delivery)).toEqual(open);
+      expect(await provisional('DEC-d9')).toEqual([]);
+    } finally {
+      await board.close();
+    }
   });
 });
 

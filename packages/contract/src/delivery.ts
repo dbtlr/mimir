@@ -141,6 +141,7 @@ export const deliveryDetailEngineSchema = deliveryEngineSchema.extend({
 });
 /** A landed delivery, with each task it finished that no check covered. */
 const deliveryLandedSchema = deliveryEngineSchema.extend({
+  agreement_changes: z.array(z.string()).optional(),
   rule_changes: z.array(taskRuleChangesSchema()),
 });
 export type DeliveryDetailView = z.output<typeof deliveryDetailViewSchema>;

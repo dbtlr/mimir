@@ -71,6 +71,15 @@ methods accept only the id, and the CLI refuses words after it: a delivery's
 `unblock` takes no reply, unlike a task's. A blank optional reason is stored as null. Delivery
 start refuses task handle flags and skips shell identity fill.
 
+When the project workflow is on, submitting a delivery requires at least
+one live member. The set must match a [current group agreement](agreements.md#when-the-project-workflow-is-on).
+Every member must be staged and unheld. Every decision referencing this
+delivery must be confirmed or overturned, including those with no task
+link. A conflict names the obstacles and leaves the delivery running.
+Readiness grants no merge permission. At `land`, late agreement differences
+appear in `agreement_changes` and in the delivery history alongside any
+changes to guidance.
+
 `block KEY-dN "reason" --on others` records an external wait. The optional
 `on` input to the MCP `delivery` tool's `block` action and to Engine `deliveryBlock` accepts `you` (the
 default) or `others`. Only deliveries stopped on `you` enter Needs you.

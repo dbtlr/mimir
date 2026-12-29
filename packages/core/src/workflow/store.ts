@@ -12,6 +12,8 @@ export type WorkflowReadOptions = {
 
 /** A project's workflow settings as one snapshot holds them. */
 export type StoredWorkflow = {
+  /** Whether agents follow the settings on this host, whichever revision is shown. */
+  enabled: boolean;
   /** The newest revision's number; 0 when none was saved. */
   latest: number;
   /** The revision asked for; undefined when there is none of that number. */

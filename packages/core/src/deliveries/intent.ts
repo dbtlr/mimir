@@ -13,6 +13,8 @@ import type {
   TaskRuleChanges,
 } from '@mimir/contract';
 
+import { closeoutAgreement, closeoutReason, requireReadiness } from '../agreements/gates';
+import type { AgreementReport } from '../agreements/gates';
 import { assertBoardActive } from '../archive-lock';
 import type { DerivationSet } from '../derive';
 import { deriveSet } from '../derive';
@@ -417,9 +419,9 @@ export async function transitionDelivery(
   store: Store,
   verb: DeliveryVerb,
   input: { id: string; reason?: string; on?: BlockOwner },
-): Promise<DeliveryView & { rule_changes?: TaskRuleChanges[] }> {
+): Promise<DeliveryView & AgreementReport & { rule_changes?: TaskRuleChanges[] }> {
   const { key, seq } = requireDeliveryRef(input.id);
-  let landed: { rule_changes?: TaskRuleChanges[] } = {};
+  let landed: AgreementReport & { rule_changes?: TaskRuleChanges[] } = {};
   const view = viewOf(
     await store.deliveries.transact(key, seq, async (delivery, w) => {
       const { id } = input;
@@ -502,6 +504,9 @@ export async function transitionDelivery(
           throw validation(`${id} has no agreement`, 'set its agreement first');
         }
       }
+      if (verb === 'submit') {
+        await requireReadiness(w, key, id, members);
+      }
       if (verb === 'land') {
         for (const task of members) {
           if (task.hold !== 'none') {
@@ -521,8 +526,8 @@ export async function transitionDelivery(
           );
         }
         const rule_changes = await uncoveredIn(w, key, members);
-        landed = { rule_changes };
-        reason = uncoveredReason(rule_changes);
+        landed = { rule_changes, ...(await closeoutAgreement(w, key, id)) };
+        reason = closeoutReason(uncoveredReason(rule_changes), landed);
         for (const task of members) {
           await completeTaskInTransaction(w, task);
         }

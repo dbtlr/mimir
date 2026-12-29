@@ -6525,6 +6525,12 @@
                   "members": {
                     "$ref": "#/$defs/__schema39"
                   },
+                  "agreement_changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "rule_changes": {
                     "type": "array",
                     "items": {
@@ -7884,6 +7890,12 @@
                   },
                   "workerSession": {
                     "$ref": "#/$defs/__schema108"
+                  },
+                  "agreement_changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "rule_changes": {
                     "type": "array",

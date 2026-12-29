@@ -233,6 +233,12 @@ affected dependencies and next step. Add `history: true` or `--history` to see
 every answer. Check the premise and later rulings. Grooming, notes, task checks
 and edits to delivery terms grant no permission.
 
+When the project workflow is on, queueing can precede approval. Start,
+reopen and direct completion need both current approval and permission to
+begin. Recheck approval at submission and staging, including after corrections.
+Read the conflict before retrying. At closeout report any `agreement_changes`
+alongside changes to guidance.
+
 Only a paired device can record the operator's actual chat answer with `agree`.
 The host identifies the device and time. It cannot verify the speaker.
 See `references/agreements.md` for the versions each answer needs, the start

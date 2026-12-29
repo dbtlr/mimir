@@ -57,7 +57,7 @@ type CoreProjections = {
   archive: NodeView & { released: string[] };
   artifactDetail: ArtifactDetail;
   artifactSet: SetResult<ArtifactSummary>;
-  done: NodeView & { rule_changes?: TaskRuleChanges[] };
+  done: NodeView & { agreement_changes?: string[]; rule_changes?: TaskRuleChanges[] };
   node: NodeView;
   nodeSet: SetResult<NodeView>;
   nodes: NodeView[];

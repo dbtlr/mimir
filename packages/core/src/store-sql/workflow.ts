@@ -15,7 +15,10 @@ import type { StoreDialect } from './dialect';
 import { replayingLostClaims } from './guidance';
 import type { DB, Executor, WorkflowRevisionTable } from './schema';
 
-/** The SQL store's workflow slice: one `workflow_revision` row per save, never changed. */
+/**
+ * The SQL store's workflow slice: one `workflow_revision` row per save, never changed, and
+ * whether the project's workflow is on.
+ */
 
 const toRevision = (
   dialect: StoreDialect,
@@ -26,7 +29,21 @@ const toRevision = (
   settings: dialect.codecs.json.decode(settings),
 });
 
-async function readRevisions(
+/** Whether a project's workflow is on, as the caller's transaction sees it. No row is off. */
+export async function workflowEnabled(
+  ex: Executor,
+  dialect: StoreDialect,
+  project: string,
+): Promise<boolean> {
+  const row = await ex
+    .selectFrom('workflow_activation')
+    .select('enabled')
+    .where('project_key', '=', project)
+    .executeTakeFirst();
+  return row !== undefined && dialect.codecs.bool.decode(row.enabled);
+}
+
+async function readWorkflow(
   ex: Executor,
   dialect: StoreDialect,
   project: string,
@@ -46,6 +63,7 @@ async function readRevisions(
     .where('revision', '=', revision ?? latest)
     .executeTakeFirst();
   return {
+    enabled: await workflowEnabled(ex, dialect, project),
     latest,
     shown: row === undefined ? undefined : toRevision(dialect, row),
     ...(history ? { history: saved } : {}),
@@ -67,7 +85,7 @@ export function createSqlWorkflowStore(
           .where('key', '=', project)
           .where('archived_at', 'is', null)
           .executeTakeFirst();
-        return active === undefined ? undefined : readRevisions(tx, dialect, project, options);
+        return active === undefined ? undefined : readWorkflow(tx, dialect, project, options);
       }),
     // Two saves over one revision both take the next number: the loser runs again, and is stale.
     write: (project, fn) =>
@@ -78,7 +96,7 @@ export function createSqlWorkflowStore(
             insert: async (row) => {
               await insertExportedWorkflow(tx, dialect, [{ ...row, project_key: project }]);
             },
-            read: (options) => readRevisions(tx, dialect, project, options),
+            read: (options) => readWorkflow(tx, dialect, project, options),
           });
         }),
       ),

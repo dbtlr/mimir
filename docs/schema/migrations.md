@@ -158,3 +158,8 @@ every real instant.
 
 - `0044_workflow_settings` adds `workflow_revision` on both backends. It backfills nothing,
   so every project starts at revision 0 with the defaults, and the workflow off.
+
+- `0045_workflow_activation` adds `workflow_activation` on both backends: whether a project's
+  workflow is on, in `enabled`, and a positive `generation` that counts each switch. It
+  backfills nothing, and a project without a row is off at generation 0. The state belongs to
+  the host, so the table never enters the transfer document.

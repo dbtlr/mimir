@@ -1,5 +1,6 @@
 import type { AgreementStatus } from '@mimir/contract';
 
+import { noteLabel, warnGlyph } from './presentation';
 import type { Presentation } from './presentation';
 
 export function approvalWords(status: AgreementStatus): string {
@@ -7,11 +8,23 @@ export function approvalWords(status: AgreementStatus): string {
   return `approval ${status.state} · ${permission} · ${status.merge_by} merges`;
 }
 
+const agreementRead = (id: string, p: Presentation) =>
+  p.commands === false ? `get ${id} with view agreement` : `mimir agreement ${id}`;
+
 /** The same short way into the full record from a task or its delivery. */
 export function agreementLine(id: string, status: AgreementStatus | undefined, p: Presentation) {
   if (status === undefined) {
     return undefined;
   }
-  const read = p.commands === false ? `get ${id} with view agreement` : `mimir agreement ${id}`;
-  return `${approvalWords(status)} · ${read}`;
+  return `${approvalWords(status)} · ${agreementRead(id, p)}`;
+}
+
+/** A completed write may still need attention if approval no longer covers it. */
+export function agreementWarning(id: string, p: Presentation, changes: readonly string[] = []) {
+  return changes.length === 0
+    ? []
+    : [
+        `${warnGlyph(p.plain)} agreement mismatch at closeout · ${changes.join(', ')}`,
+        `${noteLabel(p.plain)} ${agreementRead(id, p)}`,
+      ];
 }

@@ -9,6 +9,18 @@ is proposed to merge, and which models review. The operator saves them in the co
 The workflow is off in every project, and nothing turns it on yet. Settings can be saved
 and read, and no agent follows them.
 
+## `workflow_activation`
+
+Migration 0045 stores a project's activation state on the host. The
+`project_key` is the primary key and refers to the project. The `enabled`
+flag and positive `generation` are separate from saved settings. A missing row
+means off at generation zero. A fresh board import starts off. Saving a
+revision never enables a workflow.
+
+[Agreement checks](../output/agreements.md#when-the-project-workflow-is-on)
+read activation and the relevant agreement inside the same transaction
+as the transition.
+
 ## `workflow_revision`
 
 One row for each save, keyed by `(project_key, revision)`. Numbers count up from 1 in each

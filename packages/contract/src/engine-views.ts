@@ -249,7 +249,10 @@ function viewSchemas<T extends z.ZodType>(instant: T) {
       }),
     ),
     /** A finished task; one that was staged says what no check of it covered. */
-    done: node.extend({ rule_changes: z.array(taskRuleChangesSchema()).optional() }),
+    done: node.extend({
+      agreement_changes: z.array(z.string()).optional(),
+      rule_changes: z.array(taskRuleChangesSchema()).optional(),
+    }),
     node,
     nodeSet: setSchema(node),
     nodes: z.array(node),

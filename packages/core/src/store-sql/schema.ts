@@ -514,6 +514,16 @@ export type WorkflowRevisionTable = {
   settings: Stored<WorkflowSettings>;
 };
 
+/**
+ * Whether agents follow a project's workflow on this host. No row is off, at generation 0;
+ * each switch adds one to `generation`.
+ */
+export type WorkflowActivationTable = {
+  project_key: string;
+  enabled: Stored<boolean>;
+  generation: number;
+};
+
 /** The operator's settings for one inbox kind; a null setting takes its default. */
 export type InboxKindSettingTable = {
   kind: InboxKind;
@@ -585,6 +595,7 @@ export type DB = {
   task_check: TaskCheckTable;
   task_check_rule: TaskCheckRuleTable;
   transition_log: TransitionLogTable;
+  workflow_activation: WorkflowActivationTable;
   workflow_revision: WorkflowRevisionTable;
 };
 

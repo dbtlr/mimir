@@ -721,7 +721,8 @@ describe.each(arms)('$name', (arm) => {
         await sql.raw('ALTER TABLE scratchpad DROP COLUMN discard_reason').execute(f.db);
         await sql.raw('DROP TABLE agreement_member').execute(f.db);
         await sql.raw('DROP TABLE agreement').execute(f.db);
-        // 0044 adds the workflow table; the step cannot add it twice.
+        // 0044 and 0045 add the workflow tables; the steps cannot add them twice.
+        await sql.raw('DROP TABLE workflow_activation').execute(f.db);
         await sql.raw('DROP TABLE workflow_revision').execute(f.db);
         // 0042 adds the task-check tables, which name the rules that 0039 adds.
         await sql.raw('DROP TABLE task_check_rule').execute(f.db);
@@ -789,6 +790,7 @@ describe.each(arms)('$name', (arm) => {
             '0042_task_check',
             '0043_agreement',
             '0044_workflow_settings',
+            '0045_workflow_activation',
           ],
           from: 21,
           to: SCHEMA_VERSION,

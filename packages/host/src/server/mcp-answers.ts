@@ -262,9 +262,14 @@ const notice = (line: string, presentation: Presentation): string =>
 export const nodeWritten =
   (did: string): Text<EngineNode> =>
   (output, { presentation }) => {
-    // Only `done` on a staged task answers with `rule_changes`.
-    const { rule_changes, ...node } = intentEncoders.done.parse(output);
-    return nodeEchoRecords({ node, note: `${did} ${node.id}`, presentation, rule_changes });
+    const { agreement_changes, rule_changes, ...node } = intentEncoders.done.parse(output);
+    return nodeEchoRecords({
+      agreement_changes,
+      node,
+      note: `${did} ${node.id}`,
+      presentation,
+      rule_changes,
+    });
   };
 
 export const seedWritten =

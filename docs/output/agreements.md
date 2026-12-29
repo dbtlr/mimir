@@ -39,6 +39,34 @@ the exact text restores the latest applicable answer if the other terms hold.
 An earlier delegation cannot override a later revocation. Still check the premise,
 later rulings, holds and ownership before acting.
 
+## When the project workflow is on
+
+Mimir checks the current answer in the transaction that moves the work.
+These checks apply even to a project with no guidance rules. An unmet
+requirement returns a `conflict` with a next step and leaves the record and
+its history alone.
+
+| Operation | Requirement |
+| --- | --- |
+| Queue or return for corrections | No new agreement or permission |
+| Start, reopen from done or abandoned, or finish directly from todo, queued or in progress | Current approval and permission to begin |
+| Submit a task for review or stage it | Current approval, including after a return |
+| [Submit a delivery](deliveries.md#delivery-lifecycle-writes) | Current group approval, all members staged and unheld, and all linked decisions answered |
+
+A changed prerequisite can hold a dependent member. An independent task can
+keep moving while its own approval and the shared terms hold. Reopening
+can reuse a current answer. Neither a reservation nor a change of agent
+grants permission.
+
+When finishing a task from review or staging, or landing a delivery, a late
+mismatch alone does not refuse the closeout. The result includes
+`agreement_changes`, an array of changed task IDs and shared differences
+such as `membership`, `terms` or `time limit`. A missing answer reports
+`missing approval` with the affected IDs. An empty array means the check
+found no differences. The transition reason records nonempty differences
+alongside any `rule_changes`. The field is absent when this check did not run.
+Existing guidance, ownership, membership and hold rules still apply.
+
 ## Record an answer
 
 Only the CLI and MCP client of a paired device can record an answer. The host

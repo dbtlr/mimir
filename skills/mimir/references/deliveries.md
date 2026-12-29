@@ -53,6 +53,12 @@ and no hold. `submit` moves running to milestone; `return` moves milestone
 back to running with an optional reason; a blank one records none. Both refuse
 a held delivery.
 
+With the project workflow on, submit only the exact approved group with at
+least one live member, all staged and unheld. Check the shared terms and
+current member approvals. Resolve every provisional decision naming the
+delivery. Recheck merge authority separately. Report `agreement_changes`
+on landing, including late changes to shared terms.
+
 `block KEY-dN "reason"` sets stopped; `unblock` clears stopped and takes no
 reply, unlike a task's. `park KEY-dN
 "reason"` sets paused; `unpark` clears paused. Block and park require an unheld,

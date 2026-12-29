@@ -32,6 +32,11 @@ A delivery reserves its members. Ordinary `mimir next` leaves them out.
 If you created the delivery without an agreement, set it with
 `mimir update "$delivery" --agreement "…"` before starting.
 
+When the project workflow is on, check `mimir agreement "$delivery"` for
+the [recorded answer](../output/agreements.md). The editable text on the
+delivery describes the plan. Only the recorded answer can authorize a task
+to start. Check that the set of tasks, terms and time limit still match.
+
 For each ready member, start the task, do the work, and submit it for review.
 Stage it only after its checks and review pass. In a project with rules in force, `stage`
 also needs a [check of the task](../output/task-checks.md#record-a-check) that covers the
@@ -50,6 +55,12 @@ Repeat for `AUR-5`. To send a task back, use
 again after the fix. A delivery member cannot finish with `mimir done`.
 
 ## Land after the merge
+
+With the workflow on, submission requires the whole approved group to be
+staged and unheld. Resolve every [provisional decision](decisions.md)
+linked to the delivery first. Recheck the agreement and who may merge
+before merging. If you discover a mismatch after the merge, report the
+`agreement_changes` that `land` records in the delivery history.
 
 1. Check `mimir get "$delivery"` and the member tasks. Each live member
    must be staged before the delivery can land. Under `Rules no check covered`, the delivery

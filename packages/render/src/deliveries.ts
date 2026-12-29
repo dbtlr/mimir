@@ -1,7 +1,12 @@
-import type { DeliveryDetailView, DeliverySinceView, DeliveryView } from '@mimir/contract';
+import type {
+  DeliveryDetailView,
+  DeliverySinceView,
+  DeliveryView,
+  EngineOutput,
+} from '@mimir/contract';
 import { formatInstant } from '@mimir/helpers';
 
-import { agreementLine } from './agreement-status';
+import { agreementLine, agreementWarning } from './agreement-status';
 import { byCaller, followUpLine, hangingIndent } from './node';
 import { arrow } from './presentation';
 import type { Presentation } from './presentation';
@@ -9,6 +14,7 @@ import { uncoveredText } from './task-guidance';
 
 /** A delivery as a verb echoes it (no lists) or `get` reads it (with them). */
 export type DeliveryShown = DeliveryView &
+  Pick<EngineOutput<'deliveryLand'>, 'agreement_changes'> &
   Partial<
     Pick<
       DeliveryDetailView,
@@ -34,6 +40,7 @@ function journalLine(journal: DeliveryDetailView['journal']): string | null {
  */
 export function renderDelivery(delivery: DeliveryShown, p: Presentation): string {
   const {
+    agreement_changes,
     agreement_status,
     history,
     limitations = [],
@@ -62,6 +69,7 @@ export function renderDelivery(delivery: DeliveryShown, p: Presentation): string
       )
       .join('\n'),
     ...(agreement_status === undefined ? [] : [agreementLine(delivery.id, agreement_status, p)]),
+    ...agreementWarning(delivery.id, p, agreement_changes),
     ...follow_ups.map(followUpLine),
     ...(journalText === null ? [] : [journalText]),
     ...uncoveredText(rule_changes),

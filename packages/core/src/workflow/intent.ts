@@ -16,9 +16,6 @@ import type { Store } from '../store';
 import { now } from '../time';
 import type { StoredWorkflow, WorkflowRevision, WorkflowWriter } from './store';
 
-/** Whether agents follow the settings. No project can turn the workflow on yet. */
-const ENABLED = false;
-
 /** A project before any save: every default, as revision 0. */
 const UNSAVED = { revision: 0, saved_at: null } as const;
 
@@ -51,7 +48,7 @@ function versionOf(project: string, revision: number, settings: WorkflowSettings
 
 function viewOf(
   project: string,
-  { history, latest, shown }: StoredWorkflow,
+  { enabled, history, latest, shown }: StoredWorkflow,
   asked = latest,
 ): WorkflowView {
   if (shown === undefined && asked !== 0) {
@@ -64,7 +61,7 @@ function viewOf(
   const { revision, saved_at } = shown ?? UNSAVED;
   return {
     ...resolveWorkflow(settings),
-    enabled: ENABLED,
+    enabled,
     latest_revision: latest,
     project,
     revision,

@@ -271,6 +271,13 @@ export type StoreWriter = AgreementReader & {
     project: string,
     tasks: readonly string[],
   ) => Promise<ReadonlyMap<string, Standing>>;
+  /** Whether the project's workflow is on, as this transaction sees it. */
+  workflowEnabled: (project: string) => Promise<boolean>;
+  /**
+   * The IDs of the provisional decisions that name a delivery, in the order they were asked:
+   * every class, with or without a task.
+   */
+  provisionalDecisions: (delivery: string) => Promise<string[]>;
   loadArtifact: (id: string) => Promise<Artifact | undefined>;
   /** Direct children of a node (one hop, not the subtree). */
   listChildren: (parentId: string) => Promise<string[]>;

@@ -16,6 +16,7 @@ import { approveGuidanceChange, checkGuidanceChange } from '../testing/guidance'
 import { addingRule } from '../testing/guidance-board';
 import { nodeIdOf, pairTestDevice, projectIdOf } from '../testing/store';
 import { saveWorkflowAsRead, workflowDraft } from '../testing/workflow';
+import { enableWorkflowForTest } from '../testing/workflow-activation';
 import { createTokenStore } from '../tokens';
 import { documentSource } from '../transfer-source';
 import { openPostgres } from './client';
@@ -112,6 +113,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0042_task_check',
           '0043_agreement',
           '0044_workflow_settings',
+          '0045_workflow_activation',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -1191,6 +1193,60 @@ lane('overlapping retries of a staged freeze share one Artifact on PostgreSQL', 
       await checkFreezeRetries(createPostgresStore(handle.db));
     } finally {
       await handle.close();
+    }
+  });
+});
+
+lane('a start overtaken by a task edit checks approval again on replay', async () => {
+  await onFreshSchema(async (url) => {
+    const handles = [openPostgres(url), openPostgres(url)] as const;
+    try {
+      await upgradeSchema(handles[0].db);
+      const editor = new LocalEngine(createPostgresStore(handles[0].db).withCaller('device:phone'));
+      const store = createPostgresStore(handles[1].db).withCaller('device:laptop');
+      await editor.create({ key: 'APP', name: 'Approvals', type: 'project' });
+      await enableWorkflowForTest(handles[0].db, 'APP');
+      await editor.create({ parent: 'APP', title: 'Import', type: 'initiative' });
+      const { id } = await editor.create({ parent: 'APP-1', title: 'Read CSV', type: 'task' });
+      const { version } = await editor.agreement({ id });
+      await editor.recordAgreement({
+        action: 'approve',
+        authorize: [id],
+        members: [{ id, version }],
+        method: 'squash',
+        reply: 'Start now',
+        target: 'main',
+        terms: 'Check input',
+      });
+      const before = await editor.getNode({ facets: ['history'], id });
+      // Change the text between the permission check and the lifecycle write.
+      let raced = false;
+      const agent = new LocalEngine({
+        ...store,
+        transact: (apply) =>
+          store.transact((w) =>
+            apply({
+              ...w,
+              async updateNode(key, patch) {
+                if (!raced) {
+                  raced = true;
+                  await editor.update({ id, title: 'Read JSON' });
+                }
+                return w.updateNode(key, patch);
+              },
+            }),
+          ),
+      });
+      expect(await errorOf(agent.start({ id }))).toMatchObject({
+        code: 'conflict',
+        message: expect.stringContaining('outdated approval'),
+      });
+      const after = await editor.getNode({ facets: ['history'], id });
+      expect(after.title).toBe('Read JSON');
+      expect(after.lifecycle).toBe('todo');
+      expect(after.history).toEqual(before.history);
+    } finally {
+      await Promise.all(handles.map((handle) => handle.close()));
     }
   });
 });

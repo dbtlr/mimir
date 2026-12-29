@@ -89,6 +89,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0042_task_check',
         '0043_agreement',
         '0044_workflow_settings',
+        '0045_workflow_activation',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -400,6 +401,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0042_task_check',
       '0043_agreement',
       '0044_workflow_settings',
+      '0045_workflow_activation',
     ]);
     expect(await rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -453,6 +455,7 @@ test('0040_guidance_check numbers approvals, keeps every stored row, and admits 
       '0042_task_check',
       '0043_agreement',
       '0044_workflow_settings',
+      '0045_workflow_activation',
     ]);
     expect(await rows()).toEqual(before);
     expect(
@@ -528,6 +531,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0042_task_check',
       '0043_agreement',
       '0044_workflow_settings',
+      '0045_workflow_activation',
     ]);
     expect(await checks()).toEqual([{ ...before, harness: null, host: null }]);
     const link = (values: string) =>
