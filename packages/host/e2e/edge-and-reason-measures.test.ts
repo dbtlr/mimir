@@ -62,9 +62,7 @@ for (const scheme of ['dark', 'light'] as const) {
     await shot(page, SHOTS, `menu-1280-${scheme}`);
     const { inside, outside } = await edgeOf(page, menu, `${scheme} anchored menu`);
     // The page itself, clear of the light menu's 24px drop. Beside the edge that drop
-    // darkens the page, and the edge measures 2.92:1 against it in light: the
-    // conflict MMR-1023 records rather than resolves, since meeting it there takes
-    // a stronger edge than the floating menu's ink-faint or a fainter shadow-menu.
+    // darkens the page; `edge-contrast.test.ts` measures every side of every menu there.
     const box = await menu.boundingBox();
     const ground = await paintedAt(page, menu, -40, (box?.height ?? 0) / 2);
     const [edge] = (await edgeRun(page, menu, 0)) as [Rgb];
@@ -74,6 +72,7 @@ for (const scheme of ['dark', 'light'] as const) {
       type: `${scheme} anchored menu on its page`,
     });
     expect(inside).toBeGreaterThanOrEqual(3);
+    expect(outside).toBeGreaterThanOrEqual(3);
     expect(onPage).toBeGreaterThanOrEqual(3);
   });
 }
