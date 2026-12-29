@@ -369,6 +369,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "generation": {
+                    "$ref": "#/$defs/__schema6"
+                  },
                   "project": {
                     "type": "string"
                   },
@@ -660,7 +663,7 @@
                     "type": "string"
                   }
                 },
-                "required": ["project", "revision", "settings", "version"],
+                "required": ["generation", "project", "revision", "settings", "version"],
                 "additionalProperties": false
               }
             },

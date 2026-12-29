@@ -79,7 +79,7 @@ export function serveWorkflowPage(): void {
     };
   });
   vi.mocked(saveWorkflow).mockImplementation(async ({ data }) => {
-    if (data.version !== newest().version) {
+    if (data.version !== newest().version || data.generation !== newest().generation) {
       throw new MimirError('conflict', 'the settings moved on');
     }
     return push(data.settings);

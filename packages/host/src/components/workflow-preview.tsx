@@ -1,6 +1,6 @@
 import { WORKFLOW_STAGE_VALUES, WORKFLOW_STEPS, WORKFLOW_STEP_VALUES } from '@mimir/contract';
 import type { WorkflowStage, WorkflowStep } from '@mimir/contract';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { STATE_MARKS } from '../lib/state-marks';
@@ -9,14 +9,24 @@ import { onlyLayoutChanged, placeName, settingsOf, valueAt } from '../lib/workfl
 import type { WorkflowFault, WorkflowPlace } from '../lib/workflow-draft';
 import { changesIn, unsettled } from '../lib/workflow-open-draft';
 import type { MovedWorkflow, OpenDraft } from '../lib/workflow-open-draft';
+import type { WorkflowView } from '../lib/workflow-save';
+import { stateWord } from '../lib/workflow-switch';
 import { MarkKey } from './marked-wording';
 import { Fact, Facts } from './patterns/facts';
+import { DOUBLE_PRESS_MS } from './patterns/feed/double-press';
 import { BLOCK_PROPS } from './patterns/form-block';
 import { FormSheet, useFormSheetBusy } from './patterns/form-sheet';
 import { useLeaveFocus } from './patterns/leave-focus';
 import type { FinalFocus } from './patterns/opener';
-import { BannerFacts, BannerText, StateBanner, pointAtBanner } from './patterns/state-banner';
+import {
+  BannerActions,
+  BannerFacts,
+  BannerText,
+  StateBanner,
+  pointAtBanner,
+} from './patterns/state-banner';
 import { VersionChoice } from './patterns/version-choice';
+import { ActionButton } from './ui/action-button';
 import { DRAWER_DESKTOP_QUERY } from './ui/drawer';
 import { SegmentedControl } from './ui/segmented-control';
 import { StateMark } from './ui/state-mark';
@@ -45,6 +55,22 @@ export const STAGES = WORKFLOW_STAGE_VALUES.map((stage) => ({
   steps: WORKFLOW_STEP_VALUES.filter((step) => WORKFLOW_STEPS[step].stage === stage),
 }));
 
+/** Whether the workflow is on, and which switch made it so. */
+type Activation = Pick<WorkflowView, 'enabled' | 'generation'>;
+
+const sameActivation = (a: Activation, b: Activation): boolean =>
+  a.generation === b.generation && a.enabled === b.enabled;
+
+/** What the operator has read the draft's effect under: a save goes no further than that. */
+export type ReadUnder = {
+  /** The activation read, and continued with if it changed while the preview was open. */
+  seen: Activation;
+  /** The one before the operator continued. */
+  before?: Activation;
+  /** The generation of the switch that refused a save. */
+  refusedBy?: number;
+};
+
 type Edit = (place: WorkflowPlace, value: string | null) => void;
 
 /** What holds the save, as its note says it, and whether that is something wrong. */
@@ -54,15 +80,21 @@ function heldBy({
   open,
   faults,
   offline,
+  switched,
   onFix,
 }: {
   open: OpenDraft;
   faults: readonly WorkflowFault[];
   offline: boolean;
+  /** The workflow was switched, and the operator has yet to continue with it as it is now. */
+  switched: boolean;
   onFix: (step: WorkflowStep) => void;
 }): Held | undefined {
   if (offline) {
     return { note: 'You’re offline. Your draft stays here until you can save it.' };
+  }
+  if (switched) {
+    return { note: 'Read what changed above, then continue.' };
   }
   const [fault] = faults;
   if (fault !== undefined) {
@@ -118,9 +150,11 @@ export function WorkflowPreview({
   open,
   faults,
   offer,
-  enabled,
+  newest,
+  read,
   offline,
   saving,
+  onContinue,
   onEdit,
   onFix,
   onSave,
@@ -132,10 +166,13 @@ export function WorkflowPreview({
   open: OpenDraft;
   faults: readonly WorkflowFault[];
   offer: ModelOffer;
-  /** The workflow is on, so a save reaches agents. */
-  enabled: boolean;
+  /** Whether the workflow is on now, so whether a save reaches agents. */
+  newest: Activation;
+  read: ReadUnder;
   offline: boolean;
   saving: boolean;
+  /** The operator goes on with the workflow as it is now. */
+  onContinue: () => void;
   onEdit: Edit;
   /** Leaves the preview for the step a fault is in. */
   onFix: (step: WorkflowStep) => void;
@@ -149,7 +186,11 @@ export function WorkflowPreview({
   const compared: Compared = { saved: base.settings, settings: settingsOf(open.draft) };
   const changes = changesIn(open);
   const next = String(base.revision + 1);
-  const held = heldBy({ faults, offline, onFix, open });
+  const { enabled } = newest;
+  // A save on its way was read under what it names, whatever a poll brings in meanwhile.
+  const switched = !saving && !sameActivation(read.seen, newest);
+  const before = switched ? read.seen : read.before;
+  const held = heldBy({ faults, offline, onFix, open, switched });
 
   // A save that found newer settings: the operator reads what changed first.
   const arrived = moved?.incoming;
@@ -158,6 +199,15 @@ export function WorkflowPreview({
       pointAtBanner(banner.current);
     }
   }, [arrived, shown]);
+
+  // A save refused for a switch leads to it. One a poll brings in moves no focus: the note tells it.
+  const switchBanner = useRef<HTMLElement>(null);
+  const refused = switched && read.refusedBy === newest.generation;
+  useEffect(() => {
+    if (refused && switchBanner.current !== null) {
+      pointAtBanner(switchBanner.current);
+    }
+  }, [refused]);
 
   let footer: Held = { note: `Saves ${changesWord(changes.length)} together.` };
   if (saving) {
@@ -182,6 +232,27 @@ export function WorkflowPreview({
       onCommit={onSave}
       finalFocus={finalFocus}
     >
+      {before !== undefined && (
+        <div {...BLOCK_PROPS}>
+          <SwitchedBanner
+            ref={switchBanner}
+            before={before}
+            now={newest}
+            revision={next}
+            onContinue={
+              switched
+                ? () => {
+                    onContinue();
+                    // The button goes: focus stays with what it answered, clear of Save.
+                    if (switchBanner.current !== null) {
+                      pointAtBanner(switchBanner.current);
+                    }
+                  }
+                : undefined
+            }
+          />
+        </div>
+      )}
       {moved !== undefined && (
         <div {...BLOCK_PROPS}>
           <MovedBanner ref={banner} moved={moved} open={open} onEdit={onEdit} />
@@ -394,6 +465,67 @@ function Effects({
         </li>
       </ul>
     </section>
+  );
+}
+
+/**
+ * The workflow was switched while the preview was open, so a save would do other
+ * than what was read. It says what a save does now, and Save waits until the
+ * operator continues with that (MMR-1212).
+ */
+function SwitchedBanner({
+  before,
+  now: { enabled, generation },
+  revision,
+  onContinue,
+  ref,
+}: {
+  before: Activation;
+  now: Activation;
+  /** The revision a save would make. */
+  revision: string;
+  /** Left out once the operator has continued. */
+  onContinue: (() => void) | undefined;
+  ref: React.Ref<HTMLElement>;
+}) {
+  const word = stateWord(enabled);
+  const shown = useRef({ at: 0, generation });
+  useLayoutEffect(() => {
+    shown.current = { at: performance.now(), generation };
+  }, [generation]);
+  return (
+    <StateBanner
+      ref={ref}
+      tone="warning"
+      inSheet
+      dot={<StateMark mark={STATE_MARKS.signal.warning} />}
+      title={`The workflow was ${before.enabled === enabled ? 'switched' : `turned ${word}`} while you were reading`}
+    >
+      <BannerText>
+        {before.enabled === enabled && `It was turned ${stateWord(!enabled)} and ${word} again. `}
+        Nothing you did was saved, and your draft is still here.{' '}
+        {enabled
+          ? `Agents use revision ${revision} for steps they start after you save.`
+          : 'If you save now, the workflow stays off.'}
+      </BannerText>
+      {onContinue !== undefined && (
+        <BannerActions>
+          <ActionButton
+            size="header"
+            variant="formOutline"
+            className="max-w-full py-1.5 text-center whitespace-normal"
+            onClick={() => {
+              // A press meant for what stood here before this appeared never answers it.
+              if (performance.now() - shown.current.at >= DOUBLE_PRESS_MS) {
+                onContinue();
+              }
+            }}
+          >
+            Continue with the workflow {word}
+          </ActionButton>
+        </BannerActions>
+      )}
+    </StateBanner>
   );
 }
 

@@ -344,10 +344,165 @@ describe('editing while the workflow is on', () => {
     await preview(user);
     await user.click(saveButton());
     await sheetGone();
+    // The draft was opened over generation 0; this preview showed generation 1.
     expect(vi.mocked(saveWorkflow).mock.calls[0]?.[0].data).toMatchObject({
+      generation: 1,
       revision: 2,
       version: 'v2',
     });
     expect(newest()).toMatchObject({ enabled: true, revision: 3 });
+  });
+});
+
+/** The generation each save named, in order. */
+const generationsSaved = () =>
+  vi.mocked(saveWorkflow).mock.calls.map(([{ data }]) => data.generation);
+const bannerNamed = (name: string) => within(sheet()).findByRole('region', { name });
+const held = 'Read what changed above, then continue.';
+
+describe('a workflow switched while its preview is open', () => {
+  it.each([
+    [
+      'on',
+      false,
+      'Agents use revision 3 for steps they start after you save.',
+      'Revision 3. Agents use it for steps they start after you save.',
+    ],
+    [
+      'off',
+      true,
+      'If you save now, the workflow stays off.',
+      'Revision 3. The workflow stays off.',
+    ],
+  ])(
+    'refuses a save that would land with it turned %s, keeps the draft, and saves once the operator continues',
+    async (word, before, says, context) => {
+      switchTo(before);
+      const { user } = await openWorkflow();
+      await judge(user, 'mine');
+      await preview(user);
+      switchTo(!before);
+      await user.click(saveButton());
+      const banner = await bannerNamed(`The workflow was turned ${word} while you were reading`);
+      expect(banner).toHaveTextContent(
+        `Nothing you did was saved, and your draft is still here. ${says}`,
+      );
+      await waitFor(() => {
+        expect(banner).toHaveFocus();
+      });
+      expect(sheet()).toHaveAccessibleDescription(context);
+      expect(newest().revision).toBe(2);
+      expect(within(sheet()).getByRole('status')).toHaveTextContent(held);
+      await user.click(saveButton());
+      expect(saveWorkflow).toHaveBeenCalledTimes(1);
+
+      await user.click(
+        within(banner).getByRole('button', { name: `Continue with the workflow ${word}` }),
+      );
+      expect(banner).toHaveFocus();
+      expect(within(banner).queryByRole('button')).toBeNull();
+      expect(saveWorkflow).toHaveBeenCalledTimes(1);
+      await user.click(saveButton());
+      await sheetGone();
+      const { generation } = newest();
+      expect(generationsSaved()).toEqual([generation - 1, generation]);
+      expect(newest()).toMatchObject({ enabled: !before, revision: 3 });
+      expect(newest().settings.fields.judge_model).toBe('mine');
+    },
+  );
+
+  it('holds the save when a poll brings the switch in, and again when it is switched back', async () => {
+    const { client, user } = await openWorkflow();
+    const poll = () => act(() => client.invalidateQueries({ queryKey: ['workflow', 'MMR'] }));
+    await judge(user, 'mine');
+    await preview(user);
+    vi.mocked(saveWorkflow).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.click(saveButton());
+    await within(sheet()).findByText(/^Not saved\. The host didn’t answer/u);
+    vi.mocked(saveWorkflow).mockClear();
+    switchTo(true);
+    await poll();
+    const on = await bannerNamed('The workflow was turned on while you were reading');
+    expect(on).not.toHaveFocus();
+    await user.click(saveButton());
+    expect(saveWorkflow).not.toHaveBeenCalled();
+    await user.click(within(on).getByRole('button', { name: 'Continue with the workflow on' }));
+    switchTo(false);
+    await poll();
+    const off = await bannerNamed('The workflow was turned off while you were reading');
+    await user.click(saveButton());
+    expect(saveWorkflow).not.toHaveBeenCalled();
+    await user.click(within(off).getByRole('button', { name: 'Continue with the workflow off' }));
+    await user.click(saveButton());
+    await sheetGone();
+    expect(generationsSaved()).toEqual([2]);
+    expect(newest()).toMatchObject({ enabled: false, revision: 3 });
+  });
+
+  it('asks again after a switch there and back, though the effect is the same', async () => {
+    const { user } = await openWorkflow();
+    await judge(user, 'mine');
+    await preview(user);
+    switchTo(true);
+    switchTo(false);
+    await user.click(saveButton());
+    await expect(
+      bannerNamed('The workflow was switched while you were reading'),
+    ).resolves.toHaveTextContent('It was turned on and off again.');
+    expect(newest().revision).toBe(2);
+    expect(within(sheet()).getByRole('status')).toHaveTextContent(held);
+  });
+
+  it('takes no press meant for what stood where Continue appears', async () => {
+    pause.ms = 60_000;
+    const { user } = await openWorkflow();
+    await judge(user, 'mine');
+    await preview(user);
+    switchTo(true);
+    await user.click(saveButton());
+    await user.click(
+      await within(sheet()).findByRole('button', { name: 'Continue with the workflow on' }),
+    );
+    expect(within(sheet()).getByRole('status')).toHaveTextContent(held);
+  });
+
+  it('asks for both when newer settings were saved as well', async () => {
+    const { user } = await openWorkflow();
+    await judge(user, 'mine');
+    await preview(user);
+    push(workflowSettings({ fields: { judge_model: 'theirs' } }));
+    switchTo(true);
+    await user.click(saveButton());
+    const newer = await bannerNamed('Revision 3 was saved while you were editing');
+    await user.click(within(newer).getByRole('radio', { name: 'mine' }));
+    expect(within(sheet()).getByRole('status')).toHaveTextContent(held);
+    await user.click(
+      within(sheet()).getByRole('button', { name: 'Continue with the workflow on' }),
+    );
+    await user.click(saveButton());
+    await sheetGone();
+    expect(generationsSaved()).toEqual([0, 1]);
+    expect(newest()).toMatchObject({ enabled: true, revision: 4 });
+  });
+
+  it('takes a preview opened again as a reading of what stands now', async () => {
+    const { user } = await openWorkflow();
+    await judge(user, 'mine');
+    await preview(user);
+    switchTo(true);
+    await user.click(saveButton());
+    await bannerNamed('The workflow was turned on while you were reading');
+    await user.keyboard('{Escape}');
+    await sheetGone();
+    expect(screen.getByText('1 change')).toBeDefined();
+    await preview(user);
+    expect(sheet()).toHaveAccessibleDescription(
+      'Revision 3. Agents use it for steps they start after you save.',
+    );
+    expect(within(sheet()).queryByRole('region', { name: /^The workflow was/u })).toBeNull();
+    await user.click(saveButton());
+    await sheetGone();
+    expect(generationsSaved()).toEqual([0, 1]);
+    expect(newest().revision).toBe(3);
   });
 });

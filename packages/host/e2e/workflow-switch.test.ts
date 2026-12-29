@@ -6,6 +6,7 @@ import {
   boxOf,
   dropWrites,
   endOfScroll,
+  holdReadsUntilWrite,
   layersGone,
   pastTheSides,
   setTextSize,
@@ -179,6 +180,73 @@ test('a press over older settings switches nothing, on or off, and the next one 
       expect((await fixture.workflow('WSS')).enabled).toBe(word === 'off');
     });
   }
+});
+
+/** Switches the workflow as another window does. */
+async function switchElsewhere(page: Page, fixture: PwaFixture, key: string) {
+  const other = await page.context().newPage();
+  await openPage(other, fixture, key);
+  await openReview(other);
+  await commitOf(other).click();
+  await layersGone(other);
+  await other.close();
+}
+
+test('a preview read before the workflow was switched saves nothing until the operator continues, on a phone', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'WSP', name: 'Switch P', type: 'project' });
+  await page.setViewportSize(PHONE);
+  await openPage(page, fixture, 'WSP');
+  await draftJudge(page, 'gpt-6.2-sol');
+  await bar(page).getByRole('button', { name: 'Preview' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Preview' });
+  await atRest(sheet);
+  await expect(sheet).toContainText('The workflow stays off.');
+  const save = sheet.getByRole('button', { name: /^Save revision/u });
+  const banner = (word: string) =>
+    sheet.getByRole('region', { name: `The workflow was turned ${word} while you were reading` });
+
+  await test.step('the host refuses a save read while it was off', async () => {
+    await holdReadsUntilWrite(page);
+    await switchElsewhere(page, fixture, 'WSP');
+    await expect(sheet).toContainText('The workflow stays off.');
+    await save.click();
+    await expect(banner('on')).toBeFocused();
+    await expect(sheet).toContainText('Agents use it for steps they start after you save.');
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(await fixture.workflow('WSP')).toMatchObject({ enabled: true, latest_revision: 0 });
+    await settle(page);
+    await shot(page, SHOTS, 'switch-phone-preview-on');
+    const go = banner('on').getByRole('button', { name: 'Continue with the workflow on' });
+    expect((await boxOf(go)).height).toBeGreaterThanOrEqual(44);
+    expect(await pastTheSides(sheet)).toBe(0);
+    // A press meant for what stood there before does nothing, so this waits for a deliberate one.
+    await expect(async () => {
+      await go.click({ timeout: 1000 });
+      await expect(go).toHaveCount(0, { timeout: 1000 });
+    }).toPass();
+    await expect(banner('on')).toBeFocused();
+  });
+
+  await test.step('a poll brings in that it is off again', async () => {
+    await switchElsewhere(page, fixture, 'WSP');
+    await expect(banner('off')).toBeVisible({ timeout: 15_000 });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect((await fixture.workflow('WSP')).latest_revision).toBe(0);
+    await shot(page, SHOTS, 'switch-phone-preview-off');
+  });
+
+  await test.step('a preview opened again is read as it stands, and saves', async () => {
+    await page.keyboard.press('Escape');
+    await layersGone(page);
+    await expect(bar(page)).toContainText('1 change not saved.');
+    await saveDraft(page);
+    const saved = await fixture.workflow('WSP');
+    expect(saved).toMatchObject({ enabled: false, generation: 2, latest_revision: 1 });
+    expect(saved.settings.fields.judge_model).toBe('gpt-6.2-sol');
+  });
 });
 
 test('a lost connection switches nothing by itself, and a lost answer is read back', async ({

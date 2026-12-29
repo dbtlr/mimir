@@ -47,8 +47,9 @@ does not exist.
 
 ## Save a draft
 
-`console.saveWorkflow` takes `project`, the whole of `settings`, and the `revision` and
-`version` of the read the draft was opened from, and returns what `workflow` returns.
+`console.saveWorkflow` takes `project`, the whole of `settings`, the `revision`
+and `version` the draft was opened from, and the activation `generation`
+shown in Preview. It returns what `workflow` returns.
 
 - The save is one new revision or nothing. It turns nothing on.
 - A draft that equals the newest revision adds none, and the answer is that revision.
@@ -65,6 +66,7 @@ does not exist.
 | A save from anywhere but the console | `validation` | That only the console changes the settings |
 | `revision` is not the newest | `conflict` | The newest and, when it is higher and the draft's own read is still on record, the choices that changed since, such as `review.skill`. Nothing was saved |
 | `revision` is the newest, but `version` is not that of its settings | `conflict` | That they are not the settings the draft was opened from, and that the board may have been restored. Nothing was saved |
+| `generation` changed after preview | `conflict` | The workflow was switched. Review whether the draft would apply now before saving it again |
 | A choice that is missing, unknown, or malformed | `validation` | Its place in `settings` |
 | A revision that was never saved | `not_found` | Its number, and the newest |
 | An unknown project, or a read of an archived one | `not_found` | Its key |

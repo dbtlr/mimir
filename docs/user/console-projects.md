@@ -53,9 +53,11 @@ To restore a previous setup, open **Earlier revisions**, put one in the
 draft, then preview and save it. The intervening revisions stay available.
 
 If another save overtakes yours, compare the latest revision with your draft
-and choose which edits to keep before saving again. If you lose connection,
-keep the page open and retry after reconnecting. The console never sends
-the draft automatically.
+and choose which edits to keep. If someone switches the workflow while
+Preview is open, check whether your changes would take effect now. Continue
+with the displayed state or reopen Preview. Your draft stays in the editor
+until you choose **Save**. If you lose connection, keep the page open and
+retry after reconnecting. The console never sends the draft automatically.
 
 ## Switch a workflow on or off
 

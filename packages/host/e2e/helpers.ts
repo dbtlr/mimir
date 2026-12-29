@@ -221,6 +221,22 @@ export async function dropWrites(page: Page, count: number): Promise<() => numbe
   return () => dropped;
 }
 
+/**
+ * Hold every read the page asks for until its next write, so what another window
+ * did stays unseen here until the host refuses the press.
+ */
+export async function holdReadsUntilWrite(page: Page): Promise<void> {
+  const written = Promise.withResolvers<undefined>();
+  await page.route(SERVER_FUNCTIONS, async (route) => {
+    if (route.request().method() === 'POST') {
+      written.resolve(undefined);
+    } else {
+      await written.promise;
+    }
+    await route.continue();
+  });
+}
+
 /** A value a stand-in answer carries. */
 type Plain = string | number | boolean | null | Date | Plain[] | { [key: string]: Plain };
 

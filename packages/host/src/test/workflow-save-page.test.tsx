@@ -52,6 +52,7 @@ describe('saving a workflow', () => {
       [
         {
           data: {
+            generation: 0,
             project: 'MMR',
             revision: 2,
             settings: workflowSettings({
@@ -237,6 +238,7 @@ describe('saving a workflow', () => {
     answer.reject(new TypeError('Failed to fetch'));
     await within(sheet()).findByText(/^Not saved\./u);
     expect(vi.mocked(saveWorkflow).mock.calls[0]?.[0].data).toEqual({
+      generation: 0,
       project: 'MMR',
       revision: 2,
       settings: revisionAt(0)?.settings,

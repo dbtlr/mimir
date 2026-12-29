@@ -18,6 +18,6 @@ export async function saveWorkflowAsRead(
   project: string,
   settings: WorkflowSettings = workflowDraft(),
 ) {
-  const { revision, version } = await engine.workflow({ project });
-  return engine.console.saveWorkflow({ project, revision, settings, version });
+  const { generation, revision, version } = await engine.workflow({ project });
+  return engine.console.saveWorkflow({ generation, project, revision, settings, version });
 }

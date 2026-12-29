@@ -255,9 +255,10 @@ export const setWorkflowEnabledSchema = {
   output: workflowEngineView,
 } as const;
 
-/** The save: a whole draft, over the `revision` and `version` of the read it was opened from. */
+/** Save the draft over its original settings and the activation state reviewed in Preview. */
 export const saveWorkflowSchema = {
   input: z.strictObject({
+    generation: revisionNumber,
     project: z.string(),
     revision: revisionNumber,
     settings: workflowSettingsSchema(),

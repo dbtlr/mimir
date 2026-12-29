@@ -261,7 +261,7 @@ test('a paired device reaches the console save at the wire, and the Engine refus
   const as = await pairedClient('laptop');
   const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
   const { revision, version } = await device.workflow({ project: 'WRK' });
-  const draft = { project: 'WRK', revision, settings: workflowDraft(), version };
+  const draft = { generation: 0, project: 'WRK', revision, settings: workflowDraft(), version };
   expect(await errorOf(device.console.saveWorkflow(draft))).toMatchObject({
     code: 'validation',
     message: 'workflow settings are changed only in the console',

@@ -161,6 +161,7 @@ test('from Details, one draft over several steps and all five fields previews, c
   // A paired device reads the settings and cannot change them.
   await expect(
     fixture.saveWorkflowAsDevice({
+      generation: saved.generation,
       project: 'WFA',
       revision: 1,
       settings: emptyWorkflowSettings(),

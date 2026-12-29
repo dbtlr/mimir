@@ -9,6 +9,6 @@
 
 **Before and after.** Existing projects stay off. An enabled project checks agreements and permission to begin. New steps use the latest settings. Progress survives a transfer, while a newly imported project starts off.
 
-**Steps.** Update the host before its clients and refresh open console tabs. Migration 0047 adds an empty progress table. Engine implementations need `progress`, `recordProgress`, `console.setWorkflowEnabled` and the activation `generation` on workflow reads. Update the destination host before importing a version 28 document.
+**Steps.** Update the host before its clients and refresh open console tabs. Migration 0047 adds an empty progress table. Engine implementations need `progress`, `recordProgress`, `console.setWorkflowEnabled` and the activation `generation` on workflow reads. Send the generation reviewed in Preview with `console.saveWorkflow`. Update the destination host before importing a version 28 document.
 
 **Validation.** Read `mimir workflow -p KEY` and `mimir progress KEY-N --history`. Check the switch on a disposable project and verify that a second client reads the same settings and progress.

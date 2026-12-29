@@ -28,8 +28,8 @@ afterEach(() => board.close());
 
 /** Save over a revision as the board holds it now, whether or not it is the newest. */
 async function save(revision: number, settings: WorkflowSettings, project = 'WRK') {
-  const { version } = await operator.workflow({ project, revision });
-  return operator.console.saveWorkflow({ project, revision, settings, version });
+  const { generation, version } = await operator.workflow({ project, revision });
+  return operator.console.saveWorkflow({ generation, project, revision, settings, version });
 }
 
 /** Everything stored, which a refused write must leave as it was. */
@@ -95,7 +95,13 @@ test('a save over a revision that is no longer the newest names what changed, an
   });
   expect(refused.hint).toContain('nothing was saved');
   // A number this board has not reached, as after a restore.
-  const ahead = { project: 'WRK', revision: 4, settings: emptyWorkflowSettings(), version: 'x' };
+  const ahead = {
+    generation: 0,
+    project: 'WRK',
+    revision: 4,
+    settings: emptyWorkflowSettings(),
+    version: 'x',
+  };
   expect((await errorOf(operator.console.saveWorkflow(ahead))).message).toBe(
     "WRK's workflow settings are at revision 1, not 4",
   );
@@ -125,6 +131,7 @@ test('a draft opened before a restore is refused when the same number holds othe
   draft.fields.reviewer_model = 'claude-opus-5-6';
   const saveOver = (engine: LocalEngine) =>
     engine.console.saveWorkflow({
+      generation: opened.generation,
       project: 'WRK',
       revision: opened.revision,
       settings: draft,
@@ -203,6 +210,7 @@ test('switching defaults preserves a draft and stale presses stop in both direct
   const on = await operator.console.setWorkflowEnabled({ ...choice, enabled: true });
   expect(on).toMatchObject({ enabled: true, generation: 1, revision: 0 });
   const saved = await operator.console.saveWorkflow({
+    generation: on.generation,
     project,
     revision: 0,
     settings: workflowDraft(),
@@ -263,6 +271,7 @@ describe('who may save', () => {
       expect((await engine.workflow({ project: 'WRK' })).enabled).toBe(false);
       const refused = await errorOf(
         engine.console.saveWorkflow({
+          generation: opened.generation,
           project: 'WRK',
           revision: 1,
           settings: emptyWorkflowSettings(),
@@ -293,7 +302,15 @@ test('an unknown or archived project reads and saves as one that does not exist 
   }
   const draft = workflowDraft();
   const saveTo = (project: string) =>
-    errorOf(operator.console.saveWorkflow({ project, revision: 0, settings: draft, version: 'x' }));
+    errorOf(
+      operator.console.saveWorkflow({
+        generation: 0,
+        project,
+        revision: 0,
+        settings: draft,
+        version: 'x',
+      }),
+    );
   expect((await saveTo('NONE')).code).toBe('not_found');
   expect((await saveTo('WRK-1')).code).toBe('not_found');
   expect(await saveTo('OTH')).toMatchObject({
@@ -304,4 +321,34 @@ test('an unknown or archived project reads and saves as one that does not exist 
     code: 'not_found',
     message: 'WRK has no revision 7 of its workflow settings',
   });
+});
+
+test('a preview save must still have the switch state reviewed, even after a switch back', async () => {
+  const project = 'WRK';
+  const first = await operator.workflow({ project });
+  const { version, revision, generation } = first;
+  const draft = { generation, project, revision, settings: workflowDraft(), version };
+  const on = await operator.console.setWorkflowEnabled({
+    enabled: true,
+    generation,
+    project,
+    revision,
+    version,
+  });
+  expect((await errorOf(operator.console.saveWorkflow(draft))).code).toBe('conflict');
+  const off = await operator.console.setWorkflowEnabled({
+    enabled: false,
+    generation: on.generation,
+    project,
+    revision,
+    version,
+  });
+  expect(
+    (await errorOf(operator.console.saveWorkflow({ ...draft, generation: on.generation }))).code,
+  ).toBe('conflict');
+  expect((await errorOf(operator.console.saveWorkflow(draft))).code).toBe('conflict');
+  expect(await operator.workflow({ project })).toEqual(off);
+  expect(
+    await operator.console.saveWorkflow({ ...draft, generation: off.generation }),
+  ).toMatchObject({ enabled: false, revision: 1 });
 });

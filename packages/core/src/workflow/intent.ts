@@ -117,7 +117,7 @@ async function staleDraft(w: WorkflowWriter, current: WorkflowView, opened: Open
  */
 export async function saveWorkflow(
   store: Store,
-  { project, revision, settings, version }: ConsoleInput<'saveWorkflow'>,
+  { generation, project, revision, settings, version }: ConsoleInput<'saveWorkflow'>,
 ): Promise<WorkflowView> {
   if (store.workflow.caller !== 'console') {
     throw validation(
@@ -132,6 +132,12 @@ export async function saveWorkflow(
     const current = workflowViewOf(project, await w.read());
     if (current.revision !== revision || current.version !== version) {
       throw await staleDraft(w, current, { revision, version });
+    }
+    if (generation !== current.generation) {
+      throw conflict(
+        `${project}'s workflow was switched after the draft was previewed`,
+        'nothing was saved. Review whether the new settings will apply, then save again',
+      );
     }
     const draft = storedWorkflowSettings(settings);
     if (workflowChanges(current.settings, draft).length === 0) {

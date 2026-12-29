@@ -38,6 +38,7 @@ import { RecordColumn } from './work-page';
 import { WorkflowDraftBar } from './workflow-draft-bar';
 import { StepFacts, StepSource } from './workflow-parts';
 import { FaultNote, STAGES, STAGE_NAME, WorkflowPreview } from './workflow-preview';
+import type { ReadUnder } from './workflow-preview';
 import { EarlierRevisions } from './workflow-revisions';
 import { StepForm } from './workflow-step-form';
 import type { ModelOffer } from './workflow-step-form';
@@ -104,6 +105,8 @@ export function WorkflowEditor({
   const save = useSaveWorkflow(project);
   const [steps, setSteps] = useState<ReadonlySet<WorkflowStep>>(new Set());
   const [sheet, setSheet] = useState<'earlier' | 'preview' | 'switch' | null>(null);
+  /** What the open preview's effect was read under, which its save names. */
+  const [read, setRead] = useState<ReadUnder>({ seen: newest });
   const offer = useModelOffer(project, steps.has('review') || sheet === 'preview');
 
   const title = useRef<HTMLHeadingElement>(null);
@@ -140,6 +143,11 @@ export function WorkflowEditor({
   const close = () => {
     setSheet(null);
   };
+  /** Opens the preview on what a save does as the workflow stands now, whatever the draft was opened under. */
+  const openPreview = () => {
+    setRead({ seen: newest });
+    setSheet('preview');
+  };
 
   const dropUndo = () => {
     if (undoNotice.current !== null) {
@@ -171,7 +179,11 @@ export function WorkflowEditor({
   const commit = async () => {
     // A notice stays in reach over the sheet, and its Undo would change the draft being sent.
     dropUndo();
-    const outcome = await save.mutateAsync({ base, settings });
+    const outcome = await save.mutateAsync({
+      base,
+      generation: read.seen.generation,
+      settings,
+    });
     if (outcome.kind === 'saved' || outcome.kind === 'held') {
       dropDraft(project, open);
       setSteps(new Set());
@@ -185,13 +197,21 @@ export function WorkflowEditor({
       );
       return;
     }
+    if (outcome.kind !== 'failed') {
+      setRead((was) => ({ ...was, refusedBy: outcome.latest.generation }));
+    }
     // The page may have been left and the draft edited or cancelled while the save was out.
     const now = keptDraft(project);
     if (now !== undefined) {
-      keepDraft(
-        project,
-        outcome.kind === 'moved' ? moveOnto(now, outcome.latest) : { ...now, note: outcome.note },
-      );
+      if (outcome.kind === 'moved') {
+        keepDraft(project, moveOnto(now, outcome.latest));
+      } else {
+        // A switch is the preview's to tell: the draft and what it was opened from still hold.
+        keepDraft(project, {
+          ...now,
+          note: outcome.kind === 'failed' ? outcome.note : undefined,
+        });
+      }
     }
     throw new NotSavedError();
   };
@@ -329,9 +349,7 @@ export function WorkflowEditor({
           wrong={faults.length > 0 || note !== undefined}
           continues={continues}
           onCancel={cancel}
-          onPreview={() => {
-            setSheet('preview');
-          }}
+          onPreview={openPreview}
           previewRef={previewButton}
         >
           {faults[0] === undefined ? (
@@ -358,7 +376,11 @@ export function WorkflowEditor({
         open={open}
         faults={faults}
         offer={offer}
-        enabled={enabled}
+        newest={newest}
+        read={read}
+        onContinue={() => {
+          setRead({ before: read.seen, seen: newest });
+        }}
         offline={held}
         saving={save.isPending}
         onEdit={edit}
@@ -392,7 +414,7 @@ export function WorkflowEditor({
               <b>Revision {revision}</b> is in your draft. Save to use it.
             </>,
           );
-          setSheet('preview');
+          openPreview();
         }}
         finalFocus={() => earlierButton.current}
       />

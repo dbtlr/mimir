@@ -1,9 +1,8 @@
-import type { WorkflowSettings } from '@mimir/contract';
 import { onlineManager, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { sendWorkflow } from '../lib/workflow-save';
-import type { SaveOutcome, WorkflowHost, WorkflowView } from '../lib/workflow-save';
+import type { OpenedSave, SaveOutcome, WorkflowHost, WorkflowView } from '../lib/workflow-save';
 import { sendSwitch } from '../lib/workflow-switch';
 import type { SwitchOutcome } from '../lib/workflow-switch';
 import { saveWorkflow, setWorkflowEnabled, workflow } from './fns/workflow';
@@ -67,10 +66,7 @@ export function useSaveWorkflow(project: string) {
     save: (draft) => saveWorkflow({ data: { project, ...draft } }),
   };
   return useMutation({
-    mutationFn: async (draft: {
-      base: WorkflowView;
-      settings: WorkflowSettings;
-    }): Promise<SaveOutcome> => {
+    mutationFn: async (draft: OpenedSave): Promise<SaveOutcome> => {
       if (!onlineManager.isOnline()) {
         return { kind: 'failed', note: SAVE_OFFLINE };
       }
@@ -83,7 +79,7 @@ export function useSaveWorkflow(project: string) {
     },
     // The host has just answered with it, so the page shows it even if the refetch fails.
     onSuccess: async (outcome) => {
-      const read = outcome.kind === 'moved' ? outcome.latest : 'view' in outcome && outcome.view;
+      const read = 'latest' in outcome ? outcome.latest : 'view' in outcome && outcome.view;
       if (read !== false && read.revision === read.latest_revision) {
         await showNewest(qc, project, read);
       }

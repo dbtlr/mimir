@@ -33,14 +33,16 @@ const fail = (error: Error) => () => {
   throw error;
 };
 const send = (host: WorkflowHost, settings: WorkflowSettings = mine) =>
-  sendWorkflow(host, { base, settings });
+  sendWorkflow(host, { base, generation: base.generation, settings });
 
 describe('sendWorkflow', () => {
   it('sends the draft over the revision and version it was opened from, then reads that revision back', async () => {
     const saved = workflowView(4, mine);
     const host = hostOf({ read: () => saved, save: () => saved });
     expect(await send(host)).toStrictEqual({ kind: 'saved', view: saved });
-    expect(host.save.mock.calls).toStrictEqual([[{ revision: 3, settings: mine, version: 'v3' }]]);
+    expect(host.save.mock.calls).toStrictEqual([
+      [{ generation: 0, revision: 3, settings: mine, version: 'v3' }],
+    ]);
     expect(host.read.mock.calls).toStrictEqual([[4]]);
   });
 
@@ -98,5 +100,43 @@ describe('sendWorkflow', () => {
       note: 'Not saved: a skill name holds letters. Your draft is still here.',
     });
     expect(host.read).not.toHaveBeenCalled();
+  });
+
+  describe('when the workflow was switched after the preview was opened', () => {
+    const turnedOn = { ...base, enabled: true, generation: 1 };
+
+    it.each([
+      ['refuses the save', conflict],
+      ['never answers', lost],
+    ])(
+      'says so, keeps the draft unsaved and sends nothing again when the host %s',
+      async (_, error) => {
+        const host = hostOf({ read: () => turnedOn, save: fail(error) });
+        expect(await send(host)).toStrictEqual({ kind: 'switched', latest: turnedOn });
+        expect(host.save).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('tells a switch there and back from no change', async () => {
+      const back = { ...base, generation: 2 };
+      const host = hostOf({ read: () => back, save: fail(conflict) });
+      expect(await send(host)).toStrictEqual({ kind: 'switched', latest: back });
+    });
+
+    it('hands over newer settings first when both changed', async () => {
+      const latest = workflowView(4, workflowSettings({ fields: { merge_owner: 'agent' } }), {
+        enabled: true,
+        generation: 1,
+      });
+      const host = hostOf({ read: () => latest, save: fail(conflict) });
+      expect(await send(host)).toStrictEqual({ kind: 'moved', latest });
+    });
+
+    it('names the generation the preview showed, not the draft’s own', async () => {
+      const saved = workflowView(4, mine, { enabled: true, generation: 1 });
+      const host = hostOf({ read: () => saved, save: () => saved });
+      await sendWorkflow(host, { base, generation: 1, settings: mine });
+      expect(host.save.mock.calls[0]?.[0]).toMatchObject({ generation: 1, version: 'v3' });
+    });
   });
 });
