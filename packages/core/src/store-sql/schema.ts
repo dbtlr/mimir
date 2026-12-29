@@ -1,4 +1,5 @@
 import type {
+  AgreementRecord,
   ChecklistItemState,
   BriefPiece,
   BriefView,
@@ -32,6 +33,8 @@ import type {
   TaskCheckOutcome,
   TaskCheckRelation,
   TransitionKind,
+  WorkflowProgressRecord,
+  WorkflowSettings,
 } from '@mimir/contract';
 import type {
   ColumnType,
@@ -376,7 +379,12 @@ export type DeliveryTable = {
 };
 
 /** A delivery's append-only log; its insertion id is its order. */
-export type DeliveryHistoryTable = DeliveryHistory & { id: RowId; delivery_id: string };
+export type DeliveryHistoryTable = DeliveryHistory & {
+  id: RowId;
+  delivery_id: string;
+  agreement_number: number | null;
+  agreement_through: number | null;
+};
 
 /** A brief row: the view, with its pieces in the driver's JSON form. */
 export type BriefTable = Omit<BriefView, 'pieces'> & { pieces: Stored<BriefPiece[]> };
@@ -504,6 +512,30 @@ export type TaskCheckRuleTable = {
   granted_in: number | null;
 };
 
+/** One save of a project's workflow settings. No code updates or deletes a row. */
+export type WorkflowRevisionTable = {
+  project_key: string;
+  revision: number;
+  saved_at: string;
+  settings: Stored<WorkflowSettings>;
+};
+
+/**
+ * Whether agents follow a project's workflow on this host. No row is off, at generation 0;
+ * each switch adds one to `generation`.
+ */
+export type WorkflowActivationTable = {
+  project_key: string;
+  enabled: Stored<boolean>;
+  generation: number;
+};
+
+/** One entry in the progress of a task or a delivery, exactly one of which is set. No code updates or deletes a row. */
+export type WorkflowProgressTable = Omit<WorkflowProgressRecord, 'id'> & {
+  task: string | null;
+  delivery: string | null;
+};
+
 /** The operator's settings for one inbox kind; a null setting takes its default. */
 export type InboxKindSettingTable = {
   kind: InboxKind;
@@ -551,6 +583,17 @@ export type DB = {
   device_tokens: DeviceTokenTable;
   host_secrets: HostSecretTable;
   push_subscriptions: PushSubscriptionTable;
+  agreement: Omit<AgreementRecord, 'members' | 'member_only'> & { member_only: string | null };
+  agreement_member: {
+    project: string;
+    number: number;
+    position: number;
+    id: string;
+    title: string;
+    description: string | null;
+    authorized: Stored<boolean>;
+    superseded: Stored<boolean>;
+  };
   annotation: AnnotationTable;
   artifact: ArtifactTable;
   artifact_link: ArtifactLinkTable;
@@ -565,6 +608,10 @@ export type DB = {
   task_check: TaskCheckTable;
   task_check_rule: TaskCheckRuleTable;
   transition_log: TransitionLogTable;
+  pickup_reservation: { task: string; request_key: string; thread_id: string; label: string };
+  workflow_activation: WorkflowActivationTable;
+  workflow_progress: WorkflowProgressTable;
+  workflow_revision: WorkflowRevisionTable;
 };
 
 export type ProjectRow = Selectable<ProjectTable>;

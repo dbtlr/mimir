@@ -55,6 +55,13 @@ import { statements as guidance } from './migrations/0039-guidance';
 import { statements as guidanceCheck } from './migrations/0040-guidance-check';
 import { statements as guidanceFollowUp } from './migrations/0041-guidance-follow-up';
 import { statements as taskCheck } from './migrations/0042-task-check';
+import { statements as agreement } from './migrations/0043-agreement';
+import { statements as workflowSettings } from './migrations/0044-workflow-settings';
+import { statements as workflowActivation } from './migrations/0045-workflow-activation';
+import { statements as agreementMemberOnly } from './migrations/0046-agreement-member-only';
+import { statements as workflowProgress } from './migrations/0047-workflow-progress';
+import { statements as deliveryApproval } from './migrations/0048-delivery-approval';
+import { statements as deliveryCloseout } from './migrations/0049-delivery-closeout';
 
 /**
  * The SQLite dialect of the shared SQL store — the local tier's
@@ -206,6 +213,13 @@ export const sqliteDialect: StoreDialect = {
     '0040_guidance_check': guidanceCheck,
     '0041_guidance_follow_up': guidanceFollowUp,
     '0042_task_check': taskCheck,
+    '0043_agreement': agreement,
+    '0044_workflow_settings': workflowSettings,
+    '0045_workflow_activation': workflowActivation,
+    '0046_agreement_member_only': agreementMemberOnly,
+    '0047_workflow_progress': workflowProgress,
+    '0048_delivery_approval': deliveryApproval,
+    '0049_delivery_closeout': deliveryCloseout,
   },
   // A local store migrates forward whenever it is opened, so a gap only shows to a reader
   // that skipped the opener.

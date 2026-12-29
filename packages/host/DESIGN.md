@@ -41,6 +41,9 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Job | Pattern |
 | --- | --- |
 | Pick fixed values or search records | Choice or Record picker |
+| Type an exact ID with optional suggestions | [Suggest input](src/components/patterns/suggest-input.tsx) |
+| Open a step in a framed list | [Fold row](src/components/patterns/fold-row.tsx) |
+| Resolve two edits to the same field | [Version choice](src/components/patterns/version-choice.tsx) |
 | Create or edit several fields | Form sheet |
 | Add text in place or ask for a reason | Composer or Reason |
 | Answer a task that is blocked on you | Reply |
@@ -50,6 +53,22 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Offer a one-time prompt or report a result | Suggestion or Notice |
 | Give the operator text to take somewhere else | Copy value |
 | Navigate below the sidebar breakpoint | Navigation drawer |
+
+### Workflow controls
+
+- **Suggest input.** The text in the field is the value. Show an exact ID in
+  mono. Typing filters the suggestions and the chevron opens the full list.
+  Keep a typed ID even when no provider lists it. With no suggestions, use
+  the plain text field. If the list arrives while the field has focus, wait
+  for blur before switching controls.
+- **Fold row.** A framed group has 16 on each side and a hairline between
+  rows. The whole heading opens the row. Show the step name and result on
+  the left, the status and chevron on the right. When the row opens, show
+  the result once with the step’s other facts. Closing it keeps the draft.
+- **Version choice.** Name the field that changed in both versions. Give
+  each value a radio row with its source underneath. The whole row takes
+  the press and shows focus. Leave both choices clear until the operator
+  picks one. Keep Save disabled while any choice is outstanding.
 
 ### When to ask for confirmation
 
@@ -689,7 +708,9 @@ Where the console shows how a text changed, such as a guidance rule's proposed
 wording against the wording in force, it marks the words. A mark has no hue,
 because teal, green, and violet each say something else here: it differs by
 wash, line, and weight (**adopted (MMR-1106)**). `MarkedWording` draws the text
-and `MarkKey` the key.
+and `MarkKey` the key. The key names late edits for the comparison in view.
+In a task agreement, **Just added** marks words added since the version
+on screen (**adopted (MMR-1211)**).
 
 | Mark | Look | Mark |
 | --- | --- | --- |
@@ -994,6 +1015,10 @@ takes a menu's surface but a deeper shadow than a menu, with a `line-bright`
 edge where a card has `line`, so it reads above the page without a scrim.
 The page it appears on is the page the console lands on: after Archive
 project, Home, where the archived project's name appears only in the Toast.
+
+**Large text** (**adopted (MMR-1212)**). When the sidebar is visible, a
+Notice starts inside the content column even if large text moves it to the
+top. Dismiss has the same 44px upper bound as a sheet's Close button.
 
 **Content under a Notice.** A Notice floats over whatever is beneath it, and
 the page does not move or pad for it. On a phone it covers the top of the
@@ -1937,6 +1962,23 @@ phone, full screen                      desktop, 640 panel
 - On a phone the close is in the top bar and the commit is full width in the
   bottom bar; there is no Cancel. On desktop the footer is Cancel then the
   commit, right-aligned, in that DOM order.
+- **Read before answering** (**adopted (MMR-1211)**). The Form sheet's
+  `reading` option puts focus on the title by default so the first field
+  cannot scroll the terms out of view. A stale answer puts focus on the
+  banner explaining what changed. The footer note has its own row at every
+  width. When there is no answer to send, the footer has a single outline
+  Done button. It closes the sheet without writing anything.
+- **Reading at large text** (**adopted (MMR-1212)**). A pinned reading
+  footer shows the scroll cue while content continues below it. Its note
+  keeps the form's 440px measure at default text size. Desktop buttons fit
+  their labels when they share a row and fill the row when stacked. Close
+  stays at most 44px across in both scroll modes so the title keeps its
+  space. A State banner title uses `text-wrap: pretty`.
+- **Facts in a reading sheet** (**adopted (MMR-1212)**). The `sheet`
+  layout uses `FactRow`. At default size the label takes 104px, followed
+  by a 16px gap. When less than 120px remains for the value, it goes under
+  the label with a 2px gap. Those measures scale with text. Rows sit 24px
+  apart at phone spacing and 14px apart at desktop spacing.
 - **A second commit** (**adopted (MMR-819)**). A form that creates may offer
   a second way to commit that also opens what it made (New task's Create &
   open). It is an outline button just before the commit and waits and holds

@@ -21,6 +21,7 @@ import {
   createTestStore,
   errorOf,
   pairTestDevice,
+  saveWorkflowAsRead,
   approveGuidanceChange,
   checkTaskAsRead,
   WINDOW_VERSION,
@@ -133,6 +134,7 @@ beforeAll(async () => {
   });
   await approveGuidanceChange(fixture, 'OTH-c1');
   await checkTaskAsRead(local, checked.id);
+  await saveWorkflowAsRead(new LocalEngine(store.withCaller('console')), 'OTH');
   await updateProject(store, 'OTH', { briefed: true });
   await local.saveBrief({
     brief: {
@@ -182,6 +184,10 @@ type ReadCase<K extends ReadMethod> = {
 };
 
 const reads: { [K in ReadMethod]: ReadCase<K> } = {
+  agreement: {
+    check: (view) => expect(view.members[0]?.id).toBe(ids.checked),
+    input: () => ({ id: ids.checked }),
+  },
   artifacts: {
     check: (set) => {
       expect(set.items.map((item) => item.id)).toEqual([ids.artifact]);
@@ -337,6 +343,10 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     },
     input: () => ({ project: 'ENG', timeZone: 'America/New_York' }),
   },
+  progress: {
+    check: (view) => expect(view.history).toEqual([]),
+    input: () => ({ history: true, id: ids.checked }),
+  },
   projects: {
     check: (projects) => {
       expect(projects.map((project) => project.id)).toEqual(['ENG', 'OTH']);
@@ -400,6 +410,13 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
       expect(tree.children[0]?.children[0]?.createdAt).toBeInstanceOf(Date);
     },
     input: () => ({ id: 'ENG' }),
+  },
+  workflow: {
+    check: (workflow) => {
+      expect(workflow).toMatchObject({ enabled: false, revision: 1 });
+      expect(workflow.history?.[0]?.saved_at).toBeInstanceOf(Date);
+    },
+    input: () => ({ history: true, project: 'OTH' }),
   },
 };
 

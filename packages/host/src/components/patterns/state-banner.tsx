@@ -30,12 +30,15 @@ export function StateBanner({
   children,
   tone = 'neutral',
   dot,
+  inSheet = false,
   ref,
 }: StateBannerTone & {
   title: string;
   /** How long the state has held ("12m ago"). */
   age?: string;
   children?: ReactNode;
+  /** The banner stands in a sheet, whose ground is a card's own, so it takes the step above. */
+  inSheet?: boolean;
   /** For a banner that takes focus from one it replaces, which it can then hold itself. */
   ref?: Ref<HTMLElement>;
 }) {
@@ -48,6 +51,7 @@ export function StateBanner({
       className={cn(
         cardVariants(),
         'px-4 pt-3 pb-4',
+        inSheet && 'bg-well-800',
         tone === 'attention' && 'border-attention/35',
         tone === 'warning' && 'border-state-red/40',
         ref !== undefined &&
@@ -56,9 +60,10 @@ export function StateBanner({
     >
       {/* The age takes the line under a title it would squeeze, as large text does on a phone. */}
       <div className="flex flex-wrap items-center gap-x-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {dot}
-          <h2 id={id} className="min-w-0 text-section font-semibold text-ink-bright">
+        {/* The mark keeps to the first line of a title that wraps. */}
+        <div className="flex min-w-0 items-start gap-2">
+          {dot !== undefined && <span className="flex h-[1.375rem] items-center">{dot}</span>}
+          <h2 id={id} className="min-w-0 text-section font-semibold text-pretty text-ink-bright">
             {title}
           </h2>
         </div>

@@ -5,6 +5,7 @@ import type { EngineMethods } from '@mimir/contract';
 import { ACCESS_LEVELS } from '@mimir/core';
 import type { AccessLevel } from '@mimir/core';
 
+import type { CredentialKind } from './access-grant';
 import { GRANT_RULES, managedPart } from './access-grant-rules';
 import type { EngineMethod } from './access-grant-rules';
 import { isReadTool, toolFor } from './mcp-catalog';
@@ -20,16 +21,19 @@ import { CATALOG } from './mcp-tools';
  */
 
 /** Every operation a level's tools offer. */
-const offeredTo = (access: AccessLevel) =>
-  listTools(access)
+const offeredTo = (access: AccessLevel, credentialKind?: CredentialKind) =>
+  listTools(access, credentialKind)
     .flatMap(({ name }) => CATALOG.filter((tool) => tool.name === name))
     .map((tool) => toolFor(tool, access))
     .flatMap((tool) =>
       Object.entries(tool.operations).map(([name, operation]) => ({ name, operation, tool })),
     );
-const operations = offeredTo('manage');
+const operations = offeredTo('manage', 'device');
 const methods = Object.keys(engineSchemas) as EngineMethod[];
-const isReserved = (method: EngineMethod) => 'refused' in GRANT_RULES[method];
+const isReserved = (method: EngineMethod) => {
+  const rule = GRANT_RULES[method];
+  return 'refused' in rule || rule.deviceOnly === true;
+};
 
 /** An Engine that records the call it gets and refuses it, so no answer has to be made up. */
 function recordingEngine() {
@@ -52,13 +56,14 @@ async function run(
   input: Args,
   engine = recordingEngine().engine,
   access: AccessLevel = 'write',
+  credentialKind: CredentialKind = 'grant',
 ) {
   const tool = findTool(name);
   if (tool === undefined) {
     throw new Error(`no tool ${name}`);
   }
   try {
-    return await tool({ access, engine }, input);
+    return await tool({ access, credentialKind, engine }, input);
   } catch (error) {
     return error as MimirError;
   }
@@ -169,7 +174,7 @@ describe('the shipped skill', () => {
       words: words ?? '',
     }));
     expect(rows.flatMap(({ names }) => names).toSorted()).toEqual(
-      listTools('manage')
+      listTools('manage', 'device')
         .map(({ name }) => name)
         .toSorted(),
     );
@@ -186,7 +191,7 @@ describe('the shipped skill', () => {
 
 describe('a listed schema', () => {
   test('is one flat object without choices between shapes, and describes every field', () => {
-    for (const { inputSchema, name } of listTools('manage')) {
+    for (const { inputSchema, name } of listTools('manage', 'device')) {
       expect(JSON.stringify(inputSchema), name).not.toMatch(/"(?:oneOf|anyOf|allOf|\$ref)"/);
       const selector = CATALOG.find((tool) => tool.name === name)?.selector;
       for (const [field, schema] of Object.entries(inputSchema.properties ?? {})) {
@@ -198,7 +203,9 @@ describe('a listed schema', () => {
 
   test('holds every field its operations take, and marks what each needs', () => {
     for (const { name, operation, tool } of operations) {
-      const listed = listTools('manage').find((entry) => entry.name === tool.name)?.inputSchema;
+      const listed = listTools('manage', 'device').find(
+        (entry) => entry.name === tool.name,
+      )?.inputSchema;
       for (const field of Object.keys(operation.fields)) {
         expect(Object.keys(listed?.properties ?? {}), `${tool.name} ${name}`).toContain(field);
       }
@@ -302,7 +309,9 @@ describe('help', () => {
 
   test('gives every operation its fields, what it needs, and an example the contract takes', async () => {
     for (const { name, operation, tool } of operations) {
-      const text = await help({ action: name, tool: tool.name }, 'manage');
+      const text = String(
+        await run('help', { action: name, tool: tool.name }, undefined, 'manage', 'device'),
+      );
       for (const [field, { enum: values }] of Object.entries(operation.fields)) {
         if (field !== tool.selector) {
           const need = operation.required.includes(field) ? '*' : '';

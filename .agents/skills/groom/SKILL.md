@@ -11,19 +11,33 @@ something it relied on changes.
 
 ## Check for an agreement
 
-Read each named task in full, notes included. Then find its latest agreement
-note. [The agreement note](references/agreement.md) shows its form and the
-command that compares it with the task.
+Read each named task in full, notes included. Read `mimir workflow` and
+[progress](../../../skills/mimir/references/progress.md). Finish any
+underway step with its saved method. Use the current `groom` method and
+extra instructions for new grooming on an enabled project.
 
-**No agreement note:** [groom the task](#groom). A task marked `groomed` with no
-such note still needs the user's yes.
+Read the [board agreement](../../../skills/mimir/references/agreements.md)
+with `mimir agreement KEY-N` **even after switch-off**. A current answer
+and its go-ahead remain valid without an agreement note. Honor holds,
+later rulings and revocations. Switching off never expands permission.
+Compare the exact approved text with the task and check the premise and
+rules below. Ask again only for missing or changed terms.
 
-**An agreement note:** apply later explicit changes to who merges this
-agreement in order, including revocations. A clear change of authority
-alone needs no new yes. Check that everything else still holds.
+**When enabled**, an old note alone is evidence. Show it at pickup and
+confirm the current terms once if the board lacks a current answer. Leave
+the rest of the backlog alone. A task may be approved for later. Record
+the go-ahead only when requested, even if both decisions came in one reply.
+An agent with a grant can read the answer and wait for the operator or a
+paired device to record it.
 
-1. **The task.** The fingerprint in the note matches the task now, and no later
-   note changes the scope or leaves a term in doubt.
+**When off and there is no recorded answer**, check the latest
+[agreement note](references/agreement.md). If neither exists,
+[groom the task](#groom). A grooming flag alone supplies no approval.
+
+Check what still holds before relying on either form of agreement.
+
+1. **The task.** Compare the exact approved text, or the fingerprint when
+   relying on a note. No later ruling may leave the terms in doubt.
 2. **The premise.** Apart from this task's own work, the code still is as the
    task says. Reproduce a bug on the unfixed code.
 3. **The rules.** The repository guidance and board rules it relies on still
@@ -55,13 +69,17 @@ for a new yes.
    user what they are agreeing to, including each choice in it that they have
    not ruled on. Propose the target, merge method and who merges, then wait
    for agreement. Only explicit delegation authorizes an agent merge.
-6. **Record the yes** as an agreement note, and mark the task `groomed`.
+6. **Record the yes** with `agree` on an enabled board or as an agreement
+   note in the ordinary process. Mark the task `groomed` separately.
 
 Take related tasks through steps 1 to 4 together, then ask for one yes to the
-whole set. Every task in the set gets its own note.
+whole set. On an enabled board write one answer for the whole set. In the
+ordinary process every task gets its own note.
 
 When the user agrees with a change, make the change, take the fingerprint again,
 and record that text. Ask again only if the change opens a new question.
+When recording a chat answer, verify that the version you read back
+matches the agreed change exactly before sending it to the board.
 
 ## Deliver
 

@@ -224,6 +224,7 @@ const CALLER_TABLES = [
   'guidance_history',
   'guidance_check',
   'task_check',
+  'workflow_progress',
 ] as const;
 
 /**

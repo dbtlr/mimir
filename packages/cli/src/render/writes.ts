@@ -32,14 +32,19 @@ export function nodeEcho(
   presentation: Presentation,
   note?: (id: string) => string,
 ): NodeEcho {
-  // Only `done` on a staged task answers with `rule_changes`.
-  const { rule_changes, ...node } = intentEncoders.done.parse(written);
+  // Only `done` can carry reports alongside the node.
+  const { agreement_changes, rule_changes, ...node } = intentEncoders.done.parse(written);
   return {
+    agreement_changes,
     node,
     note: note?.(node.id),
     presentation,
     rule_changes,
-    wire: { ...ports.wire.node(node), ...(rule_changes === undefined ? {} : { rule_changes }) },
+    wire: {
+      ...ports.wire.node(node),
+      ...(agreement_changes === undefined ? {} : { agreement_changes }),
+      ...(rule_changes === undefined ? {} : { rule_changes }),
+    },
   };
 }
 

@@ -50,7 +50,8 @@ import type { T3CallbackReason } from './server/t3-states';
  * `/p/KEY/417` a work node's page, `/p/KEY/s41` a seed's page, `/p/KEY/a219`
  * an artifact's page, `/p/KEY/b4` a daily brief's page, `/p/KEY/guidance` a
  * project's rules, `/p/KEY/g7` a rule's page, `/p/KEY/c1` a guidance change's
- * page, and `/inbox` every inbox entry. The board view is retired (MMR-487). Typed search params
+ * page, `/p/KEY/workflow` a project's workflow settings, and `/inbox` every
+ * inbox entry. The board view is retired (MMR-487). Typed search params
  * carry that contract in the type system.
  */
 
@@ -124,7 +125,8 @@ function canonicalKey(
     | '/p/$key/tasks'
     | '/p/$key/seeds'
     | '/p/$key/guidance'
-    | '/p/$key/artifacts',
+    | '/p/$key/artifacts'
+    | '/p/$key/workflow',
 ) {
   const canonical = key.toUpperCase();
   if (canonical !== key) {
@@ -540,6 +542,22 @@ export const tasksRoute = createRoute({
   validateSearch: validateTasksSearch,
 });
 
+/**
+ * A project's workflow settings, opened from its Details: the nine steps, the
+ * draft over them, and its one save. It takes no search parameters.
+ */
+export const workflowRoute = createRoute({
+  beforeLoad: ({ params }) => {
+    canonicalKey(params.key, '/p/$key/workflow');
+  },
+  component: lazyRouteComponent(
+    warmable(async () => import('./routes/workflow')),
+    'WorkflowPage',
+  ),
+  getParentRoute: () => rootRoute,
+  path: '/p/$key/workflow',
+});
+
 export type DoctorSearch = {
   /** The project the panel scopes to (`all`/absent = every board) — the deep-link
    * the project-header damage chip carries. */
@@ -826,6 +844,7 @@ export const consoleRoutes = [
   ruleRoute,
   changeRoute,
   tasksRoute,
+  workflowRoute,
   legacyArtifactsRoute,
   legacySeedsRoute,
   legacyTasksRoute,

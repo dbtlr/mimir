@@ -218,6 +218,10 @@ function nodeWriteProcedures(engine: Engine) {
 /** Adapt an Engine without giving the router access to a Store. */
 export function createEngineRouter(engine: Engine) {
   const procedures = {
+    agreement: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.agreement.input, value))
+      .output(engineSchemas.agreement.output)
+      .query(({ input }) => engine.agreement(input)),
     artifacts: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.artifacts.input, value))
       .output(engineSchemas.artifacts.output)
@@ -231,6 +235,10 @@ export function createEngineRouter(engine: Engine) {
       .output(engineSchemas.confirm.output)
       .mutation(({ input }) => engine.confirm(input)),
     console: t.router({
+      answerPickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.answerPickup.input, value))
+        .output(consoleSchemas.answerPickup.output)
+        .mutation(({ input }) => engine.console.answerPickup(input)),
       briefChanges: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.briefChanges.input, value))
         .output(consoleSchemas.briefChanges.output)
@@ -267,18 +275,38 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.phaseDeliveries.input, value))
         .output(consoleSchemas.phaseDeliveries.output)
         .query(({ input }) => engine.console.phaseDeliveries(input)),
+      pickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.pickup.input, value))
+        .output(consoleSchemas.pickup.output)
+        .query(({ input }) => engine.console.pickup(input)),
+      pickupReservation: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.pickupReservation.input, value))
+        .output(consoleSchemas.pickupReservation.output)
+        .query(({ input }) => engine.console.pickupReservation(input)),
       projectWork: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.projectWork.input, value))
         .output(consoleSchemas.projectWork.output)
         .query(({ input }) => engine.console.projectWork(input)),
+      reservePickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.reservePickup.input, value))
+        .output(consoleSchemas.reservePickup.output)
+        .mutation(({ input }) => engine.console.reservePickup(input)),
       review: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.review.input, value))
         .output(consoleSchemas.review.output)
         .query(({ input }) => engine.console.review(input)),
+      saveWorkflow: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.saveWorkflow.input, value))
+        .output(consoleSchemas.saveWorkflow.output)
+        .mutation(({ input }) => engine.console.saveWorkflow(input)),
       search: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.search.input, value))
         .output(consoleSchemas.search.output)
         .query(({ input }) => engine.console.search(input)),
+      setWorkflowEnabled: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.setWorkflowEnabled.input, value))
+        .output(consoleSchemas.setWorkflowEnabled.output)
+        .mutation(({ input }) => engine.console.setWorkflowEnabled(input)),
       upstreamTasks: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.upstreamTasks.input, value))
         .output(consoleSchemas.upstreamTasks.output)
@@ -508,6 +536,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.packedPage.input, value))
       .output(engineSchemas.packedPage.output)
       .query(({ input }) => engine.packedPage(input)),
+    progress: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.progress.input, value))
+      .output(engineSchemas.progress.output)
+      .query(({ input }) => engine.progress(input)),
     projects: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.projects.input, value))
       .output(engineSchemas.projects.output)
@@ -516,6 +548,14 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.projectsByRemote.input, value))
       .output(engineSchemas.projectsByRemote.output)
       .query(({ input }) => engine.projectsByRemote(input)),
+    recordAgreement: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.recordAgreement.input, value))
+      .output(engineSchemas.recordAgreement.output)
+      .mutation(({ input }) => engine.recordAgreement(input)),
+    recordProgress: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.recordProgress.input, value))
+      .output(engineSchemas.recordProgress.output)
+      .mutation(({ input }) => engine.recordProgress(input)),
     saveBrief: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.saveBrief.input, value))
       .output(engineSchemas.saveBrief.output)
@@ -614,6 +654,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.triage.input, value))
       .output(engineSchemas.triage.output)
       .mutation(({ input }) => engine.triage(input)),
+    workflow: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.workflow.input, value))
+      .output(engineSchemas.workflow.output)
+      .query(({ input }) => engine.workflow(input)),
     ...nodeWriteProcedures(engine),
   } satisfies EngineProcedures;
   return t.router(procedures);

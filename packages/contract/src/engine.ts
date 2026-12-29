@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { agreementSchemas } from './agreement';
 import { checklistSchemas } from './checklist';
 import { briefSchemas } from './daily-brief';
 import { decisionSchemas } from './decision';
@@ -22,6 +23,8 @@ import {
   VERDICT_VALUES,
 } from './query';
 import { taskCheckSchemas } from './task-check';
+import { workflowSchemas } from './workflow';
+import { progressSchemas } from './workflow-progress';
 
 export { engineViews, intentEncoders, intentViews } from './engine-views';
 export type { UniformArgs } from './engine-node-writes';
@@ -181,12 +184,15 @@ export const engineSchemas = {
   ...decisionSchemas(project),
   ...guidanceSchemas(project),
   ...taskCheckSchemas(),
+  ...agreementSchemas,
   ...inboxSchemas(project),
   ...briefSchemas(project),
   ...checklistSchemas(),
   ...nodeWriteSchemas(project),
   ...outlineSchemas(),
   ...seedScratchSchemas(project),
+  ...workflowSchemas(project),
+  ...progressSchemas,
 } as const;
 
 type EngineSchemas = typeof engineSchemas;

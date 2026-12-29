@@ -5,6 +5,7 @@ import type { AccessLevel } from '@mimir/core';
 import type { Presentation } from '@mimir/render';
 import { z } from 'zod';
 
+import type { GrantAccess } from './access-grant';
 import { managedPart } from './access-grant-rules';
 import type { EngineMethod } from './access-grant-rules';
 import { flatSchema } from './mcp-schema';
@@ -280,7 +281,7 @@ function chooseOperation(tool: CatalogTool, access: AccessLevel, input: Args): O
 }
 
 /** Who calls a tool: the grant's level, and the Engine held to the grant. */
-export type Caller = { access: AccessLevel; engine: EngineMethods };
+export type Caller = GrantAccess;
 
 /**
  * Run a call: pick its operation, and pass the Engine every field but the selector.

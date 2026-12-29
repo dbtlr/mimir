@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 
 import { collectStoreExport } from '../export';
 import type { Store } from '../store';
+import { createAgreementReader } from './agreements';
 import { createSqlArtifactStore } from './artifacts';
 import { createSqlBodySectionStore } from './body-sections';
 import { createSqlBriefStore } from './briefs';
@@ -20,6 +21,7 @@ import { createSqlSearchStore } from './search';
 import { createSqlSeedStore } from './seeds';
 import { importSqlStore, readSqlExport } from './transfer';
 import { createSqlTransitionsFeed } from './transitions';
+import { createSqlWorkflowStore } from './workflow';
 import { loadNodesForProjects, loadProjects, loadWorkingSet } from './working-set';
 import { createSqlWriter } from './writer';
 
@@ -69,6 +71,7 @@ export function createSqlStore(
     loadProjects: () => loadProjects(db, dialect),
     loadWorkingSet: () => dialect.snapshot(db, (tx) => loadWorkingSet(tx, dialect)),
     packedPage: createSqlPackedPageStore(db, dialect),
+    readAgreements: (fn) => dialect.snapshot(db, (tx) => fn(createAgreementReader(tx, dialect))),
     readExport: (read) => readSqlExport(db, dialect, read),
     scratchpads: createSqlScratchpadStore(db, dialect),
     search: createSqlSearchStore(db, dialect),
@@ -76,5 +79,6 @@ export function createSqlStore(
     transact: (fn) => dialect.write(db, (tx) => fn(createSqlWriter(tx, dialect, caller))),
     transitions: createSqlTransitionsFeed(db, dialect),
     withCaller: (next) => createSqlStore(db, dialect, next),
+    workflow: createSqlWorkflowStore(db, dialect, caller),
   };
 }

@@ -6,6 +6,7 @@ import { renderId } from '../ids';
 import type { Artifact, Node, Project } from '../model';
 import type { NewNodeRecord, NewProjectRecord, NewTransitionRecord, StoreWriter } from '../store';
 import { now } from '../time';
+import { createAgreementWriter } from './agreements';
 import { insertChecklistItem, loadChecklist, settleChecklistItem } from './checklist';
 import { appendMemberEvent } from './delivery-history';
 import type { StoreDialect } from './dialect';
@@ -13,7 +14,8 @@ import { nextSeq } from './next-seq';
 import { storedProse } from './prose';
 import type { DB, NodeUpdate, ProjectUpdate } from './schema';
 import { loadTaskStandings } from './task-checks';
-import { loadWorkingSet, toNode, toProject } from './working-set';
+import { workflowEnabled } from './workflow';
+import { loadWorkingSet, toNode } from './working-set';
 
 /**
  * The SQL store's `StoreWriter` (MMR-135) — the primitives a verb composes
@@ -88,6 +90,7 @@ export function createSqlWriter(
     undefined;
 
   return {
+    ...createAgreementWriter(tx, dialect, caller),
     appendDeliveryMember: (delivery, task, event) =>
       appendMemberEvent(tx, delivery, task, event, caller),
     async appendTransition(row: NewTransitionRecord) {
@@ -298,16 +301,18 @@ export function createSqlWriter(
       const row = await tx.selectFrom('node').selectAll().where('id', '=', id).executeTakeFirst();
       return row === undefined ? undefined : toNode(row, dialect);
     },
-    async loadProject(key) {
-      const row = await tx
-        .selectFrom('project')
-        .selectAll()
-        .where('key', '=', key)
-        .executeTakeFirst();
-      return row === undefined ? undefined : toProject(row, dialect);
-    },
     loadTaskStandings: (project, tasks) => loadTaskStandings(tx, dialect, project, tasks),
     loadWorkingSet: () => loadWorkingSet(tx, dialect),
+    async provisionalDecisions(delivery) {
+      const rows = await tx
+        .selectFrom('decision')
+        .select('id')
+        .where('delivery', '=', delivery)
+        .where('lifecycle', '=', 'provisional')
+        .orderBy('seq')
+        .execute();
+      return rows.map((row) => row.id);
+    },
     async readNextSection(entityType, entityId) {
       // The two `next_*` columns on the transaction itself: read-your-writes is
       // what the transaction already gives, so a section this same `transact`
@@ -327,6 +332,14 @@ export function createSqlWriter(
         present: row === undefined ? false : bool.decode(row.next_present),
         text: storedProse(row?.next_text),
       };
+    },
+    async rememberPickup(task, request_key, thread_id, label) {
+      const values = { label, request_key, thread_id };
+      await tx
+        .insertInto('pickup_reservation')
+        .values({ ...values, task })
+        .onConflict((c) => c.column('task').doUpdateSet(values))
+        .execute();
     },
     async setNextSection(entityType, entityId, write) {
       // Presence is DERIVED, never asserted by the caller (see
@@ -374,5 +387,6 @@ export function createSqlWriter(
       }
       await tx.updateTable('project').set(columns).where('key', '=', key).execute();
     },
+    workflowEnabled: (project) => workflowEnabled(tx, dialect, project),
   };
 }

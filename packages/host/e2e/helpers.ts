@@ -385,6 +385,22 @@ export async function dropWrites(page: Page, count: number): Promise<() => numbe
   return () => dropped;
 }
 
+/**
+ * Hold every read the page asks for until its next write, so what another window
+ * did stays unseen here until the host refuses the press.
+ */
+export async function holdReadsUntilWrite(page: Page): Promise<void> {
+  const written = Promise.withResolvers<undefined>();
+  await page.route(SERVER_FUNCTIONS, async (route) => {
+    if (route.request().method() === 'POST') {
+      written.resolve(undefined);
+    } else {
+      await written.promise;
+    }
+    await route.continue();
+  });
+}
+
 /** A value a stand-in answer carries. */
 type Plain = string | number | boolean | null | Date | Plain[] | { [key: string]: Plain };
 
@@ -554,4 +570,157 @@ export async function serveRunningAgent(
   const answer = (route: Route) => fulfill(route, { running });
   await page.route(url, answer);
   return { end: () => page.unroute(url, answer) };
+}
+
+/**
+ * Answer the page's T3 catalog read as a connected T3 with one system that
+ * offers `providers`, each a name and its model IDs. The fixture host has no T3
+ * configured, so the read is learned from that answer while `open` asks for it;
+ * its next poll brings the stand-in.
+ */
+export async function serveT3Models(
+  page: Page,
+  open: () => Promise<unknown>,
+  providers: Record<string, string[]>,
+): Promise<void> {
+  const asked = page.waitForResponse(
+    async (response) =>
+      response.url().includes('/_serverFn/') && (await response.text()).includes(PUSH_UNCONFIGURED),
+  );
+  await open();
+  const url = (await asked).url();
+  const system = {
+    configured: true,
+    defaultThreadEnvMode: null,
+    environmentId: 'fixture',
+    label: 'Fixture',
+    projects: [],
+    providers: Object.entries(providers).map(([displayName, ids]) => ({
+      displayName,
+      models: ids.map((id) => ({ id, label: null, options: [] })),
+      providerInstanceId: displayName,
+      runtimeModes: [],
+    })),
+    status: 'reachable',
+  };
+  await page.route(url, (route) =>
+    fulfill(route, {
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      noRemote: false,
+      state: 'connected',
+      systems: [system],
+    }),
+  );
+}
+
+/** The answer of the Open in T3 origin's read on a host with no T3 set up, as the fixture host is. */
+const NO_ORIGIN = '"k":["origin"],"v":[{"t":2,"s":0}]';
+
+/** A thread a stood-in launch reached. */
+export const STAND_IN_THREAD = {
+  environmentId: 'fixture',
+  label: 'asgard',
+  threadId: 'thread-1',
+} as const;
+
+/**
+ * Stand in for a connected T3 with one system, `asgard`, on a page whose host
+ * has none: its origin, its catalog, and each launch, which `launch` answers
+ * from what the page sent. Everything else reaches the host. Answers what was
+ * launched so far, as sent.
+ */
+export async function serveT3Launches(
+  page: Page,
+  launch: (sent: string) => Promise<Record<string, Plain>>,
+): Promise<readonly string[]> {
+  const sent: string[] = [];
+  const system = {
+    configured: true,
+    defaultThreadEnvMode: null,
+    environmentId: STAND_IN_THREAD.environmentId,
+    label: STAND_IN_THREAD.label,
+    projects: [
+      {
+        defaultModelSelection: { instanceId: 'claude', model: 'opus' },
+        id: 'p1',
+        title: 'Fixture',
+      },
+    ],
+    providers: [
+      {
+        displayName: 'Claude',
+        models: [{ id: 'opus', label: 'Opus 5.6', options: [] }],
+        providerInstanceId: 'claude',
+        runtimeModes: ['full-access', 'auto', 'approval-required'],
+      },
+    ],
+    status: 'reachable',
+  };
+  await page.route(SERVER_FUNCTIONS, async (route) => {
+    const request = route.request();
+    const body = request.postData() ?? '';
+    if (request.method() === 'POST') {
+      if (body.includes('interactionMode')) {
+        sent.push(body);
+        await fulfill(route, await launch(body));
+      } else {
+        await route.continue();
+      }
+      return;
+    }
+    // Playwright's own fetch leaves out where the call came from, and the host refuses one that does.
+    const headers = { ...request.headers(), 'sec-fetch-site': 'same-origin' };
+    const text = await (await route.fetch({ headers })).text();
+    // The agent card's read names a project too, and its task with it.
+    const asked = decodeURIComponent(new URL(request.url()).search);
+    const asksProject = asked.includes('"project"') && !asked.includes('"task"');
+    if (text.includes(NO_ORIGIN)) {
+      await fulfill(route, { origin: 'https://t3.example' });
+    } else if (text.includes(PUSH_UNCONFIGURED) && asksProject) {
+      await fulfill(route, {
+        expiresAt: '2030-01-01T00:00:00.000Z',
+        noRemote: false,
+        state: 'connected',
+        systems: [system],
+      });
+    } else {
+      await route.continue();
+    }
+  });
+  return sent;
+}
+
+/** Lets the page lay out and run its resize work: a sheet body measures its blocks then. */
+export const settle = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 4; frame += 1) {
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    }
+  });
+
+/** Scrolls a Form sheet to its end, and reads the gap over the first line and any line a bar cuts. */
+export async function endOfScroll(sheet: Locator) {
+  const body = sheet.locator('[data-slot="form-sheet-body"]');
+  // Until it has settled, the body keeps the segment just pressed in view.
+  await settle(sheet.page());
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await settle(sheet.page());
+  return body.evaluate((el) => {
+    const view = el.getBoundingClientRect();
+    const lines = [...el.querySelectorAll('h2, h3, h4, p, dt, dd, li, [role="radiogroup"]')]
+      .filter((line) => line.getClientRects().length > 0)
+      .map((line) => line.getBoundingClientRect());
+    const cut = lines.filter((line) => line.top < view.top - 0.5 && line.bottom > view.top + 1.5);
+    const below = lines.filter((line) => line.top >= view.top - 0.5).map((line) => line.top);
+    return {
+      atEnd: el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+      cut: cut.length,
+      gap: Math.round(Math.min(...below) - view.top),
+      room: Math.round(view.bottom - Math.max(...lines.map((line) => line.bottom))),
+    };
+  });
 }

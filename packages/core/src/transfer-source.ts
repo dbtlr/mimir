@@ -18,7 +18,7 @@ import type { Store } from './store';
  * document in memory for validation. The import's memory therefore grows with
  * the board without its artifact bodies, plus the bodies of one chunk and the
  * one still arriving. The document's keys are in canonical order, so
- * `artifacts` arrives second, before `nodes` and `projects`, and
+ * `artifacts` arrives, before `nodes` and `projects`, and
  * `schema_version` near the end: nothing about the document is decided until
  * the whole of it has been read.
  */

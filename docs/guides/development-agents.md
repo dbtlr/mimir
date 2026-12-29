@@ -92,7 +92,7 @@ A run that stopped early may have only some of these files.
 
 `--tools` measures the board's MCP tools instead of the skill. The agent connects to the
 board host's [`/mcp` endpoint](remote-mcp.md) with an access grant that can write to
-the board's one project. `mimir mcp` serves the same tools, so it has no run of its own.
+the board's one project. This run does not measure the paired client’s `agree` tool.
 
 `--loading` picks how the client loads the tools: `upfront` puts every
 definition in the first request, and `ondemand` holds them back until the agent

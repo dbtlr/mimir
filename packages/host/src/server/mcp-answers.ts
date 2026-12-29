@@ -1,11 +1,14 @@
 import {
+  agreementEncoder,
   encodeChecklist,
   encodeDecision,
   encodeDelivery,
   encodeDeliverySince,
   guidanceEncoders,
   intentEncoders,
+  progressEncoder,
   taskGuidanceEncoder,
+  workflowEncoder,
 } from '@mimir/contract';
 import type {
   EngineChecklist,
@@ -23,6 +26,7 @@ import type { ExpandedRow, Presentation } from '@mimir/render';
 import {
   nodeEchoRecords,
   recordsOf,
+  renderAgreement,
   renderArtifactFeed,
   renderArtifactRecords,
   renderDecision,
@@ -40,6 +44,7 @@ import {
   renderNotice,
   renderOutline,
   renderOverview,
+  renderProgress,
   renderProjectEcho,
   renderScratchpad,
   renderScratchRows,
@@ -49,6 +54,7 @@ import {
   renderTaskGuidance,
   renderTree,
   renderTriageReport,
+  renderWorkflow,
   seedRecordsOf,
 } from '@mimir/render/exact';
 import { countLine, noteLabel, warnGlyph } from '@mimir/render/marks';
@@ -202,6 +208,12 @@ export const nodeText: Text<EngineNode> = (output, { presentation }) =>
     tableColumns: [],
   });
 
+export const agreementText: Text<EngineOutput<'agreement'>> = (output, { presentation }) =>
+  renderAgreement(agreementEncoder.parse(output), presentation);
+
+export const progressText: Text<EngineOutput<'progress'>> = (output, { presentation }) =>
+  renderProgress(progressEncoder.parse(output), presentation);
+
 export const seedText: Text<EngineOutput<'getSeed'>> = (output, { presentation }) =>
   recordsOf({ kind: 'seed', presentation, seed: intentEncoders.seedDetail.parse(output) });
 
@@ -238,6 +250,10 @@ export const taskGuidanceText: Text<EngineOutput<'taskGuidance'>> = (output, { p
 export const taskCheckedText: Text<EngineOutput<'checkTask'>> = (output, { presentation }) =>
   renderTaskGuidance(taskGuidanceEncoder.parse(output), presentation);
 
+/** A project's settings and whether its workflow is on. */
+export const workflowText: Text<EngineOutput<'workflow'>> = (output, { presentation }) =>
+  renderWorkflow(workflowEncoder.parse(output), presentation);
+
 /** A whole pad. Its `updated at` stays the exact text the next write sends back. */
 export const scratchpadText: Text<EngineOutput<'scratchGet'>> = (output, { presentation }) =>
   renderScratchpad(scratchpadToWire(intentEncoders.scratchpad.parse(output)), presentation);
@@ -251,9 +267,14 @@ const notice = (line: string, presentation: Presentation): string =>
 export const nodeWritten =
   (did: string): Text<EngineNode> =>
   (output, { presentation }) => {
-    // Only `done` on a staged task answers with `rule_changes`.
-    const { rule_changes, ...node } = intentEncoders.done.parse(output);
-    return nodeEchoRecords({ node, note: `${did} ${node.id}`, presentation, rule_changes });
+    const { agreement_changes, rule_changes, ...node } = intentEncoders.done.parse(output);
+    return nodeEchoRecords({
+      agreement_changes,
+      node,
+      note: `${did} ${node.id}`,
+      presentation,
+      rule_changes,
+    });
   };
 
 export const seedWritten =

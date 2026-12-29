@@ -150,3 +150,35 @@ every real instant.
 
 - `0042_task_check` adds `task_check` and `task_check_rule` on both backends. It backfills
   nothing, so every existing task reads as never checked once its project has a rule in force.
+
+- `0043_agreement` adds `agreement` and `agreement_member` on both backends.
+  Each answer has a project number and an ordered list of task snapshots.
+  Indexes on task and delivery IDs let readers reach an answer from either.
+  Existing projects start with no agreements.
+
+- `0044_workflow_settings` adds `workflow_revision` on both backends. It backfills nothing,
+  so every project starts at revision 0 with the defaults, and the workflow off.
+
+- `0045_workflow_activation` adds `workflow_activation` on both backends: whether a project's
+  workflow is on, in `enabled`, and a positive `generation` that counts each switch. It
+  backfills nothing, and a project without a row is off at generation 0. The state belongs to
+  the host, so the table never enters the transfer document.
+
+- `0046_agreement_member_only` adds `agreement.member_only` on both backends.
+  It names the task approved separately within a group. A row with this
+  reference keeps the merge with the operator. Existing rows have null.
+  The same migration adds `pickup_reservation` for the latest confirmed T3
+  reservation per task on this host. A fresh import has no launch receipts.
+
+- `0047_workflow_progress` adds `workflow_progress` on both backends. It backfills nothing,
+  so every existing task and delivery starts with no recorded progress.
+
+- `0048_delivery_approval` adds a nullable `agreement_number` to
+  `delivery_history` in both stores. Only a readiness milestone can name
+  an answer. Older rows stay empty because the task may have received
+  other answers since the delivery finished.
+
+- `0049_delivery_closeout` adds a nullable `agreement_through` to
+  `delivery_history` in both stores. Landing records the last project
+  answer visible in that transaction. This keeps later decisions out of
+  the delivery even if they share its timestamp. Older rows stay empty.

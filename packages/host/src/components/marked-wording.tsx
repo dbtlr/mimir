@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { cn } from '../lib/cn';
-import { remarkWordMarks } from '../lib/wording-marks';
+import { SPOKEN, remarkWordMarks } from '../lib/wording-marks';
 import type { MarkClasses, WordMark, WordMarkOptions } from '../lib/wording-marks';
 import { MarkdownBody } from './markdown-body';
 import type { MarkdownSize } from './markdown-body';
@@ -20,6 +20,12 @@ export const MARK_CLASS: MarkClasses = {
   removed: 'text-ink-dim line-through decoration-ink-dim',
 };
 
+/** `late` where it marks what was edited since a text was opened, not since a check. */
+export const JUST_ADDED = {
+  name: 'Just added',
+  spoken: { ...SPOKEN, late: { end: 'end of just added', start: 'just added' } },
+} as const;
+
 /** Fenced code is dark in both themes, so its marks take the dark theme's inks. */
 const CODE_MARK_INK =
   '[&_pre]:[--color-ink-bright:var(--color-machine-ink-bright)] [&_pre]:[--color-ink-dim:var(--color-machine-ink-dim)]';
@@ -35,6 +41,7 @@ export function MarkedWording({
   show,
   checked,
   cut = false,
+  spoken,
   size = 'body',
   className,
 }: Omit<WordMarkOptions, 'classes'> & {
@@ -43,8 +50,8 @@ export function MarkedWording({
   className?: string;
 }) {
   const plugins = useMemo(
-    () => [() => remarkWordMarks({ against, checked, classes: MARK_CLASS, cut, show })],
-    [against, checked, cut, show],
+    () => [() => remarkWordMarks({ against, checked, classes: MARK_CLASS, cut, show, spoken })],
+    [against, checked, cut, show, spoken],
   );
   return (
     <MarkdownBody size={size} className={cn(CODE_MARK_INK, className)} remarkPlugins={plugins}>
@@ -65,9 +72,12 @@ const CHANGE_MARKS: readonly WordMark[] = ['added', 'removed'];
 /** Names each mark in its own look, above the text that carries them. `marks` lists only the ones the text can hold. */
 export function MarkKey({
   marks = CHANGE_MARKS,
+  late = MARK_NAME.late,
   className,
 }: {
   marks?: readonly WordMark[];
+  /** What `late` is called here, when it is not an edit after a check (`JUST_ADDED`). */
+  late?: string;
   className?: string;
 }) {
   return (
@@ -77,7 +87,7 @@ export function MarkKey({
     >
       {marks.map((mark) => (
         <li key={mark}>
-          <span className={MARK_CLASS[mark]}>{MARK_NAME[mark]}</span>
+          <span className={MARK_CLASS[mark]}>{mark === 'late' ? late : MARK_NAME[mark]}</span>
         </li>
       ))}
     </ul>

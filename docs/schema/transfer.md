@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 24. Import
-  accepts versions 1 through 24.
+  independently of the database schema. Export writes version 28. Import
+  accepts versions 1 through 28.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -53,6 +53,9 @@ for commands.
 | `guidance_relations` | Pairs of related rules, the lower sequence first |
 | `guidance_history` | Guidance history rows in insertion order |
 | `task_checks` | Each task's checks with the text they read and the rules they named, ordered by project, task sequence, then number |
+| `agreements` | Answers in project and number order, with the recorded terms, ordered task versions and permission for each member |
+| `workflow_revisions` | Each project's saved workflow settings, ordered by project, then revision |
+| `workflow_progress` | The progress of tasks and deliveries, ordered by task or delivery ID as text, then number |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
 | `bodySections` | Project and node descriptions and direction, including whether direction is present |
 | `transitions` | Transition log and session handles |
@@ -181,6 +184,68 @@ document or the store already credits. Import refuses, and `mimir-host doctor` r
 - a missing rule, one named twice in a check, one in another project, a version the rule
   does not have, and one that was not in force at the check's guidance number;
 - an instant that is not canonical UTC.
+
+Version 25 carries the agreement history of each project. An older document
+imports with no agreements, even if it contains an `agreements` key. A grooming
+flag, annotation or delivery's editable agreement supplies no approval.
+Import preserves the recorded caller and time. The caller identifies the
+client that reported the answer. The backup cannot establish who spoke.
+
+Each answer has a number counting up from 1 in its project. Every member
+must be a distinct task in that project. An optional delivery must also
+belong to it. The approved task text, order, start permissions and shared
+terms are historical facts. Current task text and delivery membership can differ.
+
+Import refuses a gap or repeat in the numbers, a caller other than a paired
+device or the console, a noncanonical instant, or a blank reply, target, terms
+or supplied summary. A later permission change must follow the latest answer
+for every member, with the same members in order, task text and shared terms.
+An authorization can only add permission to start. Delegation and revocation
+can only change who merges. A resume compares the whole history of an
+existing project, including member order, before it skips that project.
+
+Version 26 carries [workflow settings](workflow.md) in `workflow_revisions`, each save with
+its `project_key`, `revision`, `saved_at`, and `settings`. An older document imports with
+none, so each of its projects has the defaults. No document turns the workflow on. A
+project's revisions travel with it, so a resume refuses a project whose stored revisions
+differ. Import refuses, and `mimir-host doctor` reports:
+
+- a revision of a missing project, and revisions that skip or repeat a number;
+- a `saved_at` that is not a canonical UTC instant;
+- `settings` that leave a choice out, name an unknown one, or hold a malformed value.
+
+Version 27 adds an optional `member_only` task ID to an agreement. The
+console can approve that member of an existing group while keeping the
+merge with the operator. A member with a newer separate answer must be
+marked `superseded` in the group snapshot. Import verifies that marker
+against the preceding answers and leaves the separate answer in force.
+Import checks that the order, shared terms and every
+other member's text and start permission are unchanged. The new answer
+leaves the previous summary in the history and has none of its own. A later
+console go-ahead names the member receiving permission. The group merge
+still requires confirmation. A new full approval
+can replace those terms. Versions 25 and 26 reject this field.
+
+Version 28 preserves the optional `agreement_number` on a delivery's
+readiness milestone. Import checks that it names an answer in the same
+project for the members at that milestone. The optional `agreement_through`
+on landing identifies the last project answer at closeout. Import checks
+that this number exists in the project and covers the readiness answer.
+Earlier formats carry neither field.
+
+Version 28 carries [workflow progress](workflow.md#workflow_progress) in `workflow_progress`,
+each entry with the `id` of its task or delivery and every field stated. An older document
+imports with none, whatever it holds under that name. Progress never turns the workflow on.
+A project's entries travel with it, so a resume refuses a project whose stored entries differ.
+Import preserves the recorded caller, and a fresh import refuses a document in which an entry
+names a grant that the target already holds. Import also refuses:
+
+- an entry that leaves a field out, names an unknown one, or holds a value of another kind;
+- an `id` that is not a task or a delivery in the entry's `project`;
+- numbers that skip or repeat within one task or delivery, and a repeated `request_id`;
+- a `settings_revision` above 0 that the document's `workflow_revisions` do not hold;
+- a caller that is not a caller, a blank `request_id` or `request_digest`, and an instant
+  that is not canonical UTC.
 
 ## Ordering and validation
 

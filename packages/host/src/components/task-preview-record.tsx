@@ -41,6 +41,13 @@ export function taskRecord(id: string, reason?: LeadingReason): PreviewRecordRea
   return (blocks, open) => <TaskRecordRead id={id} reason={reason} blocks={blocks} open={open} />;
 }
 
+/** The description that preview shows for a task, or undefined while it shows none of the record. It reads nothing itself. */
+export function usePreviewedDescription(id: string): string | null | undefined {
+  const node = useQuery({ ...nodeQuery(id), enabled: false }).data;
+  const annotations = useQuery({ ...annotationsQuery(id), enabled: false }).data;
+  return annotations === undefined ? undefined : node?.description;
+}
+
 function TaskRecordRead({
   id,
   reason,

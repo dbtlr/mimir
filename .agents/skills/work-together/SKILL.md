@@ -5,6 +5,11 @@ description: Explore something in code with the user when its shape is not known
 
 # Work together
 
+For a bound board, read `mimir workflow` before the `work_together` step. Follow
+[the project method](../../../skills/mimir/references/progress.md) when
+enabled, including any replacement skill and extra instructions. Keep
+pre-task work off the task list until the user decides to file it.
+
 The user steers and you build, so that both of you can see what the work
 should be. Code here is provisional: it can be rough, change direction, or be
 thrown away. Work in short turns until the user ends it or moves the work into
@@ -54,6 +59,9 @@ the user's rulings and the summary they answered.
 Only then create or update the task and record
 [the agreement](../groom/references/agreement.md) with the approved summary,
 the user's words and the matching task fingerprint before any start.
+On an enabled project, record one [board answer](../../../skills/mimir/references/agreements.md)
+with the complete summary and permission to begin. Use the exact version
+read back after writing the matching draft. Stop for any material difference.
 Use the project's target and method when settled. The operator merges unless
 they explicitly delegate. Record later changes of authority separately.
 Hand off to [deliver](../deliver/SKILL.md) to start once and finish the work.

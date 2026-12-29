@@ -164,6 +164,14 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
     reads: 0,
   };
   const engine = {
+    // These boards have no workflow on: t3-pickup.test.ts holds the launches that do.
+    console: {
+      pickup: async () => null,
+      pickupReservation: async () => null,
+      reservePickup: async () => {
+        throw new MimirError('validation', 'the workflow is off');
+      },
+    },
     getBrief: async ({ id }: { id: string }) => {
       const brief = BRIEFS[id];
       if (brief === undefined) {

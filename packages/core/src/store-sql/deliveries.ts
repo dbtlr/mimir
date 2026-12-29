@@ -1,14 +1,15 @@
-import type {
-  Caller,
-  DeliveryFindingRecord,
-  DeliveryHistory,
-  NewDeliveryHistory,
-} from '@mimir/contract';
+import type { Caller, DeliveryFindingRecord, DeliveryHistory } from '@mimir/contract';
 import type { Kysely, Transaction } from 'kysely';
 
-import { ENDED_TASK_LIFECYCLES, joinable, joinDelivery } from '../deliveries/membership';
+import { joinable, joinDelivery } from '../deliveries/membership';
 import { assertLiveDelivery, isTerminalDelivery } from '../deliveries/store';
-import type { DeliveryRead, DeliveryStore, StoredDelivery } from '../deliveries/store';
+import type {
+  DeliveryRead,
+  DeliveryStore,
+  StoredDelivery,
+  NewDeliveryHistory,
+  StoredDeliveryEvent,
+} from '../deliveries/store';
 import { notFound, validation } from '../errors';
 import type { StoreExport } from '../export';
 import { renderDeliveryRef } from '../ids';
@@ -18,6 +19,7 @@ import { inLists, insertBatched } from './batch';
 import { visibleFollowUps, writeFollowUps } from './delivery-follow-ups';
 import { appendDeliveryHistory } from './delivery-history';
 import { journalSizeOf, readMemberTransitions } from './delivery-member-transitions';
+import { membersOf } from './delivery-members';
 import { readSinceSources } from './delivery-since';
 import type { StoreDialect } from './dialect';
 import { MAX_SEQ, nextSeq } from './next-seq';
@@ -49,8 +51,9 @@ async function historiesOf(
   ex: Executor,
   dialect: StoreDialect,
   ids: readonly string[],
-): Promise<Map<string, DeliveryHistory[]>> {
-  const out = new Map<string, DeliveryHistory[]>(ids.map((id) => [id, []]));
+  transfer = false,
+): Promise<Map<string, StoredDeliveryEvent[]>> {
+  const out = new Map<string, StoredDeliveryEvent[]>(ids.map((id) => [id, []]));
   for (const chunk of inLists(ids, dialect.maxParameters)) {
     const rows = await ex
       .selectFrom('delivery_history')
@@ -58,36 +61,19 @@ async function historiesOf(
       .where('delivery_id', 'in', chunk)
       .orderBy('id')
       .execute();
-    for (const { id: _id, delivery_id: delivery, ...entry } of rows) {
-      out.get(delivery)?.push(entry);
-    }
-  }
-  return out;
-}
-
-/**
- * The members of each named delivery, in task sequence order. The caller names
- * only non-terminal deliveries, since a terminal one has no members; of the
- * tasks naming one, the live ones are its members.
- */
-async function membersOf(
-  ex: Executor,
-  dialect: StoreDialect,
-  ids: readonly string[],
-): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>(ids.map((id) => [id, []]));
-  for (const chunk of inLists(ids, dialect.maxParameters)) {
-    const rows = await ex
-      .selectFrom('node')
-      .select(['id', 'delivery'])
-      .where('delivery', 'in', chunk)
-      .where('lifecycle', 'not in', ENDED_TASK_LIFECYCLES)
-      .orderBy('seq')
-      .execute();
-    for (const row of rows) {
-      if (row.delivery !== null) {
-        out.get(row.delivery)?.push(row.id);
-      }
+    for (const {
+      id: _id,
+      delivery_id: delivery,
+      agreement_number,
+      agreement_through,
+      ...entry
+    } of rows) {
+      // Clients read the answers through agreements. Only transfer needs the internal links.
+      out.get(delivery)?.push({
+        ...entry,
+        ...(transfer && agreement_number !== null ? { agreement_number } : {}),
+        ...(transfer && agreement_through !== null ? { agreement_through } : {}),
+      });
     }
   }
   return out;
@@ -344,6 +330,21 @@ export function createSqlDeliveryStore(
           .set({ ...patch, updated_at: now() })
           .where('id', '=', id)
           .execute();
+        // Answer numbers follow the board's write order, even when a subsequent
+        // approval and the landing share a millisecond. Store the cutoff once.
+        if (patch.lifecycle === 'landed') {
+          const end = history.find((entry) => entry.to_value === 'landed');
+          const last = await tx
+            .selectFrom('agreement')
+            .select('number')
+            .where('project', '=', key)
+            .orderBy('number', 'desc')
+            .limit(1)
+            .executeTakeFirst();
+          if (end && last) {
+            end.agreement_through = last.number;
+          }
+        }
         await appendDeliveryHistory(tx, id, byCaller(history, caller));
         const updated = await tx
           .selectFrom('delivery')
@@ -372,6 +373,7 @@ export async function exportDeliveries(
     ex,
     dialect,
     rows.map((row) => row.id),
+    true,
   );
   return rows.map((row) => Object.assign(row, { history: histories.get(row.id) ?? [] }));
 }

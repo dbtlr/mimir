@@ -123,6 +123,10 @@ export type T3LaunchInput = {
   interactionMode: 'default' | 'plan';
   workspace: T3Workspace;
   attempt: string;
+  /** The version of the pickup the operator was shown; absent when the page showed none. */
+  pickupVersion?: string;
+  /** A missed notification can only wake an existing reservation. */
+  notifyOnly?: boolean;
 };
 
 /** The input field an `invalid` launch names. */
@@ -141,15 +145,40 @@ export type T3LaunchField =
 /** The thread a launch reached. */
 export type T3LaunchedThread = { threadId: string; environmentId: string; label: string };
 
-/** What a launch answers. Only `unreachable` and `not_queued` are retried with the same attempt. */
+/**
+ * What a launch answers. `unreachable`, `not_queued`, `unconfirmed`, and
+ * `untold` are retried with the same attempt. The last three variants belong to
+ * a project whose workflow is on:
+ *
+ * - `changed`: the task or its merge terms are not the ones the operator was
+ *   shown, so nothing was reserved. `thread` is there when T3 had already
+ *   started one.
+ * - `unconfirmed`: the thread is known, but the host cannot tell whether the
+ *   task was reserved for it.
+ * - `untold`: the task is reserved for the thread, but the message that tells
+ *   the agent so did not go through. A retry sends only that message.
+ *
+ * There, `thread` on `changed` and `taken` is the one this attempt already
+ * made, which the task is not reserved for; and `taken` can also name a session
+ * that has started the task, or is assigned to it.
+ */
 export type T3LaunchResult =
   | T3Unavailable
-  | { state: 'not_ready' }
-  | { state: 'taken'; harness: string | null; session: string | null; host: string | null }
+  | { state: 'not_ready'; released?: true }
+  | {
+      state: 'taken';
+      harness: string | null;
+      session: string | null;
+      host: string | null;
+      thread?: T3LaunchedThread;
+    }
   | { state: 'invalid'; field: T3LaunchField }
   | { state: 'refused' }
   | ({ state: 'launched' } & T3LaunchedThread)
-  | ({ state: 'not_queued'; message: string } & T3LaunchedThread);
+  | ({ state: 'not_queued'; message: string } & T3LaunchedThread)
+  | { state: 'changed'; thread?: T3LaunchedThread }
+  | ({ state: 'unconfirmed' } & T3LaunchedThread)
+  | ({ state: 'untold' } & T3LaunchedThread);
 
 /** The most code points a thread's first message may hold, when the operator writes it: a brief piece's, or a guidance change's. */
 export const T3_MESSAGE_LIMIT = 8000;
@@ -159,7 +188,7 @@ export const T3_MESSAGE_LIMIT = 8000;
  * piece's position in it (1 to 4), the text the operator started, and a
  * launch choice. Nothing names a task: nothing is filed.
  */
-export type T3PieceLaunchInput = Omit<T3LaunchInput, 'task'> & {
+export type T3PieceLaunchInput = Omit<T3LaunchInput, 'notifyOnly' | 'pickupVersion' | 'task'> & {
   brief: string;
   piece: number;
   message: string;
@@ -185,7 +214,7 @@ export type T3PieceLaunchResult =
  * A guidance change sent to an agent: the change, the text the operator sent,
  * and a launch choice. Nothing on the board records it.
  */
-export type T3ChangeLaunchInput = Omit<T3LaunchInput, 'task'> & {
+export type T3ChangeLaunchInput = Omit<T3LaunchInput, 'notifyOnly' | 'pickupVersion' | 'task'> & {
   change: string;
   message: string;
 };

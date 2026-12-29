@@ -47,6 +47,7 @@ import { RowGroup } from './patterns/feed/row-group';
 import { FormCheckRow } from './patterns/form-sheet';
 import { Reason } from './patterns/reason';
 import { BannerActions, BannerText, StateBanner } from './patterns/state-banner';
+import { Note, RewordedText } from './reworded-text';
 import { DESKTOP } from './task-actions';
 import { ActionButton } from './ui/action-button';
 import { Skeleton } from './ui/skeleton';
@@ -244,10 +245,6 @@ export function TaskCheckBanner({
   );
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-meta leading-5 text-pretty text-ink-dim">{children}</p>;
-}
-
 /** A rule that took over, or was taken over from, by its title where the sheet has it. */
 function RuleName({ id, titles }: { id: string; titles: ReadonlyMap<string, string> }) {
   const title = titles.get(id);
@@ -257,36 +254,6 @@ function RuleName({ id, titles }: { id: string; titles: ReadonlyMap<string, stri
   ) : (
     <>
       “{title}” ({mono})
-    </>
-  );
-}
-
-/** One text of a reworded rule: its changed words, both layouts when the words are the same, or that it stays. */
-function RewordedText({ before, after }: { before: string; after: string }) {
-  const how = textChange(before, after);
-  if (how === 'same') {
-    return <Note>The wording stays the same.</Note>;
-  }
-  if (how === 'words') {
-    return (
-      <MarkedWording against={before} show="both">
-        {after}
-      </MarkedWording>
-    );
-  }
-  return (
-    <>
-      <Note>Only its layout changed. The words are the same.</Note>
-      <FieldText label="Before">
-        <MarkedWording against={before} show="removed">
-          {before}
-        </MarkedWording>
-      </FieldText>
-      <FieldText label="Now">
-        <MarkedWording against={after} show="added">
-          {after}
-        </MarkedWording>
-      </FieldText>
     </>
   );
 }

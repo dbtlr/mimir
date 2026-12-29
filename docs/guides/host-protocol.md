@@ -138,8 +138,9 @@ A newer patch on the same minor is allowed.
 [access grant](access-grants.md). To connect one, follow
 [Connect a remote agent over MCP](remote-mcp.md). `/device/mcp` is the same endpoint for
 paired devices: `mimir mcp` is a stdio server that sends each request there once. A
-device's token has the authority of a `manage` grant, and the history rows its writes
-create carry `device:<name>`, from the token the host verified and never from the client.
+device's token has the authority of a `manage` grant and can also record
+[task and group agreements](../output/agreements.md). Its writes carry
+`device:<name>`, from the token the host verified.
 
 Each path refuses the other's kind of token. The rest of this section holds for both.
 
@@ -168,7 +169,7 @@ body over 1 MiB returns `413`. Responses set `Cache-Control: no-store`.
 
 `tools/list` returns the [tools](remote-mcp.md#what-the-agent-can-do) the grant's
 level can use: 8 for `read`, 20 for `write` and `manage`. For `manage`, three of them
-list more fields and actions. A tool that covers several operations
+list more fields and actions. Paired clients get a 21st tool, `agree`. A tool that covers several operations
 takes the operation's name in `action`, or in `kind` for `list` and `type` for
 `create`. `get`, `projects`, and `edit` choose the operation from the other
 fields, such as the kind of ID. The listed schema is one flat object with every

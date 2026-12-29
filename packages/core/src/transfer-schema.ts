@@ -1,4 +1,5 @@
 import {
+  agreementRecordSchema,
   briefRecordSchema,
   checklistRecordSchema,
   deliveryFindingRecordSchema,
@@ -29,6 +30,8 @@ import {
   guidanceCaseSchema,
   guidanceSnapshotSchema,
   parseCaller,
+  workflowProgressRecordSchema,
+  workflowSettingsSchema,
 } from '@mimir/contract';
 import type { Hold } from '@mimir/contract';
 import { z } from 'zod';
@@ -62,6 +65,10 @@ const requiredCaller = text
 // Absent before version 19, on every history row.
 const caller = requiredCaller.default(null);
 const deliveryHistory = deliveryHistorySchema.extend({ caller });
+const milestoneHistory = deliveryHistory.extend({
+  agreement_number: integer.positive().optional(),
+  agreement_through: integer.positive().optional(),
+});
 const history = z.object({
   at: text,
   caller,
@@ -182,6 +189,7 @@ const project = z.object({
 
 /** Shape and vocabulary at the import boundary, checked against the Store record type. */
 export const transferSchema = z.object({
+  agreements: z.array(agreementRecordSchema),
   annotations: z.array(z.object({ content: text, created_at: text, node_id: text })),
   artifacts: z.array(
     z.object({
@@ -218,7 +226,7 @@ export const transferSchema = z.object({
     )
     .default([]),
   deliveries: z
-    .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
+    .array(deliveryRecordSchema.extend({ history: z.array(milestoneHistory) }))
     .default([]),
   delivery_findings: z.array(deliveryFindingRecordSchema).default([]),
   delivery_follow_ups: z.array(deliveryFollowUpRecordSchema).default([]),
@@ -349,6 +357,10 @@ export const transferSchema = z.object({
       z.literal(21),
       z.literal(22),
       z.literal(23),
+      z.literal(24),
+      z.literal(25),
+      z.literal(26),
+      z.literal(27),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -428,6 +440,15 @@ export const transferSchema = z.object({
       to_value: nullableText,
     }),
   ),
+  workflow_progress: z.array(workflowProgressRecordSchema),
+  workflow_revisions: z.array(
+    z.object({
+      project_key: key,
+      revision: positive,
+      saved_at: text,
+      settings: workflowSettingsSchema(),
+    }),
+  ),
 }) satisfies z.ZodType<StoreExport>;
 
 /** A hold history row carries the owner on both sides of a stop. */
@@ -473,8 +494,31 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
+/** Version 27, written before workflow progress (MMR-1212). */
+export const transferSchemaBeforeProgress = transferSchema.extend({
+  deliveries: z
+    .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
+    .default([]),
+  workflow_progress: before((): StoreExport['workflow_progress'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
+/** Version 26. Dropping a member-only marker would widen an approval, so reject it. */
+export const transferSchemaBeforeMemberOnly = transferSchemaBeforeProgress.extend({
+  agreements: z.array(agreementRecordSchema.omit({ member_only: true })),
+}) satisfies z.ZodType<StoreExport>;
+
+/** Version 25, written before workflow settings (MMR-1210). */
+export const transferSchemaBeforeWorkflow = transferSchemaBeforeMemberOnly.extend({
+  workflow_revisions: before((): StoreExport['workflow_revisions'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
+/** Version 24, written before agreements (MMR-1208). */
+export const transferSchemaBeforeAgreements = transferSchemaBeforeWorkflow.extend({
+  agreements: before((): StoreExport['agreements'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Version 23, written before the checks of a task (MMR-1108). */
-export const transferSchemaBeforeTaskChecks = transferSchema.extend({
+export const transferSchemaBeforeTaskChecks = transferSchemaBeforeAgreements.extend({
   task_checks: before((): StoreExport['task_checks'] => []),
 }) satisfies z.ZodType<StoreExport>;
 

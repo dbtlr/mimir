@@ -17,6 +17,8 @@ mimir update MMR-d1 --agreement "Revised terms" --time-cap 60
 - **Terms are replaced whole.** `--agreement` replaces the agreement and
   `--clear-agreement` clears it; blank agreement text is refused.
   `--time-cap` takes a whole number of minutes, or `none` to clear it.
+  These editable terms are separate from the recorded answer. Read it with
+  `mimir agreement MMR-d1` (see `agreements.md`).
 - **Handles.** `--branch` (the integration branch), `--host`, `--harness`, and
   `--session` (the orchestrator's) are plain fields; blank text clears one, as
   on a task. `--ref` is the milestone pull request.
@@ -50,6 +52,12 @@ events in the delivery history, without adding task transition rows.
 and no hold. `submit` moves running to milestone; `return` moves milestone
 back to running with an optional reason; a blank one records none. Both refuse
 a held delivery.
+
+With the project workflow on, submit only the exact approved group with at
+least one live member, all staged and unheld. Check the shared terms and
+current member approvals. Resolve every provisional decision naming the
+delivery. Recheck merge authority separately. Report `agreement_changes`
+on landing, including late changes to shared terms.
 
 `block KEY-dN "reason"` sets stopped; `unblock` clears stopped and takes no
 reply, unlike a task's. `park KEY-dN

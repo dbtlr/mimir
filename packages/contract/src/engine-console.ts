@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
+import { pickupSchemas } from './agreement';
 import { checklistItemEngineSchema } from './checklist';
 import { decisionViewSchema, decisionEngineSchema } from './decision';
 import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
 import { consoleInboxRowSchema } from './engine-inbox';
 import { engineViews, nodeRefSchema, nodeSchema } from './engine-views';
 import { NODE_TYPE_VALUES } from './enums';
+import { saveWorkflowSchema, setWorkflowEnabledSchema } from './workflow';
 
 /** A work-page row tagged with the project it belongs to, as the review page lists them. */
 const tagged = <S extends z.ZodRawShape>(shape: S) => z.object({ ...shape, project: z.string() });
@@ -190,6 +192,7 @@ function briefChangeCount<P extends string, S extends z.ZodRawShape>(to: P, sear
  * for the pages that place a shipped window.
  */
 export const consoleSchemas = {
+  ...pickupSchemas,
   // The strip: what changed on a brief's project after its predecessor's page
   // time, through its own, and when that predecessor was saved, which names it. A first
   // brief has no strip (null); an unknown brief is not found.
@@ -317,6 +320,10 @@ export const consoleSchemas = {
     kind: 'query',
     output: consoleEngineViews.review,
   },
+  // Save a project's workflow settings whole, as one new revision over the exact settings
+  // the draft was opened from. The Engine refuses every caller but the console, because a paired device's
+  // requests reach this namespace too.
+  saveWorkflow: saveWorkflowSchema,
   search: {
     input: z.strictObject({
       limit: z.number().int().optional(),
@@ -326,6 +333,7 @@ export const consoleSchemas = {
     kind: 'query',
     output: engineViews.searchSet,
   },
+  setWorkflowEnabled: setWorkflowEnabledSchema,
   upstreamTasks: {
     input: z.strictObject({ seed: z.string() }),
     kind: 'query',

@@ -4,6 +4,7 @@
  */
 import type { NodeView, TaskRuleChanges } from '@mimir/contract';
 
+import { agreementWarning } from './agreement-status';
 import { renderRecords, renderTable } from './node';
 import { okLine, warnGlyph } from './presentation';
 import type { Presentation } from './presentation';
@@ -11,6 +12,7 @@ import { uncoveredText } from './task-guidance';
 
 /** A written record, its note, and how the views render it. */
 export type NodeReceipt = {
+  agreement_changes?: readonly string[] | undefined;
   node: NodeView;
   /** The note above the styled views, glyphed when they render; absent for none. */
   note: string | undefined;
@@ -22,6 +24,7 @@ export type NodeReceipt = {
 const withNote = (receipt: Readonly<NodeReceipt>, body: string): string =>
   [
     ...(receipt.note === undefined ? [] : [okLine(receipt.presentation, receipt.note)]),
+    ...agreementWarning(receipt.node.id, receipt.presentation, receipt.agreement_changes),
     body,
     ...uncoveredText(receipt.rule_changes),
   ].join('\n');

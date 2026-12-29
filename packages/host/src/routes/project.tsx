@@ -8,6 +8,7 @@ import { ProjectDecisions } from '../components/decisions-walkthrough';
 import { BriefTab } from '../components/project-brief';
 import { ProjectFrame } from '../components/project-frame';
 import { ContainerDetails, WorkTab } from '../components/work-page';
+import { WorkflowSummary } from '../components/workflow-summary';
 import { connectivity } from '../lib/connectivity';
 import { SIDEBAR_BESIDE } from '../lib/project-sidebar';
 import { useRememberRecord } from '../lib/recent-records';
@@ -20,7 +21,7 @@ import { projectRoute } from '../router';
  * owns the header, the tab row, and the unavailable and offline states. Work
  * is Home's page scoped to the project, its Record health findings one of the
  * spare-minute rows; `?tab=brief` the latest daily brief and its switch;
- * `?tab=details` the Direction, the description, and the dates.
+ * `?tab=details` the Direction, the description, the way to its workflow, and the dates.
  */
 export function ProjectPage() {
   const { key } = projectRoute.useParams();
@@ -50,7 +51,11 @@ export function ProjectPage() {
   if (project.data === undefined) {
     content = undefined;
   } else if (tab === 'details') {
-    content = <ContainerDetails record={project.data} rollup={beside} />;
+    content = (
+      <ContainerDetails record={project.data} rollup={beside}>
+        <WorkflowSummary project={key} />
+      </ContainerDetails>
+    );
   } else if (tab === 'brief') {
     content = (
       <BriefTab

@@ -1,3 +1,4 @@
+import type { AgreementStatus } from './agreement';
 import type { ChecklistItem } from './checklist';
 import type { NeedsYouDecision } from './decision';
 import type { DeliveryLifecycle } from './delivery';
@@ -426,6 +427,7 @@ export type NodeView = {
   grooming?: Grooming;
   /** How the task stands against its project's rules, apart from its grooming. */
   guidance?: TaskStanding;
+  agreement_status?: AgreementStatus;
   hold?: Hold;
   holdReason?: string | null;
   /** Who can clear the block — set only while `hold` is `blocked`. */

@@ -66,14 +66,22 @@ export const t3OriginQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 
+/** The mutation key of a task's launches, wherever they were pressed. */
+export const launchKey = (task: string) => ['t3-launch', task] as const;
+
 /**
  * Launch a task in a new T3 thread. Every answer is a
- * state, handed to `onAnswer`; only a thrown failure toasts here. The task's
+ * state, handed to `onAnswer`; only a thrown failure toasts here, unless
+ * `onFault` takes it, as a page that keeps the launch to finish later does. The task's
  * reads and the catalog refresh after any answer, since the launch may have
  * queued the task or changed what T3 offers.
  */
 export function useLaunchT3(
   onAnswer: (answer: T3LaunchResult, input: T3LaunchInput, retry: () => void) => void,
+  {
+    onFault,
+    task,
+  }: { onFault?: (error: Error, input: T3LaunchInput) => boolean; task?: string } = {},
 ) {
   const qc = useQueryClient();
   const invalidateWrites = useInvalidateOnWrite();
@@ -81,8 +89,13 @@ export function useLaunchT3(
   const send = useRef<(input: T3LaunchInput) => void>(() => {});
   const mutation = useMutation({
     mutationFn: (input: T3LaunchInput) => sendOnline(() => launchT3({ data: input })),
+    ...(task === undefined ? {} : { mutationKey: launchKey(task) }),
     networkMode: 'always',
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error, input) => {
+      if (onFault?.(err, input) !== true) {
+        toast.error(err.message);
+      }
+    },
     onSettled: async () => {
       await Promise.all([
         invalidateWrites(),

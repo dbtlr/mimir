@@ -40,6 +40,40 @@ card says so: select **Reconnect T3** and approve again. Changing the secret
 key makes the saved connection unreadable, and the card asks you to connect
 again.
 
+### Recover a task launch
+
+In a project with the workflow on, a [task launch](../user/console-projects.md#start-a-conversation-in-t3)
+checks the displayed version before contacting T3, after checking the
+destination and when reserving the task. An edit during the destination
+check stops the launch before a thread opens. If another session claims the
+task or the terms change while T3 opens the thread, a thread can exist without a
+reservation. The host leaves that thread open and adds no permission.
+
+| What happened | What to do |
+| --- | --- |
+| T3 did not answer | Use Retry. It reuses the request ID so T3 can return the same thread. |
+| T3 answered but the board did not confirm the reservation | Check who has the task. Retry checks the board before attempting the write again. |
+| The reservation succeeded but the thread missed its message | Retry the notification or open that thread and ask it to read the board. No new agreement is needed. |
+
+**Tell it again** only sends a notification for the original reservation.
+This still works if someone turns the workflow off. If the task was
+released or reassigned, the old thread receives nothing. If a temporary hold stops
+a launch, retry the same attempt once the hold is lifted.
+
+The console keeps the attempt in the current tab until it finishes or you
+dismiss it. With session storage available, reloading that tab keeps the
+attempt even if the host was still answering. Reloading never sends it again.
+The tab saves the destination, launch options and version identifier, along
+with any known thread. It leaves out task text and notes. If the task changed
+and you reloaded, the console can show you the current version but cannot
+compare it with the text from before the launch.
+
+If you closed the tab, switched devices or blocked storage, check the task’s
+session and the existing thread before starting another attempt. The host
+remembers the most recent confirmed reservation for a task across restarts.
+This receipt stays on the host. A reservation on a different host or in
+another session cannot be recovered as this launch.
+
 ## Turn on Web Push notifications
 
 The host can send a notification to each browser that subscribed to it when

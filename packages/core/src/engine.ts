@@ -1,4 +1,5 @@
 import {
+  agreementIntentView,
   consoleIntentViews,
   consoleSchemas,
   decodeBrief,
@@ -9,11 +10,21 @@ import {
   guidanceIntentViews,
   intentViews,
   parseEngineInput,
+  progressIntentView,
   storedTags,
   taskGuidanceIntentView,
+  workflowIntentView,
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
+import {
+  answerPickup,
+  readPickup,
+  readPickupReservation,
+  reservePickup,
+} from './agreements/pickup';
+import { agreementOf, agreementStatus } from './agreements/read';
+import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
 import { briefChangesOf } from './daily-brief/changes';
 import { getBrief, latestBrief, markBriefRead, saveBrief } from './daily-brief/intent';
@@ -114,6 +125,8 @@ import {
   updateSeed,
 } from './seeds';
 import type { Store } from './store';
+import { readProgress, recordProgress } from './workflow/handoff';
+import { readWorkflow, saveWorkflow, setWorkflowEnabled } from './workflow/intent';
 
 /** What the host supplies to the Engine. Core never runs doctor itself. */
 export type LocalEngineOptions = {
@@ -272,6 +285,28 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     return guidanceIntentViews.change.parse(await answerGuidanceFinding(this.store, args));
   }
 
+  async progress(input: EngineInput<'progress'>) {
+    const args = parseStoredInput(engineSchemas.progress.input, input);
+    return progressIntentView.parse(await readProgress(this.store, args));
+  }
+
+  async recordProgress(input: EngineInput<'recordProgress'>) {
+    const args = parseStoredInput(engineSchemas.recordProgress.input, input);
+    return progressIntentView.parse(await recordProgress(this.store, args));
+  }
+
+  async agreement(input: EngineInput<'agreement'>) {
+    const { id, history } = parseStoredInput(engineSchemas.agreement.input, input);
+    return agreementIntentView.parse(
+      await this.store.readAgreements((read) => agreementOf(read, id, history)),
+    );
+  }
+
+  async recordAgreement(input: EngineInput<'recordAgreement'>) {
+    const args = parseStoredInput(engineSchemas.recordAgreement.input, input);
+    return agreementIntentView.parse(await recordAgreement(this.store, args));
+  }
+
   async taskGuidance(input: EngineInput<'taskGuidance'>) {
     const args = parseStoredInput(engineSchemas.taskGuidance.input, input);
     return taskGuidanceIntentView.parse(await readTaskStanding(this.store, args));
@@ -285,6 +320,12 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async exceptTask(input: EngineInput<'exceptTask'>) {
     const args = parseStoredInput(engineSchemas.exceptTask.input, input);
     return taskGuidanceIntentView.parse(await exceptTask(this.store, args));
+  }
+
+  // Read only here: the save is in the console's own namespace.
+  async workflow(input: EngineInput<'workflow'>) {
+    const args = parseStoredInput(engineSchemas.workflow.input, input);
+    return workflowIntentView.parse(await readWorkflow(this.store, args));
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {
@@ -373,8 +414,16 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async deliveryLand(input: EngineInput<'deliveryLand'>) {
     refuseDecisionOrBriefInput(input);
     const args = parseStoredInput(engineSchemas.deliveryLand.input, input);
-    const { rule_changes = [], ...landed } = await transitionDelivery(this.store, 'land', args);
-    return { ...decodeDelivery(landed), rule_changes };
+    const {
+      agreement_changes,
+      rule_changes = [],
+      ...landed
+    } = await transitionDelivery(this.store, 'land', args);
+    return {
+      ...decodeDelivery(landed),
+      ...(agreement_changes && { agreement_changes }),
+      rule_changes,
+    };
   }
 
   async deliveryAbandon(input: EngineInput<'deliveryAbandon'>) {
@@ -412,7 +461,12 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async getDelivery(input: EngineInput<'getDelivery'>) {
     refuseDecisionOrBriefInput(input);
     const { id } = parseStoredInput(engineSchemas.getDelivery.input, input);
-    return decodeDelivery(await getDelivery(this.store, id));
+    const delivery = await getDelivery(this.store, id);
+    const status = await agreementStatus(this.store, delivery);
+    if (status) {
+      delivery.agreement_status = status;
+    }
+    return decodeDelivery(delivery);
   }
 
   async deliverySince(input: EngineInput<'deliverySince'>) {
@@ -466,6 +520,10 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     const { id, facets } = parseStoredInput(engineSchemas.getNode.input, input);
     const node = await getNode(this.store, id, { facets });
     if (node.type === 'task') {
+      const status = await agreementStatus(this.store, node);
+      if (status) {
+        node.agreement_status = status;
+      }
       node.decisions = await this.store.decisions.forTask(node.id);
       node.items = await this.store.checklist.forTask(node.id);
       const sentBack = await sentBackOf(this.store, node);
@@ -807,6 +865,9 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 /** The console's views: core assembles them, the schemas decode their instants into `Date`s. */
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
+    answerPickup(input) {
+      return answerPickup(store, parseStoredInput(consoleSchemas.answerPickup.input, input));
+    },
     briefChanges(input) {
       const { id } = parseStoredInput(consoleSchemas.briefChanges.input, input);
       return briefChangesOf(store, id);
@@ -850,11 +911,23 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
         parseStoredInput(consoleSchemas.phaseDeliveries.input, input).id,
       );
     },
+    pickup(input) {
+      return readPickup(store, parseStoredInput(consoleSchemas.pickup.input, input));
+    },
+    pickupReservation(input) {
+      return readPickupReservation(
+        store,
+        parseStoredInput(consoleSchemas.pickupReservation.input, input),
+      );
+    },
     async projectWork(input) {
       const { asOf, project, timeZone } = parseStoredInput(consoleSchemas.projectWork.input, input);
       return consoleIntentViews.work.parse(
         await projectWorkOf(store, project, { asOf: isoOf(asOf), timeZone }),
       );
+    },
+    reservePickup(input) {
+      return reservePickup(store, parseStoredInput(consoleSchemas.reservePickup.input, input));
     },
     async review(input) {
       const { asOf, timeZone } = parseStoredInput(consoleSchemas.review.input, input);
@@ -862,9 +935,17 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
         await reviewPageOf(store, options.findings, { asOf: isoOf(asOf), timeZone }),
       );
     },
+    async saveWorkflow(input) {
+      const args = parseStoredInput(consoleSchemas.saveWorkflow.input, input);
+      return workflowIntentView.parse(await saveWorkflow(store, args));
+    },
     async search(input) {
       const opts = parseStoredInput(consoleSchemas.search.input, input);
       return intentViews.searchSet.parse(await searchRecords(store, opts));
+    },
+    async setWorkflowEnabled(input) {
+      const args = parseStoredInput(consoleSchemas.setWorkflowEnabled.input, input);
+      return workflowIntentView.parse(await setWorkflowEnabled(store, args));
     },
     async upstreamTasks(input) {
       const { seed } = parseStoredInput(consoleSchemas.upstreamTasks.input, input);

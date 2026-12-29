@@ -42,6 +42,8 @@ import {
 } from './patterns/state-banner';
 import { recordTrail } from './record-head';
 import { OpenEndedBadge, StaleBadge } from './signal-badges';
+import { TaskAgreementBanners } from './task-agreement';
+import type { PendingLaunch, TaskAgreement } from './task-agreement';
 import { TaskCheckBanner } from './task-check';
 import type { TaskCheckRead, TaskClearing } from './task-check';
 import { TaskReplyButton, TaskReplyField, replyTaskOf, useTaskReply } from './task-reply';
@@ -429,7 +431,8 @@ export function TaskDescription({ text }: { text: string }) {
 
 /**
  * A task's Work tab: the state's banner, then why the task was sent back or
- * reopened (MMR-1177), then the one that says what waits for a check against
+ * reopened (MMR-1177), then what a launch in T3 left and where the task stands
+ * with its agreement (MMR-1211), then the one that says what waits for a check against
  * the rules (MMR-1108), which yields to a state's banner until the work has
  * started (MMR-1110), then the Groom with agent card before the task is groomed
  * (it takes a state banner's place, but follows a question, since an agent can
@@ -441,6 +444,8 @@ export function TaskWork({
   annotations,
   check,
   clearing,
+  agreement,
+  pending,
   offline,
   margin = false,
 }: {
@@ -449,6 +454,10 @@ export function TaskWork({
   /** How the task stands against the rules, read whole. */
   check: TaskCheckRead;
   clearing: TaskClearing;
+  /** The task's agreement, while its project's workflow is on. */
+  agreement: TaskAgreement | undefined;
+  /** The launch whose thread is still to be told, once the workflow is off. */
+  pending: PendingLaunch | undefined;
   offline: boolean;
   /** Work sits beside the record margin (from 1024, MMR-980), which holds what Details holds. */
   margin?: boolean;
@@ -467,9 +476,12 @@ export function TaskWork({
   const checkBanner = useRef<HTMLElement>(null);
   // A check made elsewhere takes the banner away, and the focus it held.
   useFocusHandoff({ block: checkBanner, present: shown !== undefined });
+  const agreementBanner = useRef<HTMLElement>(null);
   useWhyHeld(node.id, () => {
     if (checkBanner.current !== null) {
       pointAtBanner(checkBanner.current);
+    } else if (standing === undefined && agreementBanner.current !== null) {
+      pointAtBanner(agreementBanner.current);
     } else if (standing !== undefined) {
       toast.info(heldReason('Start', standing));
     }
@@ -477,10 +489,20 @@ export function TaskWork({
   return (
     <div className="flex flex-col gap-6">
       {reply?.answers === false && <UnsentReplyBanner ref={unsent} task={reply.task} />}
-      {(banner !== undefined || node.sentBack !== undefined || shown !== undefined) && (
+      {(banner !== undefined ||
+        node.sentBack !== undefined ||
+        agreement !== undefined ||
+        pending !== undefined ||
+        shown !== undefined) && (
         <div className="flex flex-col gap-3">
           {stateBanner(node, annotations, margin, unsent)}
           {node.sentBack !== undefined && <SentBackBanner sentBack={node.sentBack} />}
+          <TaskAgreementBanners
+            ref={agreementBanner}
+            agreement={agreement}
+            node={node}
+            pending={pending}
+          />
           {shown !== undefined && (
             <TaskCheckBanner
               ref={checkBanner}

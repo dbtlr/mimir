@@ -31,6 +31,11 @@ Options start at 1. The recommended option is also the one taken unless
 you specify `--take`. If the tasks belong to a delivery, add
 `--delivery KEY-dN` to group the decision with that attempt.
 
+In a project with the workflow on, a provisional decision linked to a
+delivery lets the team work on and stage its tasks. It holds the delivery
+at the next milestone review until you confirm or overturn the decision.
+Run `mimir decisions --delivery KEY-dN` to see what still needs an answer.
+
 ## Review the answer
 
 Run `mimir decisions` to list provisional answers. Open a decision with

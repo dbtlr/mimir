@@ -32,6 +32,8 @@ const SEED_VARIANT: Readonly<Record<string, readonly string[]>> = {
 
 const SURFACES: readonly Surface[] = [
   // Reads.
+  command('agreement'),
+  command('progress'),
   command('artifacts'),
   command(
     'get',
@@ -63,6 +65,8 @@ const SURFACES: readonly Surface[] = [
   command('dismiss', 'inboxDismiss'),
   command('decisions'),
   command('rules', 'guidanceRules'),
+  // The read alone: `saveWorkflow` is the console's (MMR-1210).
+  command('workflow'),
   command('land', 'deliveryLand'),
   command('create delivery', 'deliveryCreate'),
   command('status'),
@@ -71,6 +75,8 @@ const SURFACES: readonly Surface[] = [
   command('scratch list', 'scratchList'),
   // Node writes. `update` also patches a project key, an artifact, or a seed id, and `park` and
   // `unpark` also move a seed, each through the seed- or project-typed method.
+  command('agree', 'recordAgreement'),
+  command('record-progress', 'recordProgress'),
   command('annotate'),
   command('attach'),
   command('create project', 'create'),

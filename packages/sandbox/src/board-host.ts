@@ -20,7 +20,10 @@ export async function startBoardHost(version: string, virtualHost?: string) {
   try {
     const { accessGrants, store, tokens } = fixture;
     const engine = new LocalEngine(store);
-    const handle = createEngineHandler(() => engine, { verifyToken: tokens.verify, version });
+    const handle = createEngineHandler(
+      (name) => new LocalEngine(store.withCaller(encodeCaller({ kind: 'device', name }))),
+      { verifyToken: tokens.verify, version },
+    );
     const handleMcp = createMcpHandler({
       authorize: createGrantAccess({
         engineFor: (client) => new LocalEngine(store.withCaller(encodeCaller(client))),

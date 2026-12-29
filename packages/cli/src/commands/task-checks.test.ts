@@ -2,7 +2,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 
 import type { EngineInput } from '@mimir/contract';
 import { LocalEngine } from '@mimir/core';
-import { approveGuidanceChange, createTestStore, readForCheck } from '@mimir/core/testing';
+import {
+  approveGuidanceChange,
+  createTestStore,
+  enableWorkflowForTest,
+  readForCheck,
+} from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
@@ -221,22 +226,20 @@ test('start of a task that needs a check says why and what to do, and exits 1', 
 const held = (verb: string) =>
   `MMR-3 needs a check against the rules before ${verb}: rules changed since its check: MMR-g3 new`;
 
+async function addRule(title: string) {
+  const change = { drafts: [adding(title)], project: 'MMR', reason: 'r', title };
+  await approveGuidanceChange(fixture, (await engine.guidanceOpen({ ...change, session: 's' })).id);
+}
+
 test('stage and done are refused by a rule that changed, and a staged done says what it left', async () => {
   const checked = async () => {
     const { guidance_number, text } = await readForCheck(engine, 'MMR-3');
     const values = ['--guidance', String(guidance_number), '--text', text];
     await run('check', 'MMR-3', ...values, '--session', 's-1');
   };
-  const approve = async (title: string) => {
-    const change = { drafts: [adding(title)], project: 'MMR', reason: 'r', title };
-    await approveGuidanceChange(
-      fixture,
-      (await engine.guidanceOpen({ ...change, session: 's' })).id,
-    );
-  };
   await checked();
   await run('start', 'MMR-3');
-  await approve('Three');
+  await addRule('Three');
   const done = await run('done', 'MMR-3');
   expect([done.exitCode, done.stderr]).toEqual([1, expect.stringContaining(held('done'))]);
   await run('submit', 'MMR-3');
@@ -244,7 +247,7 @@ test('stage and done are refused by a rule that changed, and a staged done says 
   expect([stage.exitCode, stage.stderr]).toEqual([1, expect.stringContaining(held('stage'))]);
   await checked();
   expect(await json('stage', 'MMR-3')).not.toHaveProperty('rule_changes');
-  await approve('Four');
+  await addRule('Four');
   const before = fixture.image();
   const finished = await run('done', 'MMR-3');
   expect(finished.exitCode).toBe(0);
@@ -259,7 +262,51 @@ test('stage and done are refused by a rule that changed, and a staged done says 
   });
 });
 
-test('get and land of a delivery print what no check covers, in records and in JSON', async () => {
+async function approveTask(delivery?: string) {
+  const id = 'MMR-3';
+  const { version } = await engine.agreement({ id });
+  await engine.recordAgreement({
+    action: 'approve',
+    authorize: [id],
+    delivery,
+    members: [{ id, version }],
+    method: 'squash',
+    reply: 'Yes, begin.',
+    target: 'main',
+    terms: 'Run the tests.',
+  });
+}
+
+test('start explains a missing approval and done reports a late edit alongside guidance', async () => {
+  const id = 'MMR-3';
+  await enableWorkflowForTest(fixture.db, 'MMR');
+  await json('check', id, ...read, '--session', 's-1');
+  const stopped = await run('start', id);
+  expect(stopped.exitCode).toBe(1);
+  expect(stopped.stderr).toContain('MMR-3 cannot start: missing approval');
+  expect(stopped.stderr).toContain('read the agreement for MMR-3');
+
+  await approveTask();
+  await engine.start({ id });
+  await engine.submit({ id });
+  await engine.stage({ id });
+  await engine.update({ id, title: 'Changed after staging' });
+  await addRule('Three');
+
+  const before = fixture.image();
+  const finished = await run('done', id, '-f', 'table');
+  expect(finished.stdout).toContain('[warn] agreement mismatch at closeout · MMR-3');
+  expect(finished.stdout).toContain('mimir agreement MMR-3');
+  expect(finished.stdout).toContain('Rules no check covered');
+  await serve(before);
+  expect(await json('done', id)).toMatchObject({
+    agreement_changes: [id],
+    lifecycle: 'done',
+    rule_changes: [{ task: id }],
+  });
+});
+
+test('get and land print uncovered rules, and land names the changed terms too', async () => {
   await engine.guidanceOpen({
     drafts: [{ action: 'reword', base_version: 1, rule: 'MMR-g1', wording: 'Do it now.' }],
     project: 'MMR',
@@ -267,13 +314,16 @@ test('get and land of a delivery print what no check covers, in records and in J
     session: 's',
     title: 'Later',
   });
-  await run('create', 'delivery', 'Run', '--phase', 'MMR-2', '--agreement', 'a');
+  await enableWorkflowForTest(fixture.db, 'MMR');
+  await run('create', 'delivery', 'Run', '--phase', 'MMR-2', '--agreement', 'Run the tests.');
+  await approveTask('MMR-d1');
   await run('start', 'MMR-d1');
   await run('check', 'MMR-3', ...read, '--session', 's-1');
   for (const verb of ['start', 'submit', 'stage']) {
     await run(verb, 'MMR-3');
   }
   await run('submit', 'MMR-d1');
+  await engine.deliveryUpdate({ agreement: 'Run the smoke test.', id: 'MMR-d1' });
   await approveGuidanceChange(fixture, 'MMR-c2');
   const shown = '\nRules no check covered\nMMR-3: MMR-g1 reworded\n';
   const rule_changes = [
@@ -283,10 +333,16 @@ test('get and land of a delivery print what no check covers, in records and in J
   expect((await run('get', 'MMR-d1')).stdout).toContain(shown);
   expect(await json('get', 'MMR-d1')).toMatchObject({ rule_changes });
   const landed = (await run('land', 'MMR-d1')).stdout;
+  expect(landed).toContain('[warn] agreement mismatch at closeout · terms');
+  expect(landed).toContain('mimir agreement MMR-d1');
   expect(landed).toContain(shown);
   expect(landed).toContain('milestone -> landed by device:laptop - rules no check covered: MMR-3');
   await serve(before);
-  expect(await json('land', 'MMR-d1')).toMatchObject({ lifecycle: 'landed', rule_changes });
+  expect(await json('land', 'MMR-d1')).toMatchObject({
+    agreement_changes: ['terms'],
+    lifecycle: 'landed',
+    rule_changes,
+  });
 });
 
 test('list says which tasks are not checked, and filters by it', async () => {

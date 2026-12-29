@@ -1,5 +1,7 @@
 import type { TaskRuleChanges } from '@mimir/contract';
 
+import { closeoutAgreement, closeoutReason, requireAgreement } from '../agreements/gates';
+import type { AgreementReport } from '../agreements/gates';
 import { leaveOnAbandon, refuseMember, refuseMemberDone } from '../deliveries/membership';
 import { conflict, validation } from '../errors';
 import { checkNeeded } from '../guidance/refusals';
@@ -120,6 +122,7 @@ export async function startTask(
       patch.host ??= null;
     }
     await requireCheck(w, 'start', task);
+    await requireAgreement(w, task, 'start');
     await w.updateNode(id, patch);
     await logTransition(w, {
       from_value: task.lifecycle,
@@ -139,32 +142,38 @@ export async function queueTask(
   id: string,
   handles: MainHandleFields = {},
 ): Promise<Node> {
-  return store.transact(async (w) => {
-    const task = await requireTask(w, id);
-    await refuseMember(w, task);
-    if (task.lifecycle !== 'todo') {
-      throw validation(`only a todo task can be queued (is ${String(task.lifecycle)})`);
-    }
-    if (task.hold !== 'none') {
-      throw validation(`cannot queue a ${String(task.hold)} task`);
-    }
-    const patch: NodePatch = { lifecycle: 'queued' };
-    clearHandles(patch, task);
-    applyHandlePatch(patch, handles);
-    if (typeof patch.session !== 'string' || patch.session.trim() === '') {
-      throw validation('queue requires a nonblank session');
-    }
-    await w.updateNode(id, patch);
-    await logTransition(w, {
-      from_value: 'todo',
-      handles: handlesOf(await reloadNode(w, id)),
-      kind: 'lifecycle',
-      node_id: id,
-      to_value: 'queued',
-    });
-    await stamp(w, id);
-    return reloadNode(w, id);
+  return store.transact((w) => queueTaskInTransaction(w, id, handles));
+}
+
+export async function queueTaskInTransaction(
+  w: StoreWriter,
+  id: string,
+  handles: MainHandleFields,
+) {
+  const task = await requireTask(w, id);
+  await refuseMember(w, task);
+  if (task.lifecycle !== 'todo') {
+    throw validation(`only a todo task can be queued (is ${String(task.lifecycle)})`);
+  }
+  if (task.hold !== 'none') {
+    throw validation(`cannot queue a ${String(task.hold)} task`);
+  }
+  const patch: NodePatch = { lifecycle: 'queued' };
+  clearHandles(patch, task);
+  applyHandlePatch(patch, handles);
+  if (typeof patch.session !== 'string' || patch.session.trim() === '') {
+    throw validation('queue requires a nonblank session');
+  }
+  await w.updateNode(id, patch);
+  await logTransition(w, {
+    from_value: 'todo',
+    handles: handlesOf(await reloadNode(w, id)),
+    kind: 'lifecycle',
+    node_id: id,
+    to_value: 'queued',
   });
+  await stamp(w, id);
+  return reloadNode(w, id);
 }
 
 /** Cancel a reservation, retaining its rank and recording the cleared run handles. */
@@ -191,6 +200,7 @@ export async function submitTask(store: Store, id: string): Promise<Node> {
         `only an in_progress task can be submitted for review (is ${String(task.lifecycle)})`,
       );
     }
+    await requireAgreement(w, task, 'submit');
     await w.updateNode(id, { lifecycle: 'under_review', rank: null });
     await logTransition(w, {
       from_value: 'in_progress',
@@ -219,6 +229,7 @@ export async function stageTask(store: Store, id: string): Promise<Node> {
       );
     }
     await requireCheck(w, 'stage', task);
+    await requireAgreement(w, task, 'stage');
     await w.updateNode(id, { lifecycle: 'staged', rank: null });
     await logTransition(w, {
       from_value: 'under_review',
@@ -257,7 +268,7 @@ export async function returnTask(store: Store, id: string, reason?: string): Pro
 }
 
 /** A finished task; one that was staged says what no check of it covered. */
-export type CompletedTask = Node & { rule_changes?: TaskRuleChanges[] };
+export type CompletedTask = Node & AgreementReport & { rule_changes?: TaskRuleChanges[] };
 
 /**
  * Finish a task. One that was never staged needs a check, because nothing else accepted it.
@@ -272,11 +283,17 @@ export async function completeTask(store: Store, id: string): Promise<CompletedT
     await refuseMemberDone(w, task);
     if (task.lifecycle !== 'staged') {
       await requireCheck(w, 'done', task);
+    }
+    if (task.lifecycle !== 'under_review' && task.lifecycle !== 'staged') {
+      await requireAgreement(w, task, 'done');
       return completeTaskInTransaction(w, task);
     }
-    const rule_changes = await uncoveredIn(w, task.project_id, [task]);
-    const done = await completeTaskInTransaction(w, task, uncoveredReason(rule_changes));
-    return { ...done, rule_changes };
+    const report = await closeoutAgreement(w, task.project_id, task.id);
+    const rules =
+      task.lifecycle === 'staged' ? await uncoveredIn(w, task.project_id, [task]) : undefined;
+    const reason = closeoutReason(uncoveredReason(rules ?? []), report);
+    const done = await completeTaskInTransaction(w, task, reason);
+    return { ...done, ...report, ...(rules && { rule_changes: rules }) };
   });
 }
 
@@ -353,6 +370,7 @@ export async function reopenTask(store: Store, id: string, reason?: string): Pro
     if (task.lifecycle === 'abandoned') {
       await requireCheck(w, 'reopen', task);
     }
+    await requireAgreement(w, task, 'reopen');
     // re-enter the rankable set at the bottom (a reopen is a natural re-triage point)
     const rank = await appendRank(w, task.project_id);
     // A terminal row reads unheld, but a process that started before migration

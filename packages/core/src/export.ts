@@ -1,11 +1,11 @@
 import type {
+  AgreementRecord,
   BriefView,
   DeliveryFollowUpRecord,
   ChecklistRecord,
   DecisionView,
   DeliveryFindingRecord,
   DeliveryRecord,
-  DeliveryHistory,
   GuidanceChangeView,
   GuidanceCheckView,
   GuidanceDraftView,
@@ -16,10 +16,13 @@ import type {
   HistoryEntry,
   Scratchpad,
   TaskCheckView,
+  WorkflowProgressRecord,
+  WorkflowSettings,
 } from '@mimir/contract';
 
 import type { ArtifactRecord } from './artifacts/store';
 import type { NextFacet } from './body-sections/store';
+import type { StoredDeliveryEvent } from './deliveries/store';
 import { parseId } from './ids';
 import type { Dependency, Node, Project } from './model';
 import type { SeedRecord } from './seeds/store';
@@ -96,6 +99,14 @@ export type ExportedGuidanceChange = Pick<
 /** One check of a task, with the text it read and the rules it named. */
 export type ExportedTaskCheck = TaskCheckView & { task: string };
 
+/** One save of a project's workflow settings, whole. */
+export type ExportedWorkflowRevision = {
+  project_key: string;
+  revision: number;
+  saved_at: string;
+  settings: WorkflowSettings;
+};
+
 /** Two related rules, the lower sequence in `rule_id`. */
 export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
 
@@ -104,7 +115,7 @@ export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 24;
+export const STORE_EXPORT_SCHEMA_VERSION = 28;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -122,7 +133,11 @@ export const STORE_EXPORT_SCHEMA_VERSION = 24;
  * change imports with none, and its approved changes are numbered by when they closed;
  * one older than version 23 predates guidance follow-ups and where a check ran, so
  * each change imports with no links and each check with neither; one older than
- * version 24 predates task checks, so it imports with none. At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
+ * version 24 predates task checks, so it imports with none. Before version 25
+ * there are no agreements, and before version 26 no workflow settings, so each
+ * project imports with the defaults. Versions 25 and 26 have only full approvals. Before
+ * version 28 there is no workflow progress, so each task and delivery imports with none.
+ * At every version, a done or abandoned task imports unheld (MMR-616): a `blocked`
  * or `parked` hold an older binary's terminal verbs left is released, as is a
  * stray reason beside no hold.
  */
@@ -150,6 +165,10 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   21,
   22,
   23,
+  24,
+  25,
+  26,
+  27,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 
@@ -273,9 +292,17 @@ export type StoreExport = {
   artifacts: readonly ExportedArtifact[];
   /** Seeds with their description prose and lifecycle history. */
   seeds: readonly ExportedSeed[];
+  /** Each project's agreements by number, with member order preserved. */
+  agreements: readonly AgreementRecord[];
   /** Task checks, in project-key, task-sequence, then number order. */
   task_checks: readonly ExportedTaskCheck[];
-  deliveries: readonly (DeliveryRecord & { history: DeliveryHistory[] })[];
+  /** Every saved revision of the workflow settings, in project-key then revision order. */
+  workflow_revisions: readonly ExportedWorkflowRevision[];
+  /** The progress of tasks and deliveries, by id in {@link canonicalStringOrder}, then number. */
+  workflow_progress: readonly WorkflowProgressRecord[];
+  deliveries: readonly (DeliveryRecord & {
+    history: StoredDeliveryEvent[];
+  })[];
   /** Temporary episode documents, whole (their body sections are typed state). */
   scratchpads: readonly Scratchpad[];
   /** The owned prose sections of projects and nodes. */
@@ -403,6 +430,7 @@ export function writeExportedDocument(
  */
 export async function collectStoreExport(stream: StoreExportStream): Promise<StoreExport> {
   return {
+    agreements: await Array.fromAsync(stream.agreements),
     annotations: await Array.fromAsync(stream.annotations),
     artifacts: await Array.fromAsync(stream.artifacts),
     bodySections: await Array.fromAsync(stream.bodySections),
@@ -426,6 +454,8 @@ export async function collectStoreExport(stream: StoreExportStream): Promise<Sto
     tags: await Array.fromAsync(stream.tags),
     task_checks: await Array.fromAsync(stream.task_checks),
     transitions: await Array.fromAsync(stream.transitions),
+    workflow_progress: await Array.fromAsync(stream.workflow_progress),
+    workflow_revisions: await Array.fromAsync(stream.workflow_revisions),
   };
 }
 

@@ -7,6 +7,7 @@
  * more entries escape nothing: `./exact` for a reader that sends text back, and
  * `./marks` for the glyphs and line shapes a caller words its own text with.
  */
+import { renderAgreement as agreement } from './agreement';
 import { renderBrief as brief } from './briefs';
 import { renderItemEcho as itemEcho } from './checklist';
 import { visibleData } from './controls';
@@ -37,6 +38,7 @@ import {
   renderNodeSetTable as nodeSetTable,
 } from './node-set';
 import { renderOutline as outline } from './outline';
+import { renderProgress as progress } from './progress';
 import {
   renderArtifactRecords as artifactRecords,
   renderArtifactTable as artifactTable,
@@ -46,6 +48,7 @@ import { renderOverview as overview, renderStatus as status, renderTree as tree 
 import { renderScratchpad as scratchpad, renderScratchRows as scratchRows } from './scratch';
 import { renderTriageReport as triageReport, seedRecordsOf as seedReceipt } from './seeds';
 import { renderTaskGuidance as taskGuidance } from './task-guidance';
+import { renderWorkflow as workflow } from './workflow';
 import {
   nodeEchoRecords as nodeRecords,
   nodeEchoTable as nodeTable,
@@ -64,6 +67,7 @@ function visibly<Args extends unknown[]>(
   return (...args) => render(...visibleData(args)) as RenderedText;
 }
 
+export const renderAgreement = visibly(agreement);
 export const renderArtifactFeed = visibly(artifactFeed);
 export const renderArtifactRecords = visibly(artifactRecords);
 export const renderArtifactTable = visibly(artifactTable);
@@ -86,6 +90,7 @@ export const renderNodeSetTable = visibly(nodeSetTable);
 export const renderNotice = visibly(notice);
 export const renderOutline = visibly(outline);
 export const renderOverview = visibly(overview);
+export const renderProgress = visibly(progress);
 export const renderProjectEcho = visibly(projectEcho);
 export const renderRecords = visibly(records);
 export const renderScratchpad = visibly(scratchpad);
@@ -99,6 +104,7 @@ export const renderTable = visibly(table);
 export const renderTaskGuidance = visibly(taskGuidance);
 export const renderTree = visibly(tree);
 export const renderTriageReport = visibly(triageReport);
+export const renderWorkflow = visibly(workflow);
 export const nodeEchoRecords = visibly(nodeRecords);
 export const nodeEchoTable = visibly(nodeTable);
 export const recordsOf = visibly(shownRecords);

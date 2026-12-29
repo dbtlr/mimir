@@ -1,5 +1,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 
+import type { AgreementRecord } from '@mimir/contract';
+
 import { MimirError } from './errors';
 import type { StoreExport } from './export';
 import { renderArtifactRef, renderSeedRef } from './ids';
@@ -838,4 +840,185 @@ test('a record whose own id holds half a character is named by its position', ()
   expect(
     parseRefusal({ ...structuredClone(exported), nodes: [{ ...first, id: CUT }, ...rest] }),
   ).toContain('nodes row 0 id contains half a character');
+});
+
+const firstTask = {
+  authorized: true,
+  description: 'Approved text',
+  id: 'MMR-3',
+  title: 'Previously',
+};
+const secondTask = { authorized: false, description: null, id: 'MMR-4', title: 'Other' };
+const approval: AgreementRecord = {
+  action: 'approve',
+  at: '2026-12-21T00:00:00.000Z',
+  caller: 'device:laptop',
+  delivery: null,
+  members: [firstTask, secondTask],
+  merge_by: 'operator',
+  method: 'squash',
+  number: 1,
+  project: 'MMR',
+  reply: 'Start the first',
+  summary: null,
+  target: 'main',
+  terms: 'Run both tests',
+  time_cap_minutes: null,
+};
+const delegated: AgreementRecord = {
+  ...approval,
+  action: 'delegate',
+  merge_by: 'agent',
+  number: 2,
+  reply: 'You merge',
+};
+const authorized: AgreementRecord = {
+  ...delegated,
+  action: 'authorize',
+  members: [firstTask, { ...secondTask, authorized: true }],
+  number: 3,
+  reply: 'Both can start',
+};
+const refreshed: AgreementRecord = {
+  ...approval,
+  caller: 'console',
+  member_only: secondTask.id,
+  members: [firstTask, { ...secondTask, authorized: true, title: 'Revised' }],
+  number: 2,
+  reply: 'Approve the revised task and begin.',
+};
+
+test.each([25, 26])(
+  'version %i accepts full agreements and refuses a member-only answer',
+  (version) => {
+    const legacy = { ...exported, schema_version: version };
+    expect(parseTransferDocument({ ...legacy, agreements: [approval] }).agreements).toEqual([
+      approval,
+    ]);
+    expect(() => parseTransferDocument({ ...legacy, agreements: [approval, refreshed] })).toThrow(
+      'agreement',
+    );
+  },
+);
+
+test('an older format cannot supply agreements and a current document must state them', () => {
+  const { agreements: _agreements, ...rest } = exported;
+  expect(
+    parseTransferDocument({ ...rest, agreements: [approval], schema_version: 24 }).agreements,
+  ).toEqual([]);
+  expect(() => parseTransferDocument(rest)).toThrow('agreements');
+  const agreements: AgreementRecord[] = [
+    delegated,
+    approval,
+    authorized,
+    { ...authorized, action: 'revoke', merge_by: 'operator', number: 4 },
+  ];
+  expect(parseTransferDocument({ ...rest, agreements }).agreements).toEqual(agreements);
+});
+
+test('a member approval holds a delegated merge through later permissions and another refresh', () => {
+  const agreements: AgreementRecord[] = [
+    { ...approval, merge_by: 'agent' },
+    refreshed,
+    { ...refreshed, action: 'authorize', caller: 'device:laptop', number: 3 },
+    { ...refreshed, action: 'revoke', number: 4 },
+    { ...refreshed, member_only: firstTask.id, number: 5 },
+  ];
+  expect(parseTransferDocument({ ...exported, agreements }).agreements).toEqual(agreements);
+});
+
+test.each([
+  ['a member approval without a prior group', [{ ...refreshed, number: 1 }]],
+  [
+    'a full approval hiding a member',
+    [{ ...approval, members: [{ ...firstTask, superseded: true }, secondTask] }],
+  ],
+  [
+    'a member with no separate answer marked superseded',
+    [
+      approval,
+      {
+        ...refreshed,
+        members: [{ ...firstTask, superseded: true }, refreshed.members[1]],
+      },
+    ],
+  ],
+  ['a member approval by a device', [approval, { ...refreshed, caller: 'device:laptop' }]],
+  ['a member approval outside the group', [approval, { ...refreshed, member_only: 'MMR-98' }]],
+  [
+    'a member approval for a solo task',
+    [
+      { ...approval, members: [secondTask] },
+      { ...refreshed, members: [secondTask] },
+    ],
+  ],
+  ['a member approval switching target', [approval, { ...refreshed, target: 'stable' }]],
+  [
+    'a member approval changing another task',
+    [approval, { ...refreshed, member_only: firstTask.id }],
+  ],
+  ['a member approval shrinking the group', [approval, { ...refreshed, members: [secondTask] }]],
+  [
+    'a member approval reordering the group',
+    [approval, { ...refreshed, members: [secondTask, firstTask] }],
+  ],
+  ['a member approval delegating merge', [approval, { ...refreshed, merge_by: 'agent' }]],
+  [
+    'a later delegation of a member approval',
+    [approval, refreshed, { ...refreshed, action: 'delegate', merge_by: 'agent', number: 3 }],
+  ],
+  [
+    'a permission dropping member scope',
+    [
+      approval,
+      refreshed,
+      { ...approval, action: 'authorize', members: refreshed.members, number: 3 },
+    ],
+  ],
+  ['a remote caller', [{ ...approval, caller: 'grant:ci' }]],
+  ['an unsigned caller', [{ ...approval, caller: null }]],
+  ['an unnamed device', [{ ...approval, caller: 'device:' }]],
+  ['an agent run', [{ ...approval, caller: 'agent-run' }]],
+  ['a missing task', [{ ...approval, members: [{ ...firstTask, id: 'MMR-98' }] }]],
+  ['a container', [{ ...approval, members: [{ ...firstTask, id: 'MMR-1' }] }]],
+  ['a cross-project task', [{ ...approval, project: 'OPS' }]],
+  ['a repeated member', [{ ...approval, members: [firstTask, firstTask] }]],
+  ['a dangling delivery', [{ ...approval, delivery: 'MMR-d8' }]],
+  ['a noncanonical time', [{ ...approval, at: '2026-12-21T00:00:00Z' }]],
+  ['blank terms', [{ ...approval, terms: ' ' }]],
+  ['a gap', [approval, { ...delegated, number: 3 }]],
+  ['a repeated number', [approval, approval]],
+  ['a delegation with no approval', [{ ...delegated, number: 1 }]],
+  ['a reordered group', [approval, { ...delegated, members: [secondTask, firstTask] }]],
+  [
+    'a changed title',
+    [approval, { ...delegated, members: [{ ...firstTask, title: 'Other' }, secondTask] }],
+  ],
+  ['a changed target', [approval, { ...delegated, target: 'stable' }]],
+  ['an implicit go-ahead', [approval, { ...delegated, members: authorized.members }]],
+  ['an implicit delegation', [approval, { ...authorized, number: 2 }]],
+  [
+    'a lost permission',
+    [
+      approval,
+      delegated,
+      {
+        ...authorized,
+        members: [
+          { ...firstTask, authorized: false },
+          { ...secondTask, authorized: true },
+        ],
+      },
+    ],
+  ],
+  [
+    'a revocation that keeps delegation',
+    [approval, delegated, { ...delegated, action: 'revoke', number: 3 }],
+  ],
+  [
+    'an amendment to a superseded group',
+    [approval, { ...approval, members: [secondTask], number: 2 }, { ...delegated, number: 3 }],
+  ],
+] as const)('import refuses %s in an agreement', (_name, agreements) => {
+  expect(() => parseTransferDocument({ ...exported, agreements })).toThrow('agreement');
 });

@@ -39,15 +39,22 @@ import { findTextFault, TEXT_FAULT_WORDS, textFaultOf } from './mutations/stored
 import { isRankable, MAX_RANK, RANK_STEP } from './rank';
 import { lintScratchpadValue } from './scratchpads/codec';
 import { isCanonicalInstant } from './time';
+import { agreementFaults } from './transfer-agreements';
 import {
   legacyTransferSchema,
   recordsStop,
   transferSchema,
+  transferSchemaBeforeAgreements,
   transferSchemaBeforeChecks,
   transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
+  transferSchemaBeforeMemberOnly,
+  transferSchemaBeforeProgress,
   transferSchemaBeforeTaskChecks,
+  transferSchemaBeforeWorkflow,
 } from './transfer-schema';
+import { progressFaults } from './workflow/progress';
+import { workflowFaults } from './workflow/validate';
 
 /**
  * Transfer-document validation shared by every backend's import. The document is
@@ -193,7 +200,19 @@ function schemaOf(version: number) {
   if (version < 23) {
     return transferSchemaBeforeFollowUps;
   }
-  return version < 24 ? transferSchemaBeforeTaskChecks : transferSchema;
+  if (version < 24) {
+    return transferSchemaBeforeTaskChecks;
+  }
+  if (version < 25) {
+    return transferSchemaBeforeAgreements;
+  }
+  if (version < 26) {
+    return transferSchemaBeforeWorkflow;
+  }
+  if (version < 27) {
+    return transferSchemaBeforeMemberOnly;
+  }
+  return version < 28 ? transferSchemaBeforeProgress : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
@@ -432,6 +451,7 @@ function assertReferences(document: StoreExport): void {
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
   const deliveryProjects = new Map(document.deliveries.map((d) => [d.id, d.project_key]));
   const faults: string[] = [
+    ...agreementFaults(document.agreements, nodes, deliveryProjects),
     ...briefFaults(document),
     ...decisionFaults(document),
     ...guidanceFaults({
@@ -443,6 +463,13 @@ function assertReferences(document: StoreExport): void {
       seeds: document.seeds.map((seed) => ({ id: renderSeedRef(seed) })),
     }),
     ...taskCheckFaults(document),
+    ...workflowFaults(document),
+    ...progressFaults(
+      document.workflow_progress,
+      nodes,
+      deliveryProjects,
+      document.workflow_revisions,
+    ),
     ...followUpFaults(
       document.delivery_follow_ups,
       deliveryProjects,
@@ -493,6 +520,9 @@ function assertReferences(document: StoreExport): void {
       }
     }
   }
+  const approvals = new Map(
+    document.agreements.map((a) => [`${a.project}/${String(a.number)}`, a]),
+  );
   for (const delivery of document.deliveries) {
     projectRef(delivery.project_key, delivery.id);
     const phase = nodes.get(delivery.phase);
@@ -505,8 +535,40 @@ function assertReferences(document: StoreExport): void {
     for (const problem of deliveryFaults(delivery)) {
       faults.push(`${delivery.id} ${problem}`);
     }
+    const members = new Set<string>();
+    let ready = 0;
     for (const entry of delivery.history) {
+      if (
+        entry.agreement_through !== undefined &&
+        (entry.kind !== 'lifecycle' ||
+          entry.to_value !== 'landed' ||
+          delivery.lifecycle !== 'landed' ||
+          entry.agreement_through < ready ||
+          !approvals.has(`${delivery.project_key}/${String(entry.agreement_through)}`))
+      ) {
+        faults.push(`${delivery.id} landing must name a valid agreement cutoff for its project`);
+      }
+      if (entry.agreement_number !== undefined) {
+        ready = entry.agreement_number;
+        const approval = approvals.get(`${delivery.project_key}/${String(entry.agreement_number)}`);
+        if (
+          entry.kind !== 'lifecycle' ||
+          entry.to_value !== 'milestone' ||
+          !approval ||
+          approval.member_only !== undefined ||
+          (approval.delivery !== null && approval.delivery !== delivery.id) ||
+          approval.members.length !== members.size ||
+          approval.members.some((member) => !members.has(member.id))
+        ) {
+          faults.push(`${delivery.id} milestone approval must name an answer for its members`);
+        }
+      }
       if (entry.task !== null) {
+        if (entry.to_value === 'joined') {
+          members.add(entry.task);
+        } else {
+          members.delete(entry.task);
+        }
         nodeRef(entry.task, delivery.id, delivery.project_key);
         const named = nodes.get(entry.task);
         if (named !== undefined && named.type !== 'task') {

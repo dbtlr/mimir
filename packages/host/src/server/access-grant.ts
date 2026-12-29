@@ -62,6 +62,7 @@ type Authority = GrantReach & { client: NamedClient };
 
 /** What a live credential admits a request to. */
 export type GrantAccess = {
+  credentialKind?: CredentialKind;
   /** The client's level, for what to offer it. The Engine enforces it on every call. */
   access: Authority['access'];
   /** The Engine held to the grant. It has no `console` namespace. */
@@ -86,7 +87,7 @@ export function createGrantAccess(options: GrantAccessOptions) {
     const engine = grantEngine(async (method, input) =>
       callAs(await live(), options, method, input),
     );
-    return { access, engine };
+    return { access, credentialKind: kind, engine };
   };
 }
 
@@ -136,6 +137,14 @@ async function callAs<K extends EngineMethod>(
   input: unknown,
 ): Promise<EngineOutput<K>> {
   const schema = engineSchemas[method];
+  const rule: GrantRule<K> | undefined = GRANT_RULES[method];
+  if (rule && !('refused' in rule) && rule.deviceOnly && grant.client.kind !== 'device') {
+    throw new MimirError(
+      'validation',
+      `${method} is not available through an access grant`,
+      'only a paired device can record the operator’s answer through MCP',
+    );
+  }
   if (schema.kind !== 'query' && grant.access === 'read') {
     const needed = managedPart(method, fieldsOf(input)) === undefined ? 'write' : 'manage';
     throw new MimirError(
@@ -144,7 +153,6 @@ async function callAs<K extends EngineMethod>(
       `ask the operator for a grant with ${needed} access`,
     );
   }
-  const rule: GrantRule<K> | undefined = GRANT_RULES[method];
   if (rule === undefined || 'refused' in rule) {
     throw new MimirError(
       'validation',

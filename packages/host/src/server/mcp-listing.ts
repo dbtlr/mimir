@@ -3,6 +3,8 @@ import type { AccessLevel } from '@mimir/core';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
+import type { CredentialKind } from './access-grant';
+import { GRANT_RULES } from './access-grant-rules';
 import { isReadTool, runCatalogTool, toolFor } from './mcp-catalog';
 import type { Args, Caller, CatalogTool, FieldDoc, Operation } from './mcp-catalog';
 import { either } from './mcp-schema';
@@ -150,31 +152,43 @@ const HELP: Tool = {
 };
 const helpInput = z.strictObject({ action: z.string().optional(), tool: z.string().optional() });
 
-/** The catalog in the words each level is shown. */
-const catalogFor = (access: AccessLevel) => CATALOG.map((tool) => toolFor(tool, access));
-const SHOWN: Record<AccessLevel, CatalogTool[]> = {
+/** A device has manage access plus the operations reserved for paired clients. */
+type Audience = AccessLevel | 'device';
+const audienceOf = (access: AccessLevel, kind?: CredentialKind): Audience =>
+  kind === 'device' ? 'device' : access;
+
+const catalogFor = (audience: Audience) =>
+  CATALOG.filter(({ operations }) =>
+    Object.values(operations).every(({ method }) => {
+      const rule = GRANT_RULES[method];
+      return (
+        rule !== undefined && !('refused' in rule) && (audience === 'device' || !rule.deviceOnly)
+      );
+    }),
+  ).map((tool) => toolFor(tool, audience === 'device' ? 'manage' : audience));
+
+const SHOWN: Record<Audience, CatalogTool[]> = {
+  device: catalogFor('device'),
   manage: catalogFor('manage'),
   read: catalogFor('read'),
   write: catalogFor('write'),
 };
 
-const reads = (access: AccessLevel): Tool[] => [
-  ...SHOWN[access].filter(isReadTool).map(listed),
-  HELP,
-];
-const everything = (access: AccessLevel): Tool[] => [
+const reads = (access: Audience): Tool[] => [...SHOWN[access].filter(isReadTool).map(listed), HELP];
+const everything = (access: Audience): Tool[] => [
   ...reads(access),
   ...SHOWN[access].filter((tool) => !isReadTool(tool)).map(listed),
 ];
-const LISTED: Record<AccessLevel, Tool[]> = {
+const LISTED: Record<Audience, Tool[]> = {
+  device: everything('device'),
   manage: everything('manage'),
   read: reads('read'),
   write: everything('write'),
 };
 
 /** The tools a grant at this level can use. */
-export function listTools(access: AccessLevel): Tool[] {
-  return LISTED[access];
+export function listTools(access: AccessLevel, kind?: CredentialKind): Tool[] {
+  return LISTED[audienceOf(access, kind)];
 }
 
 /** A schema's type and allowed values, for the help. */
@@ -256,11 +270,11 @@ function toolHelp(tool: CatalogTool, access: AccessLevel): string {
 }
 
 /** Answer a call to `help`. A reader may ask about a write, and learns that it needs more access. */
-function help(access: AccessLevel, input: Args): string {
+function help({ access, credentialKind }: Caller, input: Args): string {
   const { action, tool: name } = parseEngineInput(helpInput, input);
-  const catalog = SHOWN[access];
+  const catalog = SHOWN[audienceOf(access, credentialKind)];
   if (name === undefined && action === undefined) {
-    const tools = listTools(access).map((tool) => {
+    const tools = listTools(access, credentialKind).map((tool) => {
       const summary = catalog.find((entry) => entry.name === tool.name)?.summary ?? HELP_SUMMARY;
       return `${tool.name}: ${summary}`;
     });
@@ -297,7 +311,7 @@ export function findTool(
   name: string,
 ): ((caller: Caller, input: Args) => Promise<string>) | undefined {
   if (name === HELP.name) {
-    return async ({ access }, input) => help(access, input);
+    return async (caller, input) => help(caller, input);
   }
   const tool = CATALOG.find((entry) => entry.name === name);
   return tool === undefined ? undefined : (caller, input) => runCatalogTool(tool, caller, input);

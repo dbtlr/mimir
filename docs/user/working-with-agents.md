@@ -16,10 +16,15 @@ run `mimir mcp install`. To target one client, pass `--agent claude` or
 `--agent codex`. For another client, run `mimir mcp config`.
 
 The skill explains the workflow. The MCP server gives the agent the host's
-[20 tools](../guides/remote-mcp.md#what-the-agent-can-do), such as `next`, `task_status`, and
+[board tools](../guides/remote-mcp.md#what-the-agent-can-do), such as `next`, `task_status`, and
 `note`. It uses [this machine's pairing](../guides/pairing.md), and its
 changes appear in history under the device's name. When it starts, it tells the agent
 which project the clone is bound to. The agent can still name any other project.
+
+A paired agent can record your [task or group agreement](../output/agreements.md)
+with `agree`. The host records which device reported your answer and when.
+It cannot verify who spoke. A remote grant can read the answer in its own
+projects but cannot record one.
 
 The inbox and briefs stay with you: they have no tool, and are in the CLI and the
 console. So does the ruling on a change to a project's

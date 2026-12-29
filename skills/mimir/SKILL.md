@@ -25,21 +25,22 @@ are listed, drive the board with the CLI: both reach the same board. When
 what to do about it.
 
 This skill's examples are CLI commands. Each board command is one call to one of
-20 tools, most of which take an `action`:
+21 tools on a paired device. Most take an `action`.
 
 | Tool | Its CLI commands |
 | --- | --- |
 | `projects`, `overview`, `next`, `tree` | The same names. |
 | `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
 | `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), `rules` (`rules`), and, with no CLI command, `changes`. |
-| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`) and `guidance` (`get --col guidance`). |
+| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`), `guidance` (`get --col guidance`), `progress` (`progress`) and, for a project, `workflow` (`workflow`). |
+| `agree` | Paired device only. `agree` records `approve`, `authorize`, `delegate` or `revoke`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
 | `create_outline` | None: it files a phase, its tasks, and their dependencies at once. |
 | `edit` | `update` on a task, container, or project. |
 | `task_status` | `queue`, `unqueue`, `start`, `submit`, `stage`, `return`, `done`, `abandon`, `reopen`, `block`, `unblock`, `park`, `unpark`, `archive`, `unarchive`. |
 | `arrange` | `move`, `reorder`, `depend`, `undepend`. |
-| `note` | `annotate`, `item_add` (`item add`), `item_check` (`item check`), `item_drop` (`item drop`), `tag`, `untag`, `groom`. |
+| `note` | `progress` (`record-progress`), `annotate`, `item_add` (`item add`), `item_check` (`item check`), `item_drop` (`item drop`), `tag`, `untag`, `groom`. |
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
@@ -92,6 +93,21 @@ and `mcp`.
    tasks whose upstream seed went terminal (resolved or rejected). It changes
    no status and is safe to repeat; `--dry-run`, or `dryRun` on the tool, reports the same and writes
    nothing (`references/seeds.md`).
+
+## Workflow settings
+
+`workflow` (`get` with a project id and `view: workflow` over MCP) shows what the
+operator chose for each step of the project's work, from `triage` to `close`: the
+skill that replaces a step's method, extra instructions, merge proposals, and
+review models. Only the operator changes these settings, in the console.
+A merge setting proposes terms. Only an explicit agreement delegates a merge.
+
+Read [workflow progress](references/progress.md) for task or delivery
+handoffs, before beginning a step or review role and after a settings change.
+Use the board's saved method for unfinished work. When off, finish that
+step and use the ordinary project process for the next one. Read
+[agreements](references/agreements.md) separately for approval, permission
+to begin and merge authority. Progress never grants any of them.
 
 ## The operator's inbox
 
@@ -212,6 +228,26 @@ mimir list --status queued --eq session:<main-session>
 ```
 
 A queued task must be unqueued before `park` or `block`.
+
+## Task and group agreements
+
+A task or delivery with a recorded answer shows whether approval is current,
+whether work may start and who merges. Use `get` with `view` set to `agreement`
+or `mimir agreement KEY-N` for the approved and current text, versions, changes,
+affected dependencies and next step. Add `history: true` or `--history` to see
+every answer. Check the premise and later rulings. Grooming, notes, task checks
+and edits to delivery terms grant no permission.
+
+When the project workflow is on, queueing can precede approval. Start,
+reopen and direct completion need both current approval and permission to
+begin. Recheck approval at submission and staging, including after corrections.
+Read the conflict before retrying. At closeout report any `agreement_changes`
+alongside changes to guidance.
+
+Only a paired device can record the operator's actual chat answer with `agree`.
+The host identifies the device and time. It cannot verify the speaker.
+See `references/agreements.md` for the versions each answer needs, the start
+permissions it grants and the scope of a merge delegation.
 
 ## Grooming state
 
