@@ -118,6 +118,7 @@ export function WorkflowPreview({
   open,
   faults,
   offer,
+  enabled,
   offline,
   saving,
   onEdit,
@@ -131,6 +132,8 @@ export function WorkflowPreview({
   open: OpenDraft;
   faults: readonly WorkflowFault[];
   offer: ModelOffer;
+  /** The workflow is on, so a save reaches agents. */
+  enabled: boolean;
   offline: boolean;
   saving: boolean;
   onEdit: Edit;
@@ -170,7 +173,7 @@ export function WorkflowPreview({
       open={shown}
       onClose={onClose}
       title="Preview"
-      context={`Revision ${next}. The workflow stays off.`}
+      context={`Revision ${next}. ${enabled ? 'Agents use it for steps they start after you save.' : 'The workflow stays off.'}`}
       commitLabel={saving ? 'Saving…' : `Save revision ${next}`}
       cancelLabel="Keep editing"
       commitHeld={held !== undefined}
@@ -208,7 +211,7 @@ export function WorkflowPreview({
       ) : (
         <Whole compared={compared} />
       )}
-      <Effects compared={compared} offer={offer} />
+      <Effects compared={compared} offer={offer} enabled={enabled} />
     </FormSheet>
   );
 }
@@ -335,8 +338,16 @@ function Whole({ compared }: { compared: Compared }) {
   ));
 }
 
-/** What the draft would do once the workflow can be turned on, said before it is saved. */
-function Effects({ compared: { settings }, offer }: { compared: Compared; offer: ModelOffer }) {
+/** What the draft would do once the workflow is on, or once it is saved if it is, said before that. */
+function Effects({
+  compared: { settings },
+  offer,
+  enabled,
+}: {
+  compared: Compared;
+  offer: ModelOffer;
+  enabled: boolean;
+}) {
   const { fields, steps } = settings;
   const replaced = WORKFLOW_STEP_VALUES.filter((step) => (steps[step].skill ?? '') !== '');
   const models = [
@@ -351,7 +362,7 @@ function Effects({ compared: { settings }, offer }: { compared: Compared; offer:
       className="mt-2 scroll-mt-6 border-t border-line pt-6"
     >
       <h3 id="workflow-effects" className={HEADING}>
-        Once the workflow is on
+        {enabled ? 'Once you save this' : 'Once the workflow is on'}
       </h3>
       <ul className="m-0 mt-3 list-none border-l-2 border-line-bright pl-3 text-body text-ink">
         {replaced.map((step) => (

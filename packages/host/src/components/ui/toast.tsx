@@ -69,7 +69,8 @@ function ToastBody({
       <SdkToastClose
         aria-label="Dismiss"
         className={cn(
-          'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent md:size-9',
+          // 44 at large text too: a target that grew with it left a phone's words no room.
+          'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md text-ink-dim transition-colors hover:bg-line/50 hover:text-ink-bright focus-visible:outline-2 focus-visible:outline-accent md:size-[min(2.25rem,44px)]',
           wrapActions && 'ml-auto',
         )}
       >

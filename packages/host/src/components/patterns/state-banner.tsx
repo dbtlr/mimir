@@ -63,7 +63,7 @@ export function StateBanner({
         {/* The mark keeps to the first line of a title that wraps. */}
         <div className="flex min-w-0 items-start gap-2">
           {dot !== undefined && <span className="flex h-[1.375rem] items-center">{dot}</span>}
-          <h2 id={id} className="min-w-0 text-section font-semibold text-ink-bright">
+          <h2 id={id} className="min-w-0 text-section font-semibold text-pretty text-ink-bright">
             {title}
           </h2>
         </div>

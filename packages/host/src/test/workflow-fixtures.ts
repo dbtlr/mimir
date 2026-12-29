@@ -30,13 +30,16 @@ export function workflowView(
   revision: number,
   settings: WorkflowSettings = workflowSettings(),
   {
+    enabled = false,
+    generation = 0,
     latest = revision,
     version = `v${String(revision)}`,
-  }: { latest?: number; version?: string } = {},
+  }: { enabled?: boolean; generation?: number; latest?: number; version?: string } = {},
 ): EngineOutput<'workflow'> {
   return {
     ...resolveWorkflow(settings),
-    enabled: false,
+    enabled,
+    generation,
     latest_revision: latest,
     project: 'MMR',
     revision,

@@ -1,13 +1,16 @@
 import type { WorkflowSettings } from '@mimir/contract';
 import { onlineManager, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 
 import { sendWorkflow } from '../lib/workflow-save';
 import type { SaveOutcome, WorkflowHost, WorkflowView } from '../lib/workflow-save';
-import { saveWorkflow, workflow } from './fns/workflow';
+import { sendSwitch } from '../lib/workflow-switch';
+import type { SwitchOutcome } from '../lib/workflow-switch';
+import { saveWorkflow, setWorkflowEnabled, workflow } from './fns/workflow';
 
 /*
- * The project workflow's reads and its one write. Every key sits under
- * `workflow` and the project's, so one invalidation after a save refreshes them all.
+ * The project workflow's reads and its two writes, the save and the switch. Every key
+ * sits under `workflow` and the project's, so one invalidation after a write refreshes them all.
  */
 
 /**
@@ -15,7 +18,7 @@ import { saveWorkflow, workflow } from './fns/workflow';
  * change that alters a persisted read's key or data shape here; it is part of
  * the persister's buster (lib/persist.ts).
  */
-export const WORKFLOW_CACHE_VERSION = 1;
+export const WORKFLOW_CACHE_VERSION = 2;
 
 /** A project's newest workflow settings. */
 export const workflowQuery = (project: string) =>
@@ -41,6 +44,12 @@ export const workflowRevisionQuery = (project: string, revision: number, savedAt
     queryKey: ['workflow', project, 'revision', revision, savedAt.toISOString()],
     refetchInterval: false,
   });
+
+/** Shows settings the host has just answered with, ahead of any read still on its way. */
+async function showNewest(qc: QueryClient, project: string, view: WorkflowView): Promise<void> {
+  await qc.cancelQueries({ queryKey: ['workflow', project] });
+  qc.setQueryData(workflowQuery(project).queryKey, view);
+}
 
 /** What a save says when the browser is offline as it is pressed. */
 export const SAVE_OFFLINE = 'You’re offline. Your draft stays here until you can save it.';
@@ -76,8 +85,40 @@ export function useSaveWorkflow(project: string) {
     onSuccess: async (outcome) => {
       const read = outcome.kind === 'moved' ? outcome.latest : 'view' in outcome && outcome.view;
       if (read !== false && read.revision === read.latest_revision) {
-        await qc.cancelQueries({ queryKey: ['workflow', project] });
-        qc.setQueryData(workflowQuery(project).queryKey, read);
+        await showNewest(qc, project, read);
+      }
+    },
+  });
+}
+
+/**
+ * Turns the workflow on or off once, over the settings and state the operator
+ * reviewed, and answers how it ended (`sendSwitch`); it never rejects.
+ * `networkMode: 'always'` for the reason a save has it: a press is never sent later.
+ */
+export function useSwitchWorkflow(project: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (reviewed: WorkflowView): Promise<SwitchOutcome> => {
+      if (!onlineManager.isOnline()) {
+        return { kind: 'failed', note: 'Nothing was switched. You’re offline.' };
+      }
+      return sendSwitch(
+        {
+          read: () => workflow({ data: { project } }),
+          set: (to) => setWorkflowEnabled({ data: { project, ...to } }),
+        },
+        reviewed,
+      );
+    },
+    networkMode: 'always',
+    // Awaited, so the page is fresh by the time the sheet closes.
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: ['workflow', project] });
+    },
+    onSuccess: async (outcome) => {
+      if (outcome.kind !== 'failed') {
+        await showNewest(qc, project, outcome.kind === 'moved' ? outcome.latest : outcome.view);
       }
     },
   });

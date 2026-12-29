@@ -8,7 +8,7 @@ import { BLOCK_SELECTOR } from './form-block';
 import { headerPins } from './header-pins';
 import { FIELD_GAP, firstViewEnd, restsOf, useRestingBody } from './resting-body';
 import type { MeasuredRests } from './resting-body';
-import { SCROLLED_HEAD, useScrollCue } from './scroll-cue';
+import { CONTINUES_FOOT, SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 
 /*
  * The chrome the Form sheet, the Filter sheet, and the Content sheet's reading
@@ -303,7 +303,8 @@ export function SheetFrame({
   slot: string;
   /** The header; a function is told whether text has scrolled under it (the scroll cue). */
   header: ReactNode | ((scrolled: boolean) => ReactNode);
-  footer: ReactNode;
+  /** The footer; a function is told whether text runs on under it (the scroll cue). */
+  footer: ReactNode | ((continues: boolean) => ReactNode);
   /** The sheet is as tall as its content, up to a cap (a phone's Filter sheet), so its first view ends between fields. */
   fitsContent?: boolean;
   children: ReactNode;
@@ -331,7 +332,7 @@ export function SheetFrame({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the room is what the second run waits for
   }, [restore, pinned, room]);
   useFirstView(body, fitsContent && pinned);
-  const { attach, scrolled } = useScrollCue();
+  const { attach, continues, scrolled } = useScrollCue();
   useLayoutEffect(() => {
     attach(scrolls.current);
   }, [attach, scrolls]);
@@ -390,7 +391,7 @@ export function SheetFrame({
             </div>
           </div>
           <div ref={foot} className="shrink-0">
-            {footer}
+            {typeof footer === 'function' ? footer(pinned && continues) : footer}
           </div>
         </div>
       </div>
@@ -457,7 +458,7 @@ export function SheetHeader({
       data-slot={slot}
       data-scrolled={scrolled ? '' : undefined}
       className={cn(
-        'relative z-10 flex shrink-0 items-start gap-3 border-b border-line bg-well-850 frame-pr-2 pb-5 frame-pl-5 md:frame-pr-6 md:frame-pl-8',
+        'relative z-10 flex shrink-0 items-start gap-[12px] border-b border-line bg-well-850 frame-pr-2 pb-5 frame-pl-5 md:frame-pr-6 md:frame-pl-8',
         className,
         SCROLLED_HEAD,
       )}
@@ -476,7 +477,13 @@ export function SheetHeader({
           </DrawerDescription>
         )}
       </div>
-      <SheetClose disabled={closeDisabled} onClick={onClose} className="-my-2 md:-my-1" />
+      {/* Large text grows the glyph, never the target past 44, so the title keeps the room. Its
+        margins centre it on the title's first line and keep the glyph on the content's edge. */}
+      <SheetClose
+        disabled={closeDisabled}
+        onClick={onClose}
+        className="mr-[calc(1.375rem-22px)] my-[calc((1.75rem-44px)/2)] size-[44px] md:mr-0 md:my-[calc((1.75rem-min(2.25rem,44px))/2)] md:size-[min(2.25rem,44px)]"
+      />
     </header>
   );
 }
@@ -489,6 +496,9 @@ export function SheetHeader({
  */
 export const SHEET_FOOTER_CLASS =
   'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]';
+
+/** The footer of a sheet to read, for the element with `data-continues`: text that runs on under it says so. */
+export const READING_FOOTER_CLASS = cn(SHEET_FOOTER_CLASS, 'relative z-10', CONTINUES_FOOT);
 
 /**
  * A button in a sheet's footer: one that does not fit beside the others takes

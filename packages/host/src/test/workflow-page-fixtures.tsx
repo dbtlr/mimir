@@ -4,7 +4,7 @@ import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 
 import { t3Catalog } from '../api/fns/t3';
-import { saveWorkflow, workflow } from '../api/fns/workflow';
+import { saveWorkflow, setWorkflowEnabled, workflow } from '../api/fns/workflow';
 import { NoticeHost, toast } from '../components/patterns/notice';
 import type { WorkflowView } from '../lib/workflow-save';
 import { projectRoute, workflowRoute } from '../router';
@@ -30,23 +30,36 @@ const SAVED = workflowSettings({
 
 /** The host's revisions, oldest first, which a save adds to. */
 let revisions: WorkflowView[] = [];
+/** Whether the workflow is on, apart from the revisions, and how often that has changed. */
+let activation = { enabled: false, generation: 0 };
 
 /** The host's revisions from now on, as a restore puts them back. */
 export function restoreTo(views: WorkflowView[]): void {
   revisions = views;
 }
-export const newest = (): WorkflowView => revisions.at(-1) ?? workflowView(0);
+export const newest = (): WorkflowView => ({
+  ...(revisions.at(-1) ?? workflowView(0)),
+  ...activation,
+});
+/** Switches the workflow, as another window does, or a host that takes this page's press. */
+export function switchTo(enabled: boolean): WorkflowView {
+  if (activation.enabled !== enabled) {
+    activation = { enabled, generation: activation.generation + 1 };
+  }
+  return newest();
+}
 export const revisionAt = (index: number): WorkflowView | undefined => revisions[index];
 /** Saves one more revision, as this page or another does. */
 export function push(settings: WorkflowSettings): WorkflowView {
   const view = workflowView(newest().revision + 1, settings);
   revisions.push(view);
-  return view;
+  return newest();
 }
 
 export function serveWorkflowPage(): void {
   stubViewport('desktop');
   revisions = [];
+  activation = { enabled: false, generation: 0 };
   push(workflowSettings({ fields: { merge_owner: 'agent' } }));
   push(SAVED);
   serveBrowse();
@@ -56,6 +69,7 @@ export function serveWorkflowPage(): void {
     const shown = revisions.find((each) => each.revision === data.revision) ?? newest();
     return {
       ...shown,
+      ...activation,
       latest_revision: newest().revision,
       ...(data.history === true && {
         history: revisions
@@ -69,6 +83,13 @@ export function serveWorkflowPage(): void {
       throw new MimirError('conflict', 'the settings moved on');
     }
     return push(data.settings);
+  });
+  vi.mocked(setWorkflowEnabled).mockImplementation(async ({ data }) => {
+    const { generation, revision, version } = newest();
+    if (data.generation !== generation || data.revision !== revision || data.version !== version) {
+      throw new MimirError('conflict', 'the workflow changed before the switch');
+    }
+    return switchTo(data.enabled);
   });
   vi.mocked(t3Catalog).mockResolvedValue({ state: 'unconfigured' });
 }
@@ -96,7 +117,7 @@ export async function openWorkflow() {
     ),
   );
   await screen.findByText('Workflow', { selector: 'h1' });
-  return { user, view };
+  return { client, user, view };
 }
 
 /** A step's head, by its name. */
@@ -107,6 +128,36 @@ export function step(name: string): HTMLElement {
   }
   return head;
 }
+
+/** The page's own switch, which opens the review. */
+export const switchButton = () => screen.getByText(/^Turn (?:on|off)…$/u, { selector: 'button' });
+/** Opens the review of turning the workflow on or off, whichever it is not. */
+export async function review(user: ReturnType<typeof setupUser>): Promise<HTMLElement> {
+  await user.click(switchButton());
+  await screen.findByText(/^Turn (?:on|off) the workflow$/u);
+  return reviewSheet();
+}
+export function reviewSheet(): HTMLElement {
+  const open = screen
+    .getByText(/^Turn (?:on|off) the workflow$/u, { selector: 'h2' })
+    .closest<HTMLElement>('[role="dialog"]');
+  if (open === null) {
+    throw new Error('the review is not a dialog');
+  }
+  return open;
+}
+/** The review's one button that switches, whatever it reads now. */
+export function commitButton(): HTMLElement {
+  const button = reviewSheet().querySelector<HTMLElement>('button[type="submit"]');
+  if (button === null) {
+    throw new Error('the review has no commit');
+  }
+  return button;
+}
+export const reviewGone = () =>
+  waitFor(() => {
+    expect(screen.queryByText(/^Turn (?:on|off) the workflow$/u, { selector: 'h2' })).toBeNull();
+  });
 
 /** The open preview, or null: found by its title, since a role query reads the whole page. */
 export const openSheet = () =>

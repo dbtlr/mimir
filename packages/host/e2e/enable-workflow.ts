@@ -3,8 +3,9 @@ import { enableWorkflowForTest } from '@mimir/core/testing';
 
 /*
  * Turn a project's workflow on in the fixture's scratch store, beside the host
- * that serves it: nothing in the product can do it yet. Bun runs this file,
- * since the suite itself runs in Node, which cannot open the store.
+ * that serves it, for a suite about what follows: the console's own switch has
+ * its suite (workflow-switch.test.ts), and the Engine refuses the fixture's paired
+ * device. Bun runs this file, since the suite runs in Node, which cannot open the store.
  */
 
 const [file, project] = process.argv.slice(2);

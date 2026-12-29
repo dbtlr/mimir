@@ -6,6 +6,7 @@ import {
   atRest,
   boxOf,
   dropWrites,
+  endOfScroll,
   layersGone,
   pastTheSides,
   setTextSize,
@@ -336,41 +337,6 @@ test('a lost connection keeps the draft, sends nothing by itself, and saves once
     expect((await fixture.workflow('WFO')).latest_revision).toBe(1);
   });
 });
-
-/** Lets the page lay out and run its resize work: a sheet body measures its blocks then. */
-const settle = (page: Page) =>
-  page.evaluate(async () => {
-    for (let frame = 0; frame < 4; frame += 1) {
-      await new Promise((resolve) => {
-        requestAnimationFrame(resolve);
-      });
-    }
-  });
-
-/** Scrolls the preview to its end, and reads the gap over the first line and any line a bar cuts. */
-async function endOfScroll(sheet: Locator) {
-  const body = sheet.locator('[data-slot="form-sheet-body"]');
-  // Until it has settled, the body keeps the segment just pressed in view.
-  await settle(sheet.page());
-  await body.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  await settle(sheet.page());
-  return body.evaluate((el) => {
-    const view = el.getBoundingClientRect();
-    const lines = [...el.querySelectorAll('h2, h3, h4, p, dt, dd, li, [role="radiogroup"]')]
-      .filter((line) => line.getClientRects().length > 0)
-      .map((line) => line.getBoundingClientRect());
-    const cut = lines.filter((line) => line.top < view.top - 0.5 && line.bottom > view.top + 1.5);
-    const below = lines.filter((line) => line.top >= view.top - 0.5).map((line) => line.top);
-    return {
-      atEnd: el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
-      cut: cut.length,
-      gap: Math.round(Math.min(...below) - view.top),
-      room: Math.round(view.bottom - Math.max(...lines.map((line) => line.bottom))),
-    };
-  });
-}
 
 test('the preview ends its scroll a field gap under the header, with its last line whole, at every size', async ({
   page,

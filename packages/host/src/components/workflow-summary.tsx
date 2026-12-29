@@ -14,7 +14,7 @@ function setText(count: number): string {
   return `This project sets ${String(count)} ${count === 1 ? 'choice' : 'choices'}. The rest are defaults.`;
 }
 
-/** A project's workflow on its Details: that it is off, how much the project sets, and the way in. */
+/** A project's workflow on its Details: whether it is on, how much the project sets, and the way in. */
 export function WorkflowSummary({ project }: { project: string }) {
   const read = useQuery(workflowQuery(project));
   return (
@@ -23,7 +23,7 @@ export function WorkflowSummary({ project }: { project: string }) {
         <Pending failed={unread(read)} />
       ) : (
         <p className="m-0 max-w-[70ch] text-body text-ink">
-          <b className="font-semibold text-ink-bright">Off.</b>{' '}
+          <b className="font-semibold text-ink-bright">{read.data.enabled ? 'On.' : 'Off.'}</b>{' '}
           {setText(setPlaces(read.data.settings).length)}
         </p>
       )}

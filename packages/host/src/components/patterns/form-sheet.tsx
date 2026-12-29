@@ -26,7 +26,13 @@ import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
 import { MultiRecordPicker, RecordPicker } from './record-picker';
-import { SHEET_FOOTER_BUTTON, SHEET_FOOTER_CLASS, SheetFrame, SheetHeader } from './sheet-chrome';
+import {
+  READING_FOOTER_CLASS,
+  SHEET_FOOTER_BUTTON,
+  SHEET_FOOTER_CLASS,
+  SheetFrame,
+  SheetHeader,
+} from './sheet-chrome';
 
 /*
  * Form sheet: use it to create or edit a record with
@@ -251,6 +257,12 @@ export function FormSheet({
     return field;
   };
 
+  // A sheet to read groups its buttons wherever it is a panel, whatever the text size. The group is
+  // as wide as its buttons, so they grow only once they stack, when each fills its row.
+  const fills = reading && desktop;
+  const actions = fills
+    ? 'ml-auto flex max-w-full flex-wrap gap-x-3 gap-y-2'
+    : 'contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2';
   const header = (scrolled: boolean) => (
     <SheetHeader
       slot="form-sheet-header"
@@ -264,7 +276,7 @@ export function FormSheet({
       className="pt-5 md:pt-7"
     />
   );
-  const frame = (footer: ReactNode) => (
+  const frame = (footer: ComponentProps<typeof SheetFrame>['footer']) => (
     <SheetFrame body={body} slot="form-sheet-body" header={header} footer={footer}>
       <FormSheetBusy.Provider value={busy}>{shown.children}</FormSheetBusy.Provider>
     </SheetFrame>
@@ -315,14 +327,19 @@ export function FormSheet({
               send();
             }}
           >
-            {frame(
-              <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
+            {frame((continues) => (
+              <div
+                data-slot="form-sheet-footer"
+                data-continues={reading && continues ? '' : undefined}
+                className={reading ? READING_FOOTER_CLASS : SHEET_FOOTER_CLASS}
+              >
                 {note !== undefined && (
                   <p
                     id={noteId}
                     className={cn(
                       'basis-full text-meta leading-5 text-pretty',
-                      !reading && 'md:min-w-40 md:flex-1 md:pr-4',
+                      // A row of its own, its words on the form's one measure for prose.
+                      reading ? 'pr-[max(0px,100%-27.5rem)]' : 'md:min-w-40 md:flex-1 md:pr-4',
                       noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
                     )}
                   >
@@ -331,10 +348,7 @@ export function FormSheet({
                 )}
                 {/* From `md` the buttons keep together: where the note leaves too little room, they
                   take the row under it as one, rather than one of them dropping alone. */}
-                <div
-                  data-slot="form-sheet-actions"
-                  className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2"
-                >
+                <div data-slot="form-sheet-actions" className={actions}>
                   {commitLabel === undefined && (
                     <ActionButton
                       size="form"
@@ -352,12 +366,13 @@ export function FormSheet({
                       variant="formOutline"
                       disabled={busy}
                       onClick={onClose}
+                      className={cn(fills && 'grow')}
                     >
                       {cancelLabel}
                     </ActionButton>
                   )}
                   {/* The two that commit wrap as a pair, so Cancel is the one that moves off their row. */}
-                  <div className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2">
+                  <div className={cn(actions, fills && 'grow')}>
                     {secondaryCommit !== undefined && (
                       <ActionButton
                         ref={secondaryButton}
@@ -368,7 +383,7 @@ export function FormSheet({
                         aria-describedby={note === undefined ? undefined : noteId}
                         disabled={busy || disabled}
                         onClick={sendSecondary}
-                        className={SHEET_FOOTER_BUTTON}
+                        className={cn(SHEET_FOOTER_BUTTON, fills && 'grow')}
                       >
                         {secondaryCommit.label}
                       </ActionButton>
@@ -389,15 +404,15 @@ export function FormSheet({
                             dropSecondPress({ x, y });
                           }
                         }}
-                        className={SHEET_FOOTER_BUTTON}
+                        className={cn(SHEET_FOOTER_BUTTON, fills && 'grow')}
                       >
                         {commitLabel}
                       </ActionButton>
                     )}
                   </div>
                 </div>
-              </div>,
-            )}
+              </div>
+            ))}
           </form>
         )}
       </DrawerContent>

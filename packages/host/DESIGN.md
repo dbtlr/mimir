@@ -993,6 +993,10 @@ edge where a card has `line`, so it reads above the page without a scrim.
 The page it appears on is the page the console lands on: after Archive
 project, Home, where the archived project's name appears only in the Toast.
 
+**Large text** (**adopted (MMR-1212)**). When the sidebar is visible, a
+Notice starts inside the content column even if large text moves it to the
+top. Dismiss has the same 44px upper bound as a sheet's Close button.
+
 **Content under a Notice.** A Notice floats over whatever is beneath it, and
 the page does not move or pad for it. On a phone it covers the top of the
 first card for its few seconds; the card is still there when the Notice
@@ -1940,6 +1944,17 @@ phone, full screen                      desktop, 640 panel
   banner explaining what changed. The footer note has its own row at every
   width. When there is no answer to send, the footer has a single outline
   Done button. It closes the sheet without writing anything.
+- **Reading at large text** (**adopted (MMR-1212)**). A pinned reading
+  footer shows the scroll cue while content continues below it. Its note
+  keeps the form's 440px measure at default text size. Desktop buttons fit
+  their labels when they share a row and fill the row when stacked. Close
+  stays at most 44px across in both scroll modes so the title keeps its
+  space. A State banner title uses `text-wrap: pretty`.
+- **Facts in a reading sheet** (**adopted (MMR-1212)**). The `sheet`
+  layout uses `FactRow`. At default size the label takes 104px, followed
+  by a 16px gap. When less than 120px remains for the value, it goes under
+  the label with a 2px gap. Those measures scale with text. Rows sit 24px
+  apart at phone spacing and 14px apart at desktop spacing.
 - **A second commit** (**adopted (MMR-819)**). A form that creates may offer
   a second way to commit that also opens what it made (New task's Create &
   open). It is an outline button just before the commit and waits and holds

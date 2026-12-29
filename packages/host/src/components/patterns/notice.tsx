@@ -94,7 +94,9 @@ export function NoticeHost({
       {...{ [NOTICE_STACK]: '' }}
       className={cn(
         'max-md:top-[calc(var(--layer-top-bar-height,var(--top-bar-height,0px))+0.5rem)] md:bottom-[calc(var(--version-footer-height,0px)+var(--page-bar-height,0px)+1.25rem)] md:frame-left-5',
-        offsetPastSidebar && 'lg:left-[calc(16rem+20px)]',
+        // The sidebar shows from 1024 px whatever the text size, so the offset goes over both of the
+        // places `md`, which is in rem, chooses between. Large text has the phone page's gutter.
+        offsetPastSidebar && 'left-[calc(16rem+max(20px,0.875rem))]!',
         // The cap is the room from the toast's left to 20 short of the drawer: past the sidebar,
         // which meets the screen's edge and takes no inset, or past 20 and the left inset.
         clearOfPanel &&

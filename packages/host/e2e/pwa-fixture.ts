@@ -544,7 +544,7 @@ export class PwaFixture {
     return { description: description ?? null, grooming: grooming ?? null, parent, title };
   }
 
-  /** Turn a project's workflow on, which nothing in the product can do yet. */
+  /** Turn a project's workflow on without its page, for a suite about what follows. */
   async enableWorkflow(project: string): Promise<void> {
     const script = resolvePath(HOST_ROOT, 'e2e/enable-workflow.ts');
     await this.runBun([script, this.storeFile, project], 'turning the workflow on');

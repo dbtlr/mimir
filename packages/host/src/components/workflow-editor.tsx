@@ -7,8 +7,9 @@ import type { ReactNode } from 'react';
 import { browserTimeZone } from '../api/queries';
 import { t3CatalogQuery } from '../api/t3-queries';
 import { useSaveWorkflow } from '../api/workflow-queries';
+import { dayWord } from '../lib/agreement';
+import { cn } from '../lib/cn';
 import { useBrowserOnline } from '../lib/connectivity';
-import { dayName } from '../lib/day-folds';
 import { projectViewTarget } from '../lib/project-navigation';
 import { draftFaults, onlyLayoutChanged, settingsOf } from '../lib/workflow-draft';
 import type { WorkflowPlace } from '../lib/workflow-draft';
@@ -32,7 +33,7 @@ import { toast } from './patterns/notice';
 import { RECORD_TITLE_CLASS } from './patterns/record-header';
 import { useScrollCue } from './patterns/scroll-cue';
 import { WayLink } from './patterns/way-link';
-import { ActionButton } from './ui/action-button';
+import { ActionButton, HELD_OUTLINE } from './ui/action-button';
 import { RecordColumn } from './work-page';
 import { WorkflowDraftBar } from './workflow-draft-bar';
 import { StepFacts, StepSource } from './workflow-parts';
@@ -40,7 +41,11 @@ import { FaultNote, STAGES, STAGE_NAME, WorkflowPreview } from './workflow-previ
 import { EarlierRevisions } from './workflow-revisions';
 import { StepForm } from './workflow-step-form';
 import type { ModelOffer } from './workflow-step-form';
+import { SwitchOffline, WorkflowSwitch, settingsName } from './workflow-switch';
 import { changesWord, setPlaces, stepText } from './workflow-words';
+
+/** The page's own switch while it cannot run, which the page then explains. */
+const SWITCH_HELD_ID = 'workflow-switch-held';
 
 /** Thrown to keep the preview open when a save did not land: the draft already says why. */
 class NotSavedError extends Error {
@@ -71,8 +76,8 @@ function undoTo(project: string, before: OpenDraft, after: OpenDraft | undefined
 /**
  * A project's workflow, read and edited in one place (MMR-1210): each step
  * opens where it stands and edits one draft. The bar under the page leads to
- * the preview, the only place the draft can be saved. The workflow is off, and
- * nothing here turns it on.
+ * the preview, the only place the draft can be saved. _Turn on…_ and _Turn off…_
+ * open a review of the saved revision (MMR-1212), which leaves the draft alone.
  */
 export function WorkflowEditor({
   project,
@@ -86,6 +91,7 @@ export function WorkflowEditor({
 }) {
   const open = openDraft(useKeptDraft(project), newest);
   const { base, draft, note } = open;
+  const { enabled } = newest;
   const settings = settingsOf(draft);
   const compared = { saved: base.settings, settings };
   const changed = changesIn(open);
@@ -94,15 +100,16 @@ export function WorkflowEditor({
   const faults = draftFaults(draft);
   const set = setPlaces(settings).length;
 
-  const online = useBrowserOnline();
+  const held = !useBrowserOnline() || offline;
   const save = useSaveWorkflow(project);
   const [steps, setSteps] = useState<ReadonlySet<WorkflowStep>>(new Set());
-  const [sheet, setSheet] = useState<'earlier' | 'preview' | null>(null);
+  const [sheet, setSheet] = useState<'earlier' | 'preview' | 'switch' | null>(null);
   const offer = useModelOffer(project, steps.has('review') || sheet === 'preview');
 
   const title = useRef<HTMLHeadingElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const earlierButton = useRef<HTMLButtonElement>(null);
+  const switchButton = useRef<HTMLButtonElement>(null);
   const heads = useRef(new Map<WorkflowStep, HTMLButtonElement>());
   /** Where focus lands when the preview closes, when that is not its button. */
   const landing = useRef<WorkflowStep | null>(null);
@@ -156,7 +163,8 @@ export function WorkflowEditor({
     keepDraft(project, next);
     offerUndo(text, () => {
       undoTo(project, open, next);
-      setSheet(null);
+      // The review of the switch is about the saved revision, so taking the draft back leaves it open.
+      setSheet((now) => (now === 'switch' ? now : null));
     });
   };
 
@@ -169,7 +177,10 @@ export function WorkflowEditor({
       setSteps(new Set());
       toast.success(
         <>
-          <b>Revision {outcome.view.revision}</b> saved. The workflow is still off.
+          <b>Revision {outcome.view.revision}</b> saved.{' '}
+          {outcome.view.enabled
+            ? 'Agents use it for steps they start from now on.'
+            : 'The workflow is still off.'}
         </>,
       );
       return;
@@ -194,8 +205,9 @@ export function WorkflowEditor({
         >
           ← Details
         </WayLink>
-        <header className="flex flex-wrap items-start gap-x-6 gap-y-4 md:flex-nowrap">
-          <div className="min-w-0 flex-1 max-md:basis-full">
+        {/* The actions stand beside the title while it keeps 440, and go under the text otherwise. */}
+        <header className="flex flex-wrap items-start gap-x-6 gap-y-4 md:gap-y-5">
+          <div className="min-w-0 flex-1 basis-full md:basis-[27.5rem]">
             <h1
               ref={title}
               tabIndex={-1}
@@ -203,14 +215,40 @@ export function WorkflowEditor({
             >
               Workflow
             </h1>
-            <Standing base={base} set={set} />
+            <Standing newest={newest} />
             <p className="mt-3 mb-0 max-w-[70ch] text-body text-pretty text-ink">
-              How agents would work in this project. They don’t follow it yet: you can set it up and
-              save it now, and turning it on comes in a later version.
+              {enabled
+                ? 'How agents work in this project. Each step uses the revision that is saved when it starts.'
+                : 'How agents work in this project once you turn the workflow on. Until then they follow its ordinary process.'}
             </p>
+            {held && (
+              <p
+                id={SWITCH_HELD_ID}
+                className="mt-2 mb-0 max-w-[27.5rem] text-meta leading-5 text-pretty text-ink-dim"
+              >
+                <SwitchOffline enabled={enabled} />
+              </p>
+            )}
           </div>
-          {(set > 0 || base.latest_revision > 1) && (
-            <div className="flex shrink-0 flex-wrap gap-3 max-md:basis-full md:-my-1">
+          {/* A phone gives the workflow's own switch a row above the two that change only the draft. */}
+          <div className="flex max-w-full gap-3 max-md:basis-full max-md:flex-col max-md:items-start md:-my-1">
+            <ActionButton
+              ref={switchButton}
+              size="header"
+              variant="pageOutline"
+              className={cn(held && HELD_OUTLINE)}
+              aria-haspopup="dialog"
+              aria-disabled={held || undefined}
+              aria-describedby={held ? SWITCH_HELD_ID : undefined}
+              onClick={() => {
+                if (!held) {
+                  setSheet('switch');
+                }
+              }}
+            >
+              {enabled ? 'Turn off…' : 'Turn on…'}
+            </ActionButton>
+            <div className="flex max-w-full flex-wrap gap-3 empty:hidden">
               {set > 0 && (
                 <ActionButton
                   size="header"
@@ -240,7 +278,7 @@ export function WorkflowEditor({
                 </ActionButton>
               )}
             </div>
-          )}
+          </div>
         </header>
         <div className="mt-8 flex flex-col gap-8">
           {marked && <MarkKey className="-mb-4" />}
@@ -300,6 +338,13 @@ export function WorkflowEditor({
             (note ?? (
               <>
                 <b className="font-semibold text-ink-bright">{changesWord(changes)}</b> not saved.
+                {/* A phone's status line says it: two more lines here left large text no page. */}
+                {enabled && (
+                  <span className="max-md:hidden">
+                    {' '}
+                    Agents still use {settingsName(newest.revision)}.
+                  </span>
+                )}
               </>
             ))
           ) : (
@@ -313,7 +358,8 @@ export function WorkflowEditor({
         open={open}
         faults={faults}
         offer={offer}
-        offline={offline || !online}
+        enabled={enabled}
+        offline={held}
         saving={save.isPending}
         onEdit={edit}
         onFix={fix}
@@ -325,6 +371,15 @@ export function WorkflowEditor({
             ? (previewButton.current ?? title.current)
             : (heads.current.get(step) ?? null);
         }}
+      />
+      <WorkflowSwitch
+        project={project}
+        open={sheet === 'switch'}
+        onClose={close}
+        newest={newest}
+        changes={changes}
+        offline={held}
+        finalFocus={() => switchButton.current}
       />
       <EarlierRevisions
         project={project}
@@ -345,21 +400,22 @@ export function WorkflowEditor({
   );
 }
 
-/** The page's status line: off, the revision the page shows, and how much of it the project sets. */
-function Standing({ base: { revision, saved_at }, set }: { base: WorkflowView; set: number }) {
-  const parts = [
-    saved_at === null
-      ? 'Nothing saved yet'
-      : `Revision ${String(revision)}, saved ${dayName(saved_at, browserTimeZone())}`,
-    set === 0 ? 'Every choice is a default' : `${String(set)} set by this project`,
-  ];
+/**
+ * The page's status line: whether the workflow is on, the saved revision agents
+ * would use, and how much of it the project sets. A draft changes none of it.
+ */
+function Standing({ newest: { enabled, revision, saved_at, settings } }: { newest: WorkflowView }) {
+  const set = setPlaces(settings).length;
   return (
     // Each part carries the rule before it, and the clip hides the one that would start a line.
     <p className="mt-2 mb-0 -ml-[17px] flex flex-wrap items-center text-meta leading-5 text-ink-dim [clip-path:inset(0_0_0_17px)] *:relative *:pl-[17px] *:before:absolute *:before:top-[3px] *:before:left-[8px] *:before:h-3.5 *:before:w-px *:before:bg-line-bright *:before:content-['']">
-      <b className="font-semibold text-ink-bright">Off</b>{' '}
-      {parts.map((part) => (
-        <span key={part}>{part}</span>
-      ))}
+      <b className="font-semibold text-ink-bright">{enabled ? 'On' : 'Off'}</b>{' '}
+      <span>
+        {saved_at === null
+          ? 'Nothing saved yet'
+          : `Revision ${String(revision)}, saved ${dayWord(saved_at, browserTimeZone())}`}
+      </span>
+      <span>{set === 0 ? 'Every choice is a default' : `${String(set)} set by this project`}</span>
     </p>
   );
 }

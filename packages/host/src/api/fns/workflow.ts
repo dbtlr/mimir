@@ -6,8 +6,8 @@ import { engine } from './engine';
 
 /*
  * The project workflow's server functions: the read every client has, and the
- * save only the console has. The Engine refuses the save from every other
- * caller, so neither function checks who asks.
+ * save and the switch only the console has. The Engine refuses those two from
+ * every other caller, so no function here checks who asks.
  */
 
 /** A project's workflow settings: the newest revision, or the one named; `history` lists them all. */
@@ -23,3 +23,10 @@ export const saveWorkflow = createServerFn({ method: 'POST' })
     parseEngineInput(consoleSchemas.saveWorkflow.input, input),
   )
   .handler(async ({ data }) => (await engine()).console.saveWorkflow(data));
+
+/** Turn the workflow on or off, over the exact saved revision and state the operator reviewed. */
+export const setWorkflowEnabled = createServerFn({ method: 'POST' })
+  .validator((input: ConsoleInput<'setWorkflowEnabled'>) =>
+    parseEngineInput(consoleSchemas.setWorkflowEnabled.input, input),
+  )
+  .handler(async ({ data }) => (await engine()).console.setWorkflowEnabled(data));
