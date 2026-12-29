@@ -9,7 +9,6 @@ export type PwaRefresh = {
   shown: boolean;
   /** An update is waiting; acting applies it. */
   ready: boolean;
-  checking: boolean;
   disabled: boolean;
   label: string;
   /** Applies a waiting update, or checks for one. */
@@ -29,7 +28,6 @@ export function usePwaRefresh(): PwaRefresh {
     label = 'Update ready — refresh console';
   }
   return {
-    checking: update.checking,
     disabled: update.phase === 'applying',
     handleRefresh: () => void (ready ? update.refreshNow() : update.checkForUpdate()),
     label,

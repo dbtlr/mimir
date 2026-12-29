@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 import { PAGE_COLUMN } from '../lib/page-column';
 import { PHONE_TOUCH_TARGET } from '../lib/touch-target';
-import { ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
+import { LANDING_RING, ROW_LIST, ROW_LIST_HEADING, useLeaveFocus } from './patterns/leave-focus';
 import { WayLink } from './patterns/way-link';
 import { ActionButton } from './ui/action-button';
 
@@ -58,7 +58,7 @@ export function SettingsPage({
           className={cn(
             'm-0 text-page leading-9 font-bold text-ink-bright',
             acts && 'max-md:flex-1',
-            rows && 'rounded-sm focus-visible:outline-2 focus-visible:outline-accent',
+            rows && LANDING_RING,
           )}
           {...(rows ? { [ROW_LIST_HEADING]: '' } : {})}
         >
@@ -140,10 +140,7 @@ export function SettingsGroup({
     >
       <h2
         ref={heading}
-        className={cn(
-          'microlabel px-1 text-ink-dim',
-          rows && 'rounded-sm focus-visible:outline-2 focus-visible:outline-accent',
-        )}
+        className={cn('microlabel px-1 text-ink-dim', rows && LANDING_RING)}
         {...(rows ? { [ROW_LIST_HEADING]: '' } : {})}
       >
         {title}

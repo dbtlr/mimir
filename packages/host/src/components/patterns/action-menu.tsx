@@ -47,7 +47,7 @@ import { useLeaveFocus } from './leave-focus';
  * needs nothing more, as the confirm takes focus from the trigger and gives it back.
  * The rest of a key that chose a row (its repeats, keypress, and keyup) is held
  * until it comes up, so it never presses what took focus.
- * A destructive action wears the MMR-635 red hairline in both shapes.
+ * A destructive action wears the MMR-635 red hairline in both shapes, faded while it is unavailable.
  * An unavailable plain action row is `aria-disabled` in both shapes: focusable, announced
  * disabled, and doing nothing when pressed, so focus on a row that turns
  * unavailable, as when the browser goes offline, stays on it (MMR-853).
@@ -72,20 +72,28 @@ type RowProps = {
 
 const SHEET_ROW_CLASS = cn(
   MENU_ITEM_CLASS,
-  'min-h-11 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent',
+  'min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent',
 );
 
 /**
  * The hairline row of an action that ends or removes something.
- * Highlighted in dark, the `line/50` wash over the menu's `well-800` measured
- * 4.31:1 under the red label (MMR-1021), so there the row keeps the menu's fill
- * (5.0:1) and its hairline takes full `state-red` instead.
+ * Highlighted, its edge says where you are: 2px of full `state-red`, a step the
+ * resting edge cannot be taken for (MMR-1167). The other rows' wash would sink
+ * the red label under 4.5:1, so light takes the fainter `line/50` (5.5:1), and
+ * dark, where that measured 4.31:1 (MMR-1021), keeps the menu's fill (5.0:1).
  */
 const DESTRUCTIVE_ROW = cn(
   DESTRUCTIVE_OUTLINE,
-  'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red',
-  'dark:data-[highlighted]:bg-transparent dark:data-[highlighted]:inset-ring-state-red',
+  'data-[highlighted]:bg-line/50 data-[highlighted]:text-state-red data-[highlighted]:inset-ring-2 data-[highlighted]:inset-ring-state-red',
+  'dark:data-[highlighted]:bg-transparent',
 );
+
+/**
+ * The same row while it is unavailable: an ordinary unavailable row, its label
+ * and highlight the others', with the red edge at 40% of its strength, as a
+ * disabled `destructiveOutline` button's (DESIGN.md, Color roles).
+ */
+const UNAVAILABLE_DESTRUCTIVE_ROW = 'inset-ring inset-ring-state-red/30';
 
 export type ActionMenuAction = {
   kind: 'action';
@@ -297,10 +305,13 @@ function MenuEntry({
     <MenuItem
       render={customRow(entry)}
       disabled={entry.disabled}
-      destructive={entry.destructive}
+      destructive={entry.destructive === true && entry.disabled !== true}
       closeOnSelect={entry.keepOpen === true ? false : undefined}
       className={cn(
-        entry.destructive === true && [DESTRUCTIVE_ROW, 'dark:hover:bg-transparent'],
+        entry.destructive === true &&
+          (entry.disabled === true
+            ? UNAVAILABLE_DESTRUCTIVE_ROW
+            : [DESTRUCTIVE_ROW, 'dark:hover:bg-transparent']),
         entry.className,
       )}
       onClick={(event) => {
@@ -335,7 +346,8 @@ function SheetEntry({
   }
   const className = cn(
     SHEET_ROW_CLASS,
-    entry.destructive === true && DESTRUCTIVE_ROW,
+    entry.destructive === true &&
+      (entry.disabled === true ? UNAVAILABLE_DESTRUCTIVE_ROW : DESTRUCTIVE_ROW),
     entry.className,
   );
   const content = (

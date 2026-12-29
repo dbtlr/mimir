@@ -46,19 +46,11 @@ export function TopBarMore({ theme, onToggleTheme }: { theme: Theme; onToggleThe
     },
   ];
   if (refresh.shown) {
-    // Stays open: the check's spinner and label are its only feedback.
+    // Stays open: the check's label is its only feedback.
     entries.push({
       className: updateReady ? 'text-action' : undefined,
       disabled: refresh.disabled,
-      icon: (
-        <RefreshIcon
-          className={cn(
-            ITEM_ICON,
-            updateReady && 'text-action',
-            refresh.checking && 'animate-spin',
-          )}
-        />
-      ),
+      icon: <RefreshIcon className={cn(ITEM_ICON, updateReady && 'text-action')} />,
       keepOpen: true,
       key: 'refresh',
       kind: 'action',

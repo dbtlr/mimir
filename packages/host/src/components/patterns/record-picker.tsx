@@ -156,13 +156,7 @@ export function RecordPicker({
   const shown = records.filter((record) => matches(record, query));
   return (
     <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
-      <span
-        id={labelId}
-        className={cn(
-          'flex items-baseline text-label font-medium',
-          failed ? 'text-state-red' : 'text-ink',
-        )}
-      >
+      <span id={labelId} className="flex items-baseline text-label font-medium text-ink">
         {label}
       </span>
       <Combobox
@@ -334,7 +328,7 @@ export function MultiRecordPicker({
       }}
     >
       <div {...BLOCK_PROPS} className={cn(BLOCK_PROPS.className, 'flex flex-col gap-2')}>
-        <ComboboxLabel className={cn('flex items-baseline', failed && 'text-state-red')}>
+        <ComboboxLabel className="flex items-baseline">
           {label}
           {optional && <FieldOptional />}
         </ComboboxLabel>

@@ -19,7 +19,7 @@ import { cn } from '../../lib/cn';
  * hover. A menu item that removes wears it too.
  */
 export const DESTRUCTIVE_OUTLINE =
-  'inset-ring inset-ring-state-red/35 text-state-red hover:bg-line/50';
+  'inset-ring inset-ring-state-red/75 text-state-red hover:bg-line/50';
 
 /*
  * A disabled solid is a quiet button, not a faded one (DESIGN.md, Color roles):
@@ -82,7 +82,7 @@ export const actionButtonVariants = cva(
         variant: 'attentionOutline',
       },
       {
-        className: 'disabled:inset-ring-state-red/14 aria-disabled:inset-ring-state-red/14',
+        className: 'disabled:inset-ring-state-red/30 aria-disabled:inset-ring-state-red/30',
         variant: 'destructiveOutline',
       },
       {
