@@ -1094,6 +1094,23 @@ describe('a refusal that names a record on another board', () => {
     expect((await engine.getSeed({ id: seed.id })).lifecycle).toBe('new');
   });
 
+  test('a loop between an outline’s own entries is no other board’s, whatever else is wrong with it', async () => {
+    const { message } = await errorOf(
+      writer.createOutline({
+        entries: [
+          { name: 'p', title: 'P', type: 'phase' },
+          { dependsOn: ['p'], name: 'q', title: 'Q', type: 'phase' },
+          { dependsOn: ['b'], name: 'a', parent: 'p', title: 'A', type: 'task' },
+          { name: 'b', parent: 'q', title: 'B', type: 'task' },
+        ],
+        parent: 'ENG-2',
+      }),
+    );
+    expect(message).toBe(
+      "the outline has 3 problems:\np: a phase's parent must be an initiative, not a phase\nq: a phase's parent must be an initiative, not a phase\na: dependency would make a loop: a waits on b, which waits on p through q, which holds a; remove the dependency of q on p first",
+    );
+  });
+
   test('a manage grant and a paired device are told every record', async () => {
     const device = await connect(await pairTestDevice(fixture.tokens, 'loops'), 'device');
     for (const whole of [manager, device]) {

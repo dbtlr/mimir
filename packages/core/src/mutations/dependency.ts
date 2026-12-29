@@ -43,7 +43,8 @@ export function refuseWaitLoop(
   throw new RecordsRefusalError('validation', (see) => {
     // An outline's entry goes by the name it was sent with, whoever reads it.
     const named = (id: string) => (nameOf(id) === id ? see(id) : nameOf(id));
-    const hidden = wait !== undefined && [wait.via, wait.on].some((id) => see(id) !== id);
+    const hides = (id: string) => nameOf(id) === id && see(id) !== id;
+    const hidden = wait !== undefined && (hides(wait.via) || hides(wait.on));
     return {
       hint: hidden
         ? 'the loop runs through a record outside this project; the operator, a paired device, or a manage grant can remove the dependency'
