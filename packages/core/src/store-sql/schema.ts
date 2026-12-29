@@ -33,6 +33,7 @@ import type {
   TaskCheckOutcome,
   TaskCheckRelation,
   TransitionKind,
+  WorkflowProgressRecord,
   WorkflowSettings,
 } from '@mimir/contract';
 import type {
@@ -524,6 +525,12 @@ export type WorkflowActivationTable = {
   generation: number;
 };
 
+/** One entry in the progress of a task or a delivery, exactly one of which is set. No code updates or deletes a row. */
+export type WorkflowProgressTable = Omit<WorkflowProgressRecord, 'id'> & {
+  task: string | null;
+  delivery: string | null;
+};
+
 /** The operator's settings for one inbox kind; a null setting takes its default. */
 export type InboxKindSettingTable = {
   kind: InboxKind;
@@ -598,6 +605,7 @@ export type DB = {
   transition_log: TransitionLogTable;
   pickup_reservation: { task: string; request_key: string; thread_id: string; label: string };
   workflow_activation: WorkflowActivationTable;
+  workflow_progress: WorkflowProgressTable;
   workflow_revision: WorkflowRevisionTable;
 };
 

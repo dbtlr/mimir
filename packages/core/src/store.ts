@@ -12,6 +12,7 @@ import type {
   Size,
   TagEntityType,
   TransitionKind,
+  WorkflowProgressRecord,
 } from '@mimir/contract';
 
 import type { ArtifactStore } from './artifacts/store';
@@ -249,6 +250,10 @@ export type AgreementReader = {
       >
     | undefined
   >;
+  /** Every progress entry of one task or delivery, oldest first. */
+  progressHistory: (id: string) => Promise<WorkflowProgressRecord[]>;
+  /** A project's workflow settings in this same snapshot, at the newest revision or the one asked for. */
+  progressWorkflow: (project: string, revision?: number) => Promise<StoredWorkflow>;
 };
 
 /**
@@ -265,6 +270,13 @@ export type AgreementReader = {
 export type StoreWriter = AgreementReader & {
   rememberPickup: (id: string, key: string, thread: string, label: string) => Promise<void>;
   insertAgreement: (record: Omit<AgreementRecord, 'caller' | 'number'>) => Promise<AgreementRecord>;
+  /**
+   * Add one progress entry, recorded by this Store's caller, and return it. The entry states the
+   * number it takes, one past the last, so a write over progress that has moved on is refused.
+   */
+  insertProgress: (
+    input: Omit<WorkflowProgressRecord, 'caller'>,
+  ) => Promise<WorkflowProgressRecord>;
   loadDelivery: (
     id: string,
   ) => Promise<Pick<StoredDelivery, 'phase' | 'lifecycle' | 'key'> | undefined>;

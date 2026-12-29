@@ -34,7 +34,9 @@ Every history table (`transition_log`, `seed_history`, `decision_history`,
 `delivery_history`, and `guidance_history`) has a nullable `caller` column. The host sets it in the same
 insert as the row. No Engine input carries it. A [check of a guidance change](guidance.md#guidance_check)
 and the answer to a finding store one in the same way, on their own rows. So does a
-[check of a task](task-checks.md#task_check), which adds no history row.
+[check of a task](task-checks.md#task_check), and so does an entry of
+[workflow progress](workflow.md#workflow_progress), whose caller is required. Neither adds a
+history row.
 
 | Value           | Who wrote the change                                       |
 | --------------- | ---------------------------------------------------------- |

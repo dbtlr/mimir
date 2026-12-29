@@ -40,6 +40,7 @@ import { now } from '../time';
 import { readTransferSource } from '../transfer-source';
 import type { StageBodies, TransferSource } from '../transfer-source';
 import { parseTransferDocument } from '../transfer-validate';
+import { inProgressOrder } from '../workflow/progress';
 import { insertAgreements, readAgreements } from './agreements';
 import { exportArtifactFacts, exportArtifacts, insertExportedArtifacts } from './artifacts';
 import { inLists, insertBatched, pairKey } from './batch';
@@ -64,6 +65,7 @@ import {
 } from './guidance';
 import { openBodyStaging } from './import-staging';
 import type { BodyStaging } from './import-staging';
+import { exportProgress, insertProgressRecords } from './progress';
 import { storedProse } from './prose';
 import type {
   AnnotationTable,
@@ -273,6 +275,7 @@ export async function streamSqlStore(
     tags: rowsOf(tags),
     task_checks: readWhenReached(() => exportTaskChecks(ex)),
     transitions: rowsOf(transitions),
+    workflow_progress: readWhenReached(() => exportProgress(ex)),
     workflow_revisions: readWhenReached(() => exportWorkflow(ex, dialect)),
   };
 }
@@ -479,6 +482,7 @@ function bundlesOf(
     inJoinOrder(document.guidance_changes, document.guidance_history),
     ({ draft }) => draft.rule,
   );
+  const progress = groupBy(document.workflow_progress, (row) => row.project);
   const workflows = groupBy(document.workflow_revisions, (row) => row.project_key);
   // A pair rides with its newer rule, whose own first write may have made it.
   const related = groupBy(document.guidance_relations, (pair) => pair.related_id);
@@ -547,6 +551,7 @@ function bundlesOf(
       agreements: byNumber(agreements.get(project.key) ?? []),
       history: (history.get(project.key) ?? []).map(comparableTransition),
       next: comparableNext(owned.get(project.key)?.next),
+      progress: inProgressOrder(progress.get(project.key) ?? []),
       // Compared as the target stores them: a description trimmed and blank as
       // none (MMR-607), a remote as `storedRemote` reads it (MMR-609).
       record: {
@@ -795,6 +800,7 @@ async function applyImport(
         ...document.transitions,
         ...document.guidance_history,
         ...checkCallers(document),
+        ...document.workflow_progress,
         ...[...document.seeds, ...document.decisions, ...document.deliveries].flatMap(
           (record): readonly { caller: string | null }[] => record.history,
         ),
@@ -1011,11 +1017,16 @@ async function applyImport(
   await staging.fill(artifacts.map((artifact) => renderArtifactRef(artifact)));
   const newDeliveries = document.deliveries.filter((delivery) => settle('deliveries', delivery.id));
   await insertExportedDeliveries(tx, newDeliveries);
-  // Each project's numbered history is compared as a whole on resume.
+  // Each project's agreements and progress are compared as a whole on resume.
   await insertAgreements(
     tx,
     dialect,
     document.agreements.filter(({ project }) => newProjects.has(project)),
+  );
+  await insertProgressRecords(
+    tx,
+    dialect,
+    document.workflow_progress.filter(({ project }) => newProjects.has(project)),
   );
   const importedDeliveries = new Set(newDeliveries.map((delivery) => delivery.id));
   await insertExportedDeliveryFindings(
@@ -1200,6 +1211,7 @@ const EMPTY_COLLECTIONS = {
   tags: [],
   task_checks: [],
   transitions: [],
+  workflow_progress: [],
   workflow_revisions: [],
 } satisfies Omit<StoreExport, 'exported_at' | 'schema_version'>;
 

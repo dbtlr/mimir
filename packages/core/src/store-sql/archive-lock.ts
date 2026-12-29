@@ -24,3 +24,18 @@ export async function lockActiveBoard(tx: Transaction<DB>, key: string): Promise
   assertBoardActive(project, key);
   return project;
 }
+
+/**
+ * Hold the board as {@link lockActiveBoard} does, and force every write that calls this onto the
+ * one project row, without changing the project's stamp. PostgreSQL then replays the whole
+ * transaction that loses, with the checks it made before this call. SQLite already holds the
+ * write lock.
+ */
+export async function serializeOnBoard(tx: Transaction<DB>, key: string): Promise<void> {
+  const project = await lockActiveBoard(tx, key);
+  await tx
+    .updateTable('project')
+    .set({ updated_at: project.updated_at })
+    .where('key', '=', key)
+    .execute();
+}

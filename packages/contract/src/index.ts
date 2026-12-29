@@ -27,6 +27,8 @@ export * from './task-check';
 
 export * from './workflow';
 
+export * from './workflow-progress';
+
 export * from './checklist';
 
 export * from './daily-brief';

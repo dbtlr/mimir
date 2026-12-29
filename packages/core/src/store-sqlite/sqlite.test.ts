@@ -127,6 +127,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0044_workflow_settings',
         '0045_workflow_activation',
         '0046_agreement_member_only',
+        '0047_workflow_progress',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -953,6 +954,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0044_workflow_settings',
       '0045_workflow_activation',
       '0046_agreement_member_only',
+      '0047_workflow_progress',
     ]);
     expect(rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -1019,6 +1021,7 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
       '0044_workflow_settings',
       '0045_workflow_activation',
       '0046_agreement_member_only',
+      '0047_workflow_progress',
     ]);
     expect(rows()).toEqual(before);
     expect(objects()).toEqual(
@@ -1036,6 +1039,7 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
         'workflow_activation',
         'workflow_revision',
         'pickup_reservation',
+        'workflow_progress',
       ].toSorted(),
     );
     expect(old.query('SELECT id, guidance_number AS n FROM guidance_change').all()).toEqual([
@@ -1102,6 +1106,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0044_workflow_settings',
       '0045_workflow_activation',
       '0046_agreement_member_only',
+      '0047_workflow_progress',
     ]);
     expect(checks()).toEqual([{ ...before, harness: null, host: null }]);
     old.run('PRAGMA foreign_keys = ON');
@@ -1113,6 +1118,74 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
     expect(link("('GDN-c1', 'GDN-1', 'OTH-s1')")).toThrow(/CHECK constraint failed/);
     expect(link("('GDN-c1', NULL, NULL)")).toThrow(/CHECK constraint failed/);
     expect(link("('GDN-c1', NULL, 'OTH-s9')")).toThrow(/FOREIGN KEY constraint failed/);
+  } finally {
+    await handle.close();
+    old.close();
+  }
+});
+
+/** Work as a store at version 46 holds it: two tasks in a delivery, and none of their progress. */
+const AT_46 = [
+  `INSERT INTO project (key, name, created_at, updated_at) VALUES ('PRG', 'Board', 't', 't')`,
+  `INSERT INTO node (id, project_key, type, seq, title, created_at, updated_at) VALUES ('PRG-1', 'PRG', 'phase', 1, 'x', 't', 't')`,
+  `INSERT INTO node (id, project_key, parent_id, type, seq, title, lifecycle, hold, grooming, created_at, updated_at)
+   VALUES ('PRG-2', 'PRG', 'PRG-1', 'task', 2, 'x', 'todo', 'none', 'groomed', 't', 't')`,
+  `INSERT INTO delivery (id, project_key, seq, phase, title, lifecycle, hold, created_at, updated_at)
+   VALUES ('PRG-d1', 'PRG', 1, 'PRG-1', 'x', 'agreed', 'none', 't', 't')`,
+];
+
+/** The columns of one progress row, over the parts a case varies. */
+const progressRow = (
+  task: string,
+  delivery: string,
+  more = "1, 'r', 'review', 'judge', 'started', 0",
+) =>
+  `INSERT INTO workflow_progress (task, delivery, number, request_id, step, role, state, settings_revision, project, caller, at, request_digest, work_revision, next)
+   VALUES (${task}, ${delivery}, ${more}, 'PRG', 'console', 't', 'd', 'w', 'n')`;
+
+const REFUSED_PROGRESS = [
+  [progressRow("'PRG-2'", 'NULL', "1, 'other', 'review', NULL, 'started', 0"), 'unique'],
+  [progressRow("'PRG-2'", 'NULL', "2, 'r', 'review', NULL, 'started', 0"), 'unique'],
+  [progressRow("'PRG-2'", "'PRG-d1'", "2, 's', 'review', NULL, 'started', 0"), 'check'],
+  [progressRow('NULL', 'NULL'), 'check'],
+  [progressRow("'PRG-2'", 'NULL', "2, 's', 'merge', NULL, 'started', 0"), 'check'],
+  [progressRow("'PRG-2'", 'NULL', "2, 's', 'review', 'author', 'started', 0"), 'check'],
+  [progressRow("'PRG-2'", 'NULL', "2, 's', 'review', NULL, 'done', 0"), 'check'],
+  [progressRow("'PRG-2'", 'NULL', "2, 's', 'review', NULL, 'started', -1"), 'check'],
+  [progressRow("'PRG-9'", 'NULL'), 'foreign key'],
+  [progressRow('NULL', "'PRG-d9'"), 'foreign key'],
+] as const;
+
+test('0047_workflow_progress keeps the work, starts it with no progress, and takes one subject a row', async () => {
+  const old = new Database(path, { create: true });
+  for (const migration of MIGRATIONS.filter((m) => m.version <= 46)) {
+    for (const statement of sqliteDialect.migrations[migration.name]) {
+      old.run(statement);
+    }
+    old.run(
+      `INSERT INTO schema_version (version, applied_at) VALUES (${String(migration.version)}, 't')`,
+    );
+  }
+  for (const statement of AT_46) {
+    old.run(statement);
+  }
+  const work = () =>
+    ['project', 'node', 'delivery'].map((table) => old.query(`SELECT * FROM ${table}`).all());
+  const before = work();
+
+  const handle = await openSqlite(path);
+  try {
+    expect(handle.upgrade.applied).toEqual(['0047_workflow_progress']);
+    expect(work()).toEqual(before);
+    expect(old.query('SELECT * FROM workflow_progress').all()).toEqual([]);
+    old.run('PRAGMA foreign_keys = ON');
+    old.run(progressRow("'PRG-2'", 'NULL'));
+    old.run(progressRow('NULL', "'PRG-d1'"));
+    for (const [statement, constraint] of REFUSED_PROGRESS) {
+      expect(() => old.run(statement), statement).toThrow(
+        `${constraint.toUpperCase()} constraint failed`,
+      );
+    }
   } finally {
     await handle.close();
     old.close();

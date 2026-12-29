@@ -7,11 +7,12 @@ import { validation } from '../errors';
 import { parseIdentity } from '../ids';
 import type { Node } from '../model';
 import type { AgreementReader, StoreWriter } from '../store';
-import { lockActiveBoard } from './archive-lock';
+import { serializeOnBoard } from './archive-lock';
 import { inLists, insertBatched } from './batch';
 import { membersOf } from './delivery-members';
 import type { StoreDialect } from './dialect';
 import { nextSeq } from './next-seq';
+import { createProgressWriter, readProgress } from './progress';
 import { storedProse } from './prose';
 import type { DB, Executor } from './schema';
 import { readWorkflow } from './workflow';
@@ -262,6 +263,9 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
         workflow: await readWorkflow(ex, dialect, project),
       };
     },
+    progressHistory: (id) => readProgress(ex, id),
+    progressWorkflow: (project, revision) =>
+      readWorkflow(ex, dialect, project, revision === undefined ? {} : { revision }),
   };
 }
 
@@ -298,22 +302,15 @@ export function createAgreementWriter(
   tx: Transaction<DB>,
   dialect: StoreDialect,
   caller: Caller | null,
-): AgreementReader & Pick<StoreWriter, 'insertAgreement'> {
+): AgreementReader & Pick<StoreWriter, 'insertAgreement' | 'insertProgress'> {
   return {
     ...createAgreementReader(tx, dialect),
+    ...createProgressWriter(tx, dialect, caller),
     async insertAgreement(input) {
       if (caller === null || (caller !== 'console' && parseCaller(caller)?.kind !== 'device')) {
         throw validation('only a paired device or the console can record an agreement');
       }
-      // Force competing writers onto one project row without changing the project stamp.
-      // PostgreSQL replays the losing serializable transaction, including its version checks.
-      // SQLite already holds the write lock.
-      const project = await lockActiveBoard(tx, input.project);
-      await tx
-        .updateTable('project')
-        .set({ updated_at: project.updated_at })
-        .where('key', '=', input.project)
-        .execute();
+      await serializeOnBoard(tx, input.project);
       const last = await tx
         .selectFrom('agreement')
         .select('number')

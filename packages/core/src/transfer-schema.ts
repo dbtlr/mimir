@@ -30,6 +30,7 @@ import {
   guidanceCaseSchema,
   guidanceSnapshotSchema,
   parseCaller,
+  workflowProgressRecordSchema,
   workflowSettingsSchema,
 } from '@mimir/contract';
 import type { Hold } from '@mimir/contract';
@@ -355,6 +356,7 @@ export const transferSchema = z.object({
       z.literal(24),
       z.literal(25),
       z.literal(26),
+      z.literal(27),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -434,6 +436,7 @@ export const transferSchema = z.object({
       to_value: nullableText,
     }),
   ),
+  workflow_progress: z.array(workflowProgressRecordSchema),
   workflow_revisions: z.array(
     z.object({
       project_key: key,
@@ -487,8 +490,13 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
+/** Version 27, written before workflow progress (MMR-1212). */
+export const transferSchemaBeforeProgress = transferSchema.extend({
+  workflow_progress: before((): StoreExport['workflow_progress'] => []),
+}) satisfies z.ZodType<StoreExport>;
+
 /** Version 26. Dropping a member-only marker would widen an approval, so reject it. */
-export const transferSchemaBeforeMemberOnly = transferSchema.extend({
+export const transferSchemaBeforeMemberOnly = transferSchemaBeforeProgress.extend({
   agreements: z.array(agreementRecordSchema.omit({ member_only: true })),
 }) satisfies z.ZodType<StoreExport>;
 

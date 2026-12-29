@@ -59,6 +59,7 @@ import { statements as agreement } from './migrations/0043-agreement';
 import { statements as workflowSettings } from './migrations/0044-workflow-settings';
 import { statements as workflowActivation } from './migrations/0045-workflow-activation';
 import { statements as agreementMemberOnly } from './migrations/0046-agreement-member-only';
+import { statements as workflowProgress } from './migrations/0047-workflow-progress';
 
 /**
  * The SQLite dialect of the shared SQL store — the local tier's
@@ -214,6 +215,7 @@ export const sqliteDialect: StoreDialect = {
     '0044_workflow_settings': workflowSettings,
     '0045_workflow_activation': workflowActivation,
     '0046_agreement_member_only': agreementMemberOnly,
+    '0047_workflow_progress': workflowProgress,
   },
   // A local store migrates forward whenever it is opened, so a gap only shows to a reader
   // that skipped the opener.

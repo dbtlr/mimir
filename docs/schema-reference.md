@@ -22,7 +22,7 @@ Each supplies its own SQL statements and encodings.
 | [Guidance](schema/guidance.md) | Rules, their settled versions, changes, drafts, checks, links, and history |
 | [Task and group agreements](schema/agreements.md) | Approved text, permission to begin and delegation to merge |
 | [Task checks](schema/task-checks.md) | What a task was checked against, exceptions, how a task stands, and the verbs that need a check |
-| [Workflow settings](schema/workflow.md) | A project's steps, merge proposals, and review models, as the revisions the console saved |
+| [Workflow settings](schema/workflow.md) | A project's steps, merge proposals, and review models, as the revisions the console saved, and the progress of tasks and deliveries |
 | [Closed vocabularies](#closed-vocabularies) | Allowed column values and derived statuses |
 | [Schema version and migrations](schema/migrations.md) | Database versions, upgrade order, constraints, and diagnostics |
 | [Transfer document](schema/transfer.md) | Portable JSON collections, defaults for older versions, and import checks |
@@ -106,6 +106,9 @@ Each closed vocabulary has a `CHECK` on its column; values outside its set canno
 | `guidance_history.kind`                 | `lifecycle`, `member`, `draft`, `field`, `sent_back`       |
 | `task_check.outcome`                    | `fits`, `exception`                                        |
 | `task_check_rule.relation`              | `relies_on`, `departs_from`                                |
+| `workflow_progress.step`                | the nine [workflow steps](schema/workflow.md#steps)        |
+| `workflow_progress.role`                | `reviewer`, `judge` (null outside a review role)           |
+| `workflow_progress.state`               | `waiting`, `started`, `interrupted`, `uncertain`, `completed` |
 | `tag.entity_type`                       | `project`, `node`, `artifact` (seeds carry no tags; a guidance rule's are in `guidance_tag`) |
 | `project.key`                           | two to four uppercase letters                              |
 

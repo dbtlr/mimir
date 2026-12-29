@@ -49,9 +49,11 @@ import {
   transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
   transferSchemaBeforeMemberOnly,
+  transferSchemaBeforeProgress,
   transferSchemaBeforeTaskChecks,
   transferSchemaBeforeWorkflow,
 } from './transfer-schema';
+import { progressFaults } from './workflow/progress';
 import { workflowFaults } from './workflow/validate';
 
 /**
@@ -207,7 +209,10 @@ function schemaOf(version: number) {
   if (version < 26) {
     return transferSchemaBeforeWorkflow;
   }
-  return version < 27 ? transferSchemaBeforeMemberOnly : transferSchema;
+  if (version < 27) {
+    return transferSchemaBeforeMemberOnly;
+  }
+  return version < 28 ? transferSchemaBeforeProgress : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
@@ -459,6 +464,12 @@ function assertReferences(document: StoreExport): void {
     }),
     ...taskCheckFaults(document),
     ...workflowFaults(document),
+    ...progressFaults(
+      document.workflow_progress,
+      nodes,
+      deliveryProjects,
+      document.workflow_revisions,
+    ),
     ...followUpFaults(
       document.delivery_follow_ups,
       deliveryProjects,

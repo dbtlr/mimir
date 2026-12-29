@@ -38,6 +38,39 @@ A project without a row is at revision 0: every default applies. The row has no 
 because only the console saves one. A save changes no other row, and it leaves the
 project's `updated_at` alone.
 
+## `workflow_progress`
+
+How far a task or a delivery has gone through the steps, so another agent can take it over.
+One row for each entry. No code updates or deletes a row, so the newest entry for a step and
+role is where it stands, and the ones before it are its history. No row changes a task, an
+agreement, a permission, or these settings.
+
+| Column | Type | Null | Allowed / default |
+| --- | --- | --- | --- |
+| `project` | text | required | foreign key to `project.key`, the project of the task or delivery |
+| `task`, `delivery` | text | one of the two | foreign keys to `node.id`, a task, and to `delivery.id`; exactly one is set |
+| `number` | integer | required | positive, unique for the task or delivery |
+| `caller` | text | required | the [caller](history.md#callers) that recorded it, which the host supplies |
+| `at` | text | required | the instant it was recorded |
+| `request_id` | text | required | names one write, nonblank and unique for the task or delivery |
+| `request_digest` | text | required | what that write asked for, nonblank |
+| `step` | text | required | one of the nine [steps](#steps) |
+| `role` | text | optional | `reviewer` \| `judge` |
+| `state` | text | required | `waiting` \| `started` \| `interrupted` \| `uncertain` \| `completed` |
+| `work_revision` | text | required | the work it is about: a commit, or another reference |
+| `settings_revision` | integer | required | a saved `revision` of the project, or 0 for the defaults |
+| `skill`, `instructions` | text | optional | the method in use, and the text added to it |
+| `model`, `provider` | text | optional | the exact model ID, and who served it |
+| `attempt`, `result`, `reason` | text | optional | which attempt, where its result is, and why it waits or stopped |
+| `next` | text | required | the next action |
+
+- Numbers count up from 1 for each task and each delivery. A write states the number it
+  takes. The store refuses a number that is not one past the last, a repeated `request_id`,
+  a `settings_revision` the project never saved, and a write with no caller.
+- Writes to one project take turns on its row, as agreements do. On PostgreSQL the later
+  one runs again over what the earlier one left.
+- Text is kept exactly as given, spaces and line breaks included.
+
 ## What a revision holds
 
 `settings` names every choice. Null means that the project sets nothing there.

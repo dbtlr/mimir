@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 27. Import
-  accepts versions 1 through 27.
+  independently of the database schema. Export writes version 28. Import
+  accepts versions 1 through 28.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -54,6 +54,8 @@ for commands.
 | `guidance_history` | Guidance history rows in insertion order |
 | `task_checks` | Each task's checks with the text they read and the rules they named, ordered by project, task sequence, then number |
 | `agreements` | Answers in project and number order, with the recorded terms, ordered task versions and permission for each member |
+| `workflow_revisions` | Each project's saved workflow settings, ordered by project, then revision |
+| `workflow_progress` | The progress of tasks and deliveries, ordered by task or delivery ID as text, then number |
 | `scratchpads` | Full Scratchpads, discarded ones included, with the `delivery` of a run journal |
 | `bodySections` | Project and node descriptions and direction, including whether direction is present |
 | `transitions` | Transition log and session handles |
@@ -222,6 +224,20 @@ other member's text and start permission are unchanged. The new answer
 leaves the previous summary in the history and has none of its own. Later permission
 changes keep the task ID and cannot delegate the merge. A new full approval
 can replace those terms. Versions 25 and 26 reject this field.
+
+Version 28 carries [workflow progress](workflow.md#workflow_progress) in `workflow_progress`,
+each entry with the `id` of its task or delivery and every field stated. An older document
+imports with none, whatever it holds under that name. Progress never turns the workflow on.
+A project's entries travel with it, so a resume refuses a project whose stored entries differ.
+Import preserves the recorded caller, and a fresh import refuses a document in which an entry
+names a grant that the target already holds. Import also refuses:
+
+- an entry that leaves a field out, names an unknown one, or holds a value of another kind;
+- an `id` that is not a task or a delivery in the entry's `project`;
+- numbers that skip or repeat within one task or delivery, and a repeated `request_id`;
+- a `settings_revision` above 0 that the document's `workflow_revisions` do not hold;
+- a caller that is not a caller, a blank `request_id` or `request_digest`, and an instant
+  that is not canonical UTC.
 
 ## Ordering and validation
 

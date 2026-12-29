@@ -115,6 +115,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0044_workflow_settings',
           '0045_workflow_activation',
           '0046_agreement_member_only',
+          '0047_workflow_progress',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -1345,6 +1346,63 @@ lane('an agreement overtaken at insert rechecks every member on replay', async (
       });
       expect((await other.export()).agreements).toMatchObject([
         { caller: 'device:phone', members: [{ id: 'AGR-3' }], number: 1 },
+      ]);
+    } finally {
+      await Promise.all(handles.map((handle) => handle.close()));
+    }
+  });
+});
+
+lane('of two progress entries for one number, the later is replayed and refused', async () => {
+  await onFreshSchema(async (url) => {
+    const handles = [openPostgres(url), openPostgres(url)] as const;
+    try {
+      await upgradeSchema(handles[0].db);
+      const phone = createPostgresStore(handles[0].db).withCaller('device:phone');
+      const laptop = createPostgresStore(handles[1].db).withCaller('device:laptop');
+      const engine = new LocalEngine(phone);
+      await engine.create({ key: 'PRG', name: 'Progress', type: 'project' });
+      await engine.create({ parent: 'PRG', title: 'Plan', type: 'initiative' });
+      const { id } = await engine.create({ parent: 'PRG-1', title: 'A', type: 'task' });
+      const entry = (request_id: string) => ({
+        at: '2026-12-29T09:00:00.000Z',
+        attempt: null,
+        id,
+        instructions: null,
+        model: null,
+        next: 'Continue',
+        number: 1,
+        project: 'PRG',
+        provider: null,
+        reason: null,
+        request_digest: request_id,
+        request_id,
+        result: null,
+        role: null,
+        settings_revision: 0,
+        skill: null,
+        state: 'started' as const,
+        step: 'implement' as const,
+        work_revision: 'c249c2ca6',
+      });
+      // The phone commits after the laptop has read the progress and before the laptop writes.
+      const saw: number[] = [];
+      const late = await errorOf(
+        laptop.transact(async (w) => {
+          saw.push((await w.progressHistory(id)).length);
+          if (saw.length === 1) {
+            await phone.transact((other) => other.insertProgress(entry('phone')));
+          }
+          return w.insertProgress(entry('laptop'));
+        }),
+      );
+      expect(late).toMatchObject({
+        code: 'conflict',
+        message: expect.stringContaining('the next is 2, not 1'),
+      });
+      expect(saw).toEqual([0, 1]);
+      expect((await laptop.export()).workflow_progress).toMatchObject([
+        { caller: 'device:phone', number: 1, request_id: 'phone' },
       ]);
     } finally {
       await Promise.all(handles.map((handle) => handle.close()));

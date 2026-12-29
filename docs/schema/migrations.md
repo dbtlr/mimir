@@ -169,3 +169,6 @@ every real instant.
   reference keeps the merge with the operator. Existing rows have null.
   The same migration adds `pickup_reservation` for the latest confirmed T3
   reservation per task on this host. A fresh import has no launch receipts.
+
+- `0047_workflow_progress` adds `workflow_progress` on both backends. It backfills nothing,
+  so every existing task and delivery starts with no recorded progress.

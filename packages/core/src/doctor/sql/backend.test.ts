@@ -723,7 +723,8 @@ describe.each(arms)('$name', (arm) => {
         await sql.raw('DROP TABLE agreement').execute(f.db);
         // 0046 recreates the host's reservation receipts alongside the agreement change.
         await sql.raw('DROP TABLE pickup_reservation').execute(f.db);
-        // 0044 and 0045 add the workflow tables; the steps cannot add them twice.
+        // 0044, 0045 and 0047 add the workflow tables; the steps cannot add them twice.
+        await sql.raw('DROP TABLE workflow_progress').execute(f.db);
         await sql.raw('DROP TABLE workflow_activation').execute(f.db);
         await sql.raw('DROP TABLE workflow_revision').execute(f.db);
         // 0042 adds the task-check tables, which name the rules that 0039 adds.
@@ -794,6 +795,7 @@ describe.each(arms)('$name', (arm) => {
             '0044_workflow_settings',
             '0045_workflow_activation',
             '0046_agreement_member_only',
+            '0047_workflow_progress',
           ],
           from: 21,
           to: SCHEMA_VERSION,
