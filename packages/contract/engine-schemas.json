@@ -696,6 +696,39 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "setWorkflowEnabled": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "generation": {
+                    "$ref": "#/$defs/__schema6"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "$ref": "#/$defs/__schema6"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": ["enabled", "generation", "project", "revision", "version"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "upstreamTasks": {
             "type": "object",
             "properties": {
@@ -735,6 +768,7 @@
           "review",
           "saveWorkflow",
           "search",
+          "setWorkflowEnabled",
           "upstreamTasks"
         ],
         "additionalProperties": false
@@ -6209,6 +6243,20 @@
             "required": ["kind", "schema"],
             "additionalProperties": false
           },
+          "setWorkflowEnabled": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "$ref": "#/$defs/__schema149"
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "upstreamTasks": {
             "type": "object",
             "properties": {
@@ -6241,6 +6289,7 @@
           "review",
           "saveWorkflow",
           "search",
+          "setWorkflowEnabled",
           "upstreamTasks"
         ],
         "additionalProperties": false
@@ -12772,6 +12821,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "generation": {
+            "$ref": "#/$defs/__schema150"
+          },
           "history": {
             "type": "array",
             "items": {
@@ -13096,6 +13148,7 @@
           "fields",
           "steps",
           "enabled",
+          "generation",
           "latest_revision",
           "project",
           "revision",

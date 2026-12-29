@@ -1267,6 +1267,7 @@ lane('a workflow save overtaken at insert reports the winning edit on replay', a
       // Both editors saw revision zero. Commit the phone's edit while
       // the other transaction still sees the original settings.
       let raced = false;
+      let beforeSwitch = true;
       const desktop = new LocalEngine({
         ...store,
         workflow: {
@@ -1275,6 +1276,13 @@ lane('a workflow save overtaken at insert reports the winning edit on replay', a
             store.workflow.write(key, (writer) =>
               apply({
                 ...writer,
+                async activate(enabled, generation) {
+                  if (beforeSwitch) {
+                    beforeSwitch = false;
+                    await saveWorkflowAsRead(phone, project, workflowDraft());
+                  }
+                  return writer.activate(enabled, generation);
+                },
                 async insert(row) {
                   if (!raced) {
                     raced = true;
@@ -1293,6 +1301,25 @@ lane('a workflow save overtaken at insert reports the winning edit on replay', a
       const saved = await desktop.workflow({ history: true, project });
       expect(saved.history?.map((entry) => entry.revision)).toEqual([1]);
       expect(saved.settings).toEqual(settings);
+      // The switch still names revision 1 when the phone saves revision 2.
+      expect(
+        (
+          await errorOf(
+            desktop.console.setWorkflowEnabled({
+              enabled: true,
+              generation: saved.generation,
+              project,
+              revision: saved.revision,
+              version: saved.version,
+            }),
+          )
+        ).code,
+      ).toBe('conflict');
+      expect(await phone.workflow({ project })).toMatchObject({
+        enabled: false,
+        generation: 0,
+        revision: 2,
+      });
     } finally {
       await Promise.all(handles.map((handle) => handle.close()));
     }

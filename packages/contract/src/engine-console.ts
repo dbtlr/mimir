@@ -7,7 +7,7 @@ import { deliveryDetailEngineSchema, deliveryEngineSchema } from './delivery';
 import { consoleInboxRowSchema } from './engine-inbox';
 import { engineViews, nodeRefSchema, nodeSchema } from './engine-views';
 import { NODE_TYPE_VALUES } from './enums';
-import { saveWorkflowSchema } from './workflow';
+import { saveWorkflowSchema, setWorkflowEnabledSchema } from './workflow';
 
 /** A work-page row tagged with the project it belongs to, as the review page lists them. */
 const tagged = <S extends z.ZodRawShape>(shape: S) => z.object({ ...shape, project: z.string() });
@@ -333,6 +333,7 @@ export const consoleSchemas = {
     kind: 'query',
     output: engineViews.searchSet,
   },
+  setWorkflowEnabled: setWorkflowEnabledSchema,
   upstreamTasks: {
     input: z.strictObject({ seed: z.string() }),
     kind: 'query',

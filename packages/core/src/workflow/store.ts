@@ -14,6 +14,7 @@ export type WorkflowReadOptions = {
 export type StoredWorkflow = {
   /** Whether agents follow the settings on this host, whichever revision is shown. */
   enabled: boolean;
+  generation: number;
   /** The newest revision's number; 0 when none was saved. */
   latest: number;
   /** The revision asked for; undefined when there is none of that number. */
@@ -26,6 +27,7 @@ export type StoredWorkflow = {
 export type WorkflowWriter = {
   read: (options?: WorkflowReadOptions) => Promise<StoredWorkflow>;
   insert: (revision: WorkflowRevision) => Promise<void>;
+  activate: (enabled: boolean, generation: number) => Promise<void>;
 };
 
 /** The workflow settings slice: append-only revisions, numbered from 1 in each project. */

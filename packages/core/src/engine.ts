@@ -121,7 +121,7 @@ import {
 } from './seeds';
 import type { Store } from './store';
 import { readProgress, recordProgress } from './workflow/handoff';
-import { readWorkflow, saveWorkflow } from './workflow/intent';
+import { readWorkflow, saveWorkflow, setWorkflowEnabled } from './workflow/intent';
 
 /** What the host supplies to the Engine. Core never runs doctor itself. */
 export type LocalEngineOptions = {
@@ -931,6 +931,10 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
     async search(input) {
       const opts = parseStoredInput(consoleSchemas.search.input, input);
       return intentViews.searchSet.parse(await searchRecords(store, opts));
+    },
+    async setWorkflowEnabled(input) {
+      const args = parseStoredInput(consoleSchemas.setWorkflowEnabled.input, input);
+      return workflowIntentView.parse(await setWorkflowEnabled(store, args));
     },
     async upstreamTasks(input) {
       const { seed } = parseStoredInput(consoleSchemas.upstreamTasks.input, input);

@@ -533,6 +533,8 @@ function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
     saveWorkflow: (input: ConsoleInput<'saveWorkflow'>) =>
       domainResult(client.console.saveWorkflow.mutate(input)),
     search: (input: ConsoleInput<'search'>) => domainResult(client.console.search.query(input)),
+    setWorkflowEnabled: (input: ConsoleInput<'setWorkflowEnabled'>) =>
+      domainResult(client.console.setWorkflowEnabled.mutate(input)),
     upstreamTasks: (input: ConsoleInput<'upstreamTasks'>) =>
       domainResult(client.console.upstreamTasks.query(input)),
   };

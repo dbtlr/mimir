@@ -299,6 +299,10 @@ export function createEngineRouter(engine: Engine) {
         .input((value: unknown) => parseEngineInput(consoleSchemas.search.input, value))
         .output(consoleSchemas.search.output)
         .query(({ input }) => engine.console.search(input)),
+      setWorkflowEnabled: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.setWorkflowEnabled.input, value))
+        .output(consoleSchemas.setWorkflowEnabled.output)
+        .mutation(({ input }) => engine.console.setWorkflowEnabled(input)),
       upstreamTasks: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.upstreamTasks.input, value))
         .output(consoleSchemas.upstreamTasks.output)

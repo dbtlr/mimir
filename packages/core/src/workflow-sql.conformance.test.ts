@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { emptyWorkflowSettings } from '@mimir/contract';
-import { sql } from 'kysely';
 
 import { LocalEngine } from './engine';
 import type { StoreExport } from './export';
@@ -9,7 +8,6 @@ import { bootPglite } from './store-postgres/testing';
 import { backends, refusalOf, sqliteInstance, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 import { saveWorkflowAsRead, workflowDraft } from './testing/workflow';
-import { enableWorkflowForTest } from './testing/workflow-activation';
 import { documentSource } from './transfer-source';
 import { parseTransferDocument } from './transfer-validate';
 
@@ -92,8 +90,14 @@ describe.each(backends)('$name', ({ make }) => {
     const there = await make();
     try {
       const board = await seed(here);
-      const { version } = await board.workflow({ project: 'WRK' });
-      await enableWorkflowForTest(here.db, 'WRK');
+      const { version, revision, generation } = await board.workflow({ project: 'WRK' });
+      await board.console.setWorkflowEnabled({
+        enabled: true,
+        generation,
+        project: 'WRK',
+        revision,
+        version,
+      });
       const seenByTransition = (project: string) =>
         here.store.transact((w) => w.workflowEnabled(project));
       expect(await board.workflow({ project: 'WRK' })).toMatchObject({ enabled: true, version });
@@ -108,7 +112,14 @@ describe.each(backends)('$name', ({ make }) => {
       const restored = new LocalEngine(there.store);
       expect((await restored.workflow({ project: 'WRK' })).enabled).toBe(false);
 
-      await sql`update workflow_activation set enabled = false, generation = 2`.execute(here.db);
+      const latest = await board.workflow({ project: 'WRK' });
+      await board.console.setWorkflowEnabled({
+        enabled: false,
+        generation: latest.generation,
+        project: 'WRK',
+        revision: latest.revision,
+        version: latest.version,
+      });
       expect((await board.workflow({ project: 'WRK' })).enabled).toBe(false);
       expect(await seenByTransition('WRK')).toBe(false);
     } finally {

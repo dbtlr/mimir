@@ -108,12 +108,20 @@ test('a manage grant and a paired device are offered no way to change them', asy
       { id: 'ENG', settings: workflowDraft() },
       { id: 'ENG', merge_owner: 'operator' },
       { id: 'ENG', workflow: workflowDraft() },
+      {
+        enabled: true,
+        generation: before.generation,
+        id: 'ENG',
+        revision: before.revision,
+        version: before.version,
+      },
     ]) {
       expect((await refusal(client, 'edit', input)).code).toBe('validation');
     }
   }
   // The save exists for the console alone, and the grant's Engine has no such method.
   expect(Object.keys(consoleSchemas)).toContain('saveWorkflow');
+  expect(Object.keys(consoleSchemas)).toContain('setWorkflowEnabled');
   const authority = createGrantAccess({
     engineFor: (caller) => new LocalEngine(fixture.store.withCaller(encodeCaller(caller))),
     padProject: padProjectIn(fixture.store),

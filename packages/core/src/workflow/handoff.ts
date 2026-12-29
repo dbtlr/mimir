@@ -62,6 +62,7 @@ function view({ current, history, id, workflow }: Snapshot): WorkflowProgressVie
     version: digest([
       id,
       workflow.version,
+      workflow.generation,
       enabled,
       history.length,
       history.at(-1)?.request_digest,

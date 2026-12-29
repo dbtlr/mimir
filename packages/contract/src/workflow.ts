@@ -195,8 +195,10 @@ type EffectiveField<K extends WorkflowFieldName> = EffectiveWorkflow['fields'][K
 function workflowView<T extends z.ZodType>(instant: T) {
   return z.strictObject({
     ...effectiveShape(),
-    /** Whether agents follow these choices. False on every project until activation exists. */
+    /** Whether new steps follow this project's workflow. */
     enabled: z.boolean(),
+    /** Counts changes of activation on this host, independently of settings. */
+    generation: revisionNumber,
     /** Every saved revision, newest first, only with `history`. */
     history: z.array(z.strictObject({ revision: revisionNumber, saved_at: instant })).optional(),
     /** The newest revision, which the next save names. 0 when none was saved. */
@@ -239,6 +241,19 @@ export const workflowSchemas = (project: z.ZodString) => ({
     output: workflowEngineView,
   },
 });
+
+/** Switch the saved revision seen in the console, never a draft or another revision. */
+export const setWorkflowEnabledSchema = {
+  input: z.strictObject({
+    enabled: z.boolean(),
+    generation: revisionNumber,
+    project: z.string(),
+    revision: revisionNumber,
+    version: z.string(),
+  }),
+  kind: 'mutation',
+  output: workflowEngineView,
+} as const;
 
 /** The save: a whole draft, over the `revision` and `version` of the read it was opened from. */
 export const saveWorkflowSchema = {

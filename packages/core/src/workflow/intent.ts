@@ -48,7 +48,7 @@ function versionOf(project: string, revision: number, settings: WorkflowSettings
 
 export function workflowViewOf(
   project: string,
-  { enabled, history, latest, shown }: StoredWorkflow,
+  { enabled, generation, history, latest, shown }: StoredWorkflow,
   asked = latest,
 ): WorkflowView {
   if (shown === undefined && asked !== 0) {
@@ -62,6 +62,7 @@ export function workflowViewOf(
   return {
     ...resolveWorkflow(settings),
     enabled,
+    generation,
     latest_revision: latest,
     project,
     revision,
@@ -137,6 +138,38 @@ export async function saveWorkflow(
       return current;
     }
     await w.insert({ revision: revision + 1, saved_at: now(), settings: draft });
+    return workflowViewOf(project, await w.read());
+  });
+}
+
+/** Activation is a separate choice about the exact saved revision. A later
+ * switch back to the same state still invalidates a press on an old page. */
+export async function setWorkflowEnabled(
+  store: Store,
+  { project, revision, version, generation, enabled }: ConsoleInput<'setWorkflowEnabled'>,
+): Promise<WorkflowView> {
+  if (store.workflow.caller !== 'console') {
+    throw validation('only the console can switch the workflow on or off');
+  }
+  if (parseIdentity(project)?.kind !== 'project') {
+    throw projectNotFound(project);
+  }
+  return store.workflow.write(project, async (w) => {
+    const current = workflowViewOf(project, await w.read());
+    if (
+      current.revision !== revision ||
+      current.version !== version ||
+      current.generation !== generation
+    ) {
+      throw conflict(
+        `${project}'s workflow changed before the switch`,
+        'nothing was switched. Review the saved revision and current state, then choose again',
+      );
+    }
+    if (current.enabled === enabled) {
+      return current;
+    }
+    await w.activate(enabled, generation);
     return workflowViewOf(project, await w.read());
   });
 }

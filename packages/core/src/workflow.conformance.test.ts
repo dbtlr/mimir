@@ -191,6 +191,53 @@ test('an invalid draft writes nothing, whatever else it holds', async () => {
   expect(await stored()).toEqual(before);
 });
 
+test('switching defaults preserves a draft and stale presses stop in both directions', async () => {
+  const project = 'WRK';
+  const off = await operator.workflow({ project });
+  const choice = {
+    generation: off.generation,
+    project,
+    revision: off.revision,
+    version: off.version,
+  };
+  const on = await operator.console.setWorkflowEnabled({ ...choice, enabled: true });
+  expect(on).toMatchObject({ enabled: true, generation: 1, revision: 0 });
+  const saved = await operator.console.saveWorkflow({
+    project,
+    revision: 0,
+    settings: workflowDraft(),
+    version: off.version,
+  });
+  expect(saved).toMatchObject({ enabled: true, generation: 1, revision: 1 });
+  const earlier = { ...choice, enabled: false, generation: on.generation };
+  expect((await errorOf(operator.console.setWorkflowEnabled(earlier))).code).toBe('conflict');
+  const again = await operator.console.setWorkflowEnabled({
+    ...earlier,
+    revision: 1,
+    version: saved.version,
+  });
+  expect(again).toEqual({ ...saved, enabled: false, generation: 2 });
+  expect(
+    (await errorOf(operator.console.setWorkflowEnabled({ ...choice, enabled: true }))).code,
+  ).toBe('conflict');
+  const restored = await operator.console.setWorkflowEnabled({
+    enabled: true,
+    generation: 2,
+    project,
+    revision: 1,
+    version: saved.version,
+  });
+  expect(restored.generation).toBe(3);
+  expect(
+    (
+      await errorOf(
+        operator.console.setWorkflowEnabled({ ...earlier, revision: 1, version: saved.version }),
+      )
+    ).code,
+  ).toBe('conflict');
+  expect(await operator.workflow({ project })).toEqual(restored);
+});
+
 describe('who may save', () => {
   test.each<Caller | null>(['device:laptop', 'grant:remote', 'agent-run', null])(
     '%s may read the settings and not change them',
@@ -199,6 +246,21 @@ describe('who may save', () => {
       const before = await stored();
       const store = caller === null ? board.store : board.store.withCaller(caller);
       const engine = new LocalEngine(store);
+      const opened = await engine.workflow({ project: 'WRK' });
+      expect(
+        (
+          await errorOf(
+            engine.console.setWorkflowEnabled({
+              enabled: true,
+              generation: opened.generation,
+              project: 'WRK',
+              revision: opened.revision,
+              version: opened.version,
+            }),
+          )
+        ).code,
+      ).toBe('validation');
+      expect((await engine.workflow({ project: 'WRK' })).enabled).toBe(false);
       const refused = await errorOf(
         engine.console.saveWorkflow({
           project: 'WRK',

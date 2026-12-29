@@ -272,6 +272,17 @@ test('a paired device reaches the console save at the wire, and the Engine refus
   const saved = await operator.console.saveWorkflow(draft);
   expect(saved.saved_at).toBeInstanceOf(Date);
   expect(await device.workflow({ project: 'WRK' })).toEqual(saved);
+  const choice = {
+    enabled: true,
+    generation: saved.generation,
+    project: saved.project,
+    revision: saved.revision,
+    version: saved.version,
+  };
+  expect((await errorOf(device.console.setWorkflowEnabled(choice))).code).toBe('validation');
+  const enabled = await operator.console.setWorkflowEnabled(choice);
+  expect(enabled).toEqual({ ...saved, enabled: true, generation: 1 });
+  expect(await device.workflow({ project: 'WRK' })).toEqual(enabled);
 });
 
 test('pickup returns the displayed version over the wire but only the operator may commit it', async () => {

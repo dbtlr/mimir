@@ -9,10 +9,11 @@ import type {
   WorkflowRevision,
   WorkflowStore,
 } from '../workflow/store';
-import { lockActiveBoard } from './archive-lock';
+import { lockActiveBoard, serializeOnBoard } from './archive-lock';
 import { insertBatched } from './batch';
 import type { StoreDialect } from './dialect';
 import { replayingLostClaims } from './guidance';
+import { nextSeq } from './next-seq';
 import type { DB, Executor, WorkflowRevisionTable } from './schema';
 
 /**
@@ -30,17 +31,20 @@ const toRevision = (
 });
 
 /** Whether a project's workflow is on, as the caller's transaction sees it. No row is off. */
-export async function workflowEnabled(
-  ex: Executor,
-  dialect: StoreDialect,
-  project: string,
-): Promise<boolean> {
+async function activation(ex: Executor, dialect: StoreDialect, project: string) {
   const row = await ex
     .selectFrom('workflow_activation')
-    .select('enabled')
+    .select(['enabled', 'generation'])
     .where('project_key', '=', project)
     .executeTakeFirst();
-  return row !== undefined && dialect.codecs.bool.decode(row.enabled);
+  return {
+    enabled: row !== undefined && dialect.codecs.bool.decode(row.enabled),
+    generation: row?.generation ?? 0,
+  };
+}
+
+export async function workflowEnabled(ex: Executor, dialect: StoreDialect, project: string) {
+  return (await activation(ex, dialect, project)).enabled;
 }
 
 export async function readWorkflow(
@@ -63,7 +67,7 @@ export async function readWorkflow(
     .where('revision', '=', revision ?? latest)
     .executeTakeFirst();
   return {
-    enabled: await workflowEnabled(ex, dialect, project),
+    ...(await activation(ex, dialect, project)),
     latest,
     shown: row === undefined ? undefined : toRevision(dialect, row),
     ...(history ? { history: saved } : {}),
@@ -87,13 +91,27 @@ export function createSqlWorkflowStore(
           .executeTakeFirst();
         return active === undefined ? undefined : readWorkflow(tx, dialect, project, options);
       }),
-    // Two saves over one revision both take the next number: the loser runs again, and is stale.
+    // A concurrent save or switch must recheck the winning revision or
+    // generation. Serialize at the write, after the caller checks its read.
     write: (project, fn) =>
       replayingLostClaims(dialect, () =>
         dialect.write(db, async (tx) => {
           await lockActiveBoard(tx, project);
           return fn({
+            activate: async (enabled, generation) => {
+              await serializeOnBoard(tx, project);
+              const change = {
+                enabled: dialect.codecs.bool.encode(enabled),
+                generation: nextSeq(generation, project, 'workflow activation'),
+              };
+              await tx
+                .insertInto('workflow_activation')
+                .values({ project_key: project, ...change })
+                .onConflict((oc) => oc.column('project_key').doUpdateSet(change))
+                .execute();
+            },
             insert: async (row) => {
+              await serializeOnBoard(tx, project);
               await insertExportedWorkflow(tx, dialect, [{ ...row, project_key: project }]);
             },
             read: (options) => readWorkflow(tx, dialect, project, options),

@@ -10,6 +10,7 @@ const p = { isTTY: false, plain: true, zone: 'UTC' };
 const view = (settings: WorkflowSettings, more: Partial<WorkflowView> = {}): WorkflowView => ({
   ...resolveWorkflow(settings),
   enabled: false,
+  generation: 0,
   latest_revision: 0,
   project: 'AUR',
   revision: 0,
