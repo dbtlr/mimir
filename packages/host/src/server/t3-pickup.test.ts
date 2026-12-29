@@ -135,6 +135,7 @@ function harness(launchReply: StubLaunchReply = 'answer') {
     origin: T3,
   });
   const control: {
+    atCatalog?: () => Promise<unknown>;
     atWake?: () => Promise<unknown>;
     during?: () => Promise<unknown>;
     reservations: number;
@@ -177,6 +178,9 @@ function harness(launchReply: StubLaunchReply = 'answer') {
     engine: seen,
     fetch: async (input, init) => {
       const body = typeof init.body === 'string' ? init.body : '';
+      if (body.includes('"name":"t3_project_list"')) {
+        await control.atCatalog?.();
+      }
       if (body.includes('"name":"t3_thread_launch"')) {
         await control.during?.();
       }
@@ -247,6 +251,16 @@ describe('a launch from what the operator was shown', () => {
     expect(message).toStartWith(`Groom ${ID}`);
     expect(message).toContain('one reply that both agrees to the terms and tells you to start');
     expect(h.stub.wakes).toHaveLength(1);
+  });
+
+  test('an edit while T3 checks the destination stops the launch before a thread opens', async () => {
+    await answer('approve');
+    const h = harness();
+    h.control.atCatalog = () => engine.update({ id: ID, title: 'Read JSON' });
+    expect(await h.launch(await pickupVersion())).toEqual({ state: 'changed' });
+    expect(h.stub.launches).toHaveLength(0);
+    expect(h.control.reservations).toBe(0);
+    expect(await board()).toEqual({ approval: 'outdated', authorized: false, ...untouched });
   });
 
   test('stops before T3 when the task, the terms, or the workflow is not what was shown', async () => {

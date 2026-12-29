@@ -922,6 +922,10 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
     const { remote } = await engine.getNode({ id: project });
     const thread = await startThread(setup, connection, {
+      // Checking the destination can take several round trips. The click must
+      // still name the displayed terms when we ask T3 to create the thread.
+      beforeLaunch: async () =>
+        (await isAsShown(input)) ? undefined : { state: 'changed' as const },
       choice,
       input,
       opening: (pickup === null ? undefined : attempts.opening(input.attempt)) ?? {
@@ -950,17 +954,18 @@ export function createT3Adapter(options: T3AdapterOptions) {
    * change), and create the thread, or find the
    * one this attempt already made.
    */
-  const startThread = async (
+  const startThread = async <Stop = never>(
     setup: Ready,
     connection: Connection,
     sent: {
+      beforeLaunch?: () => Promise<Stop | undefined>;
       input: T3LaunchChoiceRequest & { attempt: string };
       target: string;
       choice: string;
       remote: string | null | undefined;
       opening: ThreadOpening;
     },
-  ): Promise<T3LaunchedThread | ThreadRefusal> => {
+  ): Promise<T3LaunchedThread | ThreadRefusal | Stop> => {
     const { input, target, choice } = sent;
     let thread: T3LaunchedThread;
     try {
@@ -968,6 +973,10 @@ export function createT3Adapter(options: T3AdapterOptions) {
       const step2 = await checkChoice(mcp, input, sent.remote);
       if ('state' in step2) {
         return step2;
+      }
+      const stop = await sent.beforeLaunch?.();
+      if (stop !== undefined) {
+        return stop;
       }
       // Remembered as sent before the call: a lost reply is retried under the same request id.
       if (attempts.conflicts(input.attempt, target, choice)) {
