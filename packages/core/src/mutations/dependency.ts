@@ -4,6 +4,8 @@ import { validation } from '../errors';
 import type { Dependency, Node } from '../model';
 import { refuseWrongKind } from '../record-refusal';
 import type { Store, StoreWriter, WorkingSet } from '../store';
+import { loopByDependency, loopByTask, wordLoop } from '../wait-loops';
+import type { WaitLoop } from '../wait-loops';
 import { logTransition, reloadNode, renderNodeRef, requireNode, stamp } from './common';
 
 /**
@@ -23,6 +25,25 @@ export type DependencyGraph = { readonly set: DerivationSet; edges: readonly Dep
 export async function loadDependencyGraph(w: StoreWriter): Promise<DependencyGraph> {
   const set = deriveSet(await w.loadWorkingSet());
   return { edges: set.ws.edges, set };
+}
+
+/**
+ * Refuse a write that closes `loop`. `stored` is the first of its waits that the
+ * board already holds, whose dependency the hint names.
+ */
+export function refuseWaitLoop(
+  write: string,
+  loop: WaitLoop | undefined,
+  { nameOf = (id) => id, stored = 0 }: { nameOf?: (id: string) => string; stored?: number } = {},
+): void {
+  if (loop === undefined) {
+    return;
+  }
+  const wait = loop[stored];
+  throw validation(
+    `${write} would make a loop: ${wordLoop(loop, nameOf)}`,
+    wait && `remove the dependency of ${nameOf(wait.via)} on ${nameOf(wait.on)} first`,
+  );
 }
 
 /** Can `startId` reach `targetId` by following `depends_on` edges? */
@@ -89,11 +110,20 @@ export async function addDependency(
   if (reaches(edges, onId, id)) {
     throw validation(`dependency would create a cycle (${nameOf(id)} → ${nameOf(onId)})`);
   }
+  const exists = edges.some((edge) => edge.node_id === id && edge.depends_on_node_id === onId);
+  if (!exists) {
+    // The loop's first wait is the one this edge adds.
+    refuseWaitLoop('dependency', loopByDependency({ edges, nodes: set.ws.nodes }, id, onId), {
+      nameOf,
+      stored: 1,
+    });
+  }
   const candidate = { depends_on_node_id: onId, node_id: id };
   // A container prerequisite folds into derivation — settled(container) is
   // its rollup — so the edge can close a loop across container rollups that
   // the raw-cycle walk above (dependency edges only) can't see (MMR-140).
-  // Simulate the edge over the snapshot and reuse the runtime detection.
+  // Finished work counts here, unlike above, because a loop through it fails
+  // every read. Simulate the edge over the snapshot and reuse the runtime detection.
   // A task prerequisite is settled by its lifecycle alone and can't recurse.
   if (
     prereq.type !== 'task' &&
@@ -107,7 +137,6 @@ export async function addDependency(
       `dependency would close a derivation cycle through container rollups (${nameOf(id)} → ${nameOf(onId)})`,
     );
   }
-  const exists = edges.some((edge) => edge.node_id === id && edge.depends_on_node_id === onId);
   if (!exists) {
     await w.insertDependency(candidate);
     graph.edges = [...edges, candidate];
@@ -131,6 +160,13 @@ export function refuseContainerLoop(
   parentId: string,
   added: ReadonlySet<string>,
 ): void {
+  // One new task shows any loop: each takes the same waits from the container and holds it up alike.
+  const task = after.nodes.find((node) => node.type === 'task' && added.has(node.id));
+  if (task !== undefined) {
+    refuseWaitLoop(`a task under ${parentId}`, loopByTask(after, task.id), {
+      nameOf: (id) => (id === task.id ? 'it' : id),
+    });
+  }
   const before = { ...after, nodes: after.nodes.filter((node) => !added.has(node.id)) };
   if (writeIntroducesDerivationCycle(before, after, parentId)) {
     const holder = loopHolder(before, after, parentId);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { createInitiative, createPhase, createProject, createTask } from '../create';
-import { deriveSet } from '../derive';
+import { deriveSet, nodeStatusWord } from '../derive';
 import { MimirError } from '../errors';
 import { parseIdentity } from '../ids';
 import { getArtifact } from '../intent';
@@ -321,12 +321,82 @@ test('the refusal names the container whose dependency closes the loop', async (
     (error: unknown) => error,
   );
   expect(refused).toMatchObject({
-    hint: `${cId} waits on work that this task would hold up; remove that dependency of ${cId} first`,
+    hint: `remove the dependency of ${cId} on ${await initId()} first`,
   });
   await undepend(store, cId, [await initId()]);
   expect((await createTask(store, { parentId: phaseIdInC, title: 'x' })).parent_id).toBe(
     phaseIdInC,
   );
+});
+
+/** Two phases with a task each, where `second` waits on `first`: a task of `first` can then close a loop. */
+async function waitingPhases() {
+  const at = async (title: string) => {
+    const { id } = await createPhase(store, { parentId: await initId(), title });
+    return { id, task: (await createTask(store, { parentId: id, title: `${title} work` })).id };
+  };
+  const first = await at('First');
+  const second = await at('Second');
+  await depend(store, second.id, [first.id]);
+  return { first, second };
+}
+
+test('depend refuses two tasks that would wait on each other through their phases', async () => {
+  const { first, second } = await waitingPhases();
+  const refused = await depend(store, first.task, [second.task]).catch((error: unknown) => error);
+  expect(refused).toMatchObject({
+    code: 'validation',
+    hint: `remove the dependency of ${second.id} on ${first.id} first`,
+    message: `dependency would make a loop: ${first.task} waits on ${second.task}, which waits on ${first.id} through ${second.id}, which holds ${first.task}`,
+  });
+  const { edges } = await store.loadWorkingSet();
+  expect(edges.filter((edge) => edge.node_id === first.task)).toHaveLength(0);
+});
+
+test('move refuses to put a task where it would wait on itself through its phase', async () => {
+  const { first, second } = await waitingPhases();
+  const moved = await task('moved');
+  await depend(store, moved, [second.task]);
+  const refused = await moveNode(store, moved, first.id).catch((error: unknown) => error);
+  expect(refused).toMatchObject({
+    code: 'validation',
+    hint: `remove the dependency of ${moved} on ${second.task} first`,
+    message: `move would make a loop: ${moved} waits on ${second.task}, which waits on ${first.id} through ${second.id}, which holds ${moved}`,
+  });
+  expect((await reload(moved)).parent_id).toBe(await phaseId());
+});
+
+test('create refuses the first task of a phase that waits on work the phase holds up', async () => {
+  const { second } = await waitingPhases();
+  const empty = await createPhase(store, { parentId: await initId(), title: 'Empty' });
+  await depend(store, second.id, [empty.id]);
+  await depend(store, empty.id, [second.task]);
+  const refused = await createTask(store, { parentId: empty.id, title: 'x' }).catch(
+    (error: unknown) => error,
+  );
+  expect(refused).toMatchObject({
+    code: 'validation',
+    hint: `remove the dependency of ${empty.id} on ${second.task} first`,
+    message: `a task under ${empty.id} would make a loop: it waits on ${second.task} through ${empty.id}, which waits on ${empty.id} through ${second.id}, which holds it`,
+  });
+  const { nodes } = await store.loadWorkingSet();
+  expect(nodes.filter((node) => node.parent_id === empty.id)).toHaveLength(0);
+});
+
+test('a stored loop of waits still reads, and a write beside it still works', async () => {
+  const { first, second } = await waitingPhases();
+  await rawDep(store, first.task, second.task); // an earlier version accepted this edge
+  const set = deriveSet(await store.loadWorkingSet());
+  const word = async (id: string) => nodeStatusWord(set, await reload(id));
+  expect([await word(first.task), await word(second.task)]).toEqual(['awaiting', 'awaiting']);
+
+  await depend(store, first.task, [second.task]); // already there, so it adds no loop
+  const beside = await task('beside');
+  await depend(store, beside, [second.task]);
+  expect((await store.loadWorkingSet()).edges).toContainEqual({
+    depends_on_node_id: second.task,
+    node_id: beside,
+  });
 });
 
 test('a hidden loop already on the board does not let a write close an open one', async () => {

@@ -6,7 +6,9 @@ import type { DerivationSet } from '../derive';
 import { validation } from '../errors';
 import type { Node } from '../model';
 import type { Store, StoreWriter } from '../store';
+import { loopByMove } from '../wait-loops';
 import { logTransition, reloadNode, renderNodeRef, requireNode, stamp } from './common';
+import { refuseWaitLoop } from './dependency';
 
 /**
  * Structural move (output contract / glossary). Re-parents a node, validating
@@ -131,6 +133,7 @@ export async function moveNode(
       // a rollup loop between containers that were acyclic apart (MMR-140).
       // Simulate the move over the snapshot and reuse the runtime detection.
       const moved = ws.nodes.map((n) => (n.id === id ? { ...n, parent_id: newParentId } : n));
+      refuseWaitLoop('move', loopByMove({ edges: ws.edges, nodes: moved }, id, node.parent_id));
       if (writeIntroducesDerivationCycle(ws, { ...ws, nodes: moved }, id)) {
         const from = (await renderNodeRef(w, id)) ?? 'it';
         const to = (await renderNodeRef(w, newParentId)) ?? 'it';
