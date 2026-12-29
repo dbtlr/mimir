@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { STATE_MARKS } from '../lib/state-marks';
 import { useMediaQuery } from '../lib/use-media-query';
-import { placeName, settingsOf, valueAt } from '../lib/workflow-draft';
+import { onlyLayoutChanged, placeName, settingsOf, valueAt } from '../lib/workflow-draft';
 import type { WorkflowFault, WorkflowPlace } from '../lib/workflow-draft';
 import { changesIn, unsettled } from '../lib/workflow-open-draft';
 import type { MovedWorkflow, OpenDraft } from '../lib/workflow-open-draft';
@@ -198,7 +198,7 @@ export function WorkflowPreview({
           onChange={setView}
         />
       </div>
-      {changes.length > 0 && (
+      {changes.some((place) => !onlyLayoutChanged(compared, place)) && (
         <div {...BLOCK_PROPS}>
           <MarkKey />
         </div>
@@ -240,7 +240,7 @@ function Changes({
     >
       <dt className="pt-px text-meta text-ink-dim">{placeLabel(place)}</dt>
       <dd className="m-0 min-w-0 text-label whitespace-pre-line wrap-anywhere text-ink-bright">
-        <MarkedValue place={place} was={valueAt(saved, place)} is={valueAt(settings, place)} />
+        <MarkedValue place={place} saved={saved} settings={settings} />
       </dd>
       <dd className="m-0 pt-px text-meta leading-5 max-md:col-start-2">
         <PutBack

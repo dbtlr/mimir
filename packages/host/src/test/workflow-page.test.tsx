@@ -45,6 +45,12 @@ beforeAll(async () => {
 beforeEach(serveWorkflowPage);
 afterEach(endWorkflowPage);
 
+/** The two layouts the preview compares, spaces and lines as they are. */
+const layouts = () =>
+  ['Saved', 'Your draft'].map(
+    (label) => within(sheet()).getByText(label).nextElementSibling?.textContent,
+  );
+
 describe('the workflow page', () => {
   it('lists the nine steps in order under their stages, off, with what the project sets', async () => {
     await openWorkflow();
@@ -114,6 +120,29 @@ describe('the workflow page', () => {
       judge_model: 'gpt-6.1-sol',
       merge_owner: null,
     });
+  });
+
+  it('shows both layouts, and no marks, when only the layout of the instructions changed', async () => {
+    const { user } = await openWorkflow();
+    await user.click(step('Review'));
+    const field = screen.getByLabelText(/^Extra instructions/u, { selector: 'input, textarea' });
+    await user.clear(field);
+    await fill(user, field, 'Check a\n\nphone.');
+    expect(screen.queryByRole('list', { name: 'Marks' })).toBeNull();
+    await preview(user);
+    expect(layouts()).toEqual(['Check a phone.', 'Check a\n\nphone.']);
+    expect(within(sheet()).getByText(/^Only the layout changed\./u)).toBeDefined();
+    expect(sheet().querySelector('ins, del')).toBeNull();
+    expect(within(sheet()).queryByRole('list', { name: 'Marks' })).toBeNull();
+    await user.click(within(sheet()).getByRole('radio', { name: 'Whole workflow' }));
+    expect(layouts()).toEqual(['Check a phone.', 'Check a\n\nphone.']);
+
+    // Beside a change of words, the key is back for those marks.
+    await user.keyboard('{Escape}');
+    await sheetGone();
+    await judge(user, 'gpt-6.2-sol');
+    await preview(user);
+    expect(within(sheet()).getByRole('list', { name: 'Marks' })).toBeDefined();
   });
 
   it('returns focus to Preview after the bar has led to a fault', async () => {

@@ -15,6 +15,13 @@ const wordsOf = (text: string): Word[] =>
     to: index + word.length,
   }));
 
+/** Whether two texts hold the same words in the same order, however their lines and spaces fall. */
+export function sameWords(before: string, after: string): boolean {
+  const is = wordsOf(after);
+  const was = wordsOf(before);
+  return was.length === is.length && was.every(({ key }, index) => key === is[index]?.key);
+}
+
 /** The text a range of its words covers, the spaces between them included. */
 function textOf(text: string, words: readonly Word[], range: { from: number; to: number }): string {
   const first = words[range.from];

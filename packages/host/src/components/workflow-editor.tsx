@@ -10,7 +10,7 @@ import { useSaveWorkflow } from '../api/workflow-queries';
 import { useBrowserOnline } from '../lib/connectivity';
 import { dayName } from '../lib/day-folds';
 import { projectViewTarget } from '../lib/project-navigation';
-import { draftFaults, settingsOf } from '../lib/workflow-draft';
+import { draftFaults, onlyLayoutChanged, settingsOf } from '../lib/workflow-draft';
 import type { WorkflowPlace } from '../lib/workflow-draft';
 import { offeredModels } from '../lib/workflow-models';
 import {
@@ -88,7 +88,9 @@ export function WorkflowEditor({
   const { base, draft, note } = open;
   const settings = settingsOf(draft);
   const compared = { saved: base.settings, settings };
-  const changes = changesIn(open).length;
+  const changed = changesIn(open);
+  const changes = changed.length;
+  const marked = changed.some((place) => !onlyLayoutChanged(compared, place));
   const faults = draftFaults(draft);
   const set = setPlaces(settings).length;
 
@@ -241,7 +243,7 @@ export function WorkflowEditor({
           )}
         </header>
         <div className="mt-8 flex flex-col gap-8">
-          {changes > 0 && <MarkKey className="-mb-4" />}
+          {marked && <MarkKey className="-mb-4" />}
           {STAGES.map(({ stage, steps: members }) => (
             <section key={stage} aria-labelledby={`workflow-${stage}`}>
               <h2

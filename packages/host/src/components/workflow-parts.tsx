@@ -5,7 +5,7 @@ import { cn } from '../lib/cn';
 import { plainMarks } from '../lib/plain-marks';
 import type { PlainRun } from '../lib/plain-marks';
 import { SPOKEN } from '../lib/wording-marks';
-import { placesOf, valueAt } from '../lib/workflow-draft';
+import { onlyLayoutChanged, placesOf, valueAt } from '../lib/workflow-draft';
 import type { WorkflowPlace } from '../lib/workflow-draft';
 import { MARK_CLASS } from './marked-wording';
 import { Fact, Facts } from './patterns/facts';
@@ -98,20 +98,38 @@ function Marked({ mark, children }: { mark: 'added' | 'removed'; children: React
 
 const runKey = (run: PlainRun, index: number) => `${String(index)}-${run.mark ?? ''}`;
 
-/** A place's value with what the draft changes marked against what is saved. */
-export function MarkedValue({
-  place,
-  was,
-  is,
-}: {
-  place: WorkflowPlace;
-  was: string | null;
-  is: string | null;
-}) {
+/** One of two layouts of the same words, its spaces kept, since they may be all that differs. */
+function Layout({ label, children }: { label: string; children: string }) {
+  return (
+    <span className="mt-3 block">
+      <span className="block text-meta leading-5 font-semibold text-ink-dim">{label}</span>
+      <span className="block whitespace-pre-wrap">{children}</span>
+    </span>
+  );
+}
+
+/**
+ * A place's value with what the draft changes marked against what is saved. A
+ * new layout for the same words shows both texts instead, with no mark.
+ */
+export function MarkedValue({ place, ...compared }: Compared & { place: WorkflowPlace }) {
+  const was = valueAt(compared.saved, place);
+  const is = valueAt(compared.settings, place);
   if (was === is) {
     return <PlaceValue place={place} value={is} />;
   }
   if (place.part === 'instructions' && was !== null && is !== null) {
+    if (onlyLayoutChanged(compared, place)) {
+      return (
+        <>
+          <span className="block text-meta leading-5 text-pretty text-ink-dim">
+            Only the layout changed. The words are the same.
+          </span>
+          <Layout label="Saved">{was}</Layout>
+          <Layout label="Your draft">{is}</Layout>
+        </>
+      );
+    }
     return plainMarks(was, is).map((run, index) =>
       run.mark === undefined ? (
         run.text
@@ -171,7 +189,7 @@ export function StepFacts({
         return (
           <Fact key={place.part} label={placeLabel(place)}>
             <span className="whitespace-pre-line">
-              <MarkedValue place={place} was={was} is={is} />
+              <MarkedValue place={place} saved={saved} settings={settings} />
             </span>
             {/* A changed value says so itself. */}
             {is === null && was === null && isField(place) && !model && (

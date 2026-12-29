@@ -5,6 +5,7 @@ import {
   draftFaults,
   draftOf,
   mergeDraft,
+  onlyLayoutChanged,
   placeName,
   placesOf,
   settingsOf,
@@ -75,6 +76,20 @@ describe('a workflow draft', () => {
     );
     expect(draftFaults(draft)).toStrictEqual([]);
     expect(settingsOf(draft).fields.judge_model).toBe('vendor/gpt-6.2[1m]');
+  });
+});
+
+describe('onlyLayoutChanged', () => {
+  it.each([
+    ['a paragraph break', 'Check a phone.', 'Check a\n\nphone.', true],
+    ['an indent', '- Phone\n- Tablet', '- Phone\n  - Tablet', true],
+    ['a word', 'Check a phone.', 'Check a\n\ntablet.', false],
+    ['nothing', 'Check a phone.', 'Check a phone.', false],
+    ['the first words', null, 'Check a phone.', false],
+  ])('reads %s', (_, was, is, only) => {
+    const saved = workflowSettings({ steps: { review: { instructions: was } } });
+    const settings = workflowSettings({ steps: { review: { instructions: is } } });
+    expect(onlyLayoutChanged({ saved, settings }, EXTRA)).toBe(only);
   });
 });
 

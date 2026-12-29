@@ -14,6 +14,8 @@ import type {
   WorkflowStep,
 } from '@mimir/contract';
 
+import { sameWords } from './plain-marks';
+
 /*
  * A workflow draft: a project's settings as the operator types them, before a
  * save. What it would save, and what differs, come from the contract's own
@@ -146,6 +148,18 @@ export function changedPlaces(from: WorkflowSettings, to: WorkflowSettings): Wor
     workflowChanges(from, to).map((each: WorkflowChange) => workflowChangeName(each)),
   );
   return PLACES.filter((place) => changed.has(placeName(place)));
+}
+
+/** Whether a place's text changed in its layout alone, which no mark can show (DESIGN.md, Changed words). */
+export function onlyLayoutChanged(
+  { saved, settings }: { saved: WorkflowSettings; settings: WorkflowSettings },
+  place: WorkflowPlace,
+): boolean {
+  const was = valueAt(saved, place);
+  const is = valueAt(settings, place);
+  return (
+    place.part === 'instructions' && was !== null && is !== null && was !== is && sameWords(was, is)
+  );
 }
 
 export type WorkflowFault = { place: WorkflowPlace; text: string };

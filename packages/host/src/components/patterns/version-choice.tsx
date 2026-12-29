@@ -65,7 +65,7 @@ export function VersionChoice<Id extends string>({
             <span
               id={`${group}-${id}`}
               className={cn(
-                'block text-[0.9375rem] leading-[1.375rem] whitespace-pre-line wrap-anywhere',
+                'block text-[0.9375rem] leading-[1.375rem] whitespace-pre-wrap wrap-anywhere',
                 value === id ? 'text-ink-bright' : 'text-ink',
               )}
             >
