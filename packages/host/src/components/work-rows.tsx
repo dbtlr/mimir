@@ -247,7 +247,7 @@ export function AnswerAction({
   variant = 'attentionOutline',
 }: {
   id: string;
-  /** On the State banner's card the violet hairline falls under 3:1, so it takes the card's outline. */
+  /** On the State banner's card it takes the card's own outline, as the banner's other actions do. */
   variant?: 'attentionOutline' | 'formOutline';
 }) {
   const state = markState({ entry: id, opener: useOpenerPath() });

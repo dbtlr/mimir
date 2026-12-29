@@ -78,7 +78,7 @@ export const actionButtonVariants = cva(
       },
       // Each outline's own edge at 40% of its strength.
       {
-        className: 'disabled:inset-ring-attention/18 aria-disabled:inset-ring-attention/18',
+        className: 'disabled:inset-ring-attention/30 aria-disabled:inset-ring-attention/30',
         variant: 'attentionOutline',
       },
       {
@@ -113,7 +113,7 @@ export const actionButtonVariants = cva(
         action: 'bg-action text-action-foreground hover:bg-action/90',
         attention: 'bg-attention-solid text-well-950 hover:bg-attention-solid/90',
         attentionOutline:
-          'inset-ring inset-ring-attention/45 text-attention-foreground hover:bg-attention/10',
+          'inset-ring inset-ring-attention/75 text-attention-foreground hover:bg-attention/10',
         destructiveOutline: DESTRUCTIVE_OUTLINE,
         /** A Form sheet's Cancel and Archive: an outline whose edge meets 3:1 (DESIGN.md). */
         formOutline: 'inset-ring inset-ring-ink-faint text-ink-bright hover:inset-ring-ink-dim',
