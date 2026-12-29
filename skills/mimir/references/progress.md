@@ -24,8 +24,8 @@ start or merge.
   with the method or an agreement, pause that part and ask. Continue
   independent work.
 - A step already started keeps its method and instructions even after
-  switching off. Use its recorded settings revision, available through
-  `mimir workflow -p KEY --revision N`. After it finishes read the workflow
+  switching off. Use its recorded settings revision, for example
+  `mimir workflow -p AUR --revision 2`. After it finishes read the workflow
   again. A change to a future step does not invalidate completed work.
 - For `started` or `uncertain`, find the actual attempt and recover its
   result. If it is still running, follow that harness's completion channel.
