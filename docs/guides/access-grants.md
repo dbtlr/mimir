@@ -142,7 +142,8 @@ A project or record outside a `read` or `write` grant is refused as one that doe
 whether or not it does, so the client cannot tell which. A record inside the
 grant can still refer to another project, such as a task that waits on one.
 That reference reads as `outside this project`, without the other record's id,
-title, or text. What the reference means for the granted record stays visible:
+title, or text. A refusal that names such a record, such as one for a loop of
+dependencies, reads the same way. What the reference means for the granted record stays visible:
 a task stops waiting when the work it waited on is finished, and triage says
 whether a seed the task was filed against was resolved or rejected.
 

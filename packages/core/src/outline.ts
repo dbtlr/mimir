@@ -11,7 +11,7 @@ import type { EngineInput, OutlineEntry, OutlineView } from '@mimir/contract';
 import { insertPhase, insertTask, refuseParentType } from './create';
 import type { CreatePhaseInput, CreateTaskInput } from './create';
 import { requireSeedUpstream, requireText } from './engine-input';
-import { MimirError, validation } from './errors';
+import { MimirError, RecordsRefusalError, validation } from './errors';
 import { parsePriorityValue, parseSizeValue } from './field-spec';
 import type { Node } from './model';
 import { requireNode, stamp } from './mutations/common';
@@ -133,16 +133,22 @@ function problemList({ entries }: Outline, names: ReadonlyMap<string, number>) {
       if (first === undefined) {
         return;
       }
-      const lines = found
-        .toSorted((a, b) => a.at - b.at)
-        .map(({ at, error: { hint, message } }) =>
-          [`${label(at)}: ${message}`, ...(hint === undefined ? [] : [hint])].join('; '),
-        );
       const { code } = first.error;
-      throw new MimirError(
+      throw new RecordsRefusalError(
         found.every(({ error }) => error.code === code) ? code : 'validation',
-        `the outline has ${String(found.length)} problem${found.length === 1 ? '' : 's'}:\n${lines.join('\n')}`,
-        'fix every problem and send the outline again; nothing was written',
+        (see) => {
+          const lines = found
+            .toSorted((a, b) => a.at - b.at)
+            .map(({ at, error }) => {
+              const { hint, message } =
+                error instanceof RecordsRefusalError ? error.seenBy(see) : error;
+              return [`${label(at)}: ${message}`, ...(hint === undefined ? [] : [hint])].join('; ');
+            });
+          return {
+            hint: 'fix every problem and send the outline again; nothing was written',
+            message: `the outline has ${String(found.length)} problem${found.length === 1 ? '' : 's'}:\n${lines.join('\n')}`,
+          };
+        },
       );
     },
   };

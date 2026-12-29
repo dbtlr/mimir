@@ -132,6 +132,13 @@ key is the pair (`node_id`, `depends_on_node_id`). Both columns reference
 `node.id`. A `CHECK` rejects self-dependencies. The write path refuses
 cycles and logs each change in `transition_log`.
 
+It also refuses a loop of waits that runs through containers. A task waits on
+its own dependencies and on those of every container above it, and a container
+waits on the tasks under it. `depend`, `move`, and a task create each refuse a
+write whose own wait leads back to where it starts, and name the loop. A done or
+abandoned task holds nothing up, so a loop that needs one is not refused. A loop
+already in the store still reads, and import accepts it.
+
 An unmet prerequisite can make a task `awaiting` and its prerequisite
 `blocking`. A `blocked` hold comes from an explicit block. A dependency
 with a missing endpoint appears in `doctor` findings.

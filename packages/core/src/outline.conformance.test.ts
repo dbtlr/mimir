@@ -372,7 +372,7 @@ describe.each(sqliteOnly)('the rules of an outline ($name)', (backend) => {
         }),
       );
       expect(refused.message).toBe(
-        'the outline has 1 problem:\na: dependency would close a derivation cycle through container rollups (a → OUT-4)',
+        'the outline has 1 problem:\na: dependency would make a loop: a waits on OUT-4, which holds OUT-5, which waits on OUT-2, which holds a; remove the dependency of OUT-5 on OUT-2 first',
       );
     } finally {
       await instance.close();
@@ -395,7 +395,7 @@ describe.each(sqliteOnly)('the rules of an outline ($name)', (backend) => {
         }),
       );
       expect(refused.message).toBe(
-        "the outline has 1 problem:\nthe outline's parent: a task under OUT-4 would close a derivation cycle through container rollups; OUT-4 waits on work that this task would hold up; remove that dependency of OUT-4 first",
+        "the outline has 1 problem:\nthe outline's parent: a task under OUT-4 would make a loop: it waits on OUT-2 through OUT-4, which holds OUT-3, which waits on OUT-4, which holds it; remove the dependency of OUT-4 on OUT-2 first",
       );
       expect((await instance.store.export()).nodes).toEqual(before.nodes);
     } finally {
