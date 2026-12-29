@@ -5,6 +5,7 @@ import { LocalEngine } from '@mimir/core';
 import type { NewAccessGrant } from '@mimir/core';
 import {
   createTestStore,
+  enableWorkflowForTest,
   pairTestDevice,
   saveWorkflowAsRead,
   WINDOW_VERSION,
@@ -126,4 +127,59 @@ test('a manage grant and a paired device are offered no way to change them', asy
   });
   expect('console' in (await authority(request, 'device')).engine).toBe(false);
   expect(await operator.workflow({ history: true, project: 'ENG' })).toEqual(before);
+});
+
+test('a writer starts a shared step and a paired device completes it from the progress read', async () => {
+  const project = 'CSV';
+  await operator.create({ key: project, name: 'CSV', type: 'project' });
+  const initiative = await operator.create({
+    parent: project,
+    title: 'Import',
+    type: 'initiative',
+  });
+  const phase = await operator.create({ parent: initiative.id, title: 'Read', type: 'phase' });
+  const { id } = await operator.deliveryCreate({ phase: phase.id, title: 'Reader' });
+  await enableWorkflowForTest(fixture.db, project);
+  const { token } = await fixture.accessGrants.create({
+    access: 'write',
+    name: 'builder',
+    projects: [project],
+  });
+  const writer = await connect(token);
+  try {
+    const read = { id, view: 'progress' };
+    const step = {
+      action: 'progress',
+      attempt: 'build-1',
+      id,
+      step: 'implement',
+      work_revision: '54b2adc',
+    };
+    const initial = await call(writer, 'get', read);
+    const started = await call(writer, 'note', {
+      ...step,
+      next: 'Test CSV imports.',
+      request_id: 'started-1',
+      state: 'started',
+      version: /^version: (\S+)$/m.exec(initial)?.[1],
+    });
+    expect(started).toContain('recorded: 1');
+    const handoff = await call(device, 'get', read);
+    expect(handoff).toContain('grant:builder');
+    expect(handoff).toContain(`get ${id} with view progress and history true`);
+    await call(device, 'note', {
+      ...step,
+      next: 'Review the change.',
+      request_id: 'finished-1',
+      result: 'commit 54b2adc',
+      state: 'completed',
+      version: /^version: (\S+)$/m.exec(handoff)?.[1],
+    });
+    const history = await call(writer, 'get', { ...read, history: true });
+    expect(history).toContain('grant:builder');
+    expect(history).toContain('device:laptop');
+    expect(history).toContain('result: commit 54b2adc');
+  } finally {
+    await writer.close();
+  }
 });

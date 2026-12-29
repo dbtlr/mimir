@@ -22,6 +22,7 @@ export { renderInbox, renderMark } from './inbox';
 export { renderRecords, renderTable } from './node';
 export { renderNodeSetRecords, renderNodeSetTable } from './node-set';
 export { renderOutline } from './outline';
+export { renderProgress } from './progress';
 export { renderArtifactRecords, renderArtifactTable, renderSeedRecords } from './records';
 export { renderOverview, renderStatus, renderTree } from './report';
 export { renderScratchpad, renderScratchRows } from './scratch';

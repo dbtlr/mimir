@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+
+import { emptyWorkflowSettings } from '@mimir/contract';
+import type { EngineInput } from '@mimir/contract';
+
+import { LocalEngine } from './engine';
+import { errorOf, sqliteInstance } from './testing/conformance';
+import type { Instance } from './testing/conformance';
+import { saveWorkflowAsRead } from './testing/workflow';
+import { enableWorkflowForTest } from './testing/workflow-activation';
+
+const project = 'AUR';
+const id = 'AUR-3';
+let fixture: Instance;
+let author: LocalEngine;
+let other: LocalEngine;
+
+beforeEach(async () => {
+  fixture = await sqliteInstance();
+  author = new LocalEngine(fixture.store.withCaller('console'));
+  other = new LocalEngine(fixture.store.withCaller('grant:remote'));
+  await author.create({ key: project, name: 'Aurora', type: 'project' });
+  await author.create({ parent: project, title: 'Plan', type: 'initiative' });
+  await author.create({ parent: 'AUR-1', title: 'Import', type: 'phase' });
+  await author.create({ parent: 'AUR-2', title: 'Read CSV', type: 'task' });
+});
+afterEach(() => fixture.close());
+
+type Input = EngineInput<'recordProgress'>;
+async function command(changes: Partial<Input> = {}): Promise<Input> {
+  const { version } = await author.progress({ id: changes.id ?? id });
+  return {
+    attempt: 'run-1',
+    id,
+    next: 'Check imports',
+    request_id: crypto.randomUUID(),
+    state: 'started',
+    step: 'implement',
+    version,
+    work_revision: 'sha-a',
+    ...changes,
+  };
+}
+const send = async (changes: Partial<Input> = {}) => other.recordProgress(await command(changes));
+
+test('an acknowledged retry is harmless, a conflicting or stale write refuses, and progress grants no authority', async () => {
+  const off = await command();
+  expect((await errorOf(other.recordProgress(off))).code).toBe('conflict');
+  await enableWorkflowForTest(fixture.db, project);
+  const start = await command();
+  const before = await author.agreement({ id });
+  const begun = await other.recordProgress(start);
+  expect(begun.step).toMatchObject({
+    attempt: 'run-1',
+    caller: 'grant:remote',
+    number: 1,
+    settings_revision: 0,
+  });
+  expect((await errorOf(other.recordProgress({ ...start, request_id: 'late' }))).code).toBe(
+    'conflict',
+  );
+  expect((await errorOf(other.recordProgress({ ...start, next: 'Changed' }))).code).toBe(
+    'conflict',
+  );
+  await send({ result: 'AUR-a1', state: 'completed' });
+  const duplicate = await other.recordProgress(start);
+  expect(duplicate.recorded).toBe(1);
+  expect(duplicate.step?.state).toBe('completed');
+  expect((await author.progress({ history: true, id })).history).toHaveLength(2);
+  expect(await author.agreement({ id })).toEqual(before);
+  expect((await author.getNode({ id })).lifecycle).toBe('todo');
+  expect((await errorOf(other.start({ id }))).code).toBe('conflict');
+});
+
+test('a paused method that never started can be replaced, an underway method survives a handoff and a switch off', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  const settings = emptyWorkflowSettings();
+  settings.steps.implement.skill = 'build-one';
+  await saveWorkflowAsRead(author, project, settings);
+  await send({ attempt: undefined, reason: 'Missing build-one', state: 'waiting' });
+  settings.steps.implement = { instructions: 'Include fixtures', skill: 'build-two' };
+  await saveWorkflowAsRead(author, project, settings);
+  const started = await send();
+  expect(started.step).toMatchObject({
+    instructions: 'Include fixtures',
+    settings_revision: 2,
+    skill: 'build-two',
+  });
+  await saveWorkflowAsRead(author, project, emptyWorkflowSettings());
+  await send({ reason: 'Runner disconnected', state: 'uncertain' });
+  expect((await errorOf(send({ attempt: 'run-2' }))).code).toBe('conflict');
+  await send({ reason: 'Runner confirmed stopped', state: 'interrupted' });
+  const resumed = await send({ attempt: 'run-2' });
+  expect(resumed.step).toMatchObject({ settings_revision: 2, skill: 'build-two' });
+  await fixture.db.deleteFrom('workflow_activation').where('project_key', '=', project).execute();
+  const finished = await author.recordProgress(
+    await command({ attempt: 'run-2', result: 'commit sha-b', state: 'completed' }),
+  );
+  expect(finished.step).toMatchObject({ settings_revision: 2, skill: 'build-two' });
+  expect((await errorOf(send({ step: 'review' }))).code).toBe('conflict');
+});
+
+test('the next Judge uses the new model, with the original findings and review method', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  const settings = emptyWorkflowSettings();
+  settings.steps.review = { instructions: 'Try CSV', skill: 'check' };
+  settings.fields.reviewer_model = 'exact';
+  settings.fields.judge_model = 'missing';
+  await saveWorkflowAsRead(author, project, settings);
+  const review = { attempt: 'panel', step: 'review' } as const;
+  const reviewer = {
+    ...review,
+    attempt: 'check-1',
+    model: 'exact',
+    provider: 'allowed',
+    role: 'reviewer',
+  } as const;
+  const judge = { ...review, attempt: 'decision-1', role: 'judge' } as const;
+  await send(review);
+  expect((await errorOf(send({ ...reviewer, model: 'fallback' }))).code).toBe('conflict');
+  await send(reviewer);
+  await send({ ...reviewer, result: 'AUR-a2', state: 'completed' });
+  await send({ ...judge, attempt: undefined, reason: 'No provider for missing', state: 'waiting' });
+  settings.steps.review = { instructions: null, skill: 'check-new' };
+  settings.fields.judge_model = 'available';
+  await saveWorkflowAsRead(author, project, settings);
+  const deciding = await send({ ...judge, model: 'available', provider: 'another' });
+  expect(deciding.step).toMatchObject({
+    instructions: 'Try CSV',
+    settings_revision: 1,
+    skill: 'check',
+  });
+  expect(deciding.reviewer).toMatchObject({
+    model: 'exact',
+    result: 'AUR-a2',
+    settings_revision: 1,
+  });
+  expect(deciding.judge).toMatchObject({
+    model: 'available',
+    provider: 'another',
+    settings_revision: 2,
+  });
+  settings.fields.judge_model = 'later';
+  await saveWorkflowAsRead(author, project, settings);
+  const decided = await send({ ...judge, result: 'AUR-a3', state: 'completed' });
+  expect(decided.judge).toMatchObject({ model: 'available', settings_revision: 2 });
+  await send({ ...review, result: 'AUR-a3', state: 'completed' });
+  expect(
+    (await author.progress({ history: true, id })).history?.filter(
+      (entry) => entry.role === 'reviewer' && entry.state === 'started',
+    ),
+  ).toHaveLength(1);
+});
+
+test('an unresolved reviewer needs a result and a clean review skips the Judge', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  const review = { attempt: 'panel', step: 'review' } as const;
+  const role = {
+    ...review,
+    attempt: 'r',
+    model: 'chosen',
+    provider: 'local',
+    role: 'reviewer',
+  } as const;
+  await send(review);
+  await send(role);
+  expect((await errorOf(send({ ...role, state: 'completed' }))).code).toBe('validation');
+  expect((await errorOf(send({ ...review, result: 'clean', state: 'completed' }))).code).toBe(
+    'conflict',
+  );
+  await send({ ...role, result: 'clean', state: 'completed' });
+  expect((await errorOf(send({ ...role, attempt: 'j', role: 'judge' }))).code).toBe('conflict');
+  const finished = await send({ ...review, result: 'clean', state: 'completed' });
+  expect(finished.judge).toBeNull();
+});
+
+test('shared delivery steps and independent members each have their own record', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  const sibling = (await author.create({ parent: 'AUR-2', title: 'Write CSV', type: 'task' })).id;
+  const group = (
+    await author.deliveryCreate({
+      agreement: 'Test both',
+      phase: 'AUR-2',
+      tasks: [id, sibling],
+      title: 'I/O',
+    })
+  ).id;
+  await send({ id: group, step: 'pick_up' });
+  await send({ id, step: 'implement' });
+  expect((await author.progress({ id: sibling })).step).toBeNull();
+  expect((await author.progress({ id: group })).step?.step).toBe('pick_up');
+  expect((await author.progress({ id })).step?.step).toBe('implement');
+  expect((await errorOf(author.progress({ id: 'AUR-2' }))).code).toBe('validation');
+});

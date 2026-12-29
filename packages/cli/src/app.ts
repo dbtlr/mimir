@@ -108,6 +108,7 @@ import { nextCommand } from './commands/next';
 import { overviewCommand } from './commands/overview';
 import { pairCommand } from './commands/pair';
 import { moveCommand, reorderCommand } from './commands/place';
+import { progressCommand, recordProgressCommand } from './commands/progress';
 import { projectsCommand } from './commands/projects';
 import { rulesCommand } from './commands/rules';
 import { scratchCommand } from './commands/scratch';
@@ -861,6 +862,7 @@ export function createApp(source: CliSource) {
     })
       .command(getCommand(ports))
       .command(agreementCommand(ports))
+      .command(progressCommand(ports))
       .command(nextCommand(ports))
       .command(listCommand(ports))
       .command(projectsCommand(ports))
@@ -890,6 +892,7 @@ export function createApp(source: CliSource) {
       .command(limitationVerb(ports))
       .command(declineVerb(ports))
       .command(agreeCommand(ports))
+      .command(recordProgressCommand(ports))
       .command(approveVerb(ports))
       .command(checkVerb(ports))
       .command(exceptVerb(ports))

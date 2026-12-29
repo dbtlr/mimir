@@ -38,6 +38,7 @@ import {
   renderNodeSetTable as nodeSetTable,
 } from './node-set';
 import { renderOutline as outline } from './outline';
+import { renderProgress as progress } from './progress';
 import {
   renderArtifactRecords as artifactRecords,
   renderArtifactTable as artifactTable,
@@ -89,6 +90,7 @@ export const renderNodeSetTable = visibly(nodeSetTable);
 export const renderNotice = visibly(notice);
 export const renderOutline = visibly(outline);
 export const renderOverview = visibly(overview);
+export const renderProgress = visibly(progress);
 export const renderProjectEcho = visibly(projectEcho);
 export const renderRecords = visibly(records);
 export const renderScratchpad = visibly(scratchpad);

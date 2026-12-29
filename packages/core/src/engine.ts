@@ -10,6 +10,7 @@ import {
   guidanceIntentViews,
   intentViews,
   parseEngineInput,
+  progressIntentView,
   storedTags,
   taskGuidanceIntentView,
   workflowIntentView,
@@ -119,6 +120,7 @@ import {
   updateSeed,
 } from './seeds';
 import type { Store } from './store';
+import { readProgress, recordProgress } from './workflow/handoff';
 import { readWorkflow, saveWorkflow } from './workflow/intent';
 
 /** What the host supplies to the Engine. Core never runs doctor itself. */
@@ -276,6 +278,16 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async guidanceAnswer(input: EngineInput<'guidanceAnswer'>) {
     const args = parseStoredInput(engineSchemas.guidanceAnswer.input, input);
     return guidanceIntentViews.change.parse(await answerGuidanceFinding(this.store, args));
+  }
+
+  async progress(input: EngineInput<'progress'>) {
+    const args = parseStoredInput(engineSchemas.progress.input, input);
+    return progressIntentView.parse(await readProgress(this.store, args));
+  }
+
+  async recordProgress(input: EngineInput<'recordProgress'>) {
+    const args = parseStoredInput(engineSchemas.recordProgress.input, input);
+    return progressIntentView.parse(await recordProgress(this.store, args));
   }
 
   async agreement(input: EngineInput<'agreement'>) {

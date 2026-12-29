@@ -528,6 +528,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.packedPage.input, value))
       .output(engineSchemas.packedPage.output)
       .query(({ input }) => engine.packedPage(input)),
+    progress: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.progress.input, value))
+      .output(engineSchemas.progress.output)
+      .query(({ input }) => engine.progress(input)),
     projects: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.projects.input, value))
       .output(engineSchemas.projects.output)
@@ -540,6 +544,10 @@ export function createEngineRouter(engine: Engine) {
       .input((value: unknown) => parseEngineInput(engineSchemas.recordAgreement.input, value))
       .output(engineSchemas.recordAgreement.output)
       .mutation(({ input }) => engine.recordAgreement(input)),
+    recordProgress: procedure
+      .input((value: unknown) => parseEngineInput(engineSchemas.recordProgress.input, value))
+      .output(engineSchemas.recordProgress.output)
+      .mutation(({ input }) => engine.recordProgress(input)),
     saveBrief: procedure
       .input((value: unknown) => parseEngineInput(engineSchemas.saveBrief.input, value))
       .output(engineSchemas.saveBrief.output)

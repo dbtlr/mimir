@@ -6,6 +6,7 @@ import {
   encodeDeliverySince,
   guidanceEncoders,
   intentEncoders,
+  progressEncoder,
   taskGuidanceEncoder,
   workflowEncoder,
 } from '@mimir/contract';
@@ -43,6 +44,7 @@ import {
   renderNotice,
   renderOutline,
   renderOverview,
+  renderProgress,
   renderProjectEcho,
   renderScratchpad,
   renderScratchRows,
@@ -209,6 +211,9 @@ export const nodeText: Text<EngineNode> = (output, { presentation }) =>
 export const agreementText: Text<EngineOutput<'agreement'>> = (output, { presentation }) =>
   renderAgreement(agreementEncoder.parse(output), presentation);
 
+export const progressText: Text<EngineOutput<'progress'>> = (output, { presentation }) =>
+  renderProgress(progressEncoder.parse(output), presentation);
+
 export const seedText: Text<EngineOutput<'getSeed'>> = (output, { presentation }) =>
   recordsOf({ kind: 'seed', presentation, seed: intentEncoders.seedDetail.parse(output) });
 
@@ -245,7 +250,7 @@ export const taskGuidanceText: Text<EngineOutput<'taskGuidance'>> = (output, { p
 export const taskCheckedText: Text<EngineOutput<'checkTask'>> = (output, { presentation }) =>
   renderTaskGuidance(taskGuidanceEncoder.parse(output), presentation);
 
-/** What a project's workflow settings come to, and that agents do not follow them yet. */
+/** A project's settings and whether its workflow is on. */
 export const workflowText: Text<EngineOutput<'workflow'>> = (output, { presentation }) =>
   renderWorkflow(workflowEncoder.parse(output), presentation);
 

@@ -343,6 +343,10 @@ const reads: { [K in ReadMethod]: ReadCase<K> } = {
     },
     input: () => ({ project: 'ENG', timeZone: 'America/New_York' }),
   },
+  progress: {
+    check: (view) => expect(view.history).toEqual([]),
+    input: () => ({ history: true, id: ids.checked }),
+  },
   projects: {
     check: (projects) => {
       expect(projects.map((project) => project.id)).toEqual(['ENG', 'OTH']);

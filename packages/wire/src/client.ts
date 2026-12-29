@@ -136,6 +136,14 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.overturn.mutate(input));
   }
 
+  progress(input: EngineInput<'progress'>) {
+    return domainResult(this.client.progress.query(input));
+  }
+
+  recordProgress(input: EngineInput<'recordProgress'>) {
+    return domainResult(this.client.recordProgress.mutate(input));
+  }
+
   agreement(input: EngineInput<'agreement'>) {
     return domainResult(this.client.agreement.query(input));
   }

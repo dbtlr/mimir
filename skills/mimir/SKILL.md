@@ -32,7 +32,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `projects`, `overview`, `next`, `tree` | The same names. |
 | `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
 | `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), `rules` (`rules`), and, with no CLI command, `changes`. |
-| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`), `guidance` (`get --col guidance`), and, for a project, `workflow` (`workflow`). |
+| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`), `guidance` (`get --col guidance`), `progress` (`progress`) and, for a project, `workflow` (`workflow`). |
 | `agree` | Paired device only. `agree` records `approve`, `authorize`, `delegate` or `revoke`. |
 | `help` | `--help`: the fields, rules, and an example of a tool or an action. |
 | `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
@@ -40,7 +40,7 @@ This skill's examples are CLI commands. Each board command is one call to one of
 | `edit` | `update` on a task, container, or project. |
 | `task_status` | `queue`, `unqueue`, `start`, `submit`, `stage`, `return`, `done`, `abandon`, `reopen`, `block`, `unblock`, `park`, `unpark`, `archive`, `unarchive`. |
 | `arrange` | `move`, `reorder`, `depend`, `undepend`. |
-| `note` | `annotate`, `item_add` (`item add`), `item_check` (`item check`), `item_drop` (`item drop`), `tag`, `untag`, `groom`. |
+| `note` | `progress` (`record-progress`), `annotate`, `item_add` (`item add`), `item_check` (`item check`), `item_drop` (`item drop`), `tag`, `untag`, `groom`. |
 | `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
 | `decision` | `decide`, `update`, `confirm`, `overturn`. |
 | `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |

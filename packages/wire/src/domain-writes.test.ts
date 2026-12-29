@@ -475,3 +475,31 @@ test('a paired answer preserves the device and time across the wire', async () =
   expect(answer.agreement?.caller).toBe('device:agreement-reader');
   expect(answer).toEqual(await local.agreement({ id }));
 });
+
+test('progress crosses the paired wire with the original recorder and timestamp', async () => {
+  const project = 'HND';
+  await createProject(fixture.store, { key: project, name: 'Handoff' });
+  const { id: parent } = await local.create({
+    parent: project,
+    title: 'Files',
+    type: 'initiative',
+  });
+  const { id } = await local.create({ parent, title: 'Read CSV', type: 'task' });
+  await enableWorkflowForTest(fixture.db, project);
+  const as = await pairedClient('builder');
+  const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
+  const { version } = await device.progress({ id });
+  const saved = await device.recordProgress({
+    attempt: 'thread-4',
+    id,
+    next: 'Read the CSV test',
+    request_id: 'first',
+    state: 'started',
+    step: 'implement',
+    version,
+    work_revision: 'branch-2',
+  });
+  expect(saved.step?.caller).toBe('device:builder');
+  expect(saved.step?.at).toBeInstanceOf(Date);
+  expect((await device.progress({ history: true, id })).history).toEqual([saved.step!]);
+});

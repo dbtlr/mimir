@@ -12,6 +12,7 @@ import { createSqliteTestStore } from './store-sqlite/testing';
 import { errorOf } from './testing/conformance';
 import { approveGuidanceChange, checkTaskAsRead, cleanCase } from './testing/guidance';
 import { addingRule } from './testing/guidance-board';
+import { enableWorkflowForTest } from './testing/workflow-activation';
 import { documentSource } from './transfer-source';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -151,6 +152,21 @@ describe('access grants', () => {
       title: 't',
     });
     await checkedByGrants(from.store, 'ENG-c1');
+    const operator = new LocalEngine(from.store.withCaller('console'));
+    const parent = await operator.create({ parent: 'ENG', title: 'Imports', type: 'initiative' });
+    const { id } = await operator.create({ parent: parent.id, title: 'Read CSV', type: 'task' });
+    await enableWorkflowForTest(from.db, 'ENG');
+    const { version } = await operator.progress({ id });
+    await new LocalEngine(from.store.withCaller('grant:builder')).recordProgress({
+      attempt: 'one',
+      id,
+      next: 'Run tests',
+      request_id: 'build',
+      state: 'started',
+      step: 'implement',
+      version,
+      work_revision: 'sha-a',
+    });
     const to = await createSqliteTestStore();
     closes.push(to.close);
     await to.store.import(documentSource(await from.store.export()), {
@@ -159,7 +175,7 @@ describe('access grants', () => {
     });
     const grants = createAccessGrantStore({ db: to.db, dialect: sqliteDialect });
     expect(await grants.list({ all: true })).toEqual([]);
-    for (const name of ['mover', 'guide', 'checker', 'answerer']) {
+    for (const name of ['mover', 'guide', 'checker', 'answerer', 'builder']) {
       expect(await errorOf(grants.create({ ...reviewer, name }))).toMatchObject({
         code: 'conflict',
         message: `the name ${name} is already taken`,

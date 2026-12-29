@@ -59,3 +59,54 @@ export const workflowProgressRecordSchema = z.strictObject({
   work_revision: z.string(),
 });
 export type WorkflowProgressRecord = z.output<typeof workflowProgressRecordSchema>;
+
+/** The current step and the two review roles it owns, plus the history when requested. */
+function progressView<T extends z.ZodType>(at: T) {
+  const entry = workflowProgressRecordSchema.extend({ at });
+  return z.strictObject({
+    enabled: z.boolean(),
+    history: z.array(entry).optional(),
+    id: z.string(),
+    judge: entry.nullable(),
+    latest_revision: z.number().int().nonnegative(),
+    project: z.string(),
+    /** Acknowledges the original entry even when the reply was lost and new work has begun. */
+    recorded: counted().positive().optional(),
+    reviewer: entry.nullable(),
+    step: entry.nullable(),
+    version: z.string(),
+  });
+}
+
+export const progressEncoder = progressView(z.date().transform((value) => value.toISOString()));
+export const progressIntentView = progressView(
+  z.iso.datetime().transform((value) => new Date(value)),
+);
+export type WorkflowProgressView = z.output<typeof progressEncoder>;
+const output = progressView(z.date());
+export const progressSchemas = {
+  progress: {
+    input: z.strictObject({ history: z.boolean().optional(), id: z.string() }),
+    kind: 'query',
+    output,
+  },
+  recordProgress: {
+    input: z.strictObject({
+      attempt: z.string().optional(),
+      id: z.string(),
+      model: z.string().optional(),
+      next: z.string(),
+      provider: z.string().optional(),
+      reason: z.string().optional(),
+      request_id: z.string(),
+      result: z.string().optional(),
+      role: z.enum(WORKFLOW_PROGRESS_ROLE_VALUES).optional(),
+      state: z.enum(WORKFLOW_PROGRESS_STATE_VALUES),
+      step: z.enum(WORKFLOW_STEP_VALUES),
+      version: z.string(),
+      work_revision: z.string(),
+    }),
+    kind: 'mutation',
+    output,
+  },
+} as const;

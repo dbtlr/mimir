@@ -33,6 +33,7 @@ import {
   nodeWritten,
   outlineText,
   overviewText,
+  progressText,
   projectsText,
   projectWritten,
   promotedText,
@@ -262,7 +263,13 @@ const RECORD_KINDS: ReadonlySet<string> = new Set([
 
 /** Which read an id asks for: ids name their own kind. */
 function pickRecord({ id, since, view }: Args): string {
-  if (view === 'agreement' || view === 'status' || view === 'guidance' || view === 'workflow') {
+  if (
+    view === 'agreement' ||
+    view === 'progress' ||
+    view === 'status' ||
+    view === 'guidance' ||
+    view === 'workflow'
+  ) {
     return view;
   }
   if (typeof id !== 'string') {
@@ -283,13 +290,13 @@ const GET: CatalogTool = {
     draft: 'Rule: true to add the draft an open change holds, which is not in force.',
     facets: 'The parts to read in place of the usual ones, such as history.',
     history:
-      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. With view agreement: all recorded answers. With view workflow: when each revision was saved. Seed: false to leave its history out.',
+      'Rule or change: true to add its history, and a rule’s versions or a change’s removed drafts and the text each check read. With view guidance: every check of the task. With view agreement: all recorded answers. With view progress: all steps and attempts, oldest first. With view workflow: when each revision was saved. Seed: false to leave its history out.',
     id: 'ENG-12 (task, phase, initiative), ENG (project), ENG-a1 (artifact), ENG-s1 (seed), ENG-d1 (delivery), ENG-q1 (decision), ENG-g1 (rule), ENG-c1 (change to the rules), or a scratchpad UUID.',
     revision: 'With view workflow: an earlier revision’s number, or 0 for the defaults.',
     since: 'Also list what changed after this zoned timestamp. Pass the answer’s as_of next time.',
     timeZone: TIME_ZONE,
     version: 'Rule: an earlier version’s number.',
-    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force. agreement for task or delivery approval, permission to start and who merges. workflow for a project’s workflow settings.',
+    view: 'status for only the status and the counts under it. guidance for how a task stands against the rules in force. agreement for task or delivery approval, permission to start and who merges. progress for the workflow step, roles and results. workflow for a project’s workflow settings.',
   },
   name: 'get',
   operations: {
@@ -342,6 +349,13 @@ const GET: CatalogTool = {
       example: { id: 'ENG-g1' },
       says: 'ENG-g1: a rule’s version in force. A rule not in force gives its state and how to read the rest.',
       text: ruleText,
+      zoned: true,
+    }),
+    progress: operation('progress', {
+      example: { id: 'ENG-d1', view: 'progress' },
+      picks: { view: { enum: ['progress'], type: 'string' } },
+      says: 'Read a task or delivery’s workflow step, review roles, settings revisions, results and next action. Keep the version for the next progress write.',
+      text: progressText,
       zoned: true,
     }),
     scratchpad: operation('scratchGet', {
@@ -712,15 +726,28 @@ const ARRANGE: CatalogTool = {
 
 const NOTE: CatalogTool = {
   fields: {
+    attempt: 'Harness attempt ID for every state except waiting.',
     content: 'The note in Markdown, or the item.',
-    id: 'Task, phase, or initiative.',
+    id: 'Task, phase, or initiative for a note. Task or delivery for progress.',
     ids: 'Records to change. groom takes tasks; tags also go on projects and artifacts.',
+    model: 'Exact model ID when starting a review role.',
+    next: 'What the next agent should do.',
     note: 'Required for needs_answers: the open questions.',
     number: 'Item number, from get.',
-    reason: 'Why the item is dropped.',
-    state: 'groomed: can be worked without more questions.',
+    provider: 'Authorized provider when starting a review role.',
+    reason: 'Why the item is dropped, or why work is waiting, interrupted or uncertain.',
+    request_id: 'Unique write ID. Reuse only to retry the identical request.',
+    result:
+      'Durable result reference on completion. For a reviewer, a findings reference or ‘clean’.',
+    role: 'Review role. Omit for the step itself.',
+    state:
+      'For groom, groomed means ready to work without more questions. For progress, waiting means work has yet to start, interrupted means it stopped without a result and uncertain means its status is unknown.',
+    step: 'Workflow step.',
     tags: 'No commas inside a tag.',
     task: 'Task with the checklist.',
+    timeZone: TIME_ZONE,
+    version: 'Exact version from get with view progress.',
+    work_revision: 'Commit ID or durable work reference.',
   },
   name: 'note',
   operations: {
@@ -749,6 +776,21 @@ const NOTE: CatalogTool = {
       says: 'Give up an item, for good.',
       text: itemText,
     }),
+    progress: operation('recordProgress', {
+      example: {
+        attempt: 'panel-1',
+        id: 'ENG-d1',
+        next: 'Start the reviewer.',
+        request_id: 'review-1',
+        state: 'started',
+        step: 'review',
+        version: 'VERSION',
+        work_revision: 'COMMIT',
+      },
+      says: 'Record one step or review role on a task or shared delivery. Read get with view progress first. On a stale version, reread before continuing. Progress grants no authority and changes no task state.',
+      text: progressText,
+      zoned: true,
+    }),
     tag: operation('tag', {
       example: { ids: ['ENG-12'], tags: ['parser'] },
       says: 'Add tags.',
@@ -761,7 +803,8 @@ const NOTE: CatalogTool = {
     }),
   },
   selector: 'action',
-  summary: 'Write on a task: notes, checklist items, tags, and grooming state.',
+  summary:
+    'Record workflow progress on a task or delivery. Add notes, checklist items, tags and grooming state to tasks.',
 };
 
 const SEED: CatalogTool = {
