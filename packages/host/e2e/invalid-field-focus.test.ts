@@ -56,7 +56,9 @@ test('an invalid field of every kind draws one accent ring on focus, and its red
     for (const label of ['Title', 'Summary', 'Kind', 'Tags', 'Parent', 'Project', 'Depends on']) {
       expect(await hueOf(fields.getByText(label, { exact: true })), label).toBe(ink);
     }
-    for (const line of await fields.getByText(/^Not (added|moved|saved): /).all()) {
+    const errors = fields.getByText(/^Not (added|moved|saved): /);
+    await expect(errors).toHaveCount(7);
+    for (const line of await errors.all()) {
       expect(await hueOf(line)).toBe(red);
     }
     // A pointer opens these without a focus ring; their open state still asks for the accent edge.
