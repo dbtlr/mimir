@@ -542,7 +542,6 @@ test('captures of each state, for a run that asks for them', async ({
   await button(await review(page), 'Approve and let it begin').click();
   await layersGone(page);
   await fixture.edit(stale, { description: words('30 minutes'), title: TITLE });
-  const missing = await task();
   const noted = await task();
   await fixture.annotate(
     noted,
@@ -572,6 +571,8 @@ test('captures of each state, for a run that asks for them', async ({
       await keep('note');
       await button(sheet, 'Close').click();
       await layersGone(page);
+      // Each capture leaves its launch unfinished, even after navigating away.
+      const missing = await task();
       await open(page, fixture, missing);
       await page.getByRole('button', { name: `More actions for ${missing}` }).click();
       const start = page.getByText('Start on', { exact: false }).first();

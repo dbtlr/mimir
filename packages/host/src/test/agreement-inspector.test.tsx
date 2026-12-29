@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -7,14 +7,17 @@ import { launchT3 } from '../api/fns/t3';
 import type { T3LaunchResult } from '../api/fns/t3';
 import { toast } from '../components/patterns/notice';
 import { launchAttempt } from '../lib/launch-attempts';
+import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineContainer, engineTask } from './node-fixtures';
 import { serveNodes } from './node-fns';
 import { pickupOf } from './pickup-fixtures';
 import { servePickup } from './pickup-fns';
+import { renderRoute } from './router';
+import { serveShell } from './shell-fns';
 import { connectedCatalog, reachableSystem } from './t3-fixtures';
 import { serveT3Launch } from './t3-fns';
-import { home, inspector, quietClient, renderTasks } from './tasks-page-fixtures';
+import { home, inspector, quietClient } from './tasks-page-fixtures';
 import { stubViewport } from './viewport';
 import { serveViews } from './views-fns';
 
@@ -48,16 +51,17 @@ async function openPanel(answer: T3LaunchResult) {
   serveBrowse({ tasks: [task] });
   const project = engineContainer({ id: 'MMR', parent: null, status: 'ready', type: 'project' });
   serveNodes({ nodes: [project, task] });
-  const board = servePickup(pickupOf(task));
+  serveShell({ projects: [project] });
+  servePickup(pickupOf(task));
   serveT3Launch(connectedCatalog([reachableSystem()]), answer);
-  const router = await renderTasks('/p/MMR/tasks', quietClient());
+  const { router } = await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
   await userEvent.click(await screen.findByRole('button', { name: 'Lone task' }));
   const panel = await inspector('Lone task');
   const held = within(panel).getByRole('button', { name: 'Start' });
   await waitFor(() => {
     expect(held).toHaveAttribute('aria-disabled', 'true');
   });
-  return { board, held, panel, router };
+  return { held, panel, router };
 }
 
 async function launch(panel: HTMLElement) {
@@ -84,6 +88,7 @@ test('holds Start, which leads to the page that says why', async () => {
   const { held, router } = await openPanel({ state: 'launched', ...THREAD });
   expect(held).toHaveAccessibleDescription('Start is held: this version isn’t approved.');
   await userEvent.click(held);
+  await expect(screen.findByRole('region', { name: 'Not approved yet' })).resolves.toBeVisible();
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/p/MMR/20');
   });
@@ -102,7 +107,12 @@ test('names the version it showed, and a launch that stops leads to the page tha
   expect(options?.cancel?.label).toBe('Open in T3');
   expect(launchAttempt('MMR-20')).toMatchObject({ stop: 'unsure', thread: THREAD });
   expect(options?.action?.label).toBe('Open task');
-  options?.action?.onClick();
+  await act(async () => {
+    options?.action?.onClick();
+  });
+  await expect(
+    screen.findByRole('region', { name: 'The task may already be queued' }),
+  ).resolves.toBeVisible();
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/p/MMR/20');
   });
