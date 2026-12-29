@@ -29,6 +29,8 @@ start or merge.
   again. A change to a future step does not invalidate completed work.
 - For `started` or `uncertain`, find the actual attempt and recover its
   result. If it is still running, follow that harness's completion channel.
+  If you confirm an uncertain attempt is running, restore `started` with
+  the original attempt ID. Recover the parent before reporting its roles.
   If status is unknown, record `uncertain`, explain what would settle it
   and pause that part. Record `interrupted` only after confirming the
   attempt stopped without a result. Start a fresh attempt for that part
@@ -89,3 +91,8 @@ findings. Skip the Judge then. Otherwise preserve the findings reference
 and send those findings once to the Judge. Record the rulings, verify the
 fixes and complete the step. An unstarted Judge can take a new selection
 without rerunning the reviewer. A missing result never means clean.
+
+When new findings arrive on that revision after review, keep the original
+review complete. Record only a fresh Judge under `--step review` with
+`--role judge` and the new evidence reference in `--reason`. Keep the
+same work revision for delivery. Finish the ruling before advancing it.

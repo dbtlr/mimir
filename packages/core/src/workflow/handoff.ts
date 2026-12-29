@@ -20,11 +20,18 @@ type Active = Pick<WorkflowProgressView, 'step' | 'reviewer' | 'judge'>;
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-/** A new step starts with neither role. Further records for the same step,
- * including recovery from interruption, leave the roles in place. */
+/** Carry a finished review into delivery of the same revision so that a late
+ * finding can go to a Judge without replacing the delivery attempt. */
 function advance(current: Active, entry: Entry): Active {
   if (entry.role !== null) {
     return { ...current, [entry.role]: entry };
+  }
+  if (
+    entry.step === 'deliver' &&
+    current.step?.work_revision === entry.work_revision &&
+    (current.step.step === 'review' || current.step.step === 'deliver')
+  ) {
+    return { ...current, step: entry };
   }
   if (
     current.step === null ||
@@ -114,6 +121,45 @@ function validate(input: Input) {
   }
 }
 
+function lateReview({ step }: Active) {
+  return (step?.step === 'review' && step.state === 'completed') || step?.step === 'deliver';
+}
+
+/** A new finding must identify the evidence. A retry continues the same
+ * Judge. It cannot turn an old finding into another review. */
+function checkLateJudge(input: Input, { current, history, workflow }: Snapshot) {
+  const { step, reviewer, judge } = current;
+  if (
+    input.role !== 'judge' ||
+    step?.work_revision !== input.work_revision ||
+    reviewer?.state !== 'completed' ||
+    reviewer.work_revision !== input.work_revision
+  ) {
+    refused('a late finding needs a completed review of this work revision');
+  }
+  if (judge && judge.state !== 'completed') {
+    return judge;
+  }
+  if (
+    !workflow.enabled ||
+    !input.reason ||
+    (input.state !== 'started' && input.state !== 'waiting')
+  ) {
+    refused('identify the new findings in the reason before starting a late Judge');
+  }
+  if (
+    history.some(
+      (entry) =>
+        entry.role === 'judge' &&
+        entry.work_revision === input.work_revision &&
+        (entry.reason === input.reason || (input.attempt && entry.attempt === input.attempt)),
+    )
+  ) {
+    refused('these findings or this Judge attempt are already recorded');
+  }
+  return null;
+}
+
 function checkRole(input: Input, { step, reviewer, judge }: Active) {
   if (
     step?.step !== 'review' ||
@@ -144,10 +190,16 @@ function checkReview({ reviewer, judge }: Active) {
 function pinned(input: Input, saved: Snapshot): Entry | null {
   const { current, history, workflow } = saved;
   const { step } = current;
+  let previous = input.role ? current[input.role] : step;
   if (input.role) {
-    checkRole(input, current);
+    if (lateReview(current)) {
+      previous = checkLateJudge(input, saved);
+    } else {
+      checkRole(input, current);
+    }
+  } else if (lateReview(current) && current.judge && current.judge.state !== 'completed') {
+    refused('finish the outstanding ruling before advancing delivery');
   }
-  const previous = input.role ? current[input.role] : step;
   const begins = input.state === 'started' || input.state === 'waiting';
   if (!previous || previous.state === 'waiting' || previous.state === 'completed') {
     if (!begins) {
@@ -171,7 +223,7 @@ function pinned(input: Input, saved: Snapshot): Entry | null {
   // A checkpoint updates the handoff for a running attempt. It does not
   // select a new method, change provider or permit a second worker.
   if (
-    previous.state === 'started' &&
+    (previous.state === 'started' || previous.state === 'uncertain') &&
     input.state === 'started' &&
     previous.attempt === input.attempt
   ) {
@@ -226,7 +278,7 @@ function chooseModel(input: Input, settings: WorkflowView, prior: Entry | null) 
   if (selected && input.model && selected !== input.model) {
     refused(`the ${input.role} needs model ${selected}`);
   }
-  const starting = input.state === 'started' && prior?.state !== 'started';
+  const starting = input.state === 'started' && prior?.attempt !== input.attempt;
   if (starting && (!input.model || !input.provider)) {
     throw validation('name the actual model and authorized provider for this role');
   }
@@ -256,7 +308,9 @@ export function recordProgress(store: Store, input: Input) {
       checkReview(saved.current);
     }
     const settings = await selection(w, saved, input, prior);
-    const method = input.role ? saved.current.step : prior;
+    // The role's model can change before it starts, but the review's
+    // instructions must never come from the delivery step.
+    const method = input.role ? (saved.current.reviewer ?? saved.current.step) : prior;
     const choice = settings.steps.find((item) => item.step === input.step)!;
     const entry = await w.insertProgress({
       ...chooseModel(input, settings, prior),

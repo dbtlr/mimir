@@ -207,3 +207,96 @@ test('shared delivery steps and independent members each have their own record',
   expect((await author.progress({ id })).step?.step).toBe('implement');
   expect((await errorOf(author.progress({ id: 'AUR-2' }))).code).toBe('validation');
 });
+
+test('a recovered review and reviewer resume the same attempts under their original choices', async () => {
+  await enableWorkflowForTest(fixture.db, project);
+  const settings = emptyWorkflowSettings();
+  settings.steps.review.skill = 'check-old';
+  settings.fields.reviewer_model = 'chosen';
+  await saveWorkflowAsRead(author, project, settings);
+  const review = { attempt: 'group', step: 'review' } as const;
+  const reviewer = { ...review, attempt: 'seat', role: 'reviewer' } as const;
+  await send(review);
+  await send({ ...reviewer, model: 'chosen', provider: 'pair' });
+  await send({ ...reviewer, reason: 'Disconnected', state: 'uncertain' });
+  await send({ ...review, reason: 'No status yet', state: 'uncertain' });
+  await saveWorkflowAsRead(author, project, emptyWorkflowSettings());
+  expect((await errorOf(send({ ...review, attempt: 'second' }))).code).toBe('conflict');
+  await send({ ...review, next: 'Finish the recovered review' });
+  expect(
+    (
+      await errorOf(
+        send({ ...reviewer, attempt: 'replacement', model: 'chosen', provider: 'other' }),
+      )
+    ).code,
+  ).toBe('conflict');
+  const found = await send({ ...reviewer, next: 'Retrieve the original result' });
+  expect(found.step).toMatchObject({ settings_revision: 1, skill: 'check-old' });
+  expect(found.reviewer).toMatchObject({
+    attempt: 'seat',
+    model: 'chosen',
+    provider: 'pair',
+    settings_revision: 1,
+  });
+  await send({ ...reviewer, result: 'clean', state: 'completed' });
+  expect((await send({ ...review, result: 'clean', state: 'completed' })).judge).toBeNull();
+});
+
+test.each([false, true])(
+  'a late finding after clean review reaches only a Judge, during delivery: %s',
+  async (delivering) => {
+    await enableWorkflowForTest(fixture.db, project);
+    const review = { attempt: 'group', step: 'review' } as const;
+    const seat = { ...review, attempt: 'seat', role: 'reviewer' } as const;
+    await send(review);
+    await send({ ...seat, model: 'chosen', provider: 'one' });
+    await send({ ...seat, result: 'clean', state: 'completed' });
+    const clean = await send({ ...review, result: 'clean', state: 'completed' });
+    const deliver = { attempt: 'ship', step: 'deliver' } as const;
+    const before = delivering ? await send(deliver) : clean;
+    const role = { ...review, attempt: 'judge-1', role: 'judge' } as const;
+    const start = { ...role, model: 'second', provider: 'two' };
+    expect((await errorOf(send(start))).code).toBe('conflict');
+    const settings = emptyWorkflowSettings();
+    settings.fields.judge_model = 'second';
+    await saveWorkflowAsRead(author, project, settings);
+    await send({ ...start, reason: 'PR comment 53' });
+    const taken = await author.progress({ id });
+    expect(taken.judge).toMatchObject({
+      model: 'second',
+      reason: 'PR comment 53',
+      settings_revision: 1,
+    });
+    expect(taken.step).toEqual(before.step);
+    expect(taken.reviewer).toEqual(clean.reviewer);
+    expect(
+      (
+        await errorOf(
+          send({
+            ...deliver,
+            state: delivering ? 'completed' : 'started',
+            ...(delivering ? { result: 'sent' } : {}),
+          }),
+        )
+      ).code,
+    ).toBe('conflict');
+    settings.fields.judge_model = 'new';
+    await saveWorkflowAsRead(author, project, settings);
+    const result = await author.recordProgress(
+      await command({ ...role, result: 'AUR-a3', state: 'completed' }),
+    );
+    expect(result.judge).toMatchObject({ model: 'second', result: 'AUR-a3', settings_revision: 1 });
+    expect(result.step).toEqual(before.step);
+    expect(result.reviewer).toEqual(clean.reviewer);
+    expect(
+      (await errorOf(send({ ...start, attempt: 'judge-2', model: 'new', reason: 'PR comment 53' })))
+        .code,
+    ).toBe('conflict');
+    const done = await send({
+      ...deliver,
+      state: delivering ? 'completed' : 'started',
+      ...(delivering ? { result: 'sent' } : {}),
+    });
+    expect(done.step?.step).toBe('deliver');
+  },
+);

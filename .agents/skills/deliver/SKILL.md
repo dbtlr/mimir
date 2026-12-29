@@ -99,7 +99,9 @@ Require the reviewer to show the supported path, observed failure, expected
 behavior and consequence for this change. Compare the same case on the
 base for a regression. Give the complete findings, including any later
 bot reports, to a separate independent Judge. Skip the Judge when there
-are no findings. The Judge rules on each finding using the evidence
+are no findings. On an enabled board record a late Judge against the
+reviewed revision with the new evidence in `--reason`. Leave the completed
+review and any ongoing delivery in place. The Judge rules on each finding using the evidence
 supplied, without looking for new problems.
 
 - **Decline** unsupported claims, duplicates and inconsequential issues

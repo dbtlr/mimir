@@ -75,6 +75,18 @@ offering it. The host checks the reported model against the selection.
 It cannot verify the provider's availability, the conversation or the
 work performed. Check the actual findings and rulings before closing review.
 
+If an uncertain attempt is confirmed running, record `started` with the
+original attempt ID and work revision. Resume the parent review first if
+its status was uncertain. Its method and active role selections stay fixed.
+
+For a late finding on the same reviewed revision, record a new `judge`
+under `review` with a fresh attempt ID and a `reason` identifying the
+new evidence, such as a PR comment link. The original review remains
+complete. A delivery already underway keeps its attempt and settings.
+Finish the ruling before continuing delivery. The current view carries
+the review roles into delivery of the same revision, with earlier results
+available in history.
+
 The [storage contract](../schema/workflow.md) describes transfer. Find
 results in board artifacts, notes or the PR so another agent can inspect
 them even after the original checkout is gone.
