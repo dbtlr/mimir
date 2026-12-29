@@ -20,6 +20,9 @@ the device that reported them.
 A delivery can pick up a group answer recorded before reservation through
 its members. The approved set, terms and cap must still match. An added
 member can inspect the earlier answer without inheriting it.
+An answer naming a delivery stays in its history. For answers without a
+delivery ID, a former member connects the delivery to earlier group
+answers, but no longer connects it to groups approved after it left.
 
 An approval can name an existing delivery. Its live membership, agreement
 text and time cap must match when recorded. The order comes from the answer.

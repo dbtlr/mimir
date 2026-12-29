@@ -46,6 +46,64 @@ async function seed(store: Store) {
 }
 
 describe.each(backends)('agreement storage ($name)', ({ make }) => {
+  test('a former member’s next group cannot replace the agreement of the remaining delivery', async () => {
+    const { store, close } = await make();
+    try {
+      await seed(store);
+      const engine = new LocalEngine(store.withCaller('console'));
+      const project = 'ABC';
+      const { generation, revision, version } = await engine.workflow({ project });
+      await engine.console.setWorkflowEnabled({
+        enabled: true,
+        generation,
+        project,
+        revision,
+        version,
+      });
+      const { id: c } = await engine.create({ parent: 'ABC-2', title: 'C', type: 'task' });
+      const a = 'ABC-3';
+      const b = 'ABC-4';
+      const delivery = 'ABC-d1';
+      const approve = async (ids: string[], first: boolean) => {
+        const members = [];
+        for (const id of ids) {
+          members.push({ id, version: (await engine.agreement({ id })).version });
+        }
+        return engine.recordAgreement({
+          action: 'approve',
+          authorize: ids,
+          ...(first ? { delivery } : {}),
+          members,
+          merge_by: 'agent',
+          method: 'squash',
+          reply: 'Yes',
+          target: 'main',
+          terms: first ? 'An editable note' : 'Another group',
+        });
+      };
+      await approve([a, b], true);
+      await engine.deliveryStart({ id: delivery });
+      await engine.update({ delivery: null, id: b });
+      expect((await engine.agreement({ id: delivery })).changed).toContain('membership');
+      await approve([a], true);
+      await engine.start({ id: a });
+      await engine.submit({ id: a });
+      await engine.stage({ id: a });
+      await approve([b, c], false);
+      for (const id of [a, delivery]) {
+        const view = await engine.agreement({ history: true, id });
+        expect(view.status).toMatchObject({ merge_by: 'agent', number: 2, state: 'current' });
+        expect(view.history?.map((entry) => entry.number)).toEqual([2, 1]);
+      }
+      for (const id of [b, c]) {
+        expect((await engine.agreement({ id })).status.number).toBe(3);
+      }
+      expect((await engine.deliverySubmit({ id: delivery })).lifecycle).toBe('milestone');
+    } finally {
+      await close();
+    }
+  });
+
   test('a group keeps its order, authorizations and text through every member and the delivery', async () => {
     const { store, close } = await make();
     try {

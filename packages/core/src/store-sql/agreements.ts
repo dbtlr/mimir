@@ -66,19 +66,33 @@ export async function readAgreements(
     if (ref.kind === 'node') {
       query = query.where('a.number', 'in', throughMember.where('link.id', '=', id));
     } else {
-      // A group can be approved before reservation. Look through joined members
-      // so removing a task does not erase the context needed to explain the edit.
-      const joined = throughMember
-        .innerJoin('delivery_history as h', 'h.task', 'link.id')
-        .where('h.delivery_id', '=', id)
-        .where('h.kind', '=', 'member')
-        .where('h.to_value', '=', 'joined');
+      // An answer without a delivery can precede reservation. A former
+      // member links its earlier answers, never a new group after it left.
+      const linked = throughMember.innerJoin('node as n', 'n.id', 'link.id');
       query = query.where((eb) =>
         eb.or([
           eb('a.delivery', '=', id),
           eb.and([
             eb('a.delivery', 'is', null),
-            eb('a.number', 'in', joined),
+            eb.exists(
+              linked
+                .where('link.number', '=', eb.ref('a.number'))
+                .where((member) =>
+                  member.or([
+                    member('n.delivery', '=', id),
+                    member.exists(
+                      member
+                        .selectFrom('delivery_history as h')
+                        .select('h.id')
+                        .where('h.delivery_id', '=', id)
+                        .whereRef('h.task', '=', 'link.id')
+                        .where('h.kind', '=', 'member')
+                        .where('h.to_value', '=', 'left')
+                        .where('h.at', '>', eb.ref('a.at')),
+                    ),
+                  ]),
+                ),
+            ),
             eb.or([
               eb('a.time_cap_minutes', 'is not', null),
               eb.exists(
