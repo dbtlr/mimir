@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { start } from '../api/fns/nodes';
+import { answerPickup } from '../api/fns/pickup';
 import { launchT3 } from '../api/fns/t3';
 import type { T3LaunchResult } from '../api/fns/t3';
 import { toast } from '../components/patterns/notice';
@@ -50,18 +51,26 @@ const task = engineTask({
 async function openPanel(answer: T3LaunchResult) {
   serveBrowse({ tasks: [task] });
   const project = engineContainer({ id: 'MMR', parent: null, status: 'ready', type: 'project' });
-  serveNodes({ nodes: [project, task] });
+  const world = serveNodes({ nodes: [project, task] });
   serveShell({ projects: [project] });
-  servePickup(pickupOf(task));
+  const board = servePickup(pickupOf(task));
   serveT3Launch(connectedCatalog([reachableSystem()]), answer);
-  const { router } = await renderRoute(consoleRoutes, '/p/MMR/tasks', quietClient());
+  const client = quietClient();
+  const { router } = await renderRoute(consoleRoutes, '/p/MMR/tasks', client);
   await userEvent.click(await screen.findByRole('button', { name: 'Lone task' }));
   const panel = await inspector('Lone task');
   const held = within(panel).getByRole('button', { name: 'Start' });
   await waitFor(() => {
     expect(held).toHaveAttribute('aria-disabled', 'true');
   });
-  return { held, panel, router };
+  /** Someone else edits the task, which was never approved. */
+  const editElsewhere = () => {
+    const edited = { ...task, description: 'Read a JSON file.' };
+    board.now = pickupOf(edited, { version: 'v2' });
+    world.nodes = [project, edited];
+  };
+  const refresh = () => act(async () => client.refetchQueries({ queryKey: ['node', 'MMR-20'] }));
+  return { editElsewhere, held, panel, refresh, router };
 }
 
 async function launch(panel: HTMLElement) {
@@ -116,4 +125,50 @@ test('names the version it showed, and a launch that stops leads to the page tha
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/p/MMR/20');
   });
+});
+
+test.each([
+  ['the host', false],
+  ['this page', true],
+])(
+  'a version %s finds stale opens on both texts, with nothing sent before a new choice',
+  async (_name, polled) => {
+    const { editElsewhere, panel, refresh } = await openPanel({ state: 'changed' });
+    editElsewhere();
+    if (polled) {
+      await refresh();
+    }
+    await launch(panel);
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'MMR-20 changed before it launched. Nothing was sent to T3.',
+        expect.anything(),
+      );
+    });
+    const [, options] = vi.mocked(toast.error).mock.calls[0]!;
+    await act(async () => {
+      options?.action?.onClick();
+    });
+    const sheet = await screen.findByRole('dialog', { name: 'Review and approve' });
+    expect(
+      within(sheet).getByRole('region', { name: 'The task changed before it launched' }),
+    ).toHaveTextContent('Nothing was sent to T3');
+    expect(within(sheet).getByText('CSV')).toHaveAttribute('data-mark', 'removed');
+    expect(within(sheet).getByText('JSON')).toHaveAttribute('data-mark', 'late');
+    expect(vi.mocked(launchT3)).toHaveBeenCalledTimes(polled ? 0 : 1);
+    expect(answerPickup).not.toHaveBeenCalled();
+  },
+);
+
+test('a launch that stopped is compared once, and only by the press that opens the task', async () => {
+  const { editElsewhere, held, panel } = await openPanel({ state: 'changed' });
+  editElsewhere();
+  await launch(panel);
+  await waitFor(() => {
+    expect(toast.error).toHaveBeenCalledOnce();
+  });
+  // Opened another way, the page shows the task as it is and asks nothing.
+  await userEvent.click(held);
+  await expect(screen.findByRole('region', { name: 'Not approved yet' })).resolves.toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

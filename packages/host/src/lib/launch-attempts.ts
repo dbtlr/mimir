@@ -1,5 +1,5 @@
 import type { TaskPickup } from '@mimir/contract';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 
 import { parseT3LaunchInput } from '../server/t3-input';
@@ -44,6 +44,16 @@ export type LaunchAttempt = {
   label: string;
   /** The thread, once T3 has named it. */
   thread?: T3LaunchedThread | undefined;
+  /**
+   * The board has shown the task queued for this launch's thread, so only telling
+   * the thread is left: a Retry must not queue the task again once that is cancelled.
+   */
+  reserved?: boolean | undefined;
+  /**
+   * The last Retry was turned away, as when T3 no longer offers its settings. That
+   * may pass, and the thread may exist, so the launch stays, and can be given up.
+   */
+  rejected?: boolean | undefined;
   /** Why the board refused to reserve the task. A reload does not keep it. */
   refusal?: string | undefined;
 };
@@ -52,6 +62,8 @@ const storedSchema = z.strictObject({
   approved: z.boolean(),
   input: z.unknown(),
   label: z.string().min(1),
+  rejected: z.boolean().optional(),
+  reserved: z.boolean().optional(),
   stop: z.enum(LAUNCH_STOPS),
   thread: z
     .strictObject({
@@ -71,10 +83,10 @@ function store(task: string, attempt: LaunchAttempt | undefined): void {
       sessionStorage.removeItem(`${STORED}${task}`);
       return;
     }
-    const { approved, input, label, stop, thread } = attempt;
+    const { approved, input, label, rejected, reserved, stop, thread } = attempt;
     sessionStorage.setItem(
       `${STORED}${task}`,
-      JSON.stringify({ approved, input, label, stop, thread }),
+      JSON.stringify({ approved, input, label, rejected, reserved, stop, thread }),
     );
   } catch {
     // Storage is blocked or full.
@@ -165,13 +177,18 @@ export function unsendLaunch(task: string): void {
   store(task, launchAttempt(task));
 }
 
+/** The stops that say the board holds no reservation from this launch. */
+const UNRESERVED: ReadonlySet<LaunchStop> = new Set(['changed', 'lost', 'unqueued']);
+
 /**
  * The operator has just answered `pickup`, so what is left of the launch goes
- * on over that version: the one they have now read and approved.
+ * on over that version: the one they have now read and approved. One that may
+ * have queued the task keeps the version it did that with, by which the host
+ * finds the reservation again.
  */
 export function carryLaunchAttempt(task: string, pickup: TaskPickup): void {
   const held = launchAttempt(task);
-  if (held === undefined) {
+  if (held === undefined || !UNRESERVED.has(held.stop)) {
     return;
   }
   const waiting = held.thread === undefined ? 'lost' : 'unqueued';
@@ -182,6 +199,33 @@ export function carryLaunchAttempt(task: string, pickup: TaskPickup): void {
     shown: pickup,
     stop: held.stop === 'changed' ? waiting : held.stop,
   });
+}
+
+/** The version each task was shown at when another view of it stopped a launch, for its page to compare. */
+const stopped = new Map<string, TaskPickup>();
+
+/** Keeps the version a launch stopped over, words included, so only in memory. */
+export function keepStoppedLaunch(task: string, shown: TaskPickup): void {
+  stopped.set(task, shown);
+}
+
+/** That version, left where it is. */
+export const stoppedLaunch = (task: string): TaskPickup | undefined => stopped.get(task);
+
+/** Hands that version to `compare` once, as soon as the view that answers the task is `ready`. */
+export function useStoppedLaunch(
+  task: string,
+  ready: boolean,
+  compare: (shown: TaskPickup) => void,
+): void {
+  const show = useEffectEvent(compare);
+  useEffect(() => {
+    const shown = ready ? stopped.get(task) : undefined;
+    if (shown !== undefined) {
+      stopped.delete(task);
+      show(shown);
+    }
+  }, [ready, task]);
 }
 
 /** `launchAttempt`, as it changes. */
@@ -201,5 +245,6 @@ export function forgetLaunchAttempts({ stored = true }: { stored?: boolean } = {
     }
   }
   attempts.clear();
+  stopped.clear();
   changed();
 }

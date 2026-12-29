@@ -270,7 +270,7 @@ export function AgreementSheet({
     >
       {moved !== undefined && (
         <div {...BLOCK_PROPS}>
-          <MovedBanner ref={banner} moved={moved} />
+          <MovedBanner ref={banner} moved={moved} pickup={shown} />
         </div>
       )}
       {shown.legacy !== null && shown.agreement.agreement === null && (
@@ -302,7 +302,7 @@ const MOVED_WHEN = {
 } as const;
 
 /** What moved, as a banner's title names it. */
-function movedTitle({ by, from, terms, words }: MovedPickup): string {
+export function movedTitle({ by, from, terms, words }: MovedPickup): string {
   if (from !== undefined) {
     return `The task ${MOVED_WHEN[by]}`;
   }
@@ -314,9 +314,13 @@ function movedTitle({ by, from, terms, words }: MovedPickup): string {
 }
 
 /** What the press that found it did not do, and what is left to the operator. */
-function movedSay({ by, from, terms }: MovedPickup): string {
+function movedSay({ by, from, terms }: MovedPickup, pickup: TaskPickup): string {
   if (by === 'launch') {
     return 'Nothing was sent to T3: no thread, no place in the queue, no permission. Read what changed, then choose again.';
+  }
+  if (by === 'during' && pickup.approved) {
+    const stands = mayBegin(pickup) ? 'and may begin' : 'and waits for your go-ahead';
+    return `This launch didn’t queue the task. The version below is approved, ${stands}. Read what changed, then choose.`;
   }
   if (by === 'during') {
     return 'The new version isn’t queued or approved. Read what changed, then choose.';
@@ -329,7 +333,15 @@ function movedSay({ by, from, terms }: MovedPickup): string {
     : 'Nothing was recorded. Your merge terms are still here. Read what changed, then choose again.';
 }
 
-function MovedBanner({ moved, ref }: { moved: MovedPickup; ref: React.Ref<HTMLElement> }) {
+function MovedBanner({
+  moved,
+  pickup,
+  ref,
+}: {
+  moved: MovedPickup;
+  pickup: TaskPickup;
+  ref: React.Ref<HTMLElement>;
+}) {
   return (
     <StateBanner
       ref={ref}
@@ -338,7 +350,7 @@ function MovedBanner({ moved, ref }: { moved: MovedPickup; ref: React.Ref<HTMLEl
       dot={<StateMark mark={STATE_MARKS.signal.warning} />}
       title={movedTitle(moved)}
     >
-      <BannerText>{movedSay(moved)}</BannerText>
+      <BannerText>{movedSay(moved, pickup)}</BannerText>
       {moved.terms !== undefined && (
         <BannerFacts>
           <Facts>

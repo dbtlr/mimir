@@ -26,11 +26,14 @@ import {
   carryLaunchAttempt,
   dropLaunchAttempt,
   keepLaunchAttempt,
+  keepStoppedLaunch,
   launchAttempt,
   sendingLaunch,
+  stoppedLaunch,
   unheardStop,
   unsendLaunch,
   useLaunchAttempt,
+  useStoppedLaunch,
 } from '../lib/launch-attempts';
 import type { LaunchAttempt, LaunchStop } from '../lib/launch-attempts';
 import type { AnswerOutcome, PickupAnswer } from '../lib/pickup-answer';
@@ -40,7 +43,7 @@ import { newAttempt } from '../lib/t3-attempt';
 import { rememberChoice } from '../lib/t3-defaults';
 import type { LaunchChoice } from '../lib/t3-defaults';
 import { AgreementFacts } from './agreement-parts';
-import { AgreementSheet } from './agreement-sheet';
+import { AgreementSheet, movedTitle } from './agreement-sheet';
 import type { SheetOpening } from './agreement-sheet';
 import { Mono } from './mono';
 import { OpenInT3 } from './open-in-t3';
@@ -92,12 +95,16 @@ export type TaskAgreement = {
  * The launch a task still has to finish, as the board now stands. A task that
  * is queued can still have a thread to tell: nothing says it was, after a
  * reservation or a host that never answered. Once an agent has started it, the
- * launch is done. One whose task went to another session says so.
+ * launch is done, and once the board takes back a reservation it has shown,
+ * there is nothing left to tell. One whose task went to another session says so.
  */
 function openAttempt(
   attempt: LaunchAttempt | undefined,
   { lifecycle, session }: Pick<EngineNode, 'lifecycle' | 'session'>,
 ): LaunchAttempt | undefined {
+  if (attempt?.reserved === true && lifecycle === 'todo') {
+    return undefined;
+  }
   if (attempt === undefined || lifecycle === 'todo' || attempt.stop === 'taken') {
     return attempt;
   }
@@ -114,6 +121,16 @@ function openAttempt(
   }
   return queued && (attempt.stop === 'untold' || attempt.stop === 'unheard') ? attempt : undefined;
 }
+
+/** Whether the board shows the task queued for this launch's thread, or for the only thread it can be. */
+const isReserved = (
+  { input, stop, thread }: LaunchAttempt,
+  { harness, host, lifecycle, session }: EngineNode,
+): boolean =>
+  lifecycle === 'queued' &&
+  (thread === undefined
+    ? stop === 'unheard' && harness === 't3' && host === input.environmentId
+    : session === thread.threadId);
 
 /** How a launch that did not finish is kept, or undefined for an answer that leaves nothing to finish. */
 function stopOf(
@@ -155,6 +172,10 @@ function stopOf(
     }
   }
 }
+
+/** What a Retry says once the board has taken its reservation back. */
+const cancelledWords = (id: string) =>
+  `${id} is no longer queued for that thread, so nothing was sent.`;
 
 /** Whether T3 could not be asked, which leaves an earlier launch as it was. */
 const unasked = ({ state }: T3LaunchResult) =>
@@ -219,12 +240,16 @@ export function useTaskAgreement({
   // The inspector moves on to another task under the same hook.
   const seen = held?.agreement.id === id ? held : undefined;
   // The first reading on screen that is not about to be replaced: a cached one gives way at once.
-  const first = seen === undefined && !read.isFetching;
+  // A launch that stopped in another view of the task was over an older one: this page compares it
+  // before any new choice.
+  const answersHere = openTask === undefined;
+  const stoppedOver = answersHere ? stoppedLaunch(id) : undefined;
+  const first = seen === undefined && (!read.isFetching || stoppedOver !== undefined);
   if (
     pickup !== undefined &&
     (first || (seen !== undefined && seen !== pickup && readsAlike(seen, pickup)))
   ) {
-    setSeen(pickup);
+    setSeen(first ? (stoppedOver ?? pickup) : pickup);
   }
   const [opened, setSheet] = useState<SheetOpening>();
   const sheet = opened?.pickup.agreement.id === id ? opened : undefined;
@@ -238,12 +263,25 @@ export function useTaskAgreement({
   // The console's saved copy can be older than the launch, so only a read since this load settles
   // one, and never while its own call is still to answer.
   const readAt = qc.getQueryState(nodeQuery(id).queryKey)?.dataUpdatedAt ?? 0;
-  const done = settled && !launching && readAt >= performance.timeOrigin;
+  const fresh = !launching && readAt >= performance.timeOrigin;
+  const done = settled && fresh;
+  const confirmed =
+    fresh &&
+    attempt !== undefined &&
+    visible !== undefined &&
+    attempt.reserved !== true &&
+    isReserved(attempt, node);
   useEffect(() => {
     if (done) {
       dropLaunchAttempt(id);
     }
   }, [done, id]);
+  useEffect(() => {
+    const last = launchAttempt(id);
+    if (confirmed && last !== undefined) {
+      keepLaunchAttempt(id, { ...last, reserved: true });
+    }
+  }, [confirmed, id]);
 
   const show = (next: Omit<SheetOpening, 'key'>) => {
     setSeen(next.pickup);
@@ -299,7 +337,27 @@ export function useTaskAgreement({
     }
   };
 
-  const settle = (result: T3LaunchResult, input: T3LaunchInput) => {
+  const stopped = (shown: TaskPickup, by: MovedPickup['by']) => {
+    if (openTask === undefined) {
+      void showMoved(shown, by, null);
+    } else {
+      toast.error(`${id} changed before it launched. Nothing was sent to T3.`, {
+        action: {
+          label: 'Open task',
+          onClick: () => {
+            keepStoppedLaunch(id, shown);
+            openTask();
+          },
+        },
+      });
+    }
+  };
+
+  useStoppedLaunch(id, answersHere && pickup !== undefined, (before) => {
+    void showMoved(before, 'launch', null);
+  });
+
+  const settle = (result: T3LaunchResult, { notifyOnly = false, ...input }: T3LaunchInput) => {
     const from = pressed.get(input.attempt);
     pressed.delete(input.attempt);
     if (from === undefined) {
@@ -314,7 +372,7 @@ export function useTaskAgreement({
       const words = approved
         ? `Launched on ${result.label}. ${id} is queued and may begin.`
         : `Opened on ${result.label} to groom. Nothing is approved.`;
-      toast.success(before?.stop === 'untold' ? 'The thread was told.' : words, {
+      toast.success(notifyOnly ? 'The thread was told.' : words, {
         action: openAction(origin ?? '', {
           harness: 't3',
           host: result.environmentId,
@@ -325,26 +383,38 @@ export function useTaskAgreement({
     }
     const stop = stopOf(result, before !== undefined);
     if (stop === undefined) {
-      if (unasked(result)) {
+      const released = result.state === 'not_ready' && result.released === true;
+      // An earlier try may have its thread, and even hold the task, so a refusal that can pass ends nothing.
+      const waits = result.state === 'not_ready' && !released && before !== undefined;
+      if (before !== undefined && (result.state === 'invalid' || result.state === 'refused')) {
+        keepLaunchAttempt(id, { ...before, rejected: true });
+      } else if (unasked(result) || waits) {
         unsendLaunch(id);
       } else {
         dropLaunchAttempt(id);
       }
-      if (result.state === 'changed' && openTask === undefined && shown !== undefined) {
-        void showMoved(shown, 'launch', null);
+      if (released) {
+        toast.info(cancelledWords(id));
+      } else if (waits) {
+        toast.error(`${id} can’t be launched now. This launch is kept, so you can retry it later.`);
+      } else if (result.state === 'changed' && shown !== undefined) {
+        stopped(shown, 'launch');
       } else {
         announceLaunch(result, input, context);
       }
       return;
     }
-    // An unanswered Retry of a launch whose thread is known leaves it as it was.
+    // An unanswered Retry leaves a launch as it was when its thread is known, or may hold the task.
     const known = stop.thread ?? before?.thread;
-    const unanswered = stop.stop === 'lost' && before?.thread !== undefined;
+    const unanswered =
+      stop.stop === 'lost' && (before?.thread !== undefined || before?.stop === 'unheard');
+    const reserved = (unanswered || stop.stop === 'untold') && before?.reserved === true;
     keepLaunchAttempt(id, {
       approved,
       input: { ...input, pickupVersion: version },
       label,
       refusal: stop.refusal,
+      reserved,
       shown,
       stop: unanswered ? before.stop : stop.stop,
       thread: known,
@@ -361,7 +431,7 @@ export function useTaskAgreement({
   };
 
   const mutation = useLaunchT3(settle, {
-    onFault: (error, input) => {
+    onFault: (error, { notifyOnly: _notifyOnly, ...input }) => {
       const from = pressed.get(input.attempt);
       pressed.delete(input.attempt);
       // The host's own refusal, and a press the browser never sent, left nothing behind.
@@ -374,6 +444,7 @@ export function useTaskAgreement({
         approved,
         input: { ...input, pickupVersion: version },
         label,
+        reserved: launchAttempt(id)?.reserved,
         shown,
         stop: unheardStop(id),
         thread: launchAttempt(id)?.thread,
@@ -390,30 +461,21 @@ export function useTaskAgreement({
   });
 
   /** Sends a launch over one version, which a reload during the call keeps with its attempt and thread. */
-  const send = (input: T3LaunchInput, over: Omit<Pressed, 'sent'>) => {
+  const send = (input: T3LaunchInput, over: Omit<Pressed, 'sent'>, notifyOnly = false) => {
     const named = { ...input, pickupVersion: over.version };
     const sent = onlineManager.isOnline();
     pressed.set(input.attempt, { ...over, sent });
     if (sent) {
       const { approved, label } = over;
-      sendingLaunch(id, { approved, input: named, label, thread: launchAttempt(id)?.thread });
+      const { reserved, thread } = launchAttempt(id) ?? {};
+      sendingLaunch(id, { approved, input: named, label, reserved, thread });
     }
-    mutation.mutate(named);
+    mutation.mutate(notifyOnly ? { ...named, notifyOnly } : named);
   };
 
   /** The page shows another version than `shown`: one it picked up since, or a text the two reads disagree on. */
   const outOfDate = (shown: TaskPickup) =>
     qc.getQueryData(pickupQuery(id).queryKey)?.version !== shown.version || !isAsShown(shown, node);
-
-  const stopped = (shown: TaskPickup, by: MovedPickup['by']) => {
-    if (openTask === undefined) {
-      void showMoved(shown, by, null);
-    } else {
-      toast.error(`${id} changed before it launched. Nothing was sent to T3.`, {
-        action: { label: 'Open task', onClick: openTask },
-      });
-    }
-  };
 
   const idle = () =>
     !offline && onlineManager.isOnline() && qc.isMutating({ mutationKey: launchKey(id) }) === 0;
@@ -497,7 +559,8 @@ export function useTaskAgreement({
         }
         if (last.stop !== 'changed') {
           const { approved, input, label, shown: over } = last;
-          send(input, { approved, label, shown: over, version: input.pickupVersion });
+          const tells = last.stop === 'untold' || last.reserved === true || isReserved(last, node);
+          send(input, { approved, label, shown: over, version: input.pickupVersion }, tells);
           return;
         }
         // The task moved, and the banner said so: this press is a new choice, over what the page shows.
@@ -636,7 +699,10 @@ function stopWords(
             {begins}
           </>
         ),
-        title: 'The task changed while T3 was starting',
+        title:
+          shown === undefined || same
+            ? 'The task changed while T3 was starting'
+            : movedTitle(movedBetween(shown, pickup, 'during')),
       };
     }
     case 'taken': {
@@ -672,11 +738,11 @@ function LaunchBanner({
   attempt: LaunchAttempt;
   reviews: boolean;
 }) {
-  const { stop, thread } = attempt;
-  const { onDismiss } = agreement;
+  const { rejected = false, stop, thread } = attempt;
+  const { launching, onDismiss } = agreement;
   const { say, title } = stopWords(attempt, agreement, reviews);
   const failed = stop === 'lost' || stop === 'unheard' || stop === 'unqueued';
-  const held = agreement.offline || agreement.launching;
+  const held = agreement.offline || launching;
   const banner = useRef<HTMLElement>(null);
   useFocusHandoff({ block: banner });
   const news = `${attempt.input.attempt} ${stop}`;
@@ -710,6 +776,14 @@ function LaunchBanner({
       dot={<StateMark mark={failed ? STATE_MARKS.signal.error : STATE_MARKS.signal.warning} />}
     >
       <BannerText>{say}</BannerText>
+      {rejected && stop !== 'taken' && (
+        <BannerText>
+          The last Retry was turned away. If its settings can’t be put back, dismiss this launch.{' '}
+          {thread === undefined
+            ? 'Its thread may already exist in T3, so look there before you start another.'
+            : 'Its thread stays open in T3.'}
+        </BannerText>
+      )}
       <BannerActions>
         {stop !== 'taken' && (
           <ActionButton
@@ -734,8 +808,17 @@ function LaunchBanner({
             session={thread.threadId}
           />
         )}
-        {stop === 'taken' && (
-          <ActionButton size="header" variant="formOutline" onClick={onDismiss}>
+        {(stop === 'taken' || rejected) && (
+          <ActionButton
+            size="header"
+            variant="formOutline"
+            aria-disabled={launching ? true : undefined}
+            onClick={() => {
+              if (!launching) {
+                onDismiss();
+              }
+            }}
+          >
             Dismiss
           </ActionButton>
         )}

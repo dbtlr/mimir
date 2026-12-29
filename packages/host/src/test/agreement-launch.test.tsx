@@ -229,7 +229,9 @@ describe('a launch left to finish', () => {
       expect(left).not.toBeInTheDocument();
     });
     const [first, second] = launches();
-    expect(second).toEqual(first);
+    // Telling the thread asks for nothing else, so it can never queue the task again.
+    const tells = again === 'Tell it again' ? { notifyOnly: true } : {};
+    expect(second).toEqual({ ...first, ...tells });
   });
 
   it('a host that never answered keeps the attempt, and nothing sends on reconnect', async () => {
@@ -428,7 +430,7 @@ describe('a launch left to finish, after the tab reloads', () => {
       expect(left).not.toBeInTheDocument();
     });
     const [first, second] = launches();
-    expect(second).toEqual(first);
+    expect(second).toEqual({ ...first, notifyOnly: true });
   });
 
   it('a reservation the board confirms still has its thread to tell', async () => {
@@ -452,7 +454,7 @@ describe('a launch left to finish, after the tab reloads', () => {
     await waitFor(() => {
       expect(launches()).toHaveLength(3);
     });
-    expect(launches()[2]).toEqual(launches()[0]);
+    expect(launches()[2]).toEqual({ ...launches()[0], notifyOnly: true });
   });
 
   it('keeps the tab only what a Retry needs, and ignores what is not that', async () => {
@@ -504,5 +506,246 @@ describe('a launch left to finish, after the tab reloads', () => {
     });
     await reload({ answer: {} });
     expect(screen.queryByRole('region', { name: /answer/u })).toBeNull();
+  });
+});
+
+const parked = engineTask({ ...task, hold: 'parked', status: 'parked' });
+const noLaunchLeft = () => {
+  expect(screen.queryByRole('region', { name: /answer|queued|told/u })).toBeNull();
+  expect(stored()).toBe('');
+};
+
+describe('a Retry after the board moved on', () => {
+  it('a reservation cancelled elsewhere is not made again by telling its thread', async () => {
+    const { refresh } = await open({ answer: {} }, { state: 'untold', ...THREAD });
+    await quick();
+    const left = await bannerOf('Queued, but the thread wasn’t told');
+    // The page still reads the task as it was before the reservation, which settles nothing.
+    await refresh();
+    expect(left).toBeInTheDocument();
+    vi.mocked(launchT3).mockResolvedValue({ released: true, state: 'not_ready' });
+    await retry(left, 'Tell it again');
+    await waitFor(() => {
+      expect(left).not.toBeInTheDocument();
+    });
+    expect(launches()[1]).toEqual({ ...launches()[0], notifyOnly: true });
+    expect(toast.info).toHaveBeenCalledWith(
+      'MMR-7 is no longer queued for that thread, so nothing was sent.',
+    );
+    noLaunchLeft();
+  });
+
+  it.each<[string, T3LaunchResult | 'reload']>([
+    ['confirmed by the board after a lost reply', { state: 'unconfirmed', ...THREAD }],
+    ['made during a call this tab never heard back from', 'reload'],
+  ])('a reservation %s only tells its thread, and goes once cancelled', async (_name, answer) => {
+    await open({ answer: {} }, answer === 'reload' ? LAUNCHED : answer);
+    if (answer === 'reload') {
+      vi.mocked(launchT3).mockReturnValue(Promise.withResolvers<T3LaunchResult>().promise);
+    }
+    await quick();
+    await waitFor(() => {
+      expect(launches()).toHaveLength(1);
+    });
+    const { client, refresh, world } = await reload(
+      { answer: { authorized: true } },
+      { state: 'unreachable' },
+      queued(),
+    );
+    const left = await bannerOf(
+      answer === 'reload' ? 'The host didn’t answer' : 'Queued, but the thread wasn’t told',
+    );
+    await retry(left, answer === 'reload' ? 'Retry' : 'Tell it again');
+    await waitFor(() => {
+      expect(launches()[1]).toEqual({ ...launches()[0], notifyOnly: true });
+      expect(client.isMutating()).toBe(0);
+    });
+    // T3 could not be reached, so there is still a thread to tell.
+    expect(left).toBeInTheDocument();
+    world.nodes = [task];
+    await refresh();
+    await waitFor(noLaunchLeft);
+  });
+
+  it('approved after its thread missed the message, it still names the launch that queued it', async () => {
+    const { refresh, world } = await open({}, { state: 'untold', ...THREAD });
+    await quick();
+    await bannerOf('Queued, but the thread wasn’t told');
+    world.nodes = [queued()];
+    await refresh();
+    await userEvent.click(screen.getByRole('button', { name: 'Review and approve' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Review and approve' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Approve and let it begin' }));
+    await waitFor(() => {
+      expect(answerPickup).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await reload({ answer: { authorized: true }, version: 'v3' }, LAUNCHED, queued());
+    await retry(await bannerOf('Queued, but the thread wasn’t told'), 'Tell it again');
+    await waitFor(() => {
+      expect(launches()).toHaveLength(2);
+    });
+    expect(launches()[1]).toEqual({ ...launches()[0], notifyOnly: true });
+  });
+
+  it('a task parked meanwhile keeps its launch, and sends the same one once resumed', async () => {
+    const { refresh, world } = await open({ answer: {} }, { state: 'unreachable' });
+    await quick();
+    const left = await bannerOf('T3 didn’t answer');
+    world.nodes = [parked];
+    await refresh();
+    vi.mocked(launchT3).mockResolvedValue({ state: 'not_ready' });
+    await retry(left);
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'MMR-7 can’t be launched now. This launch is kept, so you can retry it later.',
+      );
+    });
+    expect(left).toBeInTheDocument();
+    expect(stored()).toContain(launches()[0]?.attempt);
+    world.nodes = [task];
+    await refresh();
+    vi.mocked(launchT3).mockResolvedValue(LAUNCHED);
+    await retry(left);
+    await waitFor(() => {
+      expect(left).not.toBeInTheDocument();
+    });
+    expect(launches()).toHaveLength(3);
+    expect(launches()[2]).toEqual(launches()[0]);
+  });
+
+  it('a reservation made and cancelled before this page saw it leaves nothing to retry', async () => {
+    await open({ answer: {} }, { state: 'unconfirmed', ...THREAD });
+    await quick();
+    const left = await bannerOf('The task may already be queued');
+    vi.mocked(launchT3).mockResolvedValue({ released: true, state: 'not_ready' });
+    await retry(left);
+    await waitFor(() => {
+      expect(left).not.toBeInTheDocument();
+    });
+    noLaunchLeft();
+    expect(toast.info).toHaveBeenCalledWith(
+      'MMR-7 is no longer queued for that thread, so nothing was sent.',
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('a launch refused while the task was parked is kept, though the task can launch again by now', async () => {
+    // The board reads as ready throughout: it was parked only as the host checked.
+    await open({ answer: {} }, { state: 'unconfirmed', ...THREAD });
+    await quick();
+    const left = await bannerOf('The task may already be queued');
+    vi.mocked(launchT3).mockResolvedValue({ state: 'not_ready' });
+    await retry(left);
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('This launch is kept'));
+    });
+    expect(left).toBeInTheDocument();
+    expect(stored()).toContain(launches()[0]?.attempt);
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, T3LaunchResult, string]>([
+    [
+      'T3’s options changed',
+      { field: 'model', state: 'invalid' },
+      'T3’s options changed; check the settings',
+    ],
+    ['T3 refused it', { state: 'refused' }, 'T3 refused the launch'],
+  ])('a Retry turned away because %s keeps the same launch', async (_name, answer, words) => {
+    await open({ answer: {} }, { state: 'unreachable' });
+    await quick();
+    const left = await bannerOf('T3 didn’t answer');
+    expect(within(left).queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    vi.mocked(launchT3).mockResolvedValue(answer);
+    await retry(left);
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(words);
+    });
+    expect(left).toHaveTextContent('Its thread may already exist in T3');
+    expect(within(left).getByRole('button', { name: 'Dismiss' })).toBeEnabled();
+    // The board has moved on by the reload, and the launch still names its own version.
+    await reload({ answer: {}, version: 'v9' }, LAUNCHED);
+    const again = await bannerOf('T3 didn’t answer');
+    expect(within(again).getByRole('button', { name: 'Dismiss' })).toBeEnabled();
+    await retry(again);
+    await waitFor(() => {
+      expect(again).not.toBeInTheDocument();
+    });
+    const [first, second, third] = launches();
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
+    noLaunchLeft();
+  });
+
+  it('a launch that T3 keeps turning away can be given up, and the next one is new', async () => {
+    await open({ answer: {} }, { state: 'unconfirmed', ...THREAD });
+    await quick();
+    const left = await bannerOf('The task may already be queued');
+    vi.mocked(launchT3).mockResolvedValue({ state: 'refused' });
+    await retry(left);
+    const dismiss = await within(left).findByRole('button', { name: 'Dismiss' });
+    expect(left).toHaveTextContent('Its thread stays open in T3');
+    expect(within(left).getByRole('link', { name: /Open in T3/u })).toBeInTheDocument();
+    // Another Retry on its way has yet to say what became of the launch.
+    const call = Promise.withResolvers<T3LaunchResult>();
+    vi.mocked(launchT3).mockReturnValue(call.promise);
+    await retry(left);
+    await waitFor(() => {
+      expect(dismiss).toHaveAttribute('aria-disabled', 'true');
+    });
+    await userEvent.click(dismiss);
+    expect(left).toBeInTheDocument();
+    await act(async () => {
+      call.resolve({ state: 'refused' });
+      await call.promise;
+    });
+    await waitFor(() => {
+      expect(dismiss).not.toHaveAttribute('aria-disabled');
+    });
+    await userEvent.click(dismiss);
+    expect(left).not.toBeInTheDocument();
+    noLaunchLeft();
+    await reload({ answer: {} }, LAUNCHED);
+    noLaunchLeft();
+    await quick();
+    await waitFor(() => {
+      expect(launches()).toHaveLength(4);
+    });
+    expect(launches()[3]?.attempt).not.toBe(launches()[0]?.attempt);
+  });
+
+  it.each<T3LaunchResult>([{ field: 'model', state: 'invalid' }, { state: 'refused' }])(
+    'a first press answered $state leaves nothing to finish',
+    async (answer) => {
+      await open({ answer: {} }, answer);
+      await quick();
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledOnce();
+      });
+      noLaunchLeft();
+    },
+  );
+
+  it('terms approved in another tab meanwhile are shown as approved, with the go-ahead still to give', async () => {
+    const { board } = await open({ answer: {} }, { state: 'changed', thread: THREAD });
+    board.now = pickupOf(task, { answer: { method: 'rebase' }, version: 'v2' });
+    await quick();
+    const left = await bannerOf('The merge terms changed while T3 was starting');
+    await userEvent.click(screen.getByRole('button', { name: 'Open agreement' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Agreement' });
+    const moved = within(sheet).getByRole('region', {
+      name: 'The merge terms changed while T3 was starting',
+    });
+    expect(moved).toHaveTextContent(
+      'This launch didn’t queue the task. The version below is approved, and waits for your go-ahead.',
+    );
+    expect(moved).not.toHaveTextContent('isn’t');
+    expect(moved).toHaveTextContent('squash into main');
+    expect(moved).toHaveTextContent('rebase into main');
+    expect(within(sheet).getByRole('button', { name: 'Let it begin' })).toBeEnabled();
+    expect(left).toBeInTheDocument();
+    expect(launches()).toHaveLength(1);
+    expect(answerPickup).not.toHaveBeenCalled();
   });
 });

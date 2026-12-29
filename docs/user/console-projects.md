@@ -110,6 +110,9 @@ attempt. Reloading the tab does not send a second request.
 A thread alone gives no permission. When a task changes during launch,
 review the new terms before choosing again. If the thread missed its
 notification, retrying the message leaves the saved agreement in place.
+If T3 refuses a retry, the console keeps the attempt while you restore
+its settings. **Dismiss** forgets the attempt in this tab. It does not close
+any thread in T3 or release a reservation. Check T3 before starting again.
 See [T3 launch recovery](../guides/host-integrations.md#recover-a-task-launch).
 
 ## Read a daily brief
