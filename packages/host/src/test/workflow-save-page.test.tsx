@@ -17,6 +17,7 @@ import {
   serveWorkflowPage,
   sheet,
   sheetGone,
+  step,
 } from './workflow-page-fixtures';
 
 /*
@@ -88,6 +89,80 @@ describe('saving a workflow', () => {
       group_merge_method: 'merge',
       judge_model: 'mine',
     });
+  });
+
+  it('holds every change to the draft while a save is out, and shows what was sent once it lands', async () => {
+    const { user } = await openWorkflow();
+    await judge(user, 'mine');
+    await preview(user);
+    const answer = Promise.withResolvers<undefined>();
+    vi.mocked(saveWorkflow).mockImplementationOnce(async ({ data }) => {
+      await answer.promise;
+      return push(data.settings);
+    });
+    await user.click(saveButton());
+    await screen.findByText('Saving…');
+    const putBack = within(sheet()).getByRole('button', { name: 'Put back Review, Judge model' });
+    expect(putBack).toBeDisabled();
+    await user.click(putBack);
+    expect(within(sheet()).getByText('mine', { selector: 'ins *' })).toBeDefined();
+
+    answer.resolve(undefined);
+    await sheetGone();
+    expect(newest().settings.fields.judge_model).toBe('mine');
+    await user.click(step('Review'));
+    expect(screen.getByLabelText(/^Judge model/u, { selector: 'input, textarea' })).toHaveValue(
+      'mine',
+    );
+    expect(screen.queryByText('Preview', { selector: 'button' })).toBeNull();
+  });
+
+  it('holds the choice between two versions while a save is out, and gives it back when the save fails', async () => {
+    const { user } = await openWorkflow();
+    await judge(user, 'mine');
+    push(workflowSettings({ fields: { judge_model: 'theirs' } }));
+    await preview(user);
+    await user.click(saveButton());
+    await user.click(await within(sheet()).findByRole('radio', { name: 'mine' }));
+    const answer = Promise.withResolvers<never>();
+    vi.mocked(saveWorkflow).mockImplementationOnce(async () => answer.promise);
+    await user.click(saveButton());
+    await screen.findByText('Saving…');
+    const theirs = within(sheet()).getByRole('radio', { name: 'theirs' });
+    await user.click(theirs);
+    expect(theirs).not.toBeChecked();
+    expect(within(sheet()).getByRole('radio', { name: 'mine' })).toBeChecked();
+
+    answer.reject(new TypeError('Failed to fetch'));
+    await within(sheet()).findByText(/^Not saved\. The host didn’t answer/u);
+    await waitFor(() => {
+      expect(
+        within(sheet()).getByRole('button', { name: 'Put back Review, Judge model' }),
+      ).toBeEnabled();
+    });
+    await user.click(theirs);
+    expect(theirs).toBeChecked();
+    expect(within(sheet()).getByText('Nothing has changed.')).toBeDefined();
+  });
+
+  it('withdraws the Undo of the draft it is saving', async () => {
+    const { user } = await openWorkflow();
+    await user.click(screen.getByText('Use all defaults'));
+    await screen.findByText('Undo');
+    await preview(user);
+    const answer = Promise.withResolvers<undefined>();
+    vi.mocked(saveWorkflow).mockImplementationOnce(async ({ data }) => {
+      await answer.promise;
+      return push(data.settings);
+    });
+    await user.click(saveButton());
+    await screen.findByText('Saving…');
+    await waitFor(() => {
+      expect(screen.queryByText('Undo')).toBeNull();
+    });
+    answer.resolve(undefined);
+    await sheetGone();
+    expect(newest().settings).toEqual(workflowSettings());
   });
 
   it('says a restored board is not a newer save', async () => {

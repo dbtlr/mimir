@@ -159,10 +159,11 @@ export function WorkflowEditor({
   };
 
   const commit = async () => {
+    // A notice stays in reach over the sheet, and its Undo would change the draft being sent.
+    dropUndo();
     const outcome = await save.mutateAsync({ base, settings });
     if (outcome.kind === 'saved' || outcome.kind === 'held') {
       dropDraft(project, open);
-      dropUndo();
       setSteps(new Set());
       toast.success(
         <>

@@ -27,7 +27,7 @@ export function TextAction({
     <button
       type="button"
       className={cn(
-        "relative rounded-sm text-meta leading-5 font-medium whitespace-nowrap text-accent-foreground underline underline-offset-3 outline-none after:absolute after:-inset-x-2 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent",
+        "relative rounded-sm text-meta leading-5 font-medium whitespace-nowrap text-accent-foreground underline underline-offset-3 outline-none after:absolute after:-inset-x-2 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent disabled:text-ink-dim disabled:no-underline",
         reach === 'both' && 'max-md:after:-inset-y-3',
         reach === 'down' && 'max-md:after:-top-1 max-md:after:-bottom-5',
         reach === 'up' && 'max-md:after:-top-4 max-md:after:-bottom-2',

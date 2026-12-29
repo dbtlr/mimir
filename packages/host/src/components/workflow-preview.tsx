@@ -12,7 +12,7 @@ import type { MovedWorkflow, OpenDraft } from '../lib/workflow-open-draft';
 import { MarkKey } from './marked-wording';
 import { Fact, Facts } from './patterns/facts';
 import { BLOCK_PROPS } from './patterns/form-block';
-import { FormSheet } from './patterns/form-sheet';
+import { FormSheet, useFormSheetBusy } from './patterns/form-sheet';
 import { useLeaveFocus } from './patterns/leave-focus';
 import type { FinalFocus } from './patterns/opener';
 import { BannerFacts, BannerText, StateBanner, pointAtBanner } from './patterns/state-banner';
@@ -277,13 +277,19 @@ function Changes({
   });
 }
 
-/** Undoes one change. Its row goes with it, so focus moves on by the console's rule. */
+/** Undoes one change, unless a save has it. Its row goes with it, so focus moves on by the console's rule. */
 function PutBack({ place, onPress }: { place: WorkflowPlace; onPress: () => void }) {
   const button = useRef<HTMLSpanElement>(null);
+  const busy = useFormSheetBusy();
   useLeaveFocus(button);
   return (
     <span ref={button}>
-      <TextAction reach="down" aria-label={`Put back ${placeTitle(place)}`} onClick={onPress}>
+      <TextAction
+        reach="down"
+        aria-label={`Put back ${placeTitle(place)}`}
+        disabled={busy}
+        onClick={onPress}
+      >
         Put back
       </TextAction>
     </span>
