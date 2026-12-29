@@ -46,6 +46,67 @@ async function seed(store: Store) {
 }
 
 describe.each(backends)('agreement storage ($name)', ({ make }) => {
+  test('an uncapped delivery can use its sole task’s matching approval from before reservation', async () => {
+    const { store, close } = await make();
+    try {
+      const engine = new LocalEngine(store.withCaller('console'));
+      const project = 'ABC';
+      await engine.create({ key: project, name: 'Alphabet', type: 'project' });
+      const initiative = await engine.create({
+        parent: project,
+        title: 'Plan',
+        type: 'initiative',
+      });
+      const { id: phase } = await engine.create({
+        parent: initiative.id,
+        title: 'Phase',
+        type: 'phase',
+      });
+      const { id } = await engine.create({ parent: phase, title: 'A', type: 'task' });
+      const { generation, revision, version } = await engine.workflow({ project });
+      await engine.console.setWorkflowEnabled({
+        enabled: true,
+        generation,
+        project,
+        revision,
+        version,
+      });
+      const terms = 'Test the report';
+      await engine.recordAgreement({
+        action: 'approve',
+        authorize: [id],
+        members: [{ id, version: (await engine.agreement({ id })).version }],
+        merge_by: 'agent',
+        method: 'squash',
+        reply: 'Yes',
+        target: 'main',
+        terms,
+      });
+      const delivery = await engine.deliveryCreate({
+        agreement: terms,
+        phase,
+        tasks: [id],
+        title: 'Report',
+      });
+      const group = { id: delivery.id };
+      const task = await engine.agreement({ id });
+      expect(task.status).toMatchObject({ merge_by: 'agent', state: 'current' });
+      expect((await engine.agreement(group)).status).toEqual(task.status);
+      await engine.deliveryUpdate({ ...group, agreement: 'Different terms' });
+      expect((await engine.agreement(group)).status.merge_by).toBe('operator');
+      await engine.deliveryUpdate({ ...group, agreement: terms, time_cap_minutes: 30 });
+      expect((await engine.agreement(group)).status.merge_by).toBe('operator');
+      await engine.deliveryUpdate({ ...group, time_cap_minutes: null });
+      await engine.deliveryStart(group);
+      await engine.start({ id });
+      await engine.submit({ id });
+      await engine.stage({ id });
+      expect((await engine.deliverySubmit(group)).lifecycle).toBe('milestone');
+    } finally {
+      await close();
+    }
+  });
+
   test('a former member’s next group cannot replace the agreement of the remaining delivery', async () => {
     const { store, close } = await make();
     try {
