@@ -20,12 +20,41 @@ bar. To go back to Home, choose **All projects**.
 | Guidance | Read the rules every agent on the project works by, and rule on changes to them. |
 | Artifacts | Read [frozen work products](preserving-work-products.md) and follow links to the work they describe. |
 | Brief | Read the latest observations and check the records they cite. |
-| Details | Check the project’s status and description. |
+| Details | Check the project’s status and description or [configure its workflow](#configure-a-workflow). |
 
 Open an initiative or phase to narrow the work. On its Work page, follow
 **See all** to the filtered list. The **In** filter includes tasks under
 that container. Remove it to see the whole project. Bookmark the filtered
 URL to return to the same scope.
+
+## Configure a workflow
+
+Open **Details → Workflow**. The workflow stays off while you configure it.
+You can save a revision and [read it from the CLI or MCP](../output/workflow.md).
+Only the private console can change it.
+
+Open a step to edit it in place. Closing the step keeps your edits in the
+draft. Extra instructions apply whether you use the default method or name
+a replacement skill.
+
+- Under **Review**, choose a reviewer and Judge model separately. Pick a
+  suggestion from T3 or enter an exact model ID. Any authorized provider
+  offering that ID can run the role. Leave a field empty to let the agent
+  choose.
+- Under **Deliver**, propose who merges and choose separate methods for
+  one task and a group. The defaults are operator merge, squash for one
+  task and rebase for a group. Only an explicit delegation in the agreement
+  lets an agent merge.
+
+Choose **Preview** to compare the changes or read the whole workflow.
+**Put back** undoes one change. **Save** publishes the draft as one revision.
+To restore a previous setup, open **Earlier revisions**, put one in the
+draft, then preview and save it. The intervening revisions stay available.
+
+If another save overtakes yours, compare the latest revision with your draft
+and choose which edits to keep before saving again. If you lose connection,
+keep the page open and retry after reconnecting. The console never sends
+the draft automatically.
 
 ## Review a task
 
