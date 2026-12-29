@@ -31,12 +31,14 @@ test('an invalid field of every kind draws one accent ring on focus, and its red
     const summary = fields.getByRole('textbox', { name: 'Summary' });
     const tags = fields.getByRole('textbox', { name: 'Tags' });
     const kind = fields.getByRole('combobox', { name: /^Kind/ });
+    const parent = fields.getByRole('combobox', { name: 'Parent' });
     const project = fields.getByRole('button', { name: /^Project/ });
     for (const [control, box] of [
       [title, title],
       [summary, summary],
       [kind, kind],
       [tags, tags],
+      [parent, parent],
       [project, project],
       [waits, chips],
     ] as const) {

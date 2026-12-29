@@ -43,6 +43,13 @@ import {
   WalkthroughRow,
 } from '../components/patterns/walkthrough';
 import { ActionButton } from '../components/ui/action-button';
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from '../components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../components/ui/select';
 import { writeClipboard } from '../lib/clipboard';
 import { Sample, Section } from './section';
@@ -437,6 +444,20 @@ function InvalidFieldsSample() {
         </FormField>
         <FormField label="Tags" error="Not saved: the host refused it.">
           <FormTokenInput defaultValue={['navigation']} />
+        </FormField>
+        <FormField label="Parent" error="Not moved: the host refused it.">
+          <Combobox defaultValue="MMR" itemToLabel={(id) => id}>
+            <ComboboxInput />
+            <ComboboxContent>
+              <ComboboxList>
+                {KIT_PROJECTS.map(({ id, title }) => (
+                  <ComboboxItem key={id} value={id}>
+                    {title}
+                  </ComboboxItem>
+                ))}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
         </FormField>
         <FormRecordPicker
           label="Project"
