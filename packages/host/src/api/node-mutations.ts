@@ -315,12 +315,22 @@ export function useDepend(options?: WriteOptions) {
   });
 }
 
-/** The symmetric un-link, for edit-surface reuse. */
-export function useUndepend() {
+/** Why a dependency removal refused offline did not send. */
+export const UNDEPEND_OFFLINE = "You're offline, so the dependencies weren't updated.";
+
+/** The symmetric un-link. It refuses offline as {@link useDepend} does. */
+export function useUndepend(options?: WriteOptions) {
   const invalidate = useInvalidateOnWrite();
+  const silent = options?.silent === true;
   return useMutation({
-    mutationFn: ({ id, on }: DependInput) => undepend({ data: { id, on } }),
-    onError: (err: Error) => toast.error(err.message),
+    mutationFn: ({ id, on }: DependInput) => {
+      if (!onlineManager.isOnline()) {
+        throw new Error(UNDEPEND_OFFLINE);
+      }
+      return undepend({ data: { id, on } });
+    },
+    networkMode: 'always',
+    onError: silent ? undefined : (err: Error) => toast.error(err.message),
     onSettled: () => void invalidate(),
   });
 }
