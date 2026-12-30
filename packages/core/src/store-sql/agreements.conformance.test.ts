@@ -7,11 +7,19 @@ import { LocalEngine } from '../engine';
 import { writeExportedDocument } from '../export';
 import type { Store } from '../store';
 import { bootPglite } from '../store-postgres/testing';
-import { backends, errorOf, sqliteInstance } from '../testing/conformance';
+import { backends, errorOf, postgresInstance, sqliteInstance } from '../testing/conformance';
 import { documentSource, textSource } from '../transfer-source';
 import { parseTransferDocument } from '../transfer-validate';
 
 beforeAll(bootPglite);
+
+// PGlite starts on its first query, so make one here instead of in the first case.
+// Closing returns the instance to the pool that every case draws from.
+beforeAll(async () => {
+  const { close, store } = await postgresInstance();
+  await store.loadProjects();
+  await close();
+});
 
 const answer: Omit<AgreementRecord, 'number' | 'caller'> = {
   action: 'approve',
@@ -161,9 +169,11 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
       });
       await engine.reopen({ id });
       expect((await engine.agreement(past)).history).toEqual(landed.history);
+      const document = await store.export();
+      // Closed first, so the copy reuses this PGlite instance instead of booting a second one.
+      await close();
       const copy = await make();
       try {
-        const document = await store.export();
         await copy.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
         const restored = await new LocalEngine(copy.store).agreement(past);
         expect(restored.history).toEqual(landed.history);
