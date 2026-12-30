@@ -14,6 +14,336 @@ cuts them into a new release section at each release.
 Sections before v0.26.0 follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 later sections group entries as Breaking Changes, Features, and Fixes.
 
+## v0.36.0 - 2026-12-30
+
+### Breaking Changes
+
+- Record that a task's title and description fit every rule in force, with `mimir check` or the `check_task` action of the `guidance` MCP tool. When a rule or the text changes later, the task reads as out of date (MMR-1108).
+- Say when an unfinished task needs a check against its project's rules, in every list, tree, overview, and record: `not checked`, `2 rules changed`, or `edited since its check`. Each task in JSON carries it as `guidance`, and `--eq guidance:outdated` filters by it on `list` and `next`. It changes no order (MMR-1108).
+- Read what changed since a task was checked, with the exact words of each rule, with `mimir get KEY-N --col guidance`, or `get` with `view` `guidance` over MCP. `--history` adds every check (MMR-1108).
+- Let one task depart from a rule, with a reason, with `mimir except`. The exception stands until that rule changes or a later check relies on it. It is the operator's, so it has no MCP tool (MMR-1108).
+- Carry task checks in the transfer document, now version 28. An export from an earlier release imports with none (MMR-1108).
+- See in the console why a task's check is out of date: a chip in its lists and on its page, a held **Start** that leads to the reason, each changed rule with its words marked, and a way to clear the check with a reason (MMR-1108).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface, Engine clients that mirror the method table, both stores, and transfer documents. No CLI command, flag, or output field is removed.
+
+**Why.** A task kept no record of which rules it was written against, so nobody could tell when a new rule had overtaken it.
+
+**Before and after.**
+
+```sh
+mimir list -f json
+# before: each task has no "guidance"
+# after:  each task has "guidance", such as { "edited": false, "rules_changed": 0, "state": "never_checked" }
+#         in a project with a rule in force
+```
+
+**Steps.**
+
+1. Export the store with the version you run now, and keep the export. This release's migrations, 0042 to 0049, bring the store to schema 49, and an older host then refuses the database. Mimir never downgrades one.
+2. Update the host before its clients: an older host has no `taskGuidance`, `checkTask`, or `exceptTask`. Migration 0042 adds two tables and checks no existing task. The change is additive, so older clients can still read, and the minimum client version stays. They cannot record a check, which a project with a rule in force now needs.
+3. Add the three methods to each implementation of the Engine interface, and treat `checkTask` and `exceptTask` as writes wherever your client separates reads from writes.
+4. Upgrade the destination before you import an export from this release. An earlier release refuses it.
+
+**Validation.** Run `mimir get KEY-N --col guidance` on a task in a project with a rule in force, run the `mimir check` command it prints, with `--session SESSION` outside an agent's shell, and check that the task reads `current`.
+
+- Refuse to start a task that was never checked against its project's rules, or whose text or rules changed since its check. The refusal names each changed rule. It covers `mimir start`, the MCP tools, and the console, and `reopen` of an abandoned task as well. This check refuses nothing in a project with no rule in force, and `next` keeps its order. A project with its workflow on also needs an agreement (MMR-1109).
+- Tell an agent that a T3 launch gives such a task to check it before starting it (MMR-1109).
+
+### Migration
+
+**Affected surface.** Scripts and agents that start a task, or reopen an abandoned one, in a project with a rule in force: `mimir start`, `mimir reopen`, the `task_status` MCP tool, and Engine `start` and `reopen`. Every existing task in such a project needs a first check.
+
+**Why.** An agent could build from a task written before the rules it breaks.
+
+**Before and after.**
+
+```sh
+mimir start AUR-12
+# before: AUR-12 starts
+# after:  AUR-12 needs a check against the rules before start: rules changed since its check: AUR-g5 reworded
+
+mimir get AUR-12 --col guidance    # what changed, and the check to run
+mimir check AUR-12 --guidance 149 --text 5f0c2a9be1d47730 --session SESSION
+mimir start AUR-12
+```
+
+**Steps.**
+
+1. Update the host, and then its clients, so that each has `mimir check`. An older client is refused as well, and cannot record the check.
+2. Update the installed skills with `mimir skills install`, so that agents check a task when they pick it up.
+3. In a script that starts tasks, treat the `conflict` as work to do: compare the task with the rules, and check it. Do not check it blindly. For a task never checked, `mimir rules -p KEY`, `list` with `kind` `rules` over MCP, or the project's Guidance page names the rules.
+
+**Validation.** Run `mimir start` on a task that `mimir list` marks `not checked`, and see that it is refused. Check the task, then start it.
+
+- Refuse to stage a task, or to finish one that was not staged, when a rule changed since the task was checked or it was never checked. The refusal names each changed rule. For this check, an edit of the task's text holds up neither, and a project with no rule in force refuses nothing. A project with its workflow on also needs a current agreement to stage a task, and an edit makes the agreement outdated (MMR-1110).
+- Show on a delivery each staged task that no check covers against the rules as they are, with the rules that changed, so that it can be checked before the merge. JSON carries it as `rule_changes` (MMR-1110).
+- Name those tasks in the answer of `land`, and in the delivery's history, and do the same for `done` on a staged task. Neither is refused, because the work is already accepted (MMR-1110).
+- Show on a task's page in the console why a changed rule holds Stage, Mark done, or Reopen, with the changed words and the way to clear the check (MMR-1110).
+- Let the operator make an exception from the console: pick the changed rules one task may depart from, and give the reason. The task's details keep each exception that stands (MMR-1110).
+- List on a delivery's page in the console the staged tasks that need a check before the merge (MMR-1110).
+
+### Migration
+
+**Affected surface.** Scripts and agents that run `mimir stage` or `mimir done`, the `task_status` MCP tool, and Engine `stage` and `done`, in a project with a rule in force. Engine clients that mirror the output of `getDelivery`, `deliveryLand`, or `done`, which gain `rule_changes`. A task already in progress or under review needs a first check before `stage` or `done`.
+
+**Why.** A rule could change while a task was being built, and the work was accepted with nobody told.
+
+**Before and after.**
+
+```sh
+mimir stage AUR-12
+# before: AUR-12 is staged
+# after:  AUR-12 needs a check against the rules before stage: rules changed since its check: AUR-g5 reworded
+
+mimir get AUR-12 --col guidance    # what changed, and the check to run
+mimir check AUR-12 --guidance 150 --text 5f0c2a9be1d47730 --session SESSION
+mimir stage AUR-12
+```
+
+**Steps.**
+
+1. Update the host, and then its clients. The new output fields are additive, so the minimum client version stays. An older client is refused in the same words. Its text output prints `rule_changes:` on each delivery it reads, and `agreement_status:` on one with an agreement, with no usable value. Its JSON output, and the history after `land`, name the tasks.
+2. Update the installed skills with `mimir skills install`, so that agents compare finished work with the rules that changed.
+3. In a script that stages or finishes tasks, treat the `conflict` as work to do: compare the work with each changed rule, and check the task.
+
+**Validation.** Approve a change to a rule while a task is under review, run `mimir stage` on it, and see that it is refused. Check the task, then stage it.
+
+- Change `mimir skills status -f jsonl --fields` to warn about a field the output does not hold (MMR-1189). It prints the fields it does hold and exits 0, where it used to exit 2 and print nothing.
+- Fix `install.sh --unmanaged` replacing the recorded binary when the installation record cannot be read (MMR-1189). It now refuses with exit 2 and names the file or directory to make readable.
+- Fix help printing `(default: true)` beside `--no-input`, which read as though Mimir asked no questions by default (MMR-1189).
+
+### Migration
+
+**Affected surface.** Scripts that run `mimir skills status -f jsonl --fields` and read exit 2 to detect a field the output does not hold. No other command takes `--fields`.
+
+**Why.** Loom 0.22 reads a result's fields after the command has done its work, so a wrong field name no longer fails a run that has finished.
+
+**Before and after.**
+
+```sh
+mimir skills status -f jsonl --fields skill,nope # before: exit 2, no rows
+mimir skills status -f jsonl --fields skill,nope # after: exit 0, rows with `skill`, a warning on stderr
+```
+
+**Steps.**
+
+1. Check that each row holds the fields the script needs, in place of the exit code.
+
+**Validation.** Run the script with a field name that does not exist, and check that it reports the missing field.
+
+- Show why a task was sent back when it is read. `mimir get`, the MCP `get` tool, and the Engine's `getNode` now say when a task in progress was returned or reopened, and the reason given, for as long as it stays in progress. JSON carries it as `sent_back` (MMR-1177).
+- Show the reason on the task's page in the console, on a card of its own headed "Sent back" or "Reopened" (MMR-1177).
+
+### Migration
+
+**Affected surface.** Engine clients that mirror the output of `getNode`, which gains the optional `sentBack`. Scripts that read `mimir get -f json` see the new key `sent_back` on such a task.
+
+**Why.** The reason was only in the task's history, so an agent that picked up a returned task could submit the same work again.
+
+**Before and after.**
+
+```sh
+mimir return AUR-12 "The empty case has no test"
+mimir get AUR-12
+# before: lifecycle  in_progress, and no reason
+# after:  returned   2026-12-27 09:00 UTC — The empty case has no test
+```
+
+**Steps.**
+
+1. Update the host, and then its clients. The field is additive, so the minimum client version stays. An older client leaves it out.
+2. Update the installed skills with `mimir skills install`, so that agents look for the reason.
+
+**Validation.** Return a task with a reason, run `mimir get` on it, and see the reason. Submit it, and see that the reason is gone.
+
+- Say on a Needs you card when your answer releases other work, when a delivery's decisions are at its milestone, or when a question's task will still wait, also after you dismiss its inbox entry. A blocked task that holds up others opens with `Holding up 3 tasks.`, a delivery's decisions at its milestone with `At milestone.`, and a question whose task still waits on other work with `Still waits on BCN-3.` Home's Inbox gives a question's card the same opening (MMR-1142).
+- Carry those facts in the Engine's `review` report. In `needsYouFacts`, each decision bundle has `atMilestone`, and `tasks` gives each blocked task and question its `heldUp` and `awaitingOn` (MMR-1142).
+
+### Migration
+
+**Affected surface.** Engine clients that mirror the output of `console.review`. No CLI command, MCP tool, flag, or output field changes.
+
+**Why.** Only the inbox carried these facts, and only until the entry was dismissed or, for a question, read.
+
+**Before and after.**
+
+```json
+{
+  "bundles": [{ "set": { "kind": "delivery", "id": "BCN-d1" }, "tasks": ["BCN-3"] }],
+  "deliveries": [{ "id": "BCN-d1", "phase": { "id": "BCN-2", "title": "Events" }, "title": "Event schema v2" }]
+}
+```
+
+```json
+{
+  "bundles": [{ "atMilestone": true, "set": { "kind": "delivery", "id": "BCN-d1" }, "tasks": ["BCN-3"] }],
+  "deliveries": [{ "id": "BCN-d1", "phase": { "id": "BCN-2", "title": "Events" }, "title": "Event schema v2" }],
+  "tasks": [{ "awaitingOn": ["BCN-3"], "heldUp": null, "id": "BCN-12" }]
+}
+```
+
+**Steps.**
+
+1. Update the host before its clients. The new fields are additive, so the minimum client version stays.
+2. A client that builds `review` reports, such as a test fixture, adds `atMilestone` to each bundle and a `tasks` list.
+
+**Validation.** Dismiss the inbox entry of a blocked task that another task waits on, and see `Holding up 1 task.` on its card on the Needs you page.
+
+- Change the error for `--fields` on most commands that do not take it, such as `get` and `list`, and for `--format` or `--http` on a few, such as `mcp install` (MMR-1204). It now names the commands that do, as in `Command "get" does not take "--fields". Commands that take it: skills status.`, and its code is `misplaced-option`, where it was `unknown-option`. The exit code is still 2.
+- Fix `mimir` failing to start in a folder whose `bunfig.toml` Bun cannot load, such as one that names a missing `preload` (MMR-1204). The binary no longer reads the `bunfig.toml` or the `.env` files of the folder it starts in, so another project's settings do not reach it.
+
+### Migration
+
+**Affected surface.** Scripts that read the error code `unknown-option` from `-f json` or `-f jsonl`, or match the text `Unknown option`, after passing one of these three flags to a command that does not take it. Also a setup that gives `mimir` an environment variable, such as `NO_COLOR` or `XDG_CONFIG_HOME`, through a `.env` file in the folder it starts in.
+
+**Why.** Loom 0.23 recognizes more flags that belong to another command, and names the commands that take them. Its build tool also stops a compiled binary from running or reading another project's Bun configuration.
+
+**Before and after.**
+
+```sh
+mimir get MMR-1 --fields id -f json # before: "code":"unknown-option"
+mimir get MMR-1 --fields id -f json # after: "code":"misplaced-option"
+```
+
+**Steps.**
+
+1. Where a script matches the code `unknown-option`, match `misplaced-option` too. Where it matches the text `Unknown option`, match `does not take` too. Exit code 2 covers every usage error, so read it instead only where the script handles them all alike.
+2. Set a variable that `mimir` read from a `.env` file in the environment that starts it.
+
+**Validation.** Run `mimir get MMR-1 --fields id -f json`, and check that the script handles the failure.
+
+- Record what the operator approved for one or more tasks, which may begin and who may merge (MMR-1208). Read the current answer with `mimir agreement ID` and add `--history` to see earlier terms. A paired device can record an answer with `mimir agree`.
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface, which gain `agreement` and `recordAgreement`. Engine clients that mirror the output of `getNode` or `getDelivery`, which gain the optional `agreement_status`. Paired MCP clients, which gain the `agree` tool. Board transfer.
+
+**Why.** The host stores the approved text and the paired device or console that recorded each reply. Only an updated host supports the new agreement operations.
+
+**Before and after.** Existing notes stay as evidence. A board without a recorded agreement shows missing approval. Older exports import with no agreements.
+
+**Steps.** Update the host before its clients. Migration 0043 adds two empty tables for agreements. Treat `recordAgreement` as a write. If a read of a task or delivery returns a `conflict` because the record changed during the read, read it again. Use the new host to import a board carrying agreements. Confirm existing terms at pickup before recording them.
+
+**Validation.** Run `mimir agreement ID` on a task. Check its current text and version, then verify a recorded answer with `mimir agreement ID --history` on another client.
+
+- Check approval and permission to begin when an enabled project starts, reopens or directly completes a task. Check approval again before review and staging. Queueing remains available for work awaiting an answer (MMR-1209).
+- Require a current group agreement, staged and unheld members and answers to all linked decisions before marking an enabled delivery ready. Report late agreement changes when closing reviewed work or landing a delivery (MMR-1209).
+
+### Migration
+
+**Affected surface.** Task and delivery transitions, Engine results, CLI and MCP clients.
+
+**Why.** A reservation or an editable delivery description cannot establish approval to begin work or submit the group.
+
+**Before and after.** Projects start with the workflow off and retain their ordinary transitions. When enabled, an unmet agreement requirement returns a conflict. Results of `done` after review or staging and `land` can include `agreement_changes` alongside `rule_changes`.
+
+**Steps.** Update the host before updating clients. Migration 0045 adds local workflow activation state and enables no project. Migrations 0048 and 0049 each add an empty column to the delivery history, for the approval a delivery was marked ready under and the last answer on record when it landed. Accept the optional array of strings on closeout. On a conflict, read the agreement and settle the missing terms before retrying.
+
+**Validation.** Read the project with `mimir workflow -p KEY` and inspect a task with `mimir agreement KEY-N`. Verify that queueing an unapproved task grants no start permission and that disabled projects keep their existing behavior.
+
+- Read a project's workflow settings with `mimir workflow`, or `get` with `view` `workflow` over MCP: the nine steps with their methods and extra instructions, the merge proposals, and the review models, each marked as a default or the project's own. `--revision N` reads an earlier save, and `--history` lists them. Projects start with the workflow off. Turn it on in the private console to apply the saved settings to new steps (MMR-1210).
+- Keep each save of the workflow settings as a revision of its own. A save names the exact settings it was opened over, so a draft never replaces settings its writer did not see. Only the console can save one: a paired device, an access grant of any level, and a host agent run are refused (MMR-1210).
+- Carry workflow settings in the version 28 transfer document. Documents from before version 26 import with the defaults (MMR-1210).
+
+### Migration
+
+**Affected surface.** Implementations of the Engine interface, Engine clients that mirror the method table, both stores, and transfer documents. No CLI command, flag, or output field is removed.
+
+**Why.** How a project wants its work done was kept in instructions outside the board, where each agent read its own copy.
+
+**Before and after.**
+
+```sh
+mimir workflow -p KEY
+# before: Unknown command "workflow"
+# after:  KEY workflow · off · revision 0 · defaults
+```
+
+**Steps.**
+
+1. Update the host before its clients: an older host has no `workflow` method. Migration 0044 adds one table and changes no existing row. The change is additive, so older clients keep working and the minimum client version stays.
+2. Add `workflow` and `console.saveWorkflow` to each implementation of the Engine interface, and treat `console.saveWorkflow` as a write.
+3. Upgrade the destination before you import an export from this release. An earlier release refuses it.
+
+**Validation.** Run `mimir workflow -p KEY` and check that it reads `off` at revision 0, with each method, merge setting, and model marked `default`.
+
+- Review task changes and merge terms in the private console when the project workflow is on. Approve for later or give permission to begin. An old note supplies evidence and a member answer covers only the named task (MMR-1211).
+- Open a grooming conversation for work awaiting agreement. A T3 launch of an approved task grants permission only with a confirmed reservation of the same version. Retry an interrupted launch without duplicating the reservation (MMR-1211).
+
+### Migration
+
+**Affected surface.** Console Engine methods, T3 task launch, agreement history and transfer format 28.
+
+**Why.** Approval, permission to begin and confirmation of a thread are separate decisions. A changed task or interrupted launch must leave the board accurate.
+
+**Before and after.** Projects with the workflow off keep their previous launch behavior. Enabled projects use the displayed pickup version for approval and launch. The optional `member_only` field identifies an approval within a group. Older documents contain no such answers.
+
+**Steps.** Update the host before its clients and refresh open console tabs. Migration 0046 adds the task reference and host-local reservation receipts. Implement `console.pickup`, `console.answerPickup`, `console.reservePickup` and `console.pickupReservation` in clients that implement the whole Engine. Update the destination host before importing an export from this release, which is version 28.
+
+**Validation.** In an enabled test project, approve a task for later and check `mimir agreement KEY-N`. It should show current approval without permission. Give the go-ahead and verify that the task can begin without opening a thread.
+
+- Turn a project's [saved workflow](../../docs/user/console-projects.md#switch-a-workflow-on-or-off) on or off from the private console. A step already running keeps its settings (MMR-1212).
+- Continue a task or delivery from [recorded progress](../../docs/output/progress.md) with `mimir progress` and `mimir record-progress`, or MCP `get` and `note`. Recover review results before starting another attempt (MMR-1212).
+
+### Migration
+
+**Affected surface.** Workflow reads, console activation, Engine progress methods, CLI, MCP and board transfer format 28.
+
+**Why.** A new agent needs the method chosen when work started and the results that are already available.
+
+**Before and after.** Existing projects stay off. An enabled project checks agreements and permission to begin. New steps use the latest settings. Progress survives a transfer, while a newly imported project starts off.
+
+**Steps.** Update the host before its clients and refresh open console tabs. Migration 0047 adds an empty progress table. Engine implementations need `progress`, `recordProgress`, `console.setWorkflowEnabled` and the activation `generation` on workflow reads. Send the generation reviewed in Preview with `console.saveWorkflow`. Update the destination host before importing a version 28 document.
+
+**Validation.** Read `mimir workflow -p KEY` and `mimir progress KEY-N --history`. Check the switch on a disposable project and verify that a second client reads the same settings and progress.
+
+### Features
+
+- Carry a discovery from a task to a reviewed rule change. The `mimir` skill and the MCP server's instructions now tell an agent to note what it noticed on the task, the task's review to decide whether it stays there, and a proposal to name the tasks it came from (MMR-1111).
+- Tell an agent that builds a task whose guidance is current to work from the task, without opening the project's rules (MMR-1111).
+
+- Show each change of a seed's state, with its time, caller, and reason, in `mimir get KEY-sN`, so a reader can see why a seed was rejected, resolved, or parked. JSON carries them as `history`. The `get` MCP tool shows them too, and takes `history: false` to leave them out (MMR-1161).
+- Indent the later lines of a reason in a task's history, so none of them reads as another change (MMR-1161).
+
+- Add `mimir rules`, which lists a project's guidance rules with what each applies to: those in force by default, or by `--state`, `--kind`, `--tag`, `--related`, or `--replaces` (MMR-1178).
+
+### Fixes
+
+- Keep the device token and the pairing poll secret out of the CLI's output when Bun's fetch tracing (`BUN_CONFIG_VERBOSE_FETCH=curl`) is on. Every command that reached the host, `mimir mcp` included, printed the token to stderr, and `mimir pair` printed the poll secret. The setting no longer shows the CLI's requests to the host (MMR-1157).
+
+- Keep the console usable at a large browser text size, up to 200%. A phone's top bar keeps every control on screen: from 150% text, More was cut off or out of reach. A long button label in a sheet's footer wraps instead of running off a narrow screen. The time on an Artifacts row stays inside the row. The Seeds filter no longer ends over empty space, and New grant's Expires fits the screen (MMR-1164).
+- Scroll a form or a Filter sheet as a whole when large text or a short window leaves its fields too little room, so Save can always be reached. The end of a sheet's scroll shows its last field whole, label included, when the field fits (MMR-1165).
+
+- Put focus in the message to the agent after you send a guidance change back from its Wording tab, on a slow phone or computer too. Focus could land on More instead (MMR-1166).
+
+- Fix the MCP tools suggesting `claude-code` as the name for Claude Code. The harness fields now suggest `claude`, the name the CLI and the `mimir` skill record, so one program is less likely to be stored under two names (MMR-1193).
+
+- Hide another project's seed from a host agent run when it reads a task's notes. When a seed that a task waits on closes, triage notes the seed's ID and closing reason on the task. A grooming or brief run could read both even when the seed belonged to another project. It now reads `outside this project` in place of the ID, and no reason, as an access grant already does (MMR-1160).
+
+- Return a Scratchpad to active when Mimir refuses to create its Artifact, so you can edit it, freeze it again, or discard it. The Scratchpad stayed locked, and every later write was refused. A freeze that was interrupted, such as by a busy store, still stays locked until you retry it (MMR-1155).
+
+- Save one Artifact when two callers retry the same interrupted Scratchpad freeze. Report a conflict and preserve both records if an active Scratchpad already has an Artifact. If a locked Scratchpad and its Artifact disagree, unlock the Scratchpad and report the conflict so you can recover your notes (MMR-1195).
+
+- Keep a project's own links in an ID search through an access grant. Newer links on boards outside the grant no longer take their places among the eight returned (MMR-1159).
+
+- Refuse text that holds half a character, such as an emoji cut in two, with a validation error that names the field, the same on SQLite and PostgreSQL. A title or an artifact body was saved with `�` in place of the character, and decision options or Scratchpad notes failed on PostgreSQL with a raw database error. `untag` refuses it too, instead of removing a tag that ends in `�`. So does a search, which could match text saved with `�`. An import that holds one is refused and names the record: if an export from an older SQLite store is refused, edit the character out of the file and import it again (MMR-1158).
+- Name the delivery, guidance change, rule, or project that owns a row when an import refuses its text. Some rows were named only by their position (MMR-1158).
+
+- Fix **Retry deps** in the console's New task and Promote seed: when the host's answer was lost, a dependency you take off before retrying is now removed from the saved task instead of staying attached. One that another edit added stays (MMR-1043).
+
+- Fix the focus ring on a console form field with an error: it is now one teal ring, as on any other field, instead of a red edge inside a teal outline. The edge is red again when focus leaves (MMR-1044).
+
+- Refuse a dependency, a move, or a new task that would leave tasks waiting on each other for good through their phases or initiatives. The refusal names the loop and the dependency to remove; before, the tasks read `awaiting` and never came up in `next` (MMR-1153).
+
+- Fix faint edges in the console: a light menu's edge now reads against its own shadow, light control edges are slightly darker, and the violet Answer…, Take and Note… buttons have a clear outline in both themes (MMR-1047).
+
+- Fix faint red outlines in the console: Unpair, Revoke, Stop, Decline and Abandon have a clear edge in both themes, and an unavailable Abandon in a menu fades like any disabled button (MMR-1167).
+- Change a field with an error to keep its plain label, so its red edge and message carry the error, and give rows in phone menus and list headings the same keyboard focus ring as buttons (MMR-1167).
+- Remove the spinning icon while the installed console checks for updates. The row says "Checking for updates" (MMR-1167).
+
 ## v0.35.0 - 2026-12-24
 
 ### Breaking Changes
