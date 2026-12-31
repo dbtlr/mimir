@@ -45,8 +45,9 @@ still hold a member unless the agreement says otherwise.
 
 Take each member through **Implement** and **Review** once, with its own
 commits that name the task. The review covers that member's commits alone.
-Repeat **Pick up** before each start, submission and stage. If a changed
-member affects a prerequisite, pause its dependents. Continue independent
+Repeat **Pick up** separately before each member and delivery transition.
+Inspect the results before acting, even between submission and staging.
+If a prerequisite changes, pause its dependents. Continue independent
 authorized work where the shared terms still hold. Submit each member at
 the review gate. Stage it after all findings are settled and checks pass.
 Record the staged commit on the task. Journal each stage, decision, hold

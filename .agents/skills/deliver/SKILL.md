@@ -19,9 +19,13 @@ delivery. Verify the premise against the code and the rules in force.
 On resumption compare the saved evidence with the actual revision,
 branch and review results. Continue at the first unmet step.
 
-**Before starting, submitting, staging and merging**, refresh the relevant
-records. Stop the affected action if you cannot verify them. Board
-transitions record what happened. They never grant permission.
+**Before each start, submission, stage and merge, read first and act
+separately.** Fetch the current records and inspect the results. Compare
+the terms below, ownership, holds, dependencies, rules and later rulings
+with the work in hand. Stop the affected action on a mismatch or missing
+evidence. Only then issue the transition in a separate call. Never batch
+it with its checks or the next transition. The board can accept a change
+of status even when approval is stale.
 
 - **Approved scope.** Match the text and terms, including changes to
   prerequisites and the group. If missing or stale, use `groom` to settle

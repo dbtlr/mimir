@@ -9,9 +9,11 @@ for one task or rebase to keep one commit per member. Keep an agreed method
 unless the operator changes it.
 
 Use one independent reviewer and a separate Judge for findings.
-Independent review is required here. If either role is needed and
-unavailable, leave the delivery open for handoff. Follow the repository's
-UI review requirements even for a group.
+Independent review is required here. If either required role is unavailable,
+hand off the unfinished review. For a single task, leave it in progress
+until independent review and any fixes are complete. Do not submit it or
+open a draft first. Groups follow [their own submission order](#publication-order).
+Follow the repository's UI review requirements even for a group.
 
 In T3 Code, name the thread for the task and use harness `t3`, host
 `T3CODE_ENVIRONMENT_ID` and session `T3CODE_THREAD_ID`. Set the lead's
