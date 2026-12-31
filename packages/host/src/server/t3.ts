@@ -497,6 +497,22 @@ const requestKey = (input: T3LaunchRequest) =>
     .update(JSON.stringify([input.task, input.attempt, choiceKey(input)]))
     .digest('hex');
 
+/** Send a thread one message under its own request id; throws a {@link T3RequestError}. */
+async function sendMessage(
+  mcp: McpSession,
+  thread: T3WakeThread,
+  sent: { clientRequestId: string; message: string },
+): Promise<void> {
+  // A reply that cannot be read throws `unreachable` before this returns.
+  await mcp.call('t3_thread_send', {
+    clientRequestId: sent.clientRequestId,
+    environmentId: thread.host,
+    message: sent.message,
+    mode: 'auto',
+    threadId: thread.session,
+  });
+}
+
 /** Build the T3 adapter over its settings, the host-secret store, and an Engine read. */
 export function createT3Adapter(options: T3AdapterOptions) {
   const { settings, secrets, engine, version } = options;
@@ -711,63 +727,50 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
   };
 
-  /** Send a thread one message under its own request id; throws a {@link T3RequestError}. */
-  const sendMessage = async (
-    setup: Ready,
-    connection: Connection,
-    thread: T3WakeThread,
-    sent: { clientRequestId: string; message: string },
-  ): Promise<void> => {
-    const mcp = await session(setup, connection);
-    // A reply that cannot be read throws `unreachable` before this returns.
-    await mcp.call('t3_thread_send', {
-      clientRequestId: sent.clientRequestId,
-      environmentId: thread.host,
-      message: sent.message,
-      mode: 'auto',
-      threadId: thread.session,
-    });
+  /** A released or reassigned reservation cannot be resumed by the original thread. */
+  const reservationResult = (task: Task | undefined, thread: T3LaunchedThread): T3LaunchResult => {
+    if (task && isReservedFor(task, thread)) {
+      return { state: 'launched', ...thread };
+    }
+    return task?.lifecycle === 'queued' ? takenBy(task) : { state: 'not_ready' };
   };
 
-  /** An idle thread receives its only prompt after it owns the task. If the
-   * acknowledgement is lost, retry the exact same send, even after restart. */
+  /** Prepare the connection before the last ownership read. Nothing waits on T3
+   * between that read and dispatch. The agent checks again before acting. */
   const startQueued = async (
-    setup: Ready,
-    connection: Connection,
+    connect: () => Promise<McpSession>,
     input: T3LaunchRequest,
     thread: T3LaunchedThread,
-    prompt: string | null,
-    task: Task | undefined,
+    prompt: string,
   ): Promise<T3LaunchResult> => {
-    if (!task || !isReservedFor(task, thread)) {
-      return task?.lifecycle === 'queued' ? takenBy(task) : { state: 'not_ready' };
-    }
-    if (task.lifecycle === 'queued' && prompt !== null) {
-      try {
-        await sendMessage(
-          setup,
-          connection,
-          { host: thread.environmentId, session: thread.threadId },
-          {
-            clientRequestId: `mimir:work:${input.task}:${input.attempt}`,
-            message: prompt,
-          },
-        );
-      } catch (error) {
-        if (!(error instanceof T3RequestError)) {
-          throw error;
-        }
-        return { state: 'not_sent', ...thread };
+    try {
+      const mcp = await connect();
+      const task = await rereadTask(input.task);
+      const result = reservationResult(task, thread);
+      if (result.state !== 'launched' || task?.lifecycle !== 'queued') {
+        return result;
       }
-      await engine.console.acknowledgePickup({ id: input.task, requestKey: requestKey(input) });
+      await sendMessage(
+        mcp,
+        { host: thread.environmentId, session: thread.threadId },
+        {
+          clientRequestId: `mimir:work:${input.task}:${input.attempt}`,
+          message: prompt,
+        },
+      );
+    } catch (error) {
+      if (!(error instanceof T3RequestError)) {
+        throw error;
+      }
+      return { state: 'not_sent', ...thread };
     }
+    await engine.console.acknowledgePickup({ id: input.task, requestKey: requestKey(input) });
     return { state: 'launched', ...thread };
   };
 
   /** A host refusal may race a successful reservation, so recheck the owner before reporting it. */
   const queueTask = async (
-    setup: Ready,
-    connection: Connection,
+    connect: () => Promise<McpSession>,
     input: T3LaunchRequest,
     thread: T3LaunchedThread,
     task: Task,
@@ -792,9 +795,11 @@ export function createT3Adapter(options: T3AdapterOptions) {
         return { message: error.message, state: 'not_queued', ...thread };
       }
       const receipt = await engine.console.pickupReservation({ id: input.task, requestKey: key });
-      return startQueued(setup, connection, input, thread, receipt?.prompt ?? null, current);
+      return receipt?.prompt
+        ? startQueued(connect, input, thread, receipt.prompt)
+        : reservationResult(current, thread);
     }
-    return startQueued(setup, connection, input, thread, prompt, await rereadTask(input.task));
+    return startQueued(connect, input, thread, prompt);
   };
 
   /** Run while this task's launch holds the task lock. */
@@ -812,17 +817,17 @@ export function createT3Adapter(options: T3AdapterOptions) {
       requestKey: requestKey(input),
     });
     const task = await engine.getNode({ facets: ['home'], id: input.task });
-    // A cancelled launch must not queue again, even after a host restart.
+    // Keep one session per launch, opening none for a settled or cancelled retry.
+    let opened: Promise<McpSession> | undefined;
+    const connect = () => (opened ??= session(setup, connection));
     if (receipt) {
       const { prompt, ...saved } = receipt;
-      return startQueued(
-        setup,
-        connection,
-        input,
-        { ...saved, environmentId: input.environmentId },
-        prompt,
-        task,
-      );
+      const thread = { ...saved, environmentId: input.environmentId };
+      const result = reservationResult(task, thread);
+      if (result.state !== 'launched' || task.lifecycle !== 'queued' || prompt === null) {
+        return result;
+      }
+      return startQueued(connect, input, thread, prompt);
     }
     const step1 = await checkTask(input, task);
     if (step1 !== 'go') {
@@ -830,14 +835,14 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
     const known = attempts.thread(input.attempt);
     if (known) {
-      return queueTask(setup, connection, input, known, task);
+      return queueTask(connect, input, known, task);
     }
     const project = task.home?.projectKey;
     if (project === undefined) {
       throw new Error(`the Engine read ${input.task} without its project`);
     }
     const { remote } = await engine.getNode({ id: project });
-    const thread = await startThread(setup, connection, {
+    const thread = await startThread(connect, {
       choice,
       input,
       opening: attempts.opening(input.attempt) ?? {
@@ -850,7 +855,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     if ('state' in thread) {
       return thread;
     }
-    return queueTask(setup, connection, input, thread, task);
+    return queueTask(connect, input, thread, task);
   };
 
   /**
@@ -861,8 +866,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
    * one this attempt already made.
    */
   const startThread = async (
-    setup: Ready,
-    connection: Connection,
+    connect: () => Promise<McpSession>,
     sent: {
       input: T3LaunchChoiceRequest & { attempt: string };
       target: string;
@@ -874,7 +878,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     const { input, target, choice } = sent;
     let thread: T3LaunchedThread;
     try {
-      const mcp = await session(setup, connection);
+      const mcp = await connect();
       const step2 = await checkChoice(mcp, input, sent.remote);
       if ('state' in step2) {
         return step2;
@@ -939,7 +943,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
       return { state: 'launched', ...known };
     }
     const { remote } = await engine.getNode({ id: about.project });
-    const thread = await startThread(setup, connection, {
+    const thread = await startThread(() => session(setup, connection), {
       choice,
       input,
       opening: {
@@ -987,7 +991,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     thread: { host: string; session: string },
   ): Promise<T3WakeState> => {
     try {
-      await sendMessage(setup, connection, thread, {
+      await sendMessage(await session(setup, connection), thread, {
         clientRequestId: `mimir:wake:${retry.attempt}`,
         message: wakeMessage(retry),
       });

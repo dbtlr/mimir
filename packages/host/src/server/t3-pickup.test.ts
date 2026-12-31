@@ -237,3 +237,30 @@ test('a failed prompt cannot reach a thread after its reservation is released', 
   expect((await harness(stub).launch()).state).toBe('taken');
   expect(stub.wakes).toHaveLength(1);
 });
+
+test('a task opens and receives its work prompt in one MCP session', async () => {
+  const { launch, stub } = harness();
+  expect((await launch()).state).toBe('launched');
+  const opens = stub.requests.filter(({ body }) => body.includes('"method":"initialize"'));
+  expect(opens).toHaveLength(1);
+  expect(stub.wakes).toHaveLength(1);
+});
+
+test('a release during reconnect stops a pending prompt before dispatch', async () => {
+  const stub = launchTarget();
+  stub.setWakeReply('drop');
+  expect((await harness(stub).launch()).state).toBe('not_sent');
+  stub.setWakeReply('answer');
+  const retry = harness({
+    ...stub,
+    fetch: async (url, init) => {
+      if (typeof init.body === 'string' && init.body.includes('"method":"initialize"')) {
+        await engine.unqueue({ id: ID, reason: 'Cancelled while reconnecting' });
+      }
+      return stub.fetch(url, init);
+    },
+  });
+  expect((await retry.launch()).state).toBe('not_ready');
+  expect(stub.wakes).toHaveLength(1);
+  expect(await board()).toMatchObject({ lifecycle: 'todo', session: null });
+});
