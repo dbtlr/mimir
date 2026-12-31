@@ -20,8 +20,8 @@ If neither exists, [groom the task](#groom). A grooming flag alone supplies
 no approval.
 
 For **Start in T3**, check that the board names this thread and system.
-The thread can open first. Recheck a pending reservation and stop if it
-fails or belongs to someone else. The explicit launch requests work on
+The launch sends its prompt after queueing. Stop if the reservation
+has been released or belongs to someone else. The explicit launch requests work on
 current agreed terms. If terms are missing or stale, settle them in the
 thread and ask for one answer to approve and begin. Never infer a go-ahead
 from a queue or wake alone.

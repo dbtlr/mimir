@@ -335,7 +335,7 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
     pickupReservation: (id, key) =>
       ex
         .selectFrom('pickup_reservation')
-        .select(['thread_id as threadId', 'label'])
+        .select(['thread_id as threadId', 'label', 'prompt'])
         .where('task', '=', id)
         .where('request_key', '=', key)
         .executeTakeFirst(),

@@ -6,6 +6,31 @@
       "console": {
         "type": "object",
         "properties": {
+          "acknowledgePickup": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "requestKey": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["id", "requestKey"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "pickupReservation": {
             "type": "object",
             "properties": {
@@ -57,12 +82,16 @@
                       "label": {
                         "type": "string"
                       },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1
+                      },
                       "requestKey": {
                         "type": "string",
                         "minLength": 1
                       }
                     },
-                    "required": ["label", "requestKey"],
+                    "required": ["label", "prompt", "requestKey"],
                     "additionalProperties": false
                   },
                   "threadId": {
@@ -372,6 +401,7 @@
           }
         },
         "required": [
+          "acknowledgePickup",
           "pickupReservation",
           "reservePickup",
           "briefChanges",
@@ -4706,6 +4736,20 @@
       "console": {
         "type": "object",
         "properties": {
+          "acknowledgePickup": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "mutation"
+              },
+              "schema": {
+                "type": "boolean"
+              }
+            },
+            "required": ["kind", "schema"],
+            "additionalProperties": false
+          },
           "pickupReservation": {
             "type": "object",
             "properties": {
@@ -4721,11 +4765,14 @@
                       "label": {
                         "type": "string"
                       },
+                      "prompt": {
+                        "type": ["string", "null"]
+                      },
                       "threadId": {
                         "type": "string"
                       }
                     },
-                    "required": ["label", "threadId"],
+                    "required": ["label", "prompt", "threadId"],
                     "additionalProperties": false
                   },
                   {
@@ -5707,6 +5754,7 @@
           }
         },
         "required": [
+          "acknowledgePickup",
           "pickupReservation",
           "reservePickup",
           "briefChanges",

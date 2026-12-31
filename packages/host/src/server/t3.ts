@@ -94,7 +94,9 @@ export type T3AdapterOptions = {
   engine: Pick<
     Engine,
     'getBrief' | 'getGuidanceChange' | 'getNode' | 'getDelivery' | 'getDecision'
-  > & { console: Pick<Engine['console'], 'pickupReservation' | 'reservePickup'> };
+  > & {
+    console: Pick<Engine['console'], 'acknowledgePickup' | 'pickupReservation' | 'reservePickup'>;
+  };
   /** The host build, sent as the MCP client version. */
   version: string;
   fetch?: T3Fetch;
@@ -402,7 +404,7 @@ function launchArguments(input: T3LaunchChoiceRequest, opening: ThreadOpening) {
     clientRequestId: opening.clientRequestId,
     environmentId: input.environmentId,
     interactionMode: input.interactionMode,
-    message: opening.message,
+    ...(opening.message === undefined ? {} : { message: opening.message }),
     modelSelection: {
       instanceId: input.model.instanceId,
       model: input.model.model,
@@ -697,36 +699,6 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
   };
 
-  /**
-   * Step 4: queue the task for the thread. A task whose main session is
-   * already the thread (an earlier try queued it, or the agent started it
-   * first) is launched; another Engine refusal is `not_queued`.
-   */
-  const queueTask = async (
-    input: T3LaunchRequest,
-    thread: T3LaunchedThread,
-  ): Promise<T3LaunchResult> => {
-    const { branch } = input.workspace;
-    try {
-      await engine.console.reservePickup({
-        environmentId: thread.environmentId,
-        id: input.task,
-        receipt: { label: thread.label, requestKey: requestKey(input) },
-        threadId: thread.threadId,
-        ...(branch === undefined ? {} : { branch }),
-      });
-      return { state: 'launched', ...thread };
-    } catch (error) {
-      if (!isEngineRefusal(error)) {
-        throw error;
-      }
-      const task = await rereadTask(input.task);
-      return task && isReservedFor(task, thread)
-        ? { state: 'launched', ...thread }
-        : { message: error.message, state: 'not_queued', ...thread };
-    }
-  };
-
   /** The task as the board has it now, or undefined when the Engine refuses the read. */
   const rereadTask = async (id: string): Promise<Task | undefined> => {
     try {
@@ -757,7 +729,75 @@ export function createT3Adapter(options: T3AdapterOptions) {
     });
   };
 
-  /** Steps 1 to 4, run while this task's launch holds the task. */
+  /** An idle thread receives its only prompt after it owns the task. If the
+   * acknowledgement is lost, retry the exact same send, even after restart. */
+  const startQueued = async (
+    setup: Ready,
+    connection: Connection,
+    input: T3LaunchRequest,
+    thread: T3LaunchedThread,
+    prompt: string | null,
+    task: Task | undefined,
+  ): Promise<T3LaunchResult> => {
+    if (!task || !isReservedFor(task, thread)) {
+      return task?.lifecycle === 'queued' ? takenBy(task) : { state: 'not_ready' };
+    }
+    if (task.lifecycle === 'queued' && prompt !== null) {
+      try {
+        await sendMessage(
+          setup,
+          connection,
+          { host: thread.environmentId, session: thread.threadId },
+          {
+            clientRequestId: `mimir:work:${input.task}:${input.attempt}`,
+            message: prompt,
+          },
+        );
+      } catch (error) {
+        if (!(error instanceof T3RequestError)) {
+          throw error;
+        }
+        return { state: 'not_sent', ...thread };
+      }
+      await engine.console.acknowledgePickup({ id: input.task, requestKey: requestKey(input) });
+    }
+    return { state: 'launched', ...thread };
+  };
+
+  /** A host refusal may race a successful reservation, so recheck the owner before reporting it. */
+  const queueTask = async (
+    setup: Ready,
+    connection: Connection,
+    input: T3LaunchRequest,
+    thread: T3LaunchedThread,
+    task: Task,
+  ): Promise<T3LaunchResult> => {
+    const { branch } = input.workspace;
+    const prompt = workMessage(input.task, task.guidance);
+    const key = requestKey(input);
+    try {
+      await engine.console.reservePickup({
+        environmentId: thread.environmentId,
+        id: input.task,
+        receipt: { label: thread.label, prompt, requestKey: key },
+        threadId: thread.threadId,
+        ...(branch === undefined ? {} : { branch }),
+      });
+    } catch (error) {
+      if (!isEngineRefusal(error)) {
+        throw error;
+      }
+      const current = await rereadTask(input.task);
+      if (!current || !isReservedFor(current, thread)) {
+        return { message: error.message, state: 'not_queued', ...thread };
+      }
+      const receipt = await engine.console.pickupReservation({ id: input.task, requestKey: key });
+      return startQueued(setup, connection, input, thread, receipt?.prompt ?? null, current);
+    }
+    return startQueued(setup, connection, input, thread, prompt, await rereadTask(input.task));
+  };
+
+  /** Run while this task's launch holds the task lock. */
   const launchTask = async (
     setup: Ready,
     connection: Connection,
@@ -774,11 +814,15 @@ export function createT3Adapter(options: T3AdapterOptions) {
     const task = await engine.getNode({ facets: ['home'], id: input.task });
     // A cancelled launch must not queue again, even after a host restart.
     if (receipt) {
-      const thread = { ...receipt, environmentId: input.environmentId };
-      if (isReservedFor(task, thread)) {
-        return { state: 'launched', ...thread };
-      }
-      return task.lifecycle === 'queued' ? takenBy(task) : { state: 'not_ready' };
+      const { prompt, ...saved } = receipt;
+      return startQueued(
+        setup,
+        connection,
+        input,
+        { ...saved, environmentId: input.environmentId },
+        prompt,
+        task,
+      );
     }
     const step1 = await checkTask(input, task);
     if (step1 !== 'go') {
@@ -786,7 +830,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     }
     const known = attempts.thread(input.attempt);
     if (known) {
-      return queueTask(input, known);
+      return queueTask(setup, connection, input, known, task);
     }
     const project = task.home?.projectKey;
     if (project === undefined) {
@@ -798,7 +842,6 @@ export function createT3Adapter(options: T3AdapterOptions) {
       input,
       opening: attempts.opening(input.attempt) ?? {
         clientRequestId: `mimir:${input.task}:${input.attempt}`,
-        message: workMessage(input.task, task.guidance),
         title: `${input.task} ${task.title}`,
       },
       remote,
@@ -807,7 +850,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     if ('state' in thread) {
       return thread;
     }
-    return queueTask(input, thread);
+    return queueTask(setup, connection, input, thread, task);
   };
 
   /**
@@ -1130,7 +1173,7 @@ export function createT3Adapter(options: T3AdapterOptions) {
     /**
      * Launch a task in a new T3 thread and queue it there:
      * check the task, then the choice against the system read fresh, then
-     * create the thread under `mimir:<task>:<attempt>` and queue the task.
+     * open the idle thread, queue the task and send the work prompt.
      * Serialize launches per task so only the first can reserve it.
      */
     launch: async (input: T3LaunchRequest): Promise<T3LaunchResult> =>

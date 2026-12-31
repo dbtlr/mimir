@@ -227,7 +227,7 @@ export type AgreementReader = {
   pickupReservation: (
     id: string,
     key: string,
-  ) => Promise<{ threadId: string; label: string } | undefined>;
+  ) => Promise<{ threadId: string; label: string; prompt: string | null } | undefined>;
   /** The latest answer first, reached through any member or its associated delivery. */
   agreementHistory: (id: string, history?: 'latest') => Promise<AgreementRecord[]>;
   agreementLatest: (ids: readonly string[]) => Promise<ReadonlyMap<string, AgreementRecord>>;
@@ -258,7 +258,14 @@ export type AgreementReader = {
  * it (MMR-379).
  */
 export type StoreWriter = AgreementReader & {
-  rememberPickup: (id: string, key: string, thread: string, label: string) => Promise<void>;
+  acknowledgePickup: (id: string, key: string) => Promise<boolean>;
+  rememberPickup: (
+    id: string,
+    key: string,
+    thread: string,
+    label: string,
+    prompt: string,
+  ) => Promise<void>;
   insertAgreement: (record: Omit<AgreementRecord, 'caller' | 'number'>) => Promise<AgreementRecord>;
   loadDelivery: (
     id: string,

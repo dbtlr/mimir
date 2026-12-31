@@ -8,7 +8,7 @@ const openLink = (link: string) => () => {
   window.open(link, '_self');
 };
 
-export const openAction = (origin: string, handles: T3ThreadHandles) => {
+export const openAction = (origin: string | null, handles: T3ThreadHandles) => {
   const link = t3ThreadLink(origin, handles);
   return link === null ? undefined : { label: 'Open in T3', onClick: openLink(link) };
 };
@@ -49,13 +49,13 @@ function invalidMessage(field: Extract<T3LaunchResult, { state: 'invalid' }>['fi
 }
 
 /**
- * Say what a launch answered. Only `unreachable` and
- * `not_queued` offer a Retry, which sends the same input, attempt included.
+ * Say what a launch answered. Only `unreachable`, `not_queued` and `not_sent`
+ * offer a Retry, which sends the same input, attempt included.
  */
 export function announceLaunch(
   answer: T3LaunchResult,
   input: T3LaunchInput,
-  context: { origin: string; retry: () => void },
+  context: { origin: string | null; retry: () => void },
 ): void {
   const { origin, retry } = context;
   const retryAction = { label: 'Retry', onClick: retry };
@@ -72,7 +72,21 @@ export function announceLaunch(
     }
     case 'not_queued': {
       toast.error(
-        `The thread started on ${answer.label}, but ${input.task} was not queued: ${answer.message}`,
+        `The thread opened on ${answer.label}, but ${input.task} was not queued: ${answer.message}`,
+        {
+          action: retryAction,
+          cancel: openAction(origin, {
+            harness: 't3',
+            host: answer.environmentId,
+            session: answer.threadId,
+          }),
+        },
+      );
+      return;
+    }
+    case 'not_sent': {
+      toast.error(
+        `${input.task} is queued for its thread on ${answer.label}, but T3 did not confirm the first message.`,
         {
           action: retryAction,
           cancel: openAction(origin, {

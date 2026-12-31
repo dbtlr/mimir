@@ -78,11 +78,13 @@ function sendLaunch(input: T3LaunchInput): Promise<T3LaunchResult> {
 
 /**
  * Whether an answer leaves nothing to retry. A first request is settled by any
- * answer that says no thread opened. A Retry follows one that may have opened
- * a thread, which a later refusal does not rule out, so only landing settles it.
+ * answer that says no thread opened; `not_sent` is a thread whose first message
+ * may not have arrived. A Retry follows one that may have opened a thread,
+ * which a later refusal does not rule out, so only landing settles it.
  */
 const settles = ({ state }: T3LaunchResult, isRetry: boolean): boolean =>
-  state === 'launched' || (!isRetry && state !== 'not_queued' && state !== 'unreachable');
+  state === 'launched' ||
+  (!isRetry && state !== 'not_queued' && state !== 'not_sent' && state !== 'unreachable');
 
 /**
  * Sends a start unless the browser is offline. With `networkMode: 'always'`

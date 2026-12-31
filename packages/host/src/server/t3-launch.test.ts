@@ -160,12 +160,19 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
   const remotes: Record<string, string | null> = { BRF: null, MMR: 'github.com/dbtlr/mimir' };
   const nodes = new Map(tasks.map((task) => [task.id, task]));
   const queued: Record<string, unknown>[] = [];
-  const receipts = new Map<string, { label: string; threadId: string }>();
+  const receipts = new Map<string, { label: string; prompt: string | null; threadId: string }>();
   const control: { refuseNext?: Error; beforeQueue?: (task: FakeTask) => void; reads: number } = {
     reads: 0,
   };
   const engine = {
     console: {
+      acknowledgePickup: async ({ requestKey }: { requestKey: string }) => {
+        const receipt = receipts.get(requestKey);
+        if (receipt) {
+          receipt.prompt = null;
+        }
+        return Boolean(receipt);
+      },
       pickupReservation: async ({ requestKey }: { requestKey: string }) =>
         receipts.get(requestKey) ?? null,
       reservePickup: async ({
@@ -179,7 +186,7 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
         branch?: string;
         environmentId: string;
         threadId: string;
-        receipt: { requestKey: string; label: string };
+        receipt: { requestKey: string; label: string; prompt: string };
       }) => {
         await engine.queue({
           harness: 't3',
@@ -188,7 +195,11 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
           session: threadId,
           ...(branch === undefined ? {} : { branch }),
         });
-        receipts.set(receipt.requestKey, { label: receipt.label, threadId });
+        receipts.set(receipt.requestKey, {
+          label: receipt.label,
+          prompt: receipt.prompt,
+          threadId,
+        });
         return { threadId };
       },
     },
@@ -833,7 +844,7 @@ describe('the branch grammar', () => {
 });
 
 describe('step 3: the launch call', () => {
-  test('carries exactly the checked choice, the title, the message, and the request id', async () => {
+  test('opens an idle task thread with the checked choice, title and request id', async () => {
     const h = harness();
     expect(
       await h.launch({
@@ -852,8 +863,6 @@ describe('step 3: the launch call', () => {
         clientRequestId: 'mimir:MMR-1:attempt-0000000001',
         environmentId: 'env-valhalla',
         interactionMode: 'plan',
-        message:
-          'Work MMR-1. Before starting, check the agreement and confirm Start in T3 queued the task for this thread.',
         modelSelection: {
           instanceId: 'codex',
           model: 'gpt-6.1-sol',
@@ -891,7 +900,7 @@ describe('step 3: the launch call', () => {
     const guidance = { edited: false, rules_changed: 0, state };
     const h = harness({ tasks: [{ ...todo('MMR-1'), guidance }] });
     expect(await h.launch()).toEqual(launched());
-    expect(h.stub.launches[0]?.message).toBe(message);
+    expect(h.stub.wakes[0]?.message).toBe(message);
     expect(h.fake.nodes.get('MMR-1')?.lifecycle).toBe('queued');
   });
 
@@ -1021,8 +1030,11 @@ describe('step 4: the queue', () => {
       state: 'not_queued',
       threadId: 'thread-1',
     });
+    expect(h.stub.launches[0]).not.toHaveProperty('message');
+    expect(h.stub.wakes).toHaveLength(0);
     expect(await h.launch()).toEqual(launched());
     expect(h.stub.threads.size).toBe(1);
+    expect(h.stub.wakes).toHaveLength(1);
     expect(h.fake.queued).toHaveLength(2);
   });
 

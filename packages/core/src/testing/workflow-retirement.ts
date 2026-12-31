@@ -10,6 +10,7 @@ export const workflowBoard = (enabled: string) => [
      VALUES ('PRG', 1, 't', 'device:laptop', 'approve', 'Yes', 'Check it', 'main', 'squash', 'operator')`,
   `INSERT INTO agreement_member (project, number, position, id, title, authorized)
      VALUES ('PRG', 1, 1, 'PRG-2', 'x', ${enabled})`,
+  `INSERT INTO pickup_reservation VALUES ('PRG-2', 'first', 'thread-1', 'Laptop')`,
   `INSERT INTO workflow_activation VALUES ('PRG', ${enabled}, 1)`,
   `INSERT INTO workflow_revision VALUES ('PRG', 1, 't', '{}')`,
   `INSERT INTO workflow_progress (task, number, request_id, step, role, state, settings_revision, project, caller, at, request_digest, work_revision, next)

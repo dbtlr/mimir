@@ -47,13 +47,14 @@ On a phone, **Approve** completes the task and **Stage** is under **More**.
 ### Start a conversation in T3
 
 From **More**, choose a connected system or **Start in T3**. Mimir
-opens a thread and queues the task for it. With a current agreement,
-this asks the agent to begin. If the terms are missing or have changed,
+opens an idle thread, queues the task for it and then sends the first
+message. With a current agreement, this asks the agent to begin. If the terms are missing or have changed,
 settle them with the agent in that thread. The launch never delegates
 merging.
 
-If the connection drops or the thread opens without a reservation, choose
-**More → Retry T3 launch**. The same tab remembers the request across
+If the connection drops, the queue write fails or T3 does not confirm
+the first message, choose **More → Retry T3 launch**. Retry is available
+even when the task is already queued. The same tab remembers the request across
 reloads when session storage is available. Nothing retries automatically.
 To start over, check T3 for an existing thread first. **Dismiss T3 launch**
 forgets the request without closing a thread or changing the task.

@@ -90,6 +90,15 @@ export function createSqlWriter(
 
   return {
     ...createAgreementWriter(tx, dialect, caller),
+    async acknowledgePickup(id, key) {
+      const updated = await tx
+        .updateTable('pickup_reservation')
+        .set({ prompt: null })
+        .where('task', '=', id)
+        .where('request_key', '=', key)
+        .executeTakeFirst();
+      return updated.numUpdatedRows > 0n;
+    },
     appendDeliveryMember: (delivery, task, event) =>
       appendMemberEvent(tx, delivery, task, event, caller),
     async appendTransition(row: NewTransitionRecord) {
@@ -322,12 +331,10 @@ export function createSqlWriter(
         text: storedProse(row?.next_text),
       };
     },
-    async rememberPickup(task, request_key, thread_id, label) {
-      const values = { label, request_key, thread_id };
+    async rememberPickup(task, request_key, thread_id, label, prompt) {
       await tx
         .insertInto('pickup_reservation')
-        .values({ ...values, task })
-        .onConflict((c) => c.column('task').doUpdateSet(values))
+        .values({ label, prompt, request_key, task, thread_id })
         .execute();
     },
     async setNextSection(entityType, entityId, write) {

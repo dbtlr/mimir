@@ -235,6 +235,10 @@ export function createEngineRouter(engine: Engine) {
       .output(engineSchemas.confirm.output)
       .mutation(({ input }) => engine.confirm(input)),
     console: t.router({
+      acknowledgePickup: procedure
+        .input((value: unknown) => parseEngineInput(consoleSchemas.acknowledgePickup.input, value))
+        .output(consoleSchemas.acknowledgePickup.output)
+        .mutation(({ input }) => engine.console.acknowledgePickup(input)),
       briefChanges: procedure
         .input((value: unknown) => parseEngineInput(consoleSchemas.briefChanges.input, value))
         .output(consoleSchemas.briefChanges.output)

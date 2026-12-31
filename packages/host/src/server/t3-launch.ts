@@ -36,7 +36,7 @@ export function choiceKey(input: T3LaunchChoiceRequest): string {
 }
 
 /** A new thread's request id, first message, and title. */
-export type ThreadOpening = { clientRequestId: string; message: string; title: string };
+export type ThreadOpening = { clientRequestId: string; message?: string; title: string };
 
 type AttemptEntry = {
   task: string;

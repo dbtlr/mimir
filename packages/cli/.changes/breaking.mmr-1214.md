@@ -2,7 +2,7 @@
 
 ### Migration
 
-**Affected surface.** Host schema 50, transfer format 29, CLI, MCP, Engine and console.
+**Affected surface.** Host schema 51, transfer format 29, CLI, MCP, Engine and console.
 
 **Why.** Projects decide how agents act on the agreements the board remembers.
 

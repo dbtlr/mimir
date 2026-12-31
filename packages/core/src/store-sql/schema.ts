@@ -582,7 +582,13 @@ export type DB = {
   task_check: TaskCheckTable;
   task_check_rule: TaskCheckRuleTable;
   transition_log: TransitionLogTable;
-  pickup_reservation: { task: string; request_key: string; thread_id: string; label: string };
+  pickup_reservation: {
+    prompt: string | null;
+    task: string;
+    request_key: string;
+    thread_id: string;
+    label: string;
+  };
 };
 
 export type ProjectRow = Selectable<ProjectTable>;

@@ -21,6 +21,15 @@ export async function readPickupReservation(
   );
 }
 
+/** Clear only this launch's pending prompt. Keep its receipt even if the task is released. */
+export async function acknowledgePickup(
+  store: Store,
+  { id, requestKey }: ConsoleInput<'acknowledgePickup'>,
+) {
+  operator(store);
+  return store.transact((w) => w.acknowledgePickup(id, requestKey));
+}
+
 /** Queue and record the confirmed thread together. The agent handles the agreement. */
 export async function reservePickup(
   store: Store,
@@ -44,7 +53,7 @@ export async function reservePickup(
       host: environmentId,
       session: threadId,
     });
-    await w.rememberPickup(id, receipt.requestKey, threadId, receipt.label);
+    await w.rememberPickup(id, receipt.requestKey, threadId, receipt.label, receipt.prompt);
     return { threadId };
   });
 }

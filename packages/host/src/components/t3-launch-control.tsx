@@ -166,18 +166,23 @@ export function T3LaunchSettingsHost({
  * launch from reads as one disabled row that says why, except one the row can
  * mend: a lapsed connection reconnects, and an unanswered catalog read asks
  * again. While an earlier launch of the task is pending, Retry and Dismiss
- * stand in for the rows that start one. Call it under a
+ * stand in for the rows that start one. They outlast Start, since that launch
+ * may have queued the task before its answer was lost, and need no origin, so
+ * Dismiss works before T3 is reached. Call it under a
  * {@link T3LaunchSettingsHost}.
  */
 export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMenuAction[] {
   const eligible = canLaunchOnT3(node);
   const project = projectKeyOf(node.id);
   const openSettings = useContext(OpenSettings);
-  const origin = useQuery({ ...t3OriginQuery, enabled: eligible }).data?.origin ?? null;
+  const pending = usePendingLaunch(node.id);
+  const launching = useLaunchingT3(node.id);
+  const wanted = eligible || pending !== undefined;
+  const origin = useQuery({ ...t3OriginQuery, enabled: wanted }).data?.origin ?? null;
   // T3 is another service, so its catalog is read on mount and on demand, not polled.
   const catalog = useQuery({
     ...t3CatalogQuery(project),
-    enabled: eligible && origin !== null,
+    enabled: wanted && origin !== null,
     refetchInterval: false,
   });
   const connect = useConnectT3((answer) => {
@@ -191,15 +196,8 @@ export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMe
     if (answer.state === 'launched') {
       rememberChoice(project, input);
     }
-    if (origin !== null) {
-      announceLaunch(answer, input, { origin, retry });
-    }
+    announceLaunch(answer, input, { origin, retry });
   });
-  const pending = usePendingLaunch(node.id);
-  const launching = useLaunchingT3(node.id);
-  if (!eligible || origin === null) {
-    return [];
-  }
   const row: ActionMenuAction = {
     key: 't3-launch',
     kind: 'action',
@@ -246,6 +244,9 @@ export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMe
       },
       ...(data?.state === 'disconnected' ? [reconnect] : []),
     ];
+  }
+  if (!eligible || origin === null) {
+    return [];
   }
   if (data === undefined) {
     return [catalog.isError ? reread : { ...row, disabled: true }];

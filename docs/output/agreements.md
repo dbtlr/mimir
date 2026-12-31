@@ -55,8 +55,10 @@ differences appear in the transition reason alongside any `rule_changes`.
 
 ## Start in T3
 
-A launch queues the task for the confirmed thread. It records a receipt
-for retries and leaves the agreement untouched. The agent checks the
+A launch opens an idle thread, queues the task and records a receipt
+before sending the first message. Retry uses the same request ID and
+only sends a pending prompt for the assigned thread. The agreement stays
+unchanged. The agent checks the
 assignment and reads the terms in the conversation.
 [Start a conversation in T3](../user/console-projects.md#start-a-conversation-in-t3)
 explains what to do if the queue write fails.

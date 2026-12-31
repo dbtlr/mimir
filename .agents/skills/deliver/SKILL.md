@@ -25,8 +25,8 @@ rulings, revocations and holds. A paired agent records the answer. An
 agent with a remote grant waits for a paired device to record it.
 
 For **Start in T3**, verify this thread and system own the reservation.
-The thread can open first. Recheck a pending queue and stop on failed
-assignment or a different owner. The operator's launch requests work on
+The work prompt follows the queue write. Stop on a released assignment
+or a different owner. The operator's launch requests work on
 current agreed terms. Record that go-ahead when needed. If terms are missing
 or stale, settle them here before starting. A queue or wake alone grants
 nothing. Never infer merge authority from the launch.

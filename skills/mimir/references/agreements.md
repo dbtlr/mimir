@@ -43,8 +43,8 @@ and guidance checks remain separate.
 ## Start in T3
 
 An explicit **Start in T3** launch requests work on current agreed terms.
-The thread may open before the queue write. Check the task and its
-agreement once the board names this thread and system. If the reservation
+The thread opens idle and receives the work prompt after queueing.
+Check the task and its agreement against this thread and system. If the reservation
 fails or another session owns the work, stop. If approval is missing or
 outdated, settle the terms in the conversation before starting. A paired
 agent can record the answer. The launch never delegates merging. A queue

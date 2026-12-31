@@ -26,7 +26,7 @@ afterEach(() => f.close());
 const reservation = {
   environmentId: 'env',
   id,
-  receipt: { label: 'Laptop', requestKey: 'request' },
+  receipt: { label: 'Laptop', prompt: 'Work AUR-3.', requestKey: 'request' },
   threadId: 'thread',
 };
 
@@ -35,6 +35,9 @@ test('only a console launch can write or retrieve a reservation receipt', async 
   await engine.console.reservePickup(reservation);
   expect(
     (await errorOf(device.console.pickupReservation({ id, requestKey: 'request' }))).code,
+  ).toBe('validation');
+  expect(
+    (await errorOf(device.console.acknowledgePickup({ id, requestKey: 'request' }))).code,
   ).toBe('validation');
   expect((await errorOf(device.console.reservePickup(reservation))).code).toBe('validation');
 });

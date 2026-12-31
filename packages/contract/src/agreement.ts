@@ -111,17 +111,28 @@ export const agreementSchemas = {
 } as const;
 
 export const pickupSchemas = {
+  acknowledgePickup: {
+    input: z.strictObject({ id: z.string(), requestKey: z.string().min(1) }),
+    kind: 'mutation',
+    output: z.boolean(),
+  },
   pickupReservation: {
     input: z.strictObject({ id: z.string(), requestKey: z.string().min(1) }),
     kind: 'query',
-    output: z.strictObject({ label: z.string(), threadId: z.string() }).nullable(),
+    output: z
+      .strictObject({ label: z.string(), prompt: z.string().nullable(), threadId: z.string() })
+      .nullable(),
   },
   reservePickup: {
     input: z.strictObject({
       branch: z.string().optional(),
       environmentId: z.string().min(1),
       id: z.string(),
-      receipt: z.strictObject({ label: z.string(), requestKey: z.string().min(1) }),
+      receipt: z.strictObject({
+        label: z.string(),
+        prompt: z.string().min(1),
+        requestKey: z.string().min(1),
+      }),
       threadId: z.string().min(1),
     }),
     kind: 'mutation',

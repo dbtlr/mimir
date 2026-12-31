@@ -141,7 +141,7 @@ export type T3LaunchField =
 /** The thread a launch reached. */
 export type T3LaunchedThread = { threadId: string; environmentId: string; label: string };
 
-/** What a launch answers. Only `unreachable` and `not_queued` are retried with the same attempt. */
+/** What a launch answers. `unreachable`, `not_queued` and `not_sent` are retried with the same attempt. */
 export type T3LaunchResult =
   | T3Unavailable
   | { state: 'not_ready' }
@@ -149,6 +149,7 @@ export type T3LaunchResult =
   | { state: 'invalid'; field: T3LaunchField }
   | { state: 'refused' }
   | ({ state: 'launched' } & T3LaunchedThread)
+  | ({ state: 'not_sent' } & T3LaunchedThread)
   | ({ state: 'not_queued'; message: string } & T3LaunchedThread);
 
 /** The most code points a thread's first message may hold, when the operator writes it: a brief piece's, or a guidance change's. */

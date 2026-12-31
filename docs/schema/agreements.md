@@ -75,7 +75,8 @@ set. Lookups of the other member's history and latest answer skip the row.
 This lets an independent task receive permission without changing the
 other member's approval or restoring group merge authority.
 
-A host keeps one `pickup_reservation` row per task with a confirmed T3
-reservation. It identifies the most recent launch request and thread so a
-retry can recover after a restart. This receipt conveys no authority and
-stays on that host.
+A host keeps a `pickup_reservation` row for each confirmed T3 launch,
+keyed by task and request. Queueing the task records its thread and the
+pending work prompt together. Acknowledgement clears the prompt. The
+receipt stays after cancellation so a retry cannot restore an old launch
+after another one. Receipts convey no authority and stay on that host.

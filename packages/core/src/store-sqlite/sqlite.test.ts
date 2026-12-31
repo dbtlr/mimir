@@ -132,6 +132,7 @@ test('opening a new file creates it, migrates it, and puts it in WAL mode', asyn
         '0048_delivery_approval',
         '0049_delivery_closeout',
         '0050_retire_workflow',
+        '0051_launch_receipts',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -962,6 +963,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0048_delivery_approval',
       '0049_delivery_closeout',
       '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -1032,6 +1034,7 @@ test('0040_guidance_check numbers approvals and keeps every row and id of the ta
       '0048_delivery_approval',
       '0049_delivery_closeout',
       '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(rows()).toEqual(before);
     expect(objects()).toEqual(
@@ -1117,6 +1120,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0048_delivery_approval',
       '0049_delivery_closeout',
       '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(checks()).toEqual([{ ...before, harness: null, host: null }]);
     old.run('PRAGMA foreign_keys = ON');
@@ -1156,6 +1160,12 @@ test('retiring an active workflow preserves work and the exact recorded agreemen
   const handle = await openSqlite(path);
   try {
     expect(work()).toEqual(before);
+    old.run(
+      "INSERT INTO pickup_reservation (task, request_key, thread_id, label) VALUES ('PRG-2','second','thread-2','Laptop')",
+    );
+    expect(
+      old.query('SELECT thread_id FROM pickup_reservation ORDER BY request_key').all(),
+    ).toEqual([{ thread_id: 'thread-1' }, { thread_id: 'thread-2' }]);
     expect(
       old
         .query(

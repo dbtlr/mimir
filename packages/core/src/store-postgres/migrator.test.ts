@@ -96,6 +96,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0048_delivery_approval',
         '0049_delivery_closeout',
         '0050_retire_workflow',
+        '0051_launch_receipts',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -413,6 +414,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0048_delivery_approval',
       '0049_delivery_closeout',
       '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(await rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -472,6 +474,7 @@ test('0040_guidance_check numbers approvals, keeps every stored row, and admits 
       '0048_delivery_approval',
       '0049_delivery_closeout',
       '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(await rows()).toEqual(before);
     expect(
@@ -553,6 +556,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0048_delivery_approval',
       '0049_delivery_closeout',
       '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(await checks()).toEqual([{ ...before, harness: null, host: null }]);
     const link = (values: string) =>
@@ -600,6 +604,12 @@ test('retiring an active workflow preserves work and the exact recorded agreemen
 
     await upgradeSchema(db);
     expect(await work()).toEqual(before);
+    await sql`INSERT INTO pickup_reservation (task, request_key, thread_id, label) VALUES ('PRG-2','second','thread-2','Laptop')`.execute(
+      db,
+    );
+    expect(
+      (await sql`SELECT thread_id FROM pickup_reservation ORDER BY request_key`.execute(db)).rows,
+    ).toEqual([{ thread_id: 'thread-1' }, { thread_id: 'thread-2' }]);
     expect(
       (
         await sql`select table_name from information_schema.tables where table_schema = current_schema() and table_name in ('workflow_revision', 'workflow_activation', 'workflow_progress')`.execute(

@@ -15,7 +15,7 @@ import {
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
-import { readPickupReservation, reservePickup } from './agreements/pickup';
+import { acknowledgePickup, readPickupReservation, reservePickup } from './agreements/pickup';
 import { agreementOf, agreementStatus } from './agreements/read';
 import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
@@ -840,6 +840,12 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 /** The console's views: core assembles them, the schemas decode their instants into `Date`s. */
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
+    acknowledgePickup(input) {
+      return acknowledgePickup(
+        store,
+        parseStoredInput(consoleSchemas.acknowledgePickup.input, input),
+      );
+    },
     briefChanges(input) {
       const { id } = parseStoredInput(consoleSchemas.briefChanges.input, input);
       return briefChangesOf(store, id);

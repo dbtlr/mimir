@@ -117,6 +117,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0048_delivery_approval',
           '0049_delivery_closeout',
           '0050_retire_workflow',
+          '0051_launch_receipts',
         ],
         from: 0,
         to: SCHEMA_VERSION,

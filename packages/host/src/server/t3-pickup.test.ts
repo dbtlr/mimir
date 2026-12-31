@@ -114,10 +114,10 @@ function harness(stub = launchTarget()) {
     timeoutMs: 1000,
     version: '0.38.0',
   });
-  const launch = () =>
+  const launch = (attempt = 'attempt-0000000001') =>
     adapter.launch(
       parseT3LaunchInput({
-        attempt: 'attempt-0000000001',
+        attempt,
         environmentId: 'env-valhalla',
         interactionMode: 'default',
         model: { instanceId: 'codex', model: 'sol', options: [] },
@@ -148,10 +148,11 @@ test.each(['missing', 'current', 'outdated'])(
     }
     const first = harness();
     expect(await first.launch()).toEqual({ state: 'launched', ...THREAD });
-    expect(first.stub.launches[0]?.message).toBe(
+    expect(first.stub.launches[0]).not.toHaveProperty('message');
+    expect(first.stub.wakes[0]?.message).toBe(
       'Work AUR-3. Before starting, check the agreement and confirm Start in T3 queued the task for this thread.',
     );
-    expect(first.stub.wakes).toHaveLength(0);
+    expect(first.stub.wakes).toHaveLength(1);
     expect(await board()).toEqual({
       approval,
       authorized: false,
@@ -161,6 +162,7 @@ test.each(['missing', 'current', 'outdated'])(
     const restart = harness();
     expect(await restart.launch()).toEqual({ state: 'launched', ...THREAD });
     expect(restart.stub.launches).toHaveLength(0);
+    expect(restart.stub.wakes).toHaveLength(0);
     await engine.unqueue({ id: ID, reason: 'Cancel launch' });
     expect(await harness().launch()).toEqual({ state: 'not_ready' });
     expect((await board()).lifecycle).toBe('todo');
@@ -186,4 +188,52 @@ test('a reply lost before queueing can be recovered after the host restarts', as
     lifecycle: 'queued',
     session: THREAD.threadId,
   });
+});
+
+test('a newer launch cannot revive a cancelled reservation after restart', async () => {
+  const stub = launchTarget();
+  const a = 'attempt-0000000001';
+  const b = 'attempt-0000000002';
+  for (const attempt of [a, b]) {
+    expect((await harness(stub).launch(attempt)).state).toBe('launched');
+    await engine.unqueue({ id: ID, reason: 'Cancelled' });
+  }
+  const calls = stub.requests.length;
+  for (const attempt of [a, b]) {
+    expect((await harness(stub).launch(attempt)).state).toBe('not_ready');
+  }
+  expect(stub.requests).toHaveLength(calls);
+  expect(await board()).toMatchObject({ lifecycle: 'todo', session: null });
+});
+
+test('a lost send acknowledgement retries the same prompt for the queued owner only', async () => {
+  const stub = launchTarget();
+  stub.setWakeReply('drop');
+  expect(await harness(stub).launch()).toEqual({ state: 'not_sent', ...THREAD });
+  expect(await board()).toMatchObject({ lifecycle: 'queued', session: THREAD.threadId });
+  expect(stub.wakes[0]).toMatchObject({
+    clientRequestId: 'mimir:work:AUR-3:attempt-0000000001',
+    environmentId: THREAD.environmentId,
+    mode: 'auto',
+    threadId: THREAD.threadId,
+  });
+  // A change in guidance or title cannot change the body under a reused send ID.
+  await engine.update({ id: ID, title: 'Read TSV' });
+  stub.setWakeReply('answer');
+  expect(await harness(stub).launch()).toEqual({ state: 'launched', ...THREAD });
+  expect(stub.wakes[1]).toEqual(stub.wakes[0]);
+  expect(stub.launches).toHaveLength(1);
+  expect((await harness(stub).launch()).state).toBe('launched');
+  expect(stub.wakes).toHaveLength(2);
+});
+
+test('a failed prompt cannot reach a thread after its reservation is released', async () => {
+  const stub = launchTarget();
+  stub.setWakeReply('is_error');
+  expect((await harness(stub).launch()).state).toBe('not_sent');
+  await engine.unqueue({ id: ID, reason: 'Cancelled' });
+  await engine.queue({ harness: 't3', host: 'other', id: ID, session: 'another' });
+  stub.setWakeReply('answer');
+  expect((await harness(stub).launch()).state).toBe('taken');
+  expect(stub.wakes).toHaveLength(1);
 });
