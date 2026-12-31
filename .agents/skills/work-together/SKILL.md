@@ -57,10 +57,15 @@ Settle the target and merge method if the project leaves them open.
 The operator merges unless they explicitly delegate. Use the `mimir` skill
 and its `references/agreements.md` to create or update the task.
 
-Before recording the answer, read the stored title, description and version
-together. Compare the text with the agreed draft. If it differs, stop and
-settle the difference with the user. On an exact match, use the version
-from that same read to record one answer with the summary, reply and
-permission to begin. Only a paired client can do this. If the write is
-stale, repeat the read and comparison before retrying. Hand off to
-`deliver` once the answer is recorded.
+Before recording the answer, read the title, description, version and
+agreement history together. Repeat this check after any stale write.
+
+- Match the stored text to the agreed draft exactly. Stop and settle
+  any difference with the user.
+- Check for later answers even when the text matches. Reuse what is
+  already recorded. A revocation stands until the user explicitly
+  delegates again. If the order or meaning is unclear, stop and ask.
+
+On a paired client, record only the outstanding answer using the version
+from that same read. Include the summary, reply and permission to begin
+for a new approval. Hand off to `deliver` once the answer is recorded.
