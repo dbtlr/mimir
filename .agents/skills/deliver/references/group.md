@@ -8,52 +8,34 @@ record (`KEY-dN`), one branch, one clock and one merge. The `mimir` skill's
 
 ## Pick up the group
 
-For a phase, list eligible unqueued todo tasks and identify exclusions,
-including release work, prior claims, holds and outside waits. Look up an
-existing attempt before creating one. For an agreed group reuse its record,
-terms and journal, creating the journal if missing. Start only if agreed
-and unstarted. Never start members to reserve them.
+Look for an existing attempt first. Resume it with its terms, branch and
+journal. For a new phase delivery, list eligible unqueued tasks and
+explain exclusions such as prior claims, holds and outside waits.
 
-Check every member's agreement, later rulings, premise and rules as
-**Pick up** says. All members belong to one phase. Then settle the group's
-terms with the operator once:
+Check each member as **Pick up** says. Require one recorded group answer
+covering the following terms. Individual approvals alone cannot approve a
+group. Reuse current answers and use `groom` for missing or changed terms.
 
-- the members, and their order from the dependencies between them
-- the checks each member needs and the checks the combined branch needs
-- one time limit, in minutes, for the whole delivery; propose one
-- target, merge method, who merges and any other limit the operator wants
+- The exact members from one phase, ordered by dependency
+- Checks for each member and for the combined result
+- One time limit for the whole delivery, in minutes. Propose one if missing.
+- Target, merge method, who merges and any other limits
 
-Reuse each answer already on record. Record the terms, the operator's words
-and each member's fingerprint as the agreement of one delivery that names
-exactly these tasks, with the limit as its time cap and the shared branch.
-Set and read back the lead's handles on the delivery at creation and
-on handoff. In T3 use harness `t3`, host `T3CODE_ENVIRONMENT_ID` and
-session `T3CODE_THREAD_ID`. A task start cannot set the delivery's wake
-destination. Link one scratchpad as its run journal. Start the agreed
-delivery before its first member.
+Check permission to begin each member separately. Reserve exactly the
+agreed members in one delivery before starting any of them. Never start
+tasks to reserve them. Copy the agreed terms verbatim and match the time
+cap. Editable delivery fields grant no authority. Verify the stored terms
+and membership against the answer. Set and read back the lead's actual
+session and branch at creation and handoff. Start an agreed delivery once
+before its first member.
 
-On resumption, read the delivery with its history, the journal, the branch
-and the delivery's decisions of every status, then
-[check the clock](#the-clock) before any other work. A plain list of
-decisions shows only the provisional ones and hides an answer the operator
-has already overturned.
-
-Preserve independent
-approvals when a member changes. Hold the affected work and the group
-merge until the relevant terms are confirmed. A changed group needs
-its own explicit delegation. Keep the journal for operational recovery.
-
-Journal the base, outstanding work and who owns it, review revisions,
-rulings, check runs, PR and next action before yielding. On each wake or
-restart, reconcile these with Git, the board and the actual PR. Restore
-missing watches and inspect outstanding results before repeating work.
-Read changes with `get KEY-dN --since` from the last saved cursor, save
-`as_of` and deduplicate event ids. Read task fields separately. When the harness supports a periodic
-recovery check, keep one for the active delivery and record its id in
-the journal. Use it for missed board wakes and interrupted work, leaving
-PR waits to the PR watch. Otherwise state how to resume manually. Read
-the latest board state before acting and avoid repeating questions.
-Respect a pause even when a child finishes. Hold its result until resumed.
+Keep one linked scratchpad for handoff. Save the base, current revision,
+outstanding work and owners, decisions, evidence and next action. After
+interruption, compare the delivery history and all decisions, including
+overturned ones, with the journal, branch and any PR. Check the clock
+before resuming. Recover outstanding results before repeating work.
+Respect pauses even if a worker has finished. Say how to resume manually
+when automatic notifications are unavailable.
 
 ## Build each member
 
@@ -63,14 +45,17 @@ still hold a member unless the agreement says otherwise.
 
 Take each member through **Implement** and **Review** once, with its own
 commits that name the task. The review covers that member's commits alone.
-Submit the member when its review starts and stage it when every finding is
-settled and its checks pass. Record the staged commit on the task. Journal
-each stage, decision, hold and change of plan as it happens.
+Repeat **Pick up** before each start, submission and stage. If a changed
+member affects a prerequisite, pause its dependents. Continue independent
+authorized work where the shared terms still hold. Submit each member at
+the review gate. Stage it after all findings are settled and checks pass.
+Record the staged commit on the task. Journal each stage, decision, hold
+and change of plan as it happens.
 
 ### Open choices
 
-Keep unresolved UI choices and dependent work, including server data
-shapes, on hold for the operator's pick and required design review.
+Pause unresolved design choices and dependent work for the operator's
+pick and any review the project requires.
 
 Any other open product or architecture choice within the agreement
 belongs to the operator. Keep building on a provisional answer:
@@ -99,7 +84,7 @@ approval before anything is built on it.
 
 The limit covers the time from the delivery's first start until it is ready
 to merge. Subtract only the intervals its history records between a hold and
-the release of that hold; an open hold runs until now. The delivery's
+the release of that hold. An open hold runs until now. The delivery's
 `elapsed_minutes` leaves holds in, so work the time out from the history. A
 blocked member, an outage nobody recorded and time after a return all count.
 
@@ -110,11 +95,10 @@ Release a stop on others once its cause is gone. Respect the operator stops abov
 
 At the limit, stop where you are. Save progress in a commit and push to
 the shared branch when publication rules permit. Journal the progress,
-open questions, branch
-revision and the next action. Block the delivery on the operator, report the
-time used and ask whether to continue. Releasing the hold adds no time: go on
-only once the operator grants more, recorded as a new time cap with their
-words in the agreement.
+open questions, branch revision and the next action. Block the delivery
+on the operator, report the time used and ask whether to continue.
+Releasing the hold adds no time. Continue only after the operator approves
+the revised terms and the recorded answer and delivery limit match again.
 
 ## Change the group
 
@@ -137,10 +121,10 @@ When every member is staged, list where one member's behavior meets
 another's: shared code, or one producing what another consumes, across files
 too. With no such place, record that and skip this review.
 
-Otherwise give one fresh reviewer those interactions, the combined revision
-and the earlier rulings, and ask about the interactions alone. A separate
-Judge rules on every finding as in **Review**. Rulings on a member stay
-closed unless this shows new evidence. A fix returns its member, and the
+Otherwise apply **Review** to the interactions alone on the combined
+revision, carrying the earlier rulings. If any member or the combination
+needed self-review, hand the whole merge to the operator. Keep prior rulings
+unless this shows new evidence. A fix returns its member, and the
 member goes through submit, checks and stage again once the fix is verified.
 Record declines and known limitations on the delivery with `decline` and
 `limitation`. Link filed follow-ups with `update KEY-dN --follow-up`.
@@ -158,20 +142,23 @@ Apply these recording rules to member reviews and late findings too.
    as a fix under **Review** and stage it again. Look again only at the
    interactions the correction changed.
 3. **Check the combination.** Run the agreed checks on the final head of the
-   branch, with every member staged. Submit the delivery: it is now ready to
-   merge, and the clock stops. If anything later needs a change, return the
-   delivery and the member first, and come back through this step.
-4. **Merge** as **Deliver** says, for the whole branch. Account for every
-   staged commit and verified fix. If rewriting history, preserve the old
-   head, map each member to the new commits and compare complete trees
+   branch, with every member staged. Recheck the complete group answer,
+   permissions, decisions, holds and shared terms. Submit the delivery for
+   milestone review. The clock stops. Return the delivery and affected
+   members before rework, then come back through this step.
+4. **Hand off or merge** as **Deliver** says, for the whole branch.
+   Repeat the group checks and read merge delegation and revocations
+   immediately beforehand. A milestone grants no authority.
+   Account for every staged commit and verified fix. If rewriting history,
+   preserve the old head, map each member to the new commits and compare trees
    on the same base. Stop on unexplained differences. For a changed base,
    separately review the changes it introduces. Repeat required checks
-   on the pushed candidate and refresh the final board and PR checks.
+   on the final candidate and refresh the board and any PR.
 5. **Land.** Verify the merge and run the remaining acceptance checks of
    every member against the landed work. Record the merge and the evidence on
-   the members and in the journal, and a pull request on the delivery, which
+   the members and in the journal, and any pull request on the delivery, which
    takes no such edit once it has landed. Then `land` the delivery, which
    completes all staged members at once. On any failure, leave the delivery
    and its members open with the next action.
-6. **Close.** Remove the recovery check, freeze the journal and report as
+6. **Close.** End any recovery check, freeze the journal and report as
    **Close** says for the group.

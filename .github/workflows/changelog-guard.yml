@@ -2,7 +2,7 @@ name: Changelog guard
 
 # Fail any PR that changes build-affecting paths but carries no changelog
 # fragment under packages/cli/.changes/ — the backstop for the changelog
-# rules in .agents/skills/deliver/references/mimir.md.
+# rules in docs/contributing/delivery.md.
 # Fragments are Loom's (`breaking.<slug>.md`, `feature.<slug>.md`, `<slug>.md`),
 # and `loom changelog write` compiles them into packages/cli/CHANGELOG.md only
 # at the release cut.

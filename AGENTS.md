@@ -22,40 +22,23 @@ global rule on when to file a task, get an agreement, or load a workflow
 skill. Global rules on safety, production, deletion, worktrees and commits
 still apply. Work in a worktree or on a branch, never on `main`.
 
-How well known the work is decides who drives:
+Read [the shared routing table](.agents/routing.md) to choose the method
+for the request. Use this repository's skills in preference to personal
+copies with the same names. Keep ordinary changes and exploration local.
+Use no PR or review panel until the user asks for delivery.
 
-| The user | You |
-| --- | --- |
-| Asks for a change | Make it with them, directly, with no task |
-| Wants to try something, is unsure what they want, or wants to compare approaches | Load `work-together` |
-| Wants to talk through what to build, or asks whether an idea or a task such as MMR-12 is worth doing | Load `shape`, which leads to a decision and tasks |
-| Names a task to work on, picks a task, or asks to groom tasks | Load `groom` |
-| Asks to run a phase or deliver several tasks together, including a group picked from the board | Load the local `deliver` skill and its group method |
-| Wants to go through seeds, or asks whether a seed such as MMR-s12 is worth doing | Load `triage` |
-| Asks what is next, or about status or direction | Load `work-board` |
-
+- For every delivery read the [delivery skill](.agents/skills/deliver/SKILL.md)
+  and [Mimir's delivery checklist](docs/contributing/delivery.md) before
+  starting work on the board. The checklist governs this repository.
+  Use it in place of personal delivery and build-run instructions.
 - On a task or delivery, read the agreement, later answers and evidence on
   the board. The skills check authority before acting. A task status never
   supplies permission to start or merge.
-- When it is unclear which row fits, take the one with less process. A request
-  that names a task, such as "fix MMR-12", is the task row.
-- A session that is working together stays that way when a task comes up. Read
-  the task and carry on.
-- Only the user moves work into delivery. Grooming alone ends at agreement.
-  A request to work on an agreed task needs no second yes while that
-  agreement holds. After exploration, follow `work-together` for "ship it".
-  Keep other work local, with no PR, delivery skill or review panel.
-- For every delivery read [.agents/skills/deliver/SKILL.md](.agents/skills/deliver/SKILL.md)
-  before starting anything on the board. It alone starts work, including
-  after a slate pick. Use it in place of personal delivery and build-run
-  instructions, including handoffs inside `work-board`. For a group,
-  reserve the tasks in one delivery before starting any member.
 - Until the work moves into delivery, build UI changes in place, without the
   mocks or `design-review` that global rules ask for first.
   `packages/host/DESIGN.md` applies throughout, and `design-review` runs once
   the user moves a UI change into delivery.
-- `work-together`, `shape`, `groom` and `triage` are in this repository. Use
-  `shape` and `groom` wherever another instruction names `shaping`, `grilling`
+- Use `shape` and `groom` wherever another instruction names `shaping`, `grilling`
   or `starting-a-task`. When another skill named here is not installed, do what
   its row describes without it. If the local delivery skill is missing,
   stop before starting or publishing.
@@ -70,7 +53,9 @@ A skill's home depends on who receives it:
   runs. Add a skill here only when every Mimir user's agents
   should have it.
 - `.agents/skills/<name>/` holds repo-local skills: guidance for agents
-  working on this repository, such as `deliver` and `release-cut`.
+  working on this repository, including `release-cut`. The six methods in
+  the routing table also live here as portable sources. Keep project-only
+  checks outside those folders and the routing table.
   Link each one into Claude Code with a relative symlink,
   `ln -s ../../.agents/skills/<name> .claude/skills/<name>`, so every
   harness reads the same copy.
@@ -97,7 +82,7 @@ or upgrade `@loomcli`. `docs/contributing/architecture.md` ("CLI and MCP")
 holds the layout and version pins used here, and wins where the skill's
 conventions differ.
 
-For a change fragment follow the [delivery checklist](.agents/skills/deliver/references/mimir.md#changelog).
+For a change fragment follow the [delivery checklist](docs/contributing/delivery.md#changelog).
 For a release follow `release-cut`. `loom-changelog` is the reference for the
 `loom changelog` commands they run.
 
