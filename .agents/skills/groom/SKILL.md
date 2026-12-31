@@ -11,28 +11,20 @@ something it relied on changes.
 
 ## Check for an agreement
 
-Read each named task in full, notes included. Read `mimir workflow` and
-[progress](../../../skills/mimir/references/progress.md). Finish any
-underway step with its saved method. Use the current `groom` method and
-extra instructions for new grooming on an enabled project.
+Read each named task in full, notes included. Read the
+[board agreement](../../../skills/mimir/references/agreements.md) with
+`mimir agreement KEY-N`. Check permission to begin separately from approval
+and merge delegation. Honor later rulings and revocations. If no answer is
+on file, check the latest [agreement note](references/agreement.md).
+If neither exists, [groom the task](#groom). A grooming flag alone supplies
+no approval.
 
-Read the [board agreement](../../../skills/mimir/references/agreements.md)
-with `mimir agreement KEY-N` **even after switch-off**. A current answer
-and its go-ahead remain valid without an agreement note. Honor holds,
-later rulings and revocations. Switching off never expands permission.
-Compare the exact approved text with the task and check the premise and
-rules below. Ask again only for missing or changed terms.
-
-**When enabled**, an old note alone is evidence. Show it at pickup and
-confirm the current terms once if the board lacks a current answer. Leave
-the rest of the backlog alone. A task may be approved for later. Record
-the go-ahead only when requested, even if both decisions came in one reply.
-An agent with a grant can read the answer and wait for the operator or a
-paired device to record it.
-
-**When off and there is no recorded answer**, check the latest
-[agreement note](references/agreement.md). If neither exists,
-[groom the task](#groom). A grooming flag alone supplies no approval.
+For **Start in T3**, check that the board names this thread and system.
+The thread can open first. Recheck a pending reservation and stop if it
+fails or belongs to someone else. The explicit launch requests work on
+current agreed terms. If terms are missing or stale, settle them in the
+thread and ask for one answer to approve and begin. Never infer a go-ahead
+from a queue or wake alone.
 
 Check what still holds before relying on either form of agreement.
 
@@ -69,12 +61,12 @@ for a new yes.
    user what they are agreeing to, including each choice in it that they have
    not ruled on. Propose the target, merge method and who merges, then wait
    for agreement. Only explicit delegation authorizes an agent merge.
-6. **Record the yes** with `agree` on an enabled board or as an agreement
-   note in the ordinary process. Mark the task `groomed` separately.
+6. **Record the yes** with `agree` on a paired device. A remote grant
+   can read the answer and wait for a paired device to record it.
+   Mark the task `groomed` separately.
 
 Take related tasks through steps 1 to 4 together, then ask for one yes to the
-whole set. On an enabled board write one answer for the whole set. In the
-ordinary process every task gets its own note.
+whole set and write one answer for the whole set.
 
 When the user agrees with a change, make the change, take the fingerprint again,
 and record that text. Ask again only if the change opens a new question.

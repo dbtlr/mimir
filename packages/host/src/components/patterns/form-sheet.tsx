@@ -26,13 +26,7 @@ import { useFinalFocus } from './opener';
 import type { FinalFocus } from './opener';
 import { useOpening } from './opening';
 import { MultiRecordPicker, RecordPicker } from './record-picker';
-import {
-  READING_FOOTER_CLASS,
-  SHEET_FOOTER_BUTTON,
-  SHEET_FOOTER_CLASS,
-  SheetFrame,
-  SheetHeader,
-} from './sheet-chrome';
+import { SHEET_FOOTER_BUTTON, SHEET_FOOTER_CLASS, SheetFrame, SheetHeader } from './sheet-chrome';
 
 /*
  * Form sheet: use it to create or edit a record with
@@ -116,12 +110,8 @@ export type FormSheetProps = {
    * an existing one: "Project key `MMR`", "`MMR-743` Form sheet pattern".
    */
   context?: ReactNode;
-  /**
-   * Names what the commit does: "File seed", "Create project", "Save",
-   * "Launch". Left out while there is nothing to send, when the footer holds
-   * an outline Done in its place.
-   */
-  commitLabel?: string;
+  /** Names what the commit does: "File seed", "Create project", "Save", "Launch". */
+  commitLabel: string;
   /**
    * Sends the form. A host call returns its promise (a mutation's
    * `mutateAsync`); it must not reopen this sheet before it returns.
@@ -155,13 +145,6 @@ export type FormSheetProps = {
   noteTone?: 'default' | 'error';
   /** The desktop footer's back-out button: Cancel, or Close once part of a commit has saved. */
   cancelLabel?: string;
-  /**
-   * The form is a text to read before it is answered (a task's agreement): it
-   * opens on its title, not on a field far below what the answer is about, and
-   * from `md` its note keeps a row of its own, so an answer that comes or goes
-   * beside it moves nothing.
-   */
-  reading?: boolean;
   /** The field focus starts on, when it is not the first (Seed, after Kind). */
   initialFocus?: RefObject<HTMLElement | null>;
   /** Where focus goes on close, for an opener that is not a trigger the sheet knows. */
@@ -197,7 +180,6 @@ export function FormSheet({
   note,
   noteTone = 'default',
   cancelLabel = 'Cancel',
-  reading = false,
   initialFocus,
   finalFocus,
   result,
@@ -225,12 +207,7 @@ export function FormSheet({
     }
   }, [shows]);
 
-  const sendable = () =>
-    commitLabel !== undefined &&
-    !busy &&
-    !disabled &&
-    commitHeld !== true &&
-    onlineManager.isOnline();
+  const sendable = () => !busy && !disabled && commitHeld !== true && onlineManager.isOnline();
 
   const send = () => {
     if (!sendable()) {
@@ -247,9 +224,7 @@ export function FormSheet({
   };
 
   const firstField = () => {
-    const field =
-      initialFocus?.current ??
-      (reading ? heading.current : body.current?.querySelector<HTMLElement>(FOCUSABLE));
+    const field = initialFocus?.current ?? body.current?.querySelector<HTMLElement>(FOCUSABLE);
     if (field === null || field === undefined) {
       return null;
     }
@@ -257,12 +232,6 @@ export function FormSheet({
     return field;
   };
 
-  // A sheet to read groups its buttons wherever it is a panel, whatever the text size. The group is
-  // as wide as its buttons, so they grow only once they stack, when each fills its row.
-  const fills = reading && desktop;
-  const actions = fills
-    ? 'ml-auto flex max-w-full flex-wrap gap-x-3 gap-y-2'
-    : 'contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2';
   const header = (scrolled: boolean) => (
     <SheetHeader
       slot="form-sheet-header"
@@ -272,11 +241,11 @@ export function FormSheet({
       onClose={onClose}
       closeDisabled={busy}
       titleRef={heading}
-      titleTabIndex={shows || reading ? -1 : undefined}
+      titleTabIndex={shows ? -1 : undefined}
       className="pt-5 md:pt-7"
     />
   );
-  const frame = (footer: ComponentProps<typeof SheetFrame>['footer']) => (
+  const frame = (footer: ReactNode) => (
     <SheetFrame body={body} slot="form-sheet-body" header={header} footer={footer}>
       <FormSheetBusy.Provider value={busy}>{shown.children}</FormSheetBusy.Provider>
     </SheetFrame>
@@ -327,19 +296,13 @@ export function FormSheet({
               send();
             }}
           >
-            {frame((continues) => (
-              <div
-                data-slot="form-sheet-footer"
-                data-continues={reading && continues ? '' : undefined}
-                className={reading ? READING_FOOTER_CLASS : SHEET_FOOTER_CLASS}
-              >
+            {frame(
+              <div data-slot="form-sheet-footer" className={SHEET_FOOTER_CLASS}>
                 {note !== undefined && (
                   <p
                     id={noteId}
                     className={cn(
-                      'basis-full text-meta leading-5 text-pretty',
-                      // A row of its own, its words on the form's one measure for prose.
-                      reading ? 'pr-[max(0px,100%-27.5rem)]' : 'md:min-w-40 md:flex-1 md:pr-4',
+                      'basis-full text-meta leading-5 text-pretty md:min-w-40 md:flex-1 md:pr-4',
                       noteTone === 'error' ? 'text-state-red' : 'text-ink-dim',
                     )}
                   >
@@ -348,71 +311,59 @@ export function FormSheet({
                 )}
                 {/* From `md` the buttons keep together: where the note leaves too little room, they
                   take the row under it as one, rather than one of them dropping alone. */}
-                <div data-slot="form-sheet-actions" className={actions}>
-                  {commitLabel === undefined && (
-                    <ActionButton
-                      size="form"
-                      variant="formOutline"
-                      aria-describedby={note === undefined ? undefined : noteId}
-                      onClick={onClose}
-                      className={SHEET_FOOTER_BUTTON}
-                    >
-                      Done
-                    </ActionButton>
-                  )}
-                  {desktop && commitLabel !== undefined && (
+                <div
+                  data-slot="form-sheet-actions"
+                  className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2"
+                >
+                  {desktop && (
                     <ActionButton
                       size="form"
                       variant="formOutline"
                       disabled={busy}
                       onClick={onClose}
-                      className={cn(fills && 'grow')}
                     >
                       {cancelLabel}
                     </ActionButton>
                   )}
                   {/* The two that commit wrap as a pair, so Cancel is the one that moves off their row. */}
-                  <div className={cn(actions, fills && 'grow')}>
+                  <div className="contents md:flex md:flex-wrap md:justify-end md:gap-x-3 md:gap-y-2">
                     {secondaryCommit !== undefined && (
                       <ActionButton
                         ref={secondaryButton}
                         size="form"
                         variant="formOutline"
                         aria-busy={busy}
-                        aria-disabled={commitHeld === true ? true : undefined}
                         aria-describedby={note === undefined ? undefined : noteId}
                         disabled={busy || disabled}
                         onClick={sendSecondary}
-                        className={cn(SHEET_FOOTER_BUTTON, fills && 'grow')}
+                        className={SHEET_FOOTER_BUTTON}
                       >
                         {secondaryCommit.label}
                       </ActionButton>
                     )}
-                    {commitLabel !== undefined && (
-                      <ActionButton
-                        ref={commitButton}
-                        type="submit"
-                        size="form"
-                        aria-busy={busy}
-                        aria-disabled={commitHeld === true ? true : undefined}
-                        aria-describedby={note === undefined ? undefined : noteId}
-                        disabled={busy || disabled}
-                        onClick={({ clientX: x, clientY: y, detail }) => {
-                          // The sheet stays, so a double press's second would land on what comes next:
-                          // on Done, which stands where this button did. A key's click has no detail.
-                          if (stayOpenOnCommit && detail > 0) {
-                            dropSecondPress({ x, y });
-                          }
-                        }}
-                        className={cn(SHEET_FOOTER_BUTTON, fills && 'grow')}
-                      >
-                        {commitLabel}
-                      </ActionButton>
-                    )}
+                    <ActionButton
+                      ref={commitButton}
+                      type="submit"
+                      size="form"
+                      aria-busy={busy}
+                      aria-disabled={commitHeld === true ? true : undefined}
+                      aria-describedby={note === undefined ? undefined : noteId}
+                      disabled={busy || disabled}
+                      onClick={({ clientX: x, clientY: y, detail }) => {
+                        // The sheet stays, so a double press's second would land on what comes next:
+                        // on Done, which stands where this button did. A key's click has no detail.
+                        if (stayOpenOnCommit && detail > 0) {
+                          dropSecondPress({ x, y });
+                        }
+                      }}
+                      className={SHEET_FOOTER_BUTTON}
+                    >
+                      {commitLabel}
+                    </ActionButton>
                   </div>
                 </div>
-              </div>
-            ))}
+              </div>,
+            )}
           </form>
         )}
       </DrawerContent>
@@ -435,8 +386,6 @@ export type FormFieldProps = {
   choice?: boolean;
   /** Marks the field optional, beside its label. A required field has no marker. */
   optional?: boolean;
-  /** A text button at the label line's end that acts on the field's value: Clear, or Use default. */
-  action?: ReactNode;
   /** Help, only for a surprising input: a format, or behavior its label does not say. */
   help?: ReactNode;
   /**
@@ -458,7 +407,6 @@ export function FormField({
   label,
   choice = false,
   optional = false,
-  action,
   help,
   error,
   children,
@@ -473,14 +421,10 @@ export function FormField({
       invalid={failed ? true : undefined}
       className={cn(BLOCK_PROPS.className, className)}
     >
-      {/* The action is beside the label, not in it, so it never joins the control's name. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <FieldLabel className="flex items-baseline">
-          {label}
-          {optional && <FieldOptional />}
-        </FieldLabel>
-        {action}
-      </div>
+      <FieldLabel className="flex items-baseline">
+        {label}
+        {optional && <FieldOptional />}
+      </FieldLabel>
       {children}
       {failed ? (
         <FieldError match className="max-w-[440px] text-pretty">
@@ -674,8 +618,6 @@ export type FormGroupProps = {
   onOpenChange?: (open: boolean) => void;
   /** Marks the whole group optional, beside its heading, as a field's marker sits beside its label. */
   optional?: boolean;
-  /** The heading's level, one under the heading that holds the group. */
-  level?: 3 | 4;
   children?: ReactNode;
 };
 
@@ -692,10 +634,8 @@ export function FormGroup({
   open,
   onOpenChange,
   optional = false,
-  level = 3,
   children,
 }: FormGroupProps) {
-  const Heading = `h${level}` as const;
   const ownId = useId();
   const proseId = explanationId ?? ownId;
   const heading = 'text-base leading-6 font-semibold text-ink-bright';
@@ -745,13 +685,9 @@ export function FormGroup({
       aria-labelledby={`${proseId}-heading`}
       className="mt-2 flex flex-col gap-5 border-t border-line pt-6"
     >
-      <Heading
-        {...BLOCK_PROPS}
-        id={`${proseId}-heading`}
-        className={cn(BLOCK_PROPS.className, heading)}
-      >
+      <h3 {...BLOCK_PROPS} id={`${proseId}-heading`} className={cn(BLOCK_PROPS.className, heading)}>
         {label}
-      </Heading>
+      </h3>
       {prose}
       {/* The heading sits 20 above its first field; one field and the next, 24 (DESIGN.md, A form). */}
       <div className="flex flex-col gap-6">{children}</div>

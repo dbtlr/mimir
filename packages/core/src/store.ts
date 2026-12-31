@@ -12,7 +12,6 @@ import type {
   Size,
   TagEntityType,
   TransitionKind,
-  WorkflowProgressRecord,
 } from '@mimir/contract';
 
 import type { ArtifactStore } from './artifacts/store';
@@ -32,7 +31,6 @@ import type { SearchStore } from './search/store';
 import type { SeedStore } from './seeds/store';
 import type { TransferSource } from './transfer-source';
 import type { TransitionsFeed } from './transitions/store';
-import type { StoredWorkflow, WorkflowStore } from './workflow/store';
 
 /**
  * The coarse storage seam. The core reads work state as
@@ -230,10 +228,6 @@ export type AgreementReader = {
     id: string,
     key: string,
   ) => Promise<{ threadId: string; label: string } | undefined>;
-  pickupWorkflow: (
-    project: string,
-  ) => Promise<{ workflow: StoredWorkflow; generation: number } | undefined>;
-  pickupNotes: (id: string) => Promise<{ content: string; created_at: string }[]>;
   /** The latest answer first, reached through any member or its associated delivery. */
   agreementHistory: (id: string, history?: 'latest') => Promise<AgreementRecord[]>;
   agreementLatest: (ids: readonly string[]) => Promise<ReadonlyMap<string, AgreementRecord>>;
@@ -250,10 +244,6 @@ export type AgreementReader = {
       >
     | undefined
   >;
-  /** Every progress entry of one task or delivery, oldest first. */
-  progressHistory: (id: string) => Promise<WorkflowProgressRecord[]>;
-  /** A project's workflow settings in this same snapshot, at the newest revision or the one asked for. */
-  progressWorkflow: (project: string, revision?: number) => Promise<StoredWorkflow>;
 };
 
 /**
@@ -270,13 +260,6 @@ export type AgreementReader = {
 export type StoreWriter = AgreementReader & {
   rememberPickup: (id: string, key: string, thread: string, label: string) => Promise<void>;
   insertAgreement: (record: Omit<AgreementRecord, 'caller' | 'number'>) => Promise<AgreementRecord>;
-  /**
-   * Add one progress entry, recorded by this Store's caller, and return it. The entry states the
-   * number it takes, one past the last, so a write over progress that has moved on is refused.
-   */
-  insertProgress: (
-    input: Omit<WorkflowProgressRecord, 'caller'>,
-  ) => Promise<WorkflowProgressRecord>;
   loadDelivery: (
     id: string,
   ) => Promise<Pick<StoredDelivery, 'phase' | 'lifecycle' | 'key'> | undefined>;
@@ -295,13 +278,6 @@ export type StoreWriter = AgreementReader & {
     project: string,
     tasks: readonly string[],
   ) => Promise<ReadonlyMap<string, Standing>>;
-  /** Whether the project's workflow is on, as this transaction sees it. */
-  workflowEnabled: (project: string) => Promise<boolean>;
-  /**
-   * The IDs of the provisional decisions that name a delivery, in the order they were asked:
-   * every class, with or without a task.
-   */
-  provisionalDecisions: (delivery: string) => Promise<string[]>;
   loadArtifact: (id: string) => Promise<Artifact | undefined>;
   /** Direct children of a node (one hop, not the subtree). */
   listChildren: (parentId: string) => Promise<string[]>;
@@ -368,6 +344,7 @@ export type Store = {
    * history row this Store's writes insert.
    */
   withCaller: (caller: Caller) => Store;
+  readonly caller: Caller | null;
 
   /** The coarse bulk read every selection/derivation view starts from. */
   loadWorkingSet: () => Promise<WorkingSet>;
@@ -496,8 +473,6 @@ export type Store = {
 
   /** Guidance rules, their versions, and the changes that draft them. */
   readonly guidance: GuidanceStore;
-  /** Each project's workflow settings, as the revisions the console saved. */
-  readonly workflow: WorkflowStore;
   /** The daily brief slice — project-anchored, keyed by `KEY-bN`. */
   readonly briefs: BriefStore;
   /** The inbox's stored entries: episodes and marks only; membership is derived. */

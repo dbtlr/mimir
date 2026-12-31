@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { launchPieceT3, launchT3 } from '../api/fns/t3';
 import { T3_START_OFFLINE, useLaunchPieceT3, useLaunchT3 } from '../api/t3-queries';
+import type { NoticeOptions } from '../components/patterns/notice';
 import type { LaunchChoice } from '../lib/t3-defaults';
 
 const { toast } = vi.hoisted(() => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -90,4 +91,22 @@ describe('a T3 start made offline', () => {
     await settle();
     expect(launchPieceT3).not.toHaveBeenCalled();
   });
+});
+
+test('a lost launch response offers an explicit retry using the same request', async () => {
+  const input = { ...CHOICE, task: 'MMR-9' };
+  const { result } = renderStart(() => useLaunchT3(() => {}));
+  vi.mocked(launchT3)
+    .mockRejectedValueOnce(new Error('lost response'))
+    .mockResolvedValueOnce({ state: 'not_ready' });
+  await act(async () => {
+    await expect(result.current.mutateAsync(input)).rejects.toThrow('lost response');
+  });
+  expect(launchT3).toHaveBeenCalledOnce();
+  const options = toast.error.mock.calls[0]?.[1] as NoticeOptions;
+  expect(options.action?.label).toBe('Retry');
+  await act(async () => {
+    options.action?.onClick();
+  });
+  expect(launchT3).toHaveBeenNthCalledWith(2, { data: input });
 });

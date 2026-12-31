@@ -73,12 +73,6 @@ detail. Reads expand a stored null to an aligned list of nulls. Transfer schema
 15 carries the stored form; a missing key, or JSON null, imports as null at every version.
 Import refuses and doctor reports malformed or all-null stored lists.
 
-When the project workflow is enabled, delivery submission checks
-`decision.delivery` and `decision.lifecycle` inside the transition. A
-provisional record counts regardless of its class or task links. Confirmed
-and overturned decisions are settled. An unrelated decision never holds
-the delivery.
-
 `decision_task` owns unique decision/task pairs. `decision_history` records
 lifecycle, link, and delivery changes in insertion order. Only link rows name a
 task; birth writes no lifecycle row. Terminal decisions refuse all writes.

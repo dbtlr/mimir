@@ -22,7 +22,6 @@ export type {
   T3ConnectResult,
   T3LaunchInput,
   T3LaunchResult,
-  T3LaunchedThread,
   T3Origin,
   T3PieceLaunchInput,
   T3PieceLaunchResult,
@@ -55,8 +54,8 @@ export const connectT3 = createServerFn({ method: 'POST' }).handler(async () =>
 
 /**
  * Launch a task in a new T3 thread and queue it there: a choice, never a T3
- * operation. Answers a tagged state; `unreachable`, `not_queued`,
- * `unconfirmed`, and `untold` are worth a retry with the same attempt.
+ * operation. Answers a tagged state; only `unreachable` and `not_queued` are
+ * worth a retry with the same attempt.
  */
 export const launchT3 = createServerFn({ method: 'POST' })
   .validator((input: T3LaunchInput) => parseT3LaunchInput(input))

@@ -108,7 +108,6 @@ import { nextCommand } from './commands/next';
 import { overviewCommand } from './commands/overview';
 import { pairCommand } from './commands/pair';
 import { moveCommand, reorderCommand } from './commands/place';
-import { progressCommand, recordProgressCommand } from './commands/progress';
 import { projectsCommand } from './commands/projects';
 import { rulesCommand } from './commands/rules';
 import { scratchCommand } from './commands/scratch';
@@ -123,7 +122,6 @@ import { treeCommand } from './commands/tree';
 import { triageCommand } from './commands/triage';
 import { updateCommand } from './commands/update';
 import { versionCommand } from './commands/version';
-import { workflowCommand } from './commands/workflow';
 import { failures, MimirUsageError } from './failures';
 import { LAST_LOCAL_VERSION } from './last-local-version';
 import type { Diagnosis, Machine } from './machine';
@@ -862,7 +860,6 @@ export function createApp(source: CliSource) {
     })
       .command(getCommand(ports))
       .command(agreementCommand(ports))
-      .command(progressCommand(ports))
       .command(nextCommand(ports))
       .command(listCommand(ports))
       .command(projectsCommand(ports))
@@ -878,7 +875,6 @@ export function createApp(source: CliSource) {
       .command(dismissCommand(ports))
       .command(decisionsCommand(ports))
       .command(rulesCommand(ports))
-      .command(workflowCommand(ports))
       .command(decideCommand(ports))
       .command(decisionAnswerCommand(ports, 'confirm'))
       .command(decisionAnswerCommand(ports, 'overturn'))
@@ -892,7 +888,6 @@ export function createApp(source: CliSource) {
       .command(limitationVerb(ports))
       .command(declineVerb(ports))
       .command(agreeCommand(ports))
-      .command(recordProgressCommand(ports))
       .command(approveVerb(ports))
       .command(checkVerb(ports))
       .command(exceptVerb(ports))

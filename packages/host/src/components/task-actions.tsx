@@ -6,7 +6,6 @@ import type { ReactNode, RefObject } from 'react';
 import { taskWrites, useTransition } from '../api/node-mutations';
 import { nodeQuery } from '../api/node-queries';
 import { treeQuery } from '../api/shell-queries';
-import { heldForAgreement } from '../lib/agreement';
 import { cn } from '../lib/cn';
 import { useBrowserOnline } from '../lib/connectivity';
 import { useFocusHandoff } from '../lib/focus-main';
@@ -20,16 +19,8 @@ import { mainVerbLabel, mainVerbs, moreVerbs } from './node-record';
 import type { ActionMenuAction, ActionMenuEntry } from './patterns/action-menu';
 import { Reason } from './patterns/reason';
 import { RecordMore, moreEntries } from './record-head';
-import {
-  T3LaunchSettingsHost,
-  canLaunchOnT3,
-  explainedRow,
-  useT3LaunchEntries,
-} from './t3-launch-control';
-import { agreementAction, retryLeads, useTaskAgreement } from './task-agreement';
-import type { PendingLaunch, TaskAgreement } from './task-agreement';
+import { T3LaunchSettingsHost, canLaunchOnT3, useT3LaunchEntries } from './t3-launch-control';
 import { TaskEditSheet } from './task-edit-sheet';
-import { usePreviewedDescription } from './task-preview-record';
 import { TaskReplyButton } from './task-reply';
 import type { ShownReply } from './task-reply';
 import { ActionButton, HeldWhy } from './ui/action-button';
@@ -48,8 +39,6 @@ export const DESKTOP = '(min-width: 768px)';
 /** What a task offers, and the overlays its actions open, for a view to place. */
 type TaskActionModel = {
   main: { verb: VerbSpec; label: string }[];
-  /** What the operator answers before Start is the header's to offer, in its place (MMR-1211). */
-  agrees: 'begin' | 'review' | undefined;
   /** Offline: the main actions disable. */
   offline: boolean;
   /** A write to this task is pending: the main actions hold, keeping focus. */
@@ -64,13 +53,17 @@ type TaskActionModel = {
   overlays: ReactNode;
 };
 
-/** A More row for a verb held until the task is checked or approved: it says why in place, and does nothing. */
+/** A More row for a verb held until the task is checked: it says why in place, and does nothing. */
 function heldRow({ label, verb }: VerbSpec, why: string): ActionMenuAction {
   return {
     disabled: true,
     key: verb,
     kind: 'action',
-    label: explainedRow(label, `Held: ${why}`),
+    label: (
+      <span className="flex flex-col py-1">
+        {label} <span className="text-meta leading-5">Held: {why}</span>
+      </span>
+    ),
   };
 }
 
@@ -108,17 +101,9 @@ function useTaskActions({
   leaveTo,
   onReplying,
   onWhyHeld,
-  agreement,
-  agreementReady,
-  answersHere = false,
   sent,
 }: {
   node: EngineNode;
-  /** The task's agreement, while its project's workflow is on, and whether that is known yet. */
-  agreement: TaskAgreement | undefined;
-  agreementReady: boolean;
-  /** This view answers the agreement itself; another holds Start, which leads to the page that does. */
-  answersHere?: boolean;
   /** Shows why the verb pressed is held, from its button. */
   onWhyHeld: (from: HTMLElement) => void;
   /** The board, for the edit sheet's parent choices; `read` reads it once Edit opens. */
@@ -167,17 +152,7 @@ function useTaskActions({
   }>();
   const [editing, setEditing] = useState<string>();
   const moreRef = useRef<HTMLButtonElement | null>(null);
-  const t3 = useT3LaunchEntries(node, hostOffline, { agreement, ready: agreementReady });
-  const agrees = answersHere ? agreementAction(agreement, node) : undefined;
-  /** Why a verb waits, as its row says it and as its button's description does: a check first, then an approval. */
-  const heldBy = ({ verb }: VerbSpec, label: string) => {
-    const standing = heldVerb(node, verb);
-    if (standing !== undefined) {
-      return { row: standingLabel(standing).toLowerCase(), why: heldReason(label, standing) };
-    }
-    const row = heldForAgreement(agreement?.pickup, node, verb);
-    return row === undefined ? undefined : { row, why: `${label} is held: ${row}.` };
-  };
+  const t3 = useT3LaunchEntries(node, hostOffline);
   const edit = useRecordEditGate(nodeQuery(id).queryKey);
   // The board is read once, as the record page reads it.
   const board = useQuery({
@@ -191,7 +166,7 @@ function useTaskActions({
     !hostOffline && onlineManager.isOnline() && qc.isMutating(taskWrites(id)) === 0;
 
   const fire = (v: VerbSpec, from?: HTMLElement) => {
-    if (heldBy(v, v.label) !== undefined) {
+    if (heldVerb(node, v.verb) !== undefined) {
       if (from !== undefined) {
         onWhyHeld(from);
       }
@@ -230,10 +205,11 @@ function useTaskActions({
       },
     ],
     [
-      // An answer in Start's place leaves Start here, saying what it waits for.
-      ...[...(agrees === undefined ? [] : mainVerbs(node, desktop)), ...grouped.status].map((v) => {
-        const why = heldBy(v, v.label);
-        return why === undefined ? verbRow(v, held, fire) : heldRow(v, why.row);
+      ...grouped.status.map((v) => {
+        const standing = heldVerb(node, v.verb);
+        return standing === undefined
+          ? verbRow(v, held, fire)
+          : heldRow(v, standingLabel(standing).toLowerCase());
       }),
       ...t3,
     ],
@@ -291,24 +267,20 @@ function useTaskActions({
         open={editing === id}
         offline={hostOffline}
         finalFocus={() => moreRef.current}
-        onClose={(rewrote) => {
+        onClose={() => {
           setEditing(undefined);
-          if (rewrote) {
-            agreement?.catchUp();
-          }
         }}
       />
     </>
   );
 
   return {
-    agrees,
     fire,
-    heldWhy: (verb, label) => heldBy(verb, label)?.why,
-    main:
-      agrees === undefined
-        ? mainVerbs(node, desktop).map((verb) => ({ label: mainVerbLabel(verb, desktop), verb }))
-        : [],
+    heldWhy: ({ verb }, label) => {
+      const standing = heldVerb(node, verb);
+      return standing && heldReason(label, standing);
+    },
+    main: mainVerbs(node, desktop).map((verb) => ({ label: mainVerbLabel(verb, desktop), verb })),
     more,
     moreRef,
     offline,
@@ -377,49 +349,6 @@ function MainAction({
 }
 
 /**
- * The answer a task's agreement waits for, in Start's place: Review and
- * approve opens the sheet, and Let it begin gives the go-ahead at once. As it
- * leaves, More takes the focus, never the Start that comes after it.
- */
-function AgreementAction({
-  model,
-  agreement,
-  variant,
-}: {
-  model: TaskActionModel;
-  agreement: TaskAgreement;
-  variant: ActionButtonProps['variant'];
-}) {
-  const button = useRef<HTMLButtonElement>(null);
-  useFocusHandoff({ block: button, to: model.moreRef });
-  const begins = model.agrees === 'begin';
-  const held = begins && (model.offline || model.pending);
-  return (
-    <ActionButton
-      ref={button}
-      size="header"
-      variant={variant}
-      // It wraps where large text leaves one line too short.
-      className="max-w-full py-2 whitespace-normal"
-      aria-disabled={held ? true : undefined}
-      aria-haspopup={begins ? undefined : 'dialog'}
-      onClick={(event) => {
-        if (held) {
-          return;
-        }
-        if (begins) {
-          agreement.begin(event.currentTarget);
-        } else {
-          agreement.review(event.currentTarget);
-        }
-      }}
-    >
-      {begins ? 'Let it begin' : 'Review and approve'}
-    </ActionButton>
-  );
-}
-
-/**
  * A task record's header actions: the main actions at the header's 36, the
  * first solid and the rest page outlines, then the ⋯ More. The page renders
  * `overlays`, the reason dialog and the edit sheet, beside its column. Call it
@@ -430,33 +359,11 @@ export function useTaskHeaderActions(
   tree: EngineTree | undefined,
   offline: boolean,
   onWhyHeld: () => void,
-  {
-    agreement,
-    pending,
-    ready,
-  }: {
-    agreement: TaskAgreement | undefined;
-    pending: PendingLaunch | undefined;
-    ready: boolean;
-  },
 ): { actions: ReactNode; overlays: ReactNode } {
-  const model = useTaskActions({
-    agreement,
-    agreementReady: ready,
-    answersHere: true,
-    node,
-    offline,
-    onWhyHeld,
-    tree,
-  });
-  // An unfinished launch's Retry is the page's one solid button (seed MMR-s404).
-  const solid = retryLeads(agreement ?? pending) ? 'pageOutline' : 'action';
+  const model = useTaskActions({ node, offline, onWhyHeld, tree });
   return {
     actions: (
       <>
-        {agreement !== undefined && model.agrees !== undefined && (
-          <AgreementAction key={model.agrees} model={model} agreement={agreement} variant={solid} />
-        )}
         {model.main.map(({ verb, label }, index) => (
           <MainAction
             key={verb.verb}
@@ -464,7 +371,7 @@ export function useTaskHeaderActions(
             verb={verb}
             label={label}
             size="header"
-            variant={index === 0 ? solid : 'pageOutline'}
+            variant={index === 0 ? 'action' : 'pageOutline'}
           />
         ))}
         <RecordMore
@@ -539,17 +446,7 @@ function InspectorActions({
   reply,
   sent,
 }: InspectorActionsProps) {
-  const { agreement, ready } = useTaskAgreement({
-    node,
-    offline,
-    openTask: () => {
-      onWhyHeld(document.body);
-    },
-    words: { description: usePreviewedDescription(node.id), title: node.title },
-  });
   const model = useTaskActions({
-    agreement,
-    agreementReady: ready,
     leaveTo,
     node,
     offline,

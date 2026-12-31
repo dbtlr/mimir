@@ -30,15 +30,12 @@ export function StateBanner({
   children,
   tone = 'neutral',
   dot,
-  inSheet = false,
   ref,
 }: StateBannerTone & {
   title: string;
   /** How long the state has held ("12m ago"). */
   age?: string;
   children?: ReactNode;
-  /** The banner stands in a sheet, whose ground is a card's own, so it takes the step above. */
-  inSheet?: boolean;
   /** For a banner that takes focus from one it replaces, which it can then hold itself. */
   ref?: Ref<HTMLElement>;
 }) {
@@ -51,7 +48,6 @@ export function StateBanner({
       className={cn(
         cardVariants(),
         'px-4 pt-3 pb-4',
-        inSheet && 'bg-well-800',
         tone === 'attention' && 'border-attention/35',
         tone === 'warning' && 'border-state-red/40',
         ref !== undefined &&

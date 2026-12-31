@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { LocalEngine } from './engine';
-import { errorOf, sqliteInstance, withoutStamp } from './testing/conformance';
+import { sqliteInstance } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 import { approveGuidanceChange, checkTaskAsRead } from './testing/guidance';
 import { addingRule } from './testing/guidance-board';
-import { enableWorkflowForTest } from './testing/workflow-activation';
 
 let fixture: Instance;
 let engine: LocalEngine;
@@ -13,9 +12,7 @@ const project = 'AUR';
 const id = 'AUR-3';
 const phase = 'AUR-2';
 const terms = 'Check the import and the report';
-const on = () => enableWorkflowForTest(fixture.db, project);
 const edit = () => engine.update({ id, title: 'Read JSON' });
-const undo = () => engine.update({ id, title: 'Read CSV' });
 beforeEach(async () => {
   fixture = await sqliteInstance();
   engine = new LocalEngine(fixture.store.withCaller('device:laptop'));
@@ -44,17 +41,6 @@ async function approve(ids = [id], authorize = ids, delivery?: string) {
   });
 }
 
-async function refused(call: () => Promise<unknown>, ...mentions: string[]) {
-  const before = withoutStamp(await fixture.store.export());
-  const error = await errorOf(call());
-  expect(error.code).toBe('conflict');
-  expect(error.hint).toBeTruthy();
-  for (const term of mentions) {
-    expect(error.message).toContain(term);
-  }
-  expect(withoutStamp(await fixture.store.export())).toEqual(before);
-}
-
 async function addRule() {
   const change = await engine.guidanceOpen({
     drafts: [addingRule('check input')],
@@ -71,87 +57,29 @@ const stage = async (key: string) => {
   await engine.stage({ id: key });
 };
 
-test('queue reserves without approval, and a later permission follows the approved work', async () => {
-  await on();
+test('work on changed text keeps the original answer without granting permission', async () => {
+  await approve([id], []);
+  await edit();
   await engine.queue({ harness: 't3', id, session: 'one' });
-  await refused(() => engine.start({ id }), id, 'approval');
-  await approve([id], []);
-  await refused(() => engine.start({ id }), id, 'permission');
-  const { version } = await engine.agreement({ id });
-  await engine.recordAgreement({
-    action: 'authorize',
-    authorize: [id],
-    members: [{ id, version }],
-    reply: 'Begin',
-  });
-  await edit();
-  await refused(() => engine.start({ id }), id, 'approval');
-  await undo();
-  const replacement = new LocalEngine(fixture.store.withCaller('device:other'));
-  expect((await replacement.start({ id })).lifecycle).toBe('in_progress');
+  await stage(id);
+  expect(await engine.done({ id })).toMatchObject({ agreement_changes: [id], lifecycle: 'done' });
+  await engine.reopen({ id });
+  await engine.done({ id });
+  const view = await engine.agreement({ history: true, id });
+  expect(view.status).toMatchObject({ authorized: false, state: 'outdated' });
+  expect(view.history).toHaveLength(1);
+  expect(view.agreement?.members[0]?.title).toBe('Read CSV');
 });
 
-test('an edit holds review and staging without losing work, including after return', async () => {
-  await on();
-  await approve();
+test('a direct transition does not create an answer', async () => {
   await engine.start({ id });
-  await edit();
-  await refused(() => engine.submit({ id }), id);
-  await approve([id], []);
-  await engine.submit({ id });
-  await undo();
-  await refused(() => engine.stage({ id }), id);
-  await engine.return({ id });
-  await refused(() => engine.submit({ id }), id);
-  await refused(() => engine.done({ id }), id);
-  await approve([id], []);
-  await engine.submit({ id });
-  expect((await engine.stage({ id })).lifecycle).toBe('staged');
+  await engine.done({ id });
+  expect((await engine.agreement({ id })).agreement).toBeNull();
 });
-
-test.each(['todo', 'queued', 'in_progress'] as const)(
-  'direct completion from %s needs a go-ahead',
-  async (source) => {
-    if (source === 'queued') {
-      await engine.queue({ harness: 't3', id, session: 'one' });
-    }
-    if (source === 'in_progress') {
-      await engine.start({ id });
-    }
-    await on();
-    await refused(() => engine.done({ id }), id, 'approval');
-    await approve([id], []);
-    await refused(() => engine.done({ id }), id, 'permission');
-    await approve();
-    expect((await engine.done({ id })).lifecycle).toBe('done');
-  },
-);
-
-test.each(['done', 'abandoned'] as const)(
-  'reopening from %s requires approval and permission and honors undo',
-  async (state) => {
-    if (state === 'done') {
-      await engine.done({ id });
-    } else {
-      await engine.abandon({ id, reason: 'Deferred' });
-    }
-    await on();
-    await refused(() => engine.reopen({ id }), id);
-    await approve([id], []);
-    await refused(() => engine.reopen({ id }), id, 'permission');
-    await approve();
-    await edit();
-    await refused(() => engine.reopen({ id }), id);
-    await undo();
-    expect((await engine.reopen({ id })).lifecycle).toBe('in_progress');
-  },
-);
 
 test('guidance and agreement remain independent when both apply', async () => {
-  await on();
   await addRule();
   await checkTaskAsRead(engine, id);
-  await refused(() => engine.start({ id }), id, 'approval');
   await approve();
   await engine.start({ id });
   await engine.submit({ id });
@@ -169,7 +97,6 @@ test('guidance and agreement remain independent when both apply', async () => {
 });
 
 test('late changes after submission are recorded when the work is closed', async () => {
-  await on();
   await approve();
   await engine.start({ id });
   await engine.submit({ id });
@@ -181,8 +108,7 @@ test('late changes after submission are recorded when the work is closed', async
   expect(row?.reason).toContain(id);
 });
 
-test('group readiness needs the full approved staged set without holds or provisional answers', async () => {
-  await on();
+test('late edits to a group and its terms remain visible alongside guidance changes', async () => {
   const { id: second } = await engine.create({
     parent: phase,
     title: 'Write report',
@@ -198,38 +124,8 @@ test('group readiness needs the full approved staged set without holds or provis
   });
   await engine.deliveryStart({ id: delivery });
   const submit = () => engine.deliverySubmit({ id: delivery });
-  const ask = (scope: string, kind: 'architecture' | 'product' | 'other') =>
-    engine.decide({
-      class: kind,
-      delivery: scope,
-      options: ['Yes', 'No'],
-      project,
-      question: 'Publish?',
-      recommended: 1,
-    });
-  const other = await engine.deliveryCreate({ phase, tasks: [], title: 'Future' });
-  await ask(other.id, 'other');
-  const decisions = [];
-  for (const kind of ['architecture', 'product', 'other'] as const) {
-    decisions.push((await ask(delivery, kind)).id);
-  }
   await stage(id);
-  await refused(submit, second, ...decisions);
   await stage(second);
-  await engine.block({ id, reason: 'Wait' });
-  await refused(submit, id, ...decisions);
-  await engine.unblock({ id });
-  await refused(submit, ...decisions);
-  for (const key of decisions.slice(0, 2)) {
-    await engine.confirm({ id: key });
-  }
-  await engine.overturn({ id: decisions[2] ?? '', note: 'Changed', option: 2 });
-  await edit();
-  await refused(submit, id);
-  await undo();
-  await engine.deliveryUpdate({ agreement: 'New terms', id: delivery });
-  await refused(submit, 'terms');
-  await engine.deliveryUpdate({ agreement: terms, id: delivery });
   expect((await submit()).lifecycle).toBe('milestone');
   await edit();
   await engine.deliveryUpdate({ id: delivery, time_cap_minutes: 45 });
@@ -244,57 +140,7 @@ test('group readiness needs the full approved staged set without holds or provis
   }
 });
 
-test('independent work can proceed but edits to shared terms hold even review', async () => {
-  await on();
-  const ids = [id];
-  for (const title of ['Validate rows', 'Write help']) {
-    ids.push((await engine.create({ parent: phase, title, type: 'task' })).id);
-  }
-  await engine.depend({ id: 'AUR-4', on: [id] });
-  const { id: delivery } = await engine.deliveryCreate({
-    agreement: terms,
-    phase,
-    tasks: ids,
-    title: 'Files',
-  });
-  await approve(ids, ids, delivery);
-  await engine.deliveryStart({ id: delivery });
-  await edit();
-  await refused(() => engine.start({ id: 'AUR-4' }), id);
-  const help = { id: 'AUR-5' };
-  await engine.start(help);
-  await engine.deliveryUpdate({ agreement: 'Different checks', id: delivery });
-  await refused(() => engine.submit(help), 'terms');
-  await engine.deliveryUpdate({ agreement: terms, id: delivery });
-  await engine.submit(help);
-  expect((await engine.stage(help)).lifecycle).toBe('staged');
-});
-
-test('an enabled group cannot submit an empty, unapproved or reduced set', async () => {
-  const { id: second } = await engine.create({
-    parent: phase,
-    title: 'Write report',
-    type: 'task',
-  });
-  const { id: delivery } = await engine.deliveryCreate({
-    agreement: terms,
-    phase,
-    tasks: [id, second],
-    title: 'Files',
-  });
-  await engine.deliveryStart({ id: delivery });
-  await on();
-  const submit = () => engine.deliverySubmit({ id: delivery });
-  await refused(submit, 'approval');
-  await approve([id, second]);
-  await engine.update({ delivery: null, id: second });
-  await refused(submit, 'membership');
-  await engine.update({ delivery: null, id });
-  await refused(submit, 'member');
-});
-
 test('a fresh standalone answer can reopen a landed member without rejoining its delivery', async () => {
-  await on();
   const { id: delivery } = await engine.deliveryCreate({
     agreement: terms,
     phase,
@@ -313,9 +159,6 @@ test('a fresh standalone answer can reopen a landed member without rejoining its
   await engine.deliverySubmit({ id: delivery });
   await engine.deliveryLand({ id: delivery });
   const landed = await engine.getDelivery({ id: delivery });
-  await refused(() => engine.reopen({ id }), id, 'membership');
-  await approve([id], []);
-  await refused(() => engine.reopen({ id }), id, 'permission');
   await approve();
   const answer = await engine.agreement({ id });
   expect(answer.status).toMatchObject({ authorized: true, merge_by: 'operator', state: 'current' });
@@ -329,11 +172,22 @@ test('a fresh standalone answer can reopen a landed member without rejoining its
   });
 });
 
-test('disabled projects retain their ordinary transitions with stale agreements', async () => {
-  await approve();
+test('a group can reach its milestone with changed terms without acquiring approval', async () => {
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: terms,
+    phase,
+    tasks: [id],
+    title: 'Files',
+  });
+  await approve([id], [], delivery);
+  await engine.deliveryStart({ id: delivery });
   await edit();
   await stage(id);
-  expect(await engine.done({ id })).not.toHaveProperty('agreement_changes');
-  await engine.reopen({ id });
-  expect((await engine.done({ id })).lifecycle).toBe('done');
+  await engine.deliveryUpdate({ agreement: 'Different checks', id: delivery });
+  const result = await engine.deliverySubmit({ id: delivery });
+  expect(result.lifecycle).toBe('milestone');
+  const exported = await fixture.store.export();
+  expect(exported.deliveries[0]?.history.at(-1)?.agreement_number).toBeUndefined();
+  expect((await engine.agreement({ id: delivery })).group_current).toBe(false);
+  expect((await engine.deliveryLand({ id: delivery })).agreement_changes).toContain('terms');
 });

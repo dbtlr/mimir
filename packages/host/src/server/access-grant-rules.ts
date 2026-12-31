@@ -309,7 +309,6 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   // One Markdown document: a reference to another board inside its prose cannot be redacted.
   packedPage: OPERATORS_BRIEFS,
   park: { names: byId, redact: asNodeOrSeed },
-  progress: { names: byId, redact: unchanged },
   projects: { names: () => [], redact: asProjects },
   projectsByRemote: { names: () => [], redact: asProjects },
   queue: onNode,
@@ -322,7 +321,6 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
     ],
     redact: unchanged,
   },
-  recordProgress: { names: byId, redact: unchanged },
   reopen: onNode,
   reorder: {
     names: (input) => ('ref' in input ? [input.id, input.ref] : [input.id]),
@@ -379,8 +377,6 @@ export const GRANT_RULES: { readonly [K in EngineMethod]: GrantRule<K> } = {
   update: { names: (input) => [input.id, input.delivery, input.upstream], redact: asNode },
   updateArtifact: { names: byId, redact: asArtifact },
   updateProject: { ...onNode, manages: changesSetting },
-  // The read alone. The save is the console's, in a namespace no grant reaches.
-  workflow: { names: byProject, redact: unchanged },
 };
 
 /** What a call to `method` does that only a manage grant may, or undefined. */

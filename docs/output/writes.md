@@ -56,9 +56,8 @@ one write. Read the request and the reply with `mimir get AUR-8 --col history`:
 the block's `reason` is the request, and the `reason` on the entry that
 leaves `blocked` is the reply, or null when there was none.
 
-In a project with the workflow enabled, [agreement checks](agreements.md#when-the-project-workflow-is-on)
-also apply at start, reopen, submit, stage and direct completion. Inspect
-`agreement_changes` on completion from review or staging for late edits.
+A transition does not approve work. Inspect [agreement changes](agreements.md#acting-on-an-answer)
+on completion from review or staging for late edits.
 
 ## File a phase with its tasks in one call
 

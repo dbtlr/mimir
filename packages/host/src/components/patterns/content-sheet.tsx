@@ -274,8 +274,7 @@ export function ContentSheetItem({
   /** Unique within the sheet (a record's ID); never shown. */
   name: string;
   title: string;
-  /** Its detail's parts, or one plain line ("Saved 18 December"). */
-  detail?: DetailPartsText | string;
+  detail?: DetailPartsText;
   children: ReactNode;
 }) {
   const heading = useId();
@@ -294,7 +293,7 @@ export function ContentSheetItem({
       </h3>
       {detail !== undefined && (
         <p className="m-0 text-meta leading-5 text-ink-dim">
-          {typeof detail === 'string' ? detail : <DetailParts {...detail} />}
+          <DetailParts {...detail} />
         </p>
       )}
       <div className="mt-3">{children}</div>

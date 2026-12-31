@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { T3System } from '../api/fns/t3';
-import { useBrowserOnline } from '../lib/connectivity';
 import { broadestMode, defaultOptions, startingChoice } from '../lib/t3-defaults';
 import type { LaunchChoice, RememberedChoice } from '../lib/t3-defaults';
 import { T3_RUNTIME_MODES } from '../server/t3-states';
@@ -194,11 +193,9 @@ export type T3LaunchFormProps = {
       taskId: string;
       /** The task's title, after its id in the context line. */
       taskTitle: string;
-      /** What launching this task approves and allows, on a project whose workflow is on. */
-      meaning?: ReactNode;
       sheet?: undefined;
     }
-  | { sheet: LaunchSheet; meaning?: undefined; taskId?: undefined; taskTitle?: undefined }
+  | { sheet: LaunchSheet; taskId?: undefined; taskTitle?: undefined }
 );
 
 /**
@@ -214,7 +211,6 @@ export function T3LaunchForm({
   open,
   taskId,
   taskTitle,
-  meaning,
   sheet,
   systems,
   remembered,
@@ -233,11 +229,6 @@ export function T3LaunchForm({
   );
   const [environmentId, setEnvironmentId] = useState(first?.environmentId ?? '');
   const [branch, setBranch] = useState('');
-  const online = useBrowserOnline();
-  const note =
-    meaning === undefined || online
-      ? (sheet?.note ?? meaning)
-      : 'You’re offline. Nothing will launch later by itself.';
 
   const system = systems.find((s) => s.environmentId === environmentId);
   const provider = system?.providers.find((p) => p.providerInstanceId === choice?.model.instanceId);
@@ -306,8 +297,7 @@ export function T3LaunchForm({
       }
       commitLabel={sheet?.commitLabel ?? 'Launch'}
       commitDisabled={!complete || sheet?.leadReady === false}
-      {...(meaning === undefined ? {} : { commitHeld: !online })}
-      note={note}
+      note={sheet?.note}
       noteTone={sheet?.noteTone}
       finalFocus={finalFocus}
       onCommit={launch}

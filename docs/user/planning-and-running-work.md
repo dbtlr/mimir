@@ -100,11 +100,9 @@ is `blocking`. Mimir calculates both from the dependency links.
 
 ## Submit and finish a task
 
-If the project workflow is on, check `mimir agreement AUR-8` before
-starting. Approval can be for later. Starting, reopening and going directly
-to done also need permission to begin. You can queue a task while waiting.
-After work starts, an edit leaves the work in place. Get approval for the
-revised text before submitting or staging it.
+Check `mimir agreement AUR-8` before acting on a task. Approval can be for
+later. Confirm permission to begin and recheck changed terms before review.
+Changing the status records work without granting any permission.
 
 ```sh
 mimir start AUR-8

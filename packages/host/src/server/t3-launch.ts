@@ -46,8 +46,6 @@ type AttemptEntry = {
   opening: ThreadOpening;
   /** Set once T3 answers with the thread. */
   thread?: T3LaunchedThread;
-  /** T3 took the message that tells the thread its task is queued. */
-  told?: boolean;
 };
 
 /**
@@ -71,13 +69,6 @@ export function createAttemptRegistry(clock: () => number) {
     conflicts: (attempt: string, task: string, choice: string): boolean => {
       const entry = read(attempt);
       return entry !== undefined && (entry.task !== task || entry.choice !== choice);
-    },
-    /** Record that T3 took the message that the attempt's task is queued. */
-    markTold: (attempt: string): void => {
-      const entry = read(attempt);
-      if (entry !== undefined) {
-        entry.told = true;
-      }
     },
     /** What a known attempt opened its thread with. */
     opening: (attempt: string): ThreadOpening | undefined => read(attempt)?.opening,
@@ -109,8 +100,6 @@ export function createAttemptRegistry(clock: () => number) {
     },
     /** The thread a known attempt reached, if T3 has answered it. */
     thread: (attempt: string): T3LaunchedThread | undefined => read(attempt)?.thread,
-    /** Whether T3 took the message that an attempt's task is queued. An unknown attempt was never told. */
-    told: (attempt: string): boolean => read(attempt)?.told === true,
   };
 }
 
@@ -142,46 +131,16 @@ export function createTaskLocks() {
   };
 }
 
-/** The first message of a launched task. The launch only queues it, and `start` needs a check. */
-export const workMessage = (task: string, guidance: TaskStanding | undefined): string =>
-  guidance === undefined || taskStandingWords(guidance) === undefined
-    ? `Work ${task}.`
-    : `Work ${task}. ${checkFirst(task)}`;
+/** The thread may start before the queue write. Let the agent check the actual assignment. */
+export function workMessage(task: string, guidance: TaskStanding | undefined): string {
+  const opening = `Work ${task}. Before starting, check the agreement and confirm Start in T3 queued the task for this thread.`;
+  return guidance === undefined || taskStandingWords(guidance) === undefined
+    ? opening
+    : `${opening} ${checkFirst(task)}`;
+}
 
 const checkFirst = (task: string) =>
   `Check it against the project’s rules before you start it: mimir get ${task} --col guidance`;
-
-/** What a thread does about its task before it is queued, and how it learns that it is. */
-const waitFirst = (task: string) =>
-  `but wait: a message here will say when it is queued for this thread. Then read it and its agreement, and check that it names this thread: mimir get ${task} and mimir agreement ${task}.`;
-
-/**
- * The first message of a task whose workflow is on. The thread exists before
- * its task is queued, so an agent that reads this early is told to wait, and
- * the board, not a message, says what it may do.
- */
-export function pickupMessage(
-  task: string,
-  approved: boolean,
-  guidance: TaskStanding | undefined,
-): string {
-  if (!approved) {
-    return `Groom ${task}, ${waitFirst(task)} Settle its text and terms with the operator, then ask for one reply that both agrees to the terms and tells you to start. This message gives neither approval nor permission.`;
-  }
-  const checks =
-    guidance === undefined || taskStandingWords(guidance) === undefined
-      ? ''
-      : ` ${checkFirst(task)}`;
-  return `Work ${task}, ${waitFirst(task)} Start it only while the agreement is current and gives permission to begin.${checks}`;
-}
-
-/**
- * The message that ends the wait of {@link pickupMessage}. One text for work
- * and grooming alike, so a resend repeats it exactly and the agent reads the
- * board for which it is.
- */
-export const queuedMessage = (task: string): string =>
-  `Mimir: ${task} is queued for this thread. Read what the board says now: mimir get ${task} and mimir agreement ${task}. Start it only if the agreement is current and gives permission to begin. Otherwise groom it with the operator first.`;
 
 const BRANCH_TEXT = /^[A-Za-z0-9._/-]{1,200}$/;
 

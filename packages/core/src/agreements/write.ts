@@ -152,7 +152,7 @@ export function recordAgreement(store: Store, input: Answer) {
   return store.transact((w) => recordAgreementIn(w, input));
 }
 
-export async function recordAgreementIn(w: StoreWriter, input: Answer) {
+async function recordAgreementIn(w: StoreWriter, input: Answer) {
   requireText(input.reply, 'reply');
   const id = input.members[0]?.id;
   if (!id) {

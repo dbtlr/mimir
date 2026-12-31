@@ -1,4 +1,4 @@
-import type { T3LaunchInput, T3LaunchResult, T3LaunchedThread } from '../api/fns/t3';
+import type { T3LaunchInput, T3LaunchResult } from '../api/fns/t3';
 import { t3ThreadLink } from '../lib/t3-link';
 import type { T3ThreadHandles } from '../lib/t3-link';
 import { toast } from './patterns/notice';
@@ -12,13 +12,6 @@ export const openAction = (origin: string, handles: T3ThreadHandles) => {
   const link = t3ThreadLink(origin, handles);
   return link === null ? undefined : { label: 'Open in T3', onClick: openLink(link) };
 };
-
-/** The handles of a thread a launch reached. */
-const threadOf = ({ environmentId, threadId }: T3LaunchedThread): T3ThreadHandles => ({
-  harness: 't3',
-  host: environmentId,
-  session: threadId,
-});
 
 /** The words for an answer that leaves the control to Reconnect or Devices. */
 function unavailableMessage(
@@ -56,25 +49,24 @@ function invalidMessage(field: Extract<T3LaunchResult, { state: 'invalid' }>['fi
 }
 
 /**
- * Say what a launch answered. `unreachable`, `not_queued`, `unconfirmed`, and
- * `untold` offer a Retry, which sends the same input, attempt included. A
- * launch that found another version offers none: the operator reads it first.
+ * Say what a launch answered. Only `unreachable` and
+ * `not_queued` offer a Retry, which sends the same input, attempt included.
  */
 export function announceLaunch(
   answer: T3LaunchResult,
   input: T3LaunchInput,
-  context: { origin: string; retry: () => void; openTask?: (() => void) | undefined },
+  context: { origin: string; retry: () => void },
 ): void {
-  const { origin, openTask, retry } = context;
-  // Away from its task's page, a launch that keeps something to finish leads there.
-  const retryAction =
-    openTask === undefined
-      ? { label: 'Retry', onClick: retry }
-      : { label: 'Open task', onClick: openTask };
+  const { origin, retry } = context;
+  const retryAction = { label: 'Retry', onClick: retry };
   switch (answer.state) {
     case 'launched': {
       toast.success(`Launched on ${answer.label}. ${input.task} is queued.`, {
-        action: openAction(origin, threadOf(answer)),
+        action: openAction(origin, {
+          harness: 't3',
+          host: answer.environmentId,
+          session: answer.threadId,
+        }),
       });
       return;
     }
@@ -83,7 +75,11 @@ export function announceLaunch(
         `The thread started on ${answer.label}, but ${input.task} was not queued: ${answer.message}`,
         {
           action: retryAction,
-          cancel: openAction(origin, threadOf(answer)),
+          cancel: openAction(origin, {
+            harness: 't3',
+            host: answer.environmentId,
+            session: answer.threadId,
+          }),
         },
       );
       return;
@@ -92,41 +88,13 @@ export function announceLaunch(
       toast.error('T3 did not answer.', { action: retryAction });
       return;
     }
-    case 'unconfirmed': {
-      toast.error(`The thread started on ${answer.label}, but ${input.task} may not be queued.`, {
-        action: retryAction,
-        cancel: openAction(origin, threadOf(answer)),
-      });
-      return;
-    }
-    case 'untold': {
-      toast.error(`${input.task} is queued, but the thread on ${answer.label} wasn’t told.`, {
-        action: retryAction,
-        cancel: openAction(origin, threadOf(answer)),
-      });
-      return;
-    }
-    case 'changed': {
-      const { thread } = answer;
-      toast.error(
-        thread === undefined
-          ? `${input.task} changed before it launched. Nothing was sent to T3.`
-          : `${input.task} changed while T3 was starting. The thread on ${thread.label} is waiting.`,
-        {
-          ...(openTask === undefined ? {} : { action: retryAction }),
-          ...(thread === undefined ? {} : { cancel: openAction(origin, threadOf(thread)) }),
-        },
-      );
-      return;
-    }
     case 'taken': {
       // The holder may be the operator's own launch, in a T3 thread.
       const message =
         answer.harness === 't3'
           ? 'Already queued for a T3 thread'
           : 'Already queued for another session';
-      const holder = { harness: answer.harness, host: answer.host, session: answer.session };
-      const action = openAction(origin, holder);
+      const action = openAction(origin, answer);
       if (action === undefined) {
         toast.error(message);
       } else {

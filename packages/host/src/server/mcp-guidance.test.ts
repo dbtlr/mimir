@@ -8,7 +8,6 @@ import {
   pairTestDevice,
   approveGuidanceChange,
   checkTaskAsRead,
-  enableWorkflowForTest,
   WINDOW_VERSION,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
@@ -337,38 +336,14 @@ test('a task is checked with the values its read shows, and no client can grant 
   expect(await call(writer, 'task_status', starting)).toContain('in_progress');
 });
 
-test('MCP distinguishes a missing approval at start from a warning on accepted work', async () => {
+test('a grant may start an unapproved task without granting permission', async () => {
   const key = 'LATE';
   await engine.create({ key, name: 'Closeout', type: 'project' });
   const { id: parent } = await engine.create({ parent: key, title: 'Files', type: 'initiative' });
   const { id } = await engine.create({ parent, title: 'Import', type: 'task' });
-  const next = await engine.create({ parent, title: 'Export', type: 'task' });
-  await engine.start({ id });
-  await engine.submit({ id });
-  const { id: phase } = await engine.create({ parent, title: 'Parsers', type: 'phase' });
-  const member = await engine.create({ parent: phase, title: 'CSV', type: 'task' });
-  const { id: delivery } = await engine.deliveryCreate({ agreement: 'Ship', phase, title: 'CSV' });
-  await engine.deliveryStart({ id: delivery });
-  await engine.start({ id: member.id });
-  await engine.submit({ id: member.id });
-  await engine.stage({ id: member.id });
-  await engine.deliverySubmit({ id: delivery });
-  await enableWorkflowForTest(fixture.db, key);
-
-  const stopped = await refusal(manager, 'task_status', { action: 'start', id: next.id });
-  expect(stopped).toMatchObject({
-    code: 'conflict',
-    hints: [expect.stringContaining(`read the agreement for ${next.id}`)],
-    message: expect.stringContaining('missing approval'),
-  });
-  const done = await call(manager, 'task_status', { action: 'done', id });
-  expect(done).toContain(`[warn] agreement mismatch at closeout · missing approval, ${id}`);
-  expect(done).toContain(`note: get ${id} with view agreement`);
-  const landed = await call(manager, 'delivery', { action: 'land', id: delivery });
-  expect(landed).toContain(
-    `[warn] agreement mismatch at closeout · missing approval, ${member.id}`,
-  );
-  expect(landed).toContain(`note: get ${delivery} with view agreement`);
+  await call(manager, 'task_status', { action: 'start', id });
+  expect((await engine.getNode({ id })).lifecycle).toBe('in_progress');
+  expect((await engine.agreement({ id })).agreement).toBeNull();
 });
 
 test('stage and done over MCP are held by a changed rule, and a landing names what it left', async () => {

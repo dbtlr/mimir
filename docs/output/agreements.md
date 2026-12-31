@@ -39,65 +39,27 @@ the exact text restores the latest applicable answer if the other terms hold.
 An earlier delegation cannot override a later revocation. Still check the premise,
 later rulings, holds and ownership before acting.
 
-## When the project workflow is on
+## Acting on an answer
 
-Mimir checks the current answer in the transaction that moves the work.
-These checks apply even to a project with no guidance rules. An unmet
-requirement returns a `conflict` with a next step and leaves the record and
-its history alone.
+The board records what the operator approved. Agents check the terms,
+permission to begin and delegation to merge before acting. A task or
+delivery transition neither requires nor creates an answer. Existing
+guidance, ownership, membership and hold rules still apply.
 
-| Operation | Requirement |
-| --- | --- |
-| Queue or return for corrections | No new agreement or permission |
-| Start, reopen from done or abandoned, or finish directly from todo, queued or in progress | Current approval and permission to begin |
-| Submit a task for review or stage it | Current approval, including after a return |
-| [Submit a delivery](deliveries.md#delivery-lifecycle-writes) | Current group approval, all members staged and unheld, and all linked decisions answered |
+At a delivery milestone, the board links the current group answer if one
+matches. Closing reviewed or staged work and landing a delivery can return
+`agreement_changes` with changed task IDs and differences such as
+`membership`, `terms` or `time limit`. An empty array means the answer
+matched. If there was no answer to compare, the field is absent. Nonempty
+differences appear in the transition reason alongside any `rule_changes`.
 
-A changed prerequisite can hold a dependent member. An independent task can
-keep moving while its own approval and the shared terms hold. Reopening
-can reuse a current answer. Neither a reservation nor a change of agent
-grants permission.
+## Start in T3
 
-A landed task keeps its old delivery link for history. To reopen the task
-on its own, record standalone approval and permission to begin. Reopening
-clears that link. The delivery keeps its history and its merge delegation
-does not carry over to the task.
-
-When finishing a task from review or staging, or landing a delivery, a late
-mismatch alone does not refuse the closeout. The result includes
-`agreement_changes`, an array of changed task IDs and shared differences
-such as `membership`, `terms` or `time limit`. A missing answer reports
-`missing approval` with the affected IDs. An empty array means the check
-found no differences. The transition reason records nonempty differences
-alongside any `rule_changes`. The field is absent when this check did not run.
-Existing guidance, ownership, membership and hold rules still apply.
-
-## Console pickup
-
-The task page uses `console.pickup` with a task ID. The result is null while
-the workflow is off. Otherwise it holds an `agreement` view, whether the
-approval is usable (`approved`), its group context, a merge proposal,
-any previous note offered as evidence and the displayed `version`. The
-version also covers the settings, evidence and shared terms. It differs
-from the individual task version used by `agree`.
-
-The private console uses `console.answerPickup` with the displayed version.
-For `approve` or `approve_and_start` on a standalone task it supplies the
-target, method and merge owner. For a group member it preserves the shared
-terms and changes that task alone. A `member_only` answer identifies the
-member, keeps the other tasks’ permissions and puts the group merge on hold
-until a full group agreement. The `authorize` action grants only permission
-to begin the current task. None of these actions changes its lifecycle.
-
-The T3 adapter calls `console.reservePickup` only after it receives a thread.
-The reservation and any new permission commit together. A changed version
-refuses the operation without a partial write. For a missed message, the
-adapter looks up the receipt with `console.pickupReservation` using the
-task ID and original request key. This console-only read remains available
-after switch-off. It gives no permission to reserve the task again.
-A paired device cannot invoke
-the two console writes on the operator’s behalf. It may still record a chat
-answer with `agree`.
+A launch queues the task for the confirmed thread. It records a receipt
+for retries and leaves the agreement untouched. The agent checks the
+assignment and reads the terms in the conversation.
+[Start a conversation in T3](../user/console-projects.md#start-a-conversation-in-t3)
+explains what to do if the queue write fails.
 
 ## Record an answer
 

@@ -43,9 +43,7 @@ import {
 import { readSchemaVersion, SCHEMA_VERSION } from '../../store-sql/migrator';
 import type { DB, Executor } from '../../store-sql/schema';
 import { exportTaskChecks, orphanTaskCheckRules } from '../../store-sql/task-checks';
-import { exportWorkflow } from '../../store-sql/workflow';
 import { isCanonicalInstant, now } from '../../time';
-import { workflowFaults } from '../../workflow/validate';
 import type { DoctorBackend, DoctorDiagnosis, DoctorFinding, DoctorScopeMatch } from '../contract';
 import { isUnscoped } from '../contract';
 import type { DoctorFacet } from '../facet';
@@ -69,7 +67,6 @@ type SqlCheck =
   | 'invalid-guidance'
   | 'invalid-run-journal'
   | 'invalid-task-check'
-  | 'invalid-workflow'
   | 'dangling-edge'
   | 'dangling-parent'
   | 'malformed-timestamp'
@@ -584,33 +581,14 @@ async function checkOrphanDecisionLinks(db: Kysely<DB>): Promise<DoctorFinding[]
 }
 
 /**
- * Validate decisions, guidance, task checks, and workflow settings over one snapshot, so a write committing
+ * Validate decisions, guidance, and task checks over one snapshot, so a write committing
  * mid-check never pairs a row with history from after it.
  */
 function checkRecordsWithHistory(db: Kysely<DB>, dialect: StoreDialect): Promise<DoctorFinding[]> {
   return dialect.snapshot(db, async (tx) => [
     ...(await checkDecisionsIn(tx, dialect)),
     ...(await checkGuidanceIn(tx, dialect)),
-    ...(await checkWorkflowIn(tx, dialect)),
   ]);
-}
-
-/** Every rule an import of workflow settings refuses over. */
-async function checkWorkflowIn(db: Executor, dialect: StoreDialect): Promise<DoctorFinding[]> {
-  return workflowFaults({
-    projects: await db.selectFrom('project').select('key').execute(),
-    workflow_revisions: await exportWorkflow(db, dialect),
-  }).map(({ id, message, project, revision }) =>
-    finding({
-      check: 'invalid-workflow',
-      evidence: {},
-      locator: `workflow_revision/${project}${revision === null ? '' : `/${String(revision)}`}`,
-      message,
-      scopeKey: project,
-      stem: id,
-      where: 'workflow_revision',
-    }),
-  );
 }
 
 /** Every rule an import of guidance or of task checks refuses over, and the rows no export can hold. */
@@ -1031,7 +1009,6 @@ const CAUSES: Readonly<Record<string, string>> = {
   'invalid-guidance': 'invalid guidance',
   'invalid-run-journal': 'invalid run journal',
   'invalid-task-check': 'invalid task check',
-  'invalid-workflow': 'invalid workflow settings',
   'malformed-timestamp': 'malformed timestamp',
   'orphan-link': 'orphan link',
   'rank-mismatch': 'rank disagrees with the rankable set',

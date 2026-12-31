@@ -8,7 +8,7 @@ import { BLOCK_SELECTOR } from './form-block';
 import { headerPins } from './header-pins';
 import { FIELD_GAP, firstViewEnd, restsOf, useRestingBody } from './resting-body';
 import type { MeasuredRests } from './resting-body';
-import { CONTINUES_FOOT, SCROLLED_HEAD, useScrollCue } from './scroll-cue';
+import { SCROLLED_HEAD, useScrollCue } from './scroll-cue';
 
 /*
  * The chrome the Form sheet, the Filter sheet, and the Content sheet's reading
@@ -303,8 +303,7 @@ export function SheetFrame({
   slot: string;
   /** The header; a function is told whether text has scrolled under it (the scroll cue). */
   header: ReactNode | ((scrolled: boolean) => ReactNode);
-  /** The footer; a function is told whether text runs on under it (the scroll cue). */
-  footer: ReactNode | ((continues: boolean) => ReactNode);
+  footer: ReactNode;
   /** The sheet is as tall as its content, up to a cap (a phone's Filter sheet), so its first view ends between fields. */
   fitsContent?: boolean;
   children: ReactNode;
@@ -332,7 +331,7 @@ export function SheetFrame({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the room is what the second run waits for
   }, [restore, pinned, room]);
   useFirstView(body, fitsContent && pinned);
-  const { attach, continues, scrolled } = useScrollCue();
+  const { attach, scrolled } = useScrollCue();
   useLayoutEffect(() => {
     attach(scrolls.current);
   }, [attach, scrolls]);
@@ -391,7 +390,7 @@ export function SheetFrame({
             </div>
           </div>
           <div ref={foot} className="shrink-0">
-            {typeof footer === 'function' ? footer(pinned && continues) : footer}
+            {footer}
           </div>
         </div>
       </div>
@@ -496,9 +495,6 @@ export function SheetHeader({
  */
 export const SHEET_FOOTER_CLASS =
   'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-well-850 frame-px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:justify-end md:frame-px-8 md:pt-4 md:pb-[calc(1rem+env(safe-area-inset-bottom))]';
-
-/** The footer of a sheet to read, for the element with `data-continues`: text that runs on under it says so. */
-export const READING_FOOTER_CLASS = cn(SHEET_FOOTER_CLASS, 'relative z-10', CONTINUES_FOOT);
 
 /**
  * A button in a sheet's footer: one that does not fit beside the others takes

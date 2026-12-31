@@ -34,14 +34,9 @@ How well known the work is decides who drives:
 | Wants to go through seeds, or asks whether a seed such as MMR-s12 is worth doing | Load `triage` |
 | Asks what is next, or about status or direction | Load `work-board` |
 
-- For a bound project, read the result of `mimir workflow` before running
-  project commands, including setup and baseline tests. On a task or
-  delivery also read `mimir progress ID` to recover unfinished work.
-  Check the method and instructions for the step you are about to take.
-  Resolve conflicts with an agreement before running an affected command.
-  Follow [the handoff rules](skills/mimir/references/progress.md) for
-  changes during work. When the workflow is off, use the ordinary process
-  for new steps.
+- On a task or delivery, read the agreement, later answers and evidence on
+  the board. The skills check authority before acting. A task status never
+  supplies permission to start or merge.
 - When it is unclear which row fits, take the one with less process. A request
   that names a task, such as "fix MMR-12", is the task row.
 - A session that is working together stays that way when a task comes up. Read

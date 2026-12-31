@@ -9,12 +9,7 @@ import {
 } from '@mimir/contract';
 import type { EngineMethods } from '@mimir/contract';
 import { LocalEngine } from '@mimir/core';
-import {
-  createTestStore,
-  enableWorkflowForTest,
-  errorOf,
-  pairTestDevice,
-} from '@mimir/core/testing';
+import { createTestStore, errorOf, pairTestDevice } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 import { z } from 'zod';
 
@@ -595,7 +590,6 @@ const queries = (): Partial<Record<Method, object>> => ({
   list: { facets: LIST_FACET_NAMES, project: 'ENG', status: 'all' },
   next: { delivery: ids.delivery, project: 'ENG', within: true },
   overview: { asOf: new Date(Date.now() + 400 * 24 * 60 * 60 * 1000), project: 'ENG' },
-  progress: { history: true, id: ids.task },
   projects: { facets: FACET_NAMES },
   projectsByRemote: { remote: 'https://git.test/shared' },
   scratchGet: { id: ids.pad },
@@ -605,7 +599,6 @@ const queries = (): Partial<Record<Method, object>> => ({
   status: { id: ids.task },
   taskGuidance: { history: true, id: ids.task },
   tree: { facets: FACET_NAMES, id: 'ENG' },
-  workflow: { history: true, project: 'ENG' },
 });
 
 const search = (query: string, limit?: number) =>
@@ -1175,28 +1168,4 @@ test('agreement terms are readable in scope, but even a manage grant cannot reco
   expect(await errorOf(reader.agreement({ id: foreign.task }))).toMatchObject({
     code: 'not_found',
   });
-});
-
-test('progress grants are scoped to the subject and can never record an approval', async () => {
-  const { id } = await engine.create({ parent: 'ENG-2', title: 'Share findings', type: 'task' });
-  await enableWorkflowForTest(fixture.db, 'ENG');
-  const { version } = await reader.progress({ id });
-  const input = {
-    attempt: 'thread-99',
-    id,
-    next: 'Run review',
-    request_id: 'review',
-    state: 'started' as const,
-    step: 'review' as const,
-    version,
-    work_revision: 'sha-a',
-  };
-  expect((await errorOf(writer.recordProgress({ ...input, id: foreign.task }))).code).toBe(
-    'not_found',
-  );
-  expect((await errorOf(reader.progress({ id: foreign.task }))).code).toBe('not_found');
-  const saved = await writer.recordProgress(input);
-  expect(saved.step?.caller).toBe('grant:writer');
-  expect((await reader.progress({ id })).step).toEqual(saved.step);
-  expect((await reader.agreement({ id })).status.state).toBe('missing');
 });

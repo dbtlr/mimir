@@ -42,10 +42,7 @@ changes require a new decision. A task's `get` shows linked decision ids and
 lifecycles. Archived projects hide decisions and refuse writes.
 
 A blocking question still uses grooming `needs_answers`, `block --on you`, or a
-seed on another board. With the workflow on, any provisional decision naming a
-delivery holds its submission for milestone review. Check all classes, even
-when no task is linked. Member work and staging remain available. Apply
-corrections from overturned decisions before declaring the group ready.
+seed on another board. A provisional decision gates no work-state verb.
 
 ## Read decisions and the cap
 

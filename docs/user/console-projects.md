@@ -20,64 +20,12 @@ bar. To go back to Home, choose **All projects**.
 | Guidance | Read the rules every agent on the project works by, and rule on changes to them. |
 | Artifacts | Read [frozen work products](preserving-work-products.md) and follow links to the work they describe. |
 | Brief | Read the latest observations and check the records they cite. |
-| Details | Check the project’s status and description or [configure its workflow](#configure-a-workflow). |
+| Details | Check the project’s status and description. |
 
 Open an initiative or phase to narrow the work. On its Work page, follow
 **See all** to the filtered list. The **In** filter includes tasks under
 that container. Remove it to see the whole project. Bookmark the filtered
 URL to return to the same scope.
-
-## Configure a workflow
-
-Open **Details → Workflow**. Projects start with the workflow off.
-Saving settings leaves the switch where it is.
-You can save a revision and [read it from the CLI or MCP](../output/workflow.md).
-Only the private console can change it.
-
-Open a step to edit it in place. Closing the step keeps your edits in the
-draft. Extra instructions apply whether you use the default method or name
-a replacement skill.
-
-- Under **Review**, choose a reviewer and Judge model separately. Pick a
-  suggestion from T3 or enter an exact model ID. Any authorized provider
-  offering that ID can run the role. Leave a field empty to let the agent
-  choose.
-- Under **Deliver**, propose who merges and choose separate methods for
-  one task and a group. The defaults are operator merge, squash for one
-  task and rebase for a group. Only an explicit delegation in the agreement
-  lets an agent merge.
-
-Choose **Preview** to compare the changes or read the whole workflow.
-**Put back** undoes one change. **Save** publishes the draft as one revision.
-To restore a previous setup, open **Earlier revisions**, put one in the
-draft, then preview and save it. The intervening revisions stay available.
-
-If another save overtakes yours, compare the latest revision with your draft
-and choose which edits to keep. If someone switches the workflow while
-Preview is open, check whether your changes would take effect now. Continue
-with the displayed state or reopen Preview. Your draft stays in the editor
-until you choose **Save**. If you lose connection, keep the page open and
-retry after reconnecting. The console never sends the draft automatically.
-
-## Switch a workflow on or off
-
-Choose **Turn on…**. Read what will change and check the saved revision
-named on the button. Unsaved changes stay in the editor. You can cancel
-without changing the project. When you confirm, agents use that revision
-for new steps. A later save changes steps that have yet to start.
-
-Starting a task now requires both [approval and permission to begin](#review-a-task).
-Switching on supplies neither. If an agent lacks a required skill or model,
-the affected work waits. Hand it to an agent with that skill or model, or
-edit the setting for the step or role that has yet to begin.
-
-Choose **Turn off…** to return to the ordinary project process. Current
-steps finish under their saved settings. Existing approvals, holds and
-merge limits still stand. The saved revisions remain available.
-
-If another window saves or switches first, check the latest state and
-choose again. An offline press is never sent on reconnect. When the host
-doesn't answer, check the current state before trying again.
 
 ## Review a task
 
@@ -96,47 +44,18 @@ under review, choose the outcome that matches the work.
 
 On a phone, **Approve** completes the task and **Stage** is under **More**.
 
-### Approve a task before work starts
-
-With the project workflow on, open the task and choose **Review and approve**.
-Read the title, description and marked changes. An old agreement note is
-evidence only. If just a fingerprint survives, Mimir can compare it with
-the task today but cannot show the old wording. Confirm the version you see.
-Other tasks on the board stay as they were.
-
-Check **Who merges**, the method and the target branch. Choose **Agent**
-only if the agent may merge when the checks pass without asking again.
-A project preference does not grant that permission. For a shared agreement
-the sheet names the group. An answer here covers only the task in front of you.
-
-- **Approve for later** records the agreement. Work still needs a go-ahead.
-- **Approve and let it begin** also gives permission to start. An agent
-  waiting on the board can then start once the normal checks pass.
-- **Let it begin** gives just the go-ahead for a current agreement.
-
-None of these opens a T3 thread. Close the sheet to leave the task for
-grooming. If it changed while you were reading, compare the changes before
-answering again. Reconnect before answering offline. Nothing is sent on
-reconnect without a new press.
-
 ### Start a conversation in T3
 
-From **More**, use the shortcut for a connected system or **Start in T3** to
-choose launch settings. A task without current approval opens for grooming.
-The agent can ask for one reply to agree and begin. For a current agreement
-the launch gives permission only when T3 has confirmed a thread and Mimir
-has reserved the same version for it.
+From **More**, choose a connected system or **Start in T3**. Mimir
+opens a thread and queues the task for it. With a current agreement,
+this asks the agent to begin. If the terms are missing or have changed,
+settle them with the agent in that thread. The launch never delegates
+merging.
 
-If a launch is interrupted, use **Retry** in the same tab to continue that
-attempt. Reloading the tab does not send a second request.
-**Open in T3** takes you to a known thread even if its reservation failed.
-A thread alone gives no permission. When a task changes during launch,
-review the new terms before choosing again. If the thread missed its
-notification, retrying the message leaves the saved agreement in place.
-If T3 refuses a retry, the console keeps the attempt while you restore
-its settings. **Dismiss** forgets the attempt in this tab. It does not close
-any thread in T3 or release a reservation. Check T3 before starting again.
-See [T3 launch recovery](../guides/host-integrations.md#recover-a-task-launch).
+If the thread opens but the task is still unassigned, retry the launch
+with the same settings. Check who owns the task before starting another
+thread. You can also [read the agreement](../output/agreements.md)
+from a paired device.
 
 ## Read a daily brief
 

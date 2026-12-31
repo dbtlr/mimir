@@ -71,8 +71,7 @@ export const toast = Object.assign(
  * Mount once near the app root: it shows every `toast`. On a desktop they sit
  * bottom-left on the content column's 20px gutter, past the sidebar when it
  * shows, and 20 above the content area's bottom, past the version footer whose
- * height an ancestor sets as `--version-footer-height`, and past a page's own bottom bar, which
- * sets `--page-bar-height` on the root while it shows; on a phone, at the top (a bottom sheet's footer owns the bottom), 8
+ * height an ancestor sets as `--version-footer-height`; on a phone, at the top (a bottom sheet's footer owns the bottom), 8
  * below the top bar whose height an ancestor sets as `--top-bar-height`, on the
  * phone page's 14px gutter. While a Walkthrough covers the console, it sits 8
  * below the layer's fixed top instead, from `--layer-top-bar-height`, which the
@@ -93,7 +92,7 @@ export function NoticeHost({
     <ToastStack
       {...{ [NOTICE_STACK]: '' }}
       className={cn(
-        'max-md:top-[calc(var(--layer-top-bar-height,var(--top-bar-height,0px))+0.5rem)] md:bottom-[calc(var(--version-footer-height,0px)+var(--page-bar-height,0px)+1.25rem)] md:frame-left-5',
+        'max-md:top-[calc(var(--layer-top-bar-height,var(--top-bar-height,0px))+0.5rem)] md:bottom-[calc(var(--version-footer-height,0px)+1.25rem)] md:frame-left-5',
         // The sidebar shows from 1024 px whatever the text size, so the offset goes over both of the
         // places `md`, which is in rem, chooses between. Large text has the phone page's gutter.
         offsetPastSidebar && 'left-[calc(16rem+max(20px,0.875rem))]!',

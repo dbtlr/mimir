@@ -136,14 +136,6 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
     return domainResult(this.client.overturn.mutate(input));
   }
 
-  progress(input: EngineInput<'progress'>) {
-    return domainResult(this.client.progress.query(input));
-  }
-
-  recordProgress(input: EngineInput<'recordProgress'>) {
-    return domainResult(this.client.recordProgress.mutate(input));
-  }
-
   agreement(input: EngineInput<'agreement'>) {
     return domainResult(this.client.agreement.query(input));
   }
@@ -154,10 +146,6 @@ export class RemoteEngine extends UniformEngineBase implements Engine {
 
   taskGuidance(input: EngineInput<'taskGuidance'>) {
     return domainResult(this.client.taskGuidance.query(input));
-  }
-
-  workflow(input: EngineInput<'workflow'>) {
-    return domainResult(this.client.workflow.query(input));
   }
 
   checkTask(input: EngineInput<'checkTask'>) {
@@ -505,8 +493,6 @@ function isMutation(value: unknown): value is { mutate: (input: unknown) => Prom
 /** The console namespace's bindings, one procedure per method. */
 function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
   return {
-    answerPickup: (input: ConsoleInput<'answerPickup'>) =>
-      domainResult(client.console.answerPickup.mutate(input)),
     briefChanges: (input: ConsoleInput<'briefChanges'>) =>
       domainResult(client.console.briefChanges.query(input)),
     briefRecords: (input: ConsoleInput<'briefRecords'>) =>
@@ -524,7 +510,6 @@ function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
       domainResult(client.console.overview.query(input)),
     phaseDeliveries: (input: ConsoleInput<'phaseDeliveries'>) =>
       domainResult(client.console.phaseDeliveries.query(input)),
-    pickup: (input: ConsoleInput<'pickup'>) => domainResult(client.console.pickup.query(input)),
     pickupReservation: (input: ConsoleInput<'pickupReservation'>) =>
       domainResult(client.console.pickupReservation.query(input)),
     projectWork: (input: ConsoleInput<'projectWork'>) =>
@@ -532,11 +517,7 @@ function consoleBindings(client: TRPCClient<EngineRouter>): ConsoleEngine {
     reservePickup: (input: ConsoleInput<'reservePickup'>) =>
       domainResult(client.console.reservePickup.mutate(input)),
     review: (input: ConsoleInput<'review'>) => domainResult(client.console.review.query(input)),
-    saveWorkflow: (input: ConsoleInput<'saveWorkflow'>) =>
-      domainResult(client.console.saveWorkflow.mutate(input)),
     search: (input: ConsoleInput<'search'>) => domainResult(client.console.search.query(input)),
-    setWorkflowEnabled: (input: ConsoleInput<'setWorkflowEnabled'>) =>
-      domainResult(client.console.setWorkflowEnabled.mutate(input)),
     upstreamTasks: (input: ConsoleInput<'upstreamTasks'>) =>
       domainResult(client.console.upstreamTasks.query(input)),
   };

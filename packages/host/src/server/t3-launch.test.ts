@@ -160,16 +160,36 @@ function fakeEngine(tasks: FakeTask[], deliveries: Record<string, string> = {}) 
   const remotes: Record<string, string | null> = { BRF: null, MMR: 'github.com/dbtlr/mimir' };
   const nodes = new Map(tasks.map((task) => [task.id, task]));
   const queued: Record<string, unknown>[] = [];
+  const receipts = new Map<string, { label: string; threadId: string }>();
   const control: { refuseNext?: Error; beforeQueue?: (task: FakeTask) => void; reads: number } = {
     reads: 0,
   };
   const engine = {
-    // These boards have no workflow on: t3-pickup.test.ts holds the launches that do.
     console: {
-      pickup: async () => null,
-      pickupReservation: async () => null,
-      reservePickup: async () => {
-        throw new MimirError('validation', 'the workflow is off');
+      pickupReservation: async ({ requestKey }: { requestKey: string }) =>
+        receipts.get(requestKey) ?? null,
+      reservePickup: async ({
+        receipt,
+        id,
+        branch,
+        environmentId,
+        threadId,
+      }: {
+        id: string;
+        branch?: string;
+        environmentId: string;
+        threadId: string;
+        receipt: { requestKey: string; label: string };
+      }) => {
+        await engine.queue({
+          harness: 't3',
+          host: environmentId,
+          id,
+          session: threadId,
+          ...(branch === undefined ? {} : { branch }),
+        });
+        receipts.set(receipt.requestKey, { label: receipt.label, threadId });
+        return { threadId };
       },
     },
     getBrief: async ({ id }: { id: string }) => {
@@ -609,16 +629,11 @@ describe('the attempt registry', () => {
     expect(await h.launch({ runtimeMode: 'approval-required' })).toEqual({ state: 'refused' });
   });
 
-  test('a launched attempt past 24 hours reads taken, naming its own thread', async () => {
+  test('a receipt still identifies the thread after the in-memory attempt expires', async () => {
     const h = harness();
     expect(await h.launch()).toEqual(launched());
     h.clock.now += DAY;
-    expect(await h.launch()).toEqual({
-      harness: 't3',
-      host: 'env-valhalla',
-      session: 'thread-1',
-      state: 'taken',
-    });
+    expect(await h.launch()).toEqual(launched());
   });
 
   test('at most 256 attempts are kept; a new one evicts the oldest', async () => {
@@ -837,7 +852,8 @@ describe('step 3: the launch call', () => {
         clientRequestId: 'mimir:MMR-1:attempt-0000000001',
         environmentId: 'env-valhalla',
         interactionMode: 'plan',
-        message: 'Work MMR-1.',
+        message:
+          'Work MMR-1. Before starting, check the agreement and confirm Start in T3 queued the task for this thread.',
         modelSelection: {
           instanceId: 'codex',
           model: 'gpt-6.1-sol',
@@ -857,14 +873,20 @@ describe('step 3: the launch call', () => {
   test.each([
     [
       'never_checked',
-      'Work MMR-1. Check it against the project’s rules before you start it: mimir get MMR-1 --col guidance',
+      'Work MMR-1. Before starting, check the agreement and confirm Start in T3 queued the task for this thread. Check it against the project’s rules before you start it: mimir get MMR-1 --col guidance',
     ],
     [
       'outdated',
-      'Work MMR-1. Check it against the project’s rules before you start it: mimir get MMR-1 --col guidance',
+      'Work MMR-1. Before starting, check the agreement and confirm Start in T3 queued the task for this thread. Check it against the project’s rules before you start it: mimir get MMR-1 --col guidance',
     ],
-    ['current', 'Work MMR-1.'],
-    ['nothing_to_check', 'Work MMR-1.'],
+    [
+      'current',
+      'Work MMR-1. Before starting, check the agreement and confirm Start in T3 queued the task for this thread.',
+    ],
+    [
+      'nothing_to_check',
+      'Work MMR-1. Before starting, check the agreement and confirm Start in T3 queued the task for this thread.',
+    ],
   ] as const)('queues a task that is %s, and opens with what it needs', async (state, message) => {
     const guidance = { edited: false, rules_changed: 0, state };
     const h = harness({ tasks: [{ ...todo('MMR-1'), guidance }] });
@@ -966,8 +988,27 @@ describe('step 4: the queue', () => {
   test('a task the agent started first in this thread reads launched', async () => {
     const h = harness();
     h.fake.control.beforeQueue = (task) =>
-      Object.assign(task, { harness: 't3', lifecycle: 'in_progress', session: 'thread-1' });
+      Object.assign(task, {
+        harness: 't3',
+        host: 'env-valhalla',
+        lifecycle: 'in_progress',
+        session: 'thread-1',
+      });
     expect(await h.launch()).toEqual(launched());
+  });
+
+  test('a matching thread ID on a different system cannot claim a successful launch', async () => {
+    const h = harness();
+    h.fake.control.beforeQueue = (task) =>
+      Object.assign(task, {
+        harness: 't3',
+        host: 'env-other',
+        lifecycle: 'queued',
+        session: 'thread-1',
+      });
+    expect((await h.launch()).state).toBe('not_queued');
+    expect(await h.launch()).toMatchObject({ host: 'env-other', state: 'taken' });
+    expect(h.stub.threads.size).toBe(1);
   });
 
   test('an Engine refusal reads not_queued with its message; a retry reaches the same thread', async () => {

@@ -62,6 +62,7 @@ export const MIGRATIONS = [
   { name: '0047_workflow_progress', version: 47 },
   { name: '0048_delivery_approval', version: 48 },
   { name: '0049_delivery_closeout', version: 49 },
+  { name: '0050_retire_workflow', version: 50 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];

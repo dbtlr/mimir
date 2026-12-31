@@ -41,9 +41,6 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Job | Pattern |
 | --- | --- |
 | Pick fixed values or search records | Choice or Record picker |
-| Type an exact ID with optional suggestions | [Suggest input](src/components/patterns/suggest-input.tsx) |
-| Open a step in a framed list | [Fold row](src/components/patterns/fold-row.tsx) |
-| Resolve two edits to the same field | [Version choice](src/components/patterns/version-choice.tsx) |
 | Create or edit several fields | Form sheet |
 | Add text in place or ask for a reason | Composer or Reason |
 | Answer a task that is blocked on you | Reply |
@@ -53,22 +50,6 @@ listed in [the host instructions](AGENTS.md#three-layers).
 | Offer a one-time prompt or report a result | Suggestion or Notice |
 | Give the operator text to take somewhere else | Copy value |
 | Navigate below the sidebar breakpoint | Navigation drawer |
-
-### Workflow controls
-
-- **Suggest input.** The text in the field is the value. Show an exact ID in
-  mono. Typing filters the suggestions and the chevron opens the full list.
-  Keep a typed ID even when no provider lists it. With no suggestions, use
-  the plain text field. If the list arrives while the field has focus, wait
-  for blur before switching controls.
-- **Fold row.** A framed group has 16 on each side and a hairline between
-  rows. The whole heading opens the row. Show the step name and result on
-  the left, the status and chevron on the right. When the row opens, show
-  the result once with the step’s other facts. Closing it keeps the draft.
-- **Version choice.** Name the field that changed in both versions. Give
-  each value a radio row with its source underneath. The whole row takes
-  the press and shows focus. Leave both choices clear until the operator
-  picks one. Keep Save disabled while any choice is outstanding.
 
 ### When to ask for confirmation
 
@@ -708,9 +689,7 @@ Where the console shows how a text changed, such as a guidance rule's proposed
 wording against the wording in force, it marks the words. A mark has no hue,
 because teal, green, and violet each say something else here: it differs by
 wash, line, and weight (**adopted (MMR-1106)**). `MarkedWording` draws the text
-and `MarkKey` the key. The key names late edits for the comparison in view.
-In a task agreement, **Just added** marks words added since the version
-on screen (**adopted (MMR-1211)**).
+and `MarkKey` the key.
 
 | Mark | Look | Mark |
 | --- | --- | --- |
@@ -1684,7 +1663,7 @@ State banner when a brief run did not finish.
 
 | Part | Phone (< 768) | Desktop (≥ 768) | Mark |
 | --- | --- | --- | --- |
-| State banner | on a task, Work's first block, 24 above the description, one at most for the task's state, the sent-back banner 12 under it, then the check banner 12 under that once the work has started, with an Unsent reply (Reply) above it while one is kept; on every page that shows it, the Card block's surface (`well-850`, 1px `line` edge, 10 radius, `shadow-card` in light), 12 top, 16 sides and bottom. Its head: the state's 10 mark, 8 to the title (15 / 22, 600, `ink-bright`), its age `text-meta` `ink-dim` at the right, on the line under the title where the two do not fit on one. Prose 14 / 23 ink, 8 below the head; a label over it ("Latest note") `text-meta` `ink-dim`, 12 below the head and 2 above its text. Facts 16 below the prose under a `line` hairline, the first fact 16 under it; a button 16 below them | same | **adopted (MMR-728)**; the age on the line under the title **adopted (MMR-1108)** (`src/components/patterns/state-banner.tsx`); the check banner under it **adopted (MMR-1110)** (`src/components/task-page.tsx`) |
+| State banner | on a task, Work's first block, 24 above the description, one at most for the task's state, the sent-back banner 12 under it, then the check banner 12 under that once the work has started, with an Unsent reply (Reply) above it while one is kept; on every page that shows it, the Card block's surface (`well-850`, 1px `line` edge, 10 radius, `shadow-card` in light), 12 top, 16 sides and bottom. Its head: the state's 10 mark, centred on the title's first line, 8 to the title (15 / 22, 600, `ink-bright`, `text-wrap: pretty` **adopted (MMR-1212)**), its age `text-meta` `ink-dim` at the right, on the line under the title where the two do not fit on one. Prose 14 / 23 ink, 8 below the head; a label over it ("Latest note") `text-meta` `ink-dim`, 12 below the head and 2 above its text. Facts 16 below the prose under a `line` hairline, the first fact 16 under it; a button 16 below them | same | **adopted (MMR-728)**; the age on the line under the title **adopted (MMR-1108)** (`src/components/patterns/state-banner.tsx`); the check banner under it **adopted (MMR-1110)** (`src/components/task-page.tsx`) |
 | Banner states | Agent at work, only while a run is live (in progress with a session): the latest note, clamped to 3 whole lines with no fade, its links out of the tab order and its code blocks and tables clipped rather than scrolled, so nothing below the clamp takes focus (the Timeline holds the note whole), its age, Harness, Worker (its harness and session), and Branch as Details › Run labels them, then Open in T3, an outline with an `ink-faint` edge (on the card). Submitted for review: the summary written since the submit, its age, and the external ref as a link fact ("Pull request", "PR #653"); with no external ref, no facts. A hold: Blocked on you takes Blocked's red diamond, since a lifecycle state keeps its hue, and the card's edge in `attention` at 35%, which carries the ask, and holds the Reply under its reason (**adopted (MMR-959)**: the header's Unblock took no words); Blocked on others and Parked keep the neutral card with the state mark. A park with no reason has no banner. A task that needs answers: "Question" after the violet Needs you mark, on the same attention edge, over the note that asks it, whole, with its age, and _Answer…_ 16 below it, the walkthrough's door, an outline with an `ink-faint` edge (on the card); the Groom with agent card, where there is one, follows it. An ungroomed task's Groom with agent card takes the banner's place | same; from 1024, beside the record margin, Agent at work keeps its head and the latest note, its Harness, Worker, Branch and Open in T3 being the margin's Run group's, and Submitted for review leaves out a summary that only repeats the header's (compared with white space folded), keeping its head and the pull request | **adopted (MMR-728)**; from 1024 **adopted (MMR-980)**; Question **adopted (MMR-1126)** |
 | Sent-back banner | the State banner on its neutral edge, with no state mark: it says what happened, and the state's own banner or the header's status line carries the state. It shows on the task page alone, never in a preview, a list, or a board, for as long as the task's lifecycle is in progress, and under a hold too. "Sent back" for a return, "Reopened" for a reopen, and how long ago at the right. Its prose is the reason, whole, as Markdown, as Question draws its note: a reviewer writes lists and code. With no reason it is the head alone. It never shares a card with the state's words: 12 under the state's banner and 12 above the check banner, or first where the state has none | same, from 1024 too: beside the record margin it does not change | **adopted (MMR-1177)** (`src/components/task-page.tsx`) |
 | Check banner | the State banner on its neutral edge, with no state mark: an out-of-date check describes the record, and the task stays Ready and keeps its rank. It shows while Start is held and no state above has a banner, before any Groom with agent card. Its heading: "2 rules have changed" ("1 rule has changed"), "Edited since its check", or "Never checked against the rules"; "Checked 3d ago" at the right, but not on a task that was never checked. Its prose says that Start is held, until when, who does the check, and that the task's place in the queue stays the same; beside changed rules it names the task's text when that was edited too. Then a Row group of pressable doors, 16 below, between `line` hairlines: each rule's uncut title, and its detail parts, the change ("Reworded", "New", "Retired"), the ID, and what the rule is to the task. The rules the check named come first, those settled after it last. The button is 16 under them, an outline with an `ink-faint` edge: "None of these affect it…", "This doesn’t affect it…" for one, "It still fits the rules…" after an edit, and none on a task that was never checked. It wraps where large text leaves one line too short | same | **adopted (MMR-1108)** |
@@ -1962,23 +1941,8 @@ phone, full screen                      desktop, 640 panel
 - On a phone the close is in the top bar and the commit is full width in the
   bottom bar; there is no Cancel. On desktop the footer is Cancel then the
   commit, right-aligned, in that DOM order.
-- **Read before answering** (**adopted (MMR-1211)**). The Form sheet's
-  `reading` option puts focus on the title by default so the first field
-  cannot scroll the terms out of view. A stale answer puts focus on the
-  banner explaining what changed. The footer note has its own row at every
-  width. When there is no answer to send, the footer has a single outline
-  Done button. It closes the sheet without writing anything.
-- **Reading at large text** (**adopted (MMR-1212)**). A pinned reading
-  footer shows the scroll cue while content continues below it. Its note
-  keeps the form's 440px measure at default text size. Desktop buttons fit
-  their labels when they share a row and fill the row when stacked. Close
-  stays at most 44px across in both scroll modes so the title keeps its
-  space. A State banner title uses `text-wrap: pretty`.
-- **Facts in a reading sheet** (**adopted (MMR-1212)**). The `sheet`
-  layout uses `FactRow`. At default size the label takes 104px, followed
-  by a 16px gap. When less than 120px remains for the value, it goes under
-  the label with a 2px gap. Those measures scale with text. Rows sit 24px
-  apart at phone spacing and 14px apart at desktop spacing.
+- **Close at large text** (**adopted (MMR-1212)**). Close stays at most 44px
+  across in both scroll modes so the title keeps its space.
 - **A second commit** (**adopted (MMR-819)**). A form that creates may offer
   a second way to commit that also opens what it made (New task's Create &
   open). It is an outline button just before the commit and waits and holds
