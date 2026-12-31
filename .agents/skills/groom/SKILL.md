@@ -13,7 +13,15 @@ alone ends at agreement. Only a request to begin or resume leads to delivery.
 Use the `mimir` skill and its `references/agreements.md` for reads and
 writes. Read the full task, notes, dependencies, decisions, rules and
 current agreement. Include the delivery and every affected member for a
-group. Check the premise against the project. Reproduce a reported bug.
+group.
+
+For **Start in T3**, first verify the reservation belongs to this thread
+and system. Stop on a released, reassigned or unverifiable reservation.
+Recheck before any board write, including after waiting for an answer.
+The explicit launch requests work on current terms. A queue or wake
+alone grants nothing. Neither a launch nor a go-ahead delegates merge.
+
+Check the premise against the project. Reproduce a reported bug.
 
 - **Current answer.** Reuse the exact approved text and terms if the
   premise and rules still hold. Respect later corrections and revocations.
@@ -60,10 +68,6 @@ already agreed work supplies the go-ahead. On a paired client record any
 new permission for just the requested members, preserving the order and
 terms of the agreement. A remote grant can read an answer and must wait
 for a paired device to record a missing one.
-
-For Start in T3, verify the assignment to this thread and system before
-acting. The explicit launch requests work on current terms. A queue or
-wake alone grants nothing. Neither a launch nor a go-ahead delegates merge.
 
 Only on a delivery request, load `deliver` before starting work. For
 several tasks together, use its group method from the outset.

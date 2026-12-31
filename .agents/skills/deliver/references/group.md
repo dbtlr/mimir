@@ -21,13 +21,17 @@ group. Reuse current answers and use `groom` for missing or changed terms.
 - One time limit for the whole delivery, in minutes. Propose one if missing.
 - Target, merge method, who merges and any other limits
 
-Check permission to begin each member separately. Reserve exactly the
-agreed members in one delivery before starting any of them. Never start
-tasks to reserve them. Copy the agreed terms verbatim and match the time
-cap. Editable delivery fields grant no authority. Verify the stored terms
-and membership against the answer. Set and read back the lead's actual
-session and branch at creation and handoff. Start an agreed delivery once
-before its first member.
+Reserve the exact approved set in one delivery, even when only some
+members may start. Never start tasks to reserve them. Copy the agreed
+terms verbatim and match the time cap. Verify the stored terms and
+membership against the answer. Set and read back the lead's actual
+session and branch at creation and handoff.
+
+Start the delivery once, just before its first authorized member.
+The delivery's `authorized` flag reports whether **all** members can
+start. Even when it is false, an individual member may have permission.
+Check each member's own recorded go-ahead immediately before starting it.
+Leave members without permission reserved and unstarted.
 
 Keep one linked scratchpad for handoff. Save the base, current revision,
 outstanding work and owners, decisions, evidence and next action. After
