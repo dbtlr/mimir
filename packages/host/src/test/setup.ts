@@ -9,6 +9,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 
 import { forgetReadings } from '../lib/last-reading';
+import { forgetPendingLaunches } from '../lib/pending-launch';
 import { forgetReplyDrafts } from '../lib/reply-drafts';
 import { forgetOpenerFocusRequest } from '../lib/walkthrough-mark';
 import { forgetWhyHeld } from '../lib/why-held';
@@ -292,6 +293,7 @@ afterEach(() => {
   forgetOpenerFocusRequest();
   forgetWhyHeld();
   forgetReadings();
+  forgetPendingLaunches();
   forgetReplyDrafts();
   // Ends a watch for a double press's second (double-press.ts), which outlives its test: every
   // jsdom press lands at 0, 0, so the next test's first would count as one.

@@ -4,7 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode, RefObject } from 'react';
 
 import type { T3System } from '../api/fns/t3';
-import { t3CatalogQuery, t3OriginQuery, useConnectT3, useLaunchT3 } from '../api/t3-queries';
+import {
+  t3CatalogQuery,
+  t3OriginQuery,
+  useConnectT3,
+  useLaunchingT3,
+  useLaunchT3,
+} from '../api/t3-queries';
+import { dropPendingLaunch, usePendingLaunch } from '../lib/pending-launch';
 import { projectKeyOf } from '../lib/project-key';
 import { newAttempt } from '../lib/t3-attempt';
 import {
@@ -158,7 +165,9 @@ export function T3LaunchSettingsHost({
  * unconfigured console makes no catalog call and shows none. A state T3 cannot
  * launch from reads as one disabled row that says why, except one the row can
  * mend: a lapsed connection reconnects, and an unanswered catalog read asks
- * again. Call it under a {@link T3LaunchSettingsHost}.
+ * again. While an earlier launch of the task is pending, Retry and Dismiss
+ * stand in for the rows that start one. Call it under a
+ * {@link T3LaunchSettingsHost}.
  */
 export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMenuAction[] {
   const eligible = canLaunchOnT3(node);
@@ -186,6 +195,8 @@ export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMe
       announceLaunch(answer, input, { origin, retry });
     }
   });
+  const pending = usePendingLaunch(node.id);
+  const launching = useLaunchingT3(node.id);
   if (!eligible || origin === null) {
     return [];
   }
@@ -200,7 +211,42 @@ export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMe
     label: 'T3 unreachable, try again',
     onSelect: () => void catalog.refetch(),
   };
+  const reconnect: ActionMenuAction = {
+    ...row,
+    disabled: offline || connect.isPending,
+    label: 'Reconnect T3',
+    onSelect: () => {
+      connect.mutate();
+    },
+  };
   const data = catalog.data;
+  if (pending !== undefined && !launching) {
+    return [
+      {
+        disabled: offline,
+        key: 't3-retry',
+        kind: 'action',
+        label: 'Retry T3 launch',
+        onSelect: () => {
+          launch.mutate(pending);
+        },
+      },
+      {
+        key: 't3-dismiss',
+        kind: 'action',
+        label: (
+          <span className="flex flex-col py-1">
+            Dismiss T3 launch{' '}
+            <span className="text-meta leading-5">Check T3 first: its thread may be open.</span>
+          </span>
+        ),
+        onSelect: () => {
+          dropPendingLaunch(pending);
+        },
+      },
+      ...(data?.state === 'disconnected' ? [reconnect] : []),
+    ];
+  }
   if (data === undefined) {
     return [catalog.isError ? reread : { ...row, disabled: true }];
   }
@@ -218,16 +264,7 @@ export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMe
       ];
     }
     case 'disconnected': {
-      return [
-        {
-          ...row,
-          disabled: offline || connect.isPending,
-          label: 'Reconnect T3',
-          onSelect: () => {
-            connect.mutate();
-          },
-        },
-      ];
+      return [reconnect];
     }
     case 'unreachable': {
       return [reread];
@@ -254,7 +291,7 @@ export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMe
       }
       const remembered = recallChoice(project);
       const defaults = launchDefaults(data.systems, remembered);
-      const busy = offline || launch.isPending;
+      const busy = offline || launching;
       const run = (choice: LaunchChoice) => {
         launch.mutate({ ...choice, attempt: newAttempt(), task: node.id });
       };

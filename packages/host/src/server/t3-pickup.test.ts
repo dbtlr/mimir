@@ -9,7 +9,6 @@ import { parseT3LaunchInput } from './t3-input';
 import type { T3Settings } from './t3-settings';
 import type { T3LaunchedThread } from './t3-states';
 import { memorySecrets, STUB_ACCESS_TOKEN, stubT3 } from './t3-stub';
-import type { StubLaunchReply } from './t3-stub';
 
 const T3 = 'https://t3.example';
 const KEY = parseSecretKey(Buffer.alloc(32, 7).toString('base64'))!;
@@ -69,8 +68,8 @@ const board = async () => {
   };
 };
 
-function harness(launchReply: StubLaunchReply = 'answer') {
-  const stub = stubT3({
+function launchTarget() {
+  return stubT3({
     configured: 'env-valhalla',
     environments: {
       'env-valhalla': {
@@ -85,10 +84,12 @@ function harness(launchReply: StubLaunchReply = 'answer') {
         ],
       },
     },
-    launchReply,
     links: [],
     origin: T3,
   });
+}
+
+function harness(stub = launchTarget()) {
   const secrets = memorySecrets();
   secrets.rows.set(
     T3_SECRET_NAME,
@@ -165,3 +166,24 @@ test.each(['missing', 'current', 'outdated'])(
     expect((await board()).lifecycle).toBe('todo');
   },
 );
+
+test('a reply lost before queueing can be recovered after the host restarts', async () => {
+  const stub = launchTarget();
+  stub.setLaunchReply('drop');
+  expect((await harness(stub).launch()).state).toBe('unreachable');
+  expect(stub.threads.size).toBe(1);
+  expect(await board()).toMatchObject({ lifecycle: 'todo', session: null });
+
+  stub.setLaunchReply('answer');
+  const restarted = harness(stub);
+  expect(stub.launches).toHaveLength(1);
+  expect(await restarted.launch()).toEqual({ state: 'launched', ...THREAD });
+  expect(stub.launches[1]).toEqual(stub.launches[0]);
+  expect(stub.threads.size).toBe(1);
+  expect(await board()).toEqual({
+    approval: 'missing',
+    authorized: false,
+    lifecycle: 'queued',
+    session: THREAD.threadId,
+  });
+});
