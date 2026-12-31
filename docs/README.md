@@ -33,7 +33,8 @@ and upgrades. To limit a remote agent to some projects,
 
 ## Contribute
 
-[Set up a checkout and run the checks](../CONTRIBUTING.md).
+[Set up a checkout and run the checks](../CONTRIBUTING.md), then follow
+the [delivery checklist](contributing/delivery.md) for a pull request.
 See [how the packages fit together](contributing/architecture.md) for the
 client and host boundaries and the [console design guide](../packages/host/DESIGN.md)
 for interaction patterns.

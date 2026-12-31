@@ -1,6 +1,6 @@
 ---
 name: work-together
-description: Explore something in code with the user when its shape is not known yet. Use when the user wants to try something, is unsure what they want, or wants to compare several approaches before choosing.
+description: Explore something in code with the user when its shape is not known yet. Use in a bound Mimir project for trying ideas or comparing approaches.
 ---
 
 # Work together
@@ -20,8 +20,8 @@ delivery.
 3. Wait for the user. Their reaction picks the next step.
 
 Keep the work local, with a commit wherever the user may want to come back.
-When a task is named, read it for context and keep exploring. The board stays
-as it is unless the user asks for a note.
+When a task is named, read it with the `mimir` skill for context and keep
+exploring. Leave the board alone unless the user asks for a note.
 
 ## Compare approaches
 
@@ -53,10 +53,19 @@ the user's rulings and the summary they answered.
   show the difference and wait for agreement. If the user declines or
   hasn't answered, leave the board intact and stop here.
 
-Only then create or update the task and record one
-[board answer](../../../skills/mimir/references/agreements.md)
-with the complete summary and permission to begin. Use the exact version
-read back after writing the matching draft. Stop for any material difference.
-Use the project's target and method when settled. The operator merges unless
-they explicitly delegate. Record later changes of authority separately.
-Hand off to [deliver](../deliver/SKILL.md) to start once and finish the work.
+Settle the target and merge method if the project leaves them open.
+The operator merges unless they explicitly delegate. Use the `mimir` skill
+and its `references/agreements.md` to create or update the task.
+
+Before recording the answer, read the title, description, version and
+agreement history together. Repeat this check after any stale write.
+
+- Match the stored text to the agreed draft exactly. Stop and settle
+  any difference with the user.
+- Check for later answers even when the text matches. Reuse what is
+  already recorded. A revocation stands until the user explicitly
+  delegates again. If the order or meaning is unclear, stop and ask.
+
+On a paired client, record only the outstanding answer using the version
+from that same read. Include the summary, reply and permission to begin
+for a new approval. Hand off to `deliver` once the answer is recorded.

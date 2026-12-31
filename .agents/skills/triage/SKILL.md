@@ -1,10 +1,11 @@
 ---
 name: triage
-description: Rule on seeds by asking whether to do the work at all. Use when the user wants to triage or go through seeds, or asks whether a seed such as MMR-s12 is worth doing.
+description: Rule on seeds by asking whether to do the work at all. Use in a bound Mimir project for a seed review or a question about pursuing a seed.
 ---
 
 # Triage
 
+Use the `mimir` skill and its `references/seeds.md` for board operations.
 Keep pre-task work off the task list until the user decides to file it.
 
 Decide whether each seed should become work. The answer is no unless the seed
@@ -71,7 +72,6 @@ user to agree to the sheet or name the exceptions, and wait.
 ## Record the rulings
 
 Write what the user ruled, in words that make sense without this conversation.
-`skills/mimir/references/seeds.md` has the seed commands.
 
 | Ruling | On the board |
 | --- | --- |

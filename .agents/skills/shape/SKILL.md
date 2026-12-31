@@ -1,11 +1,12 @@
 ---
 name: shape
-description: Talk an idea through with the user until there is a decision, which may be no. Use when the user wants to talk through what to build, asks whether something is worth doing, or weighs a direction before any code.
+description: Talk an idea through with the user until there is a decision, which may be no. Use in a bound Mimir project to discuss what to build or whether a task is worth doing.
 ---
 
 # Shape
 
-Keep pre-task work off the task list until the user decides to file it.
+Use the `mimir` skill for board operations. Keep pre-task work off the task
+list until the user decides to file it.
 
 Turn a rough idea into a decision the user can act on. No is as good a result
 as yes. This is talk: the code stays as it is, and tasks are filed only after
@@ -20,7 +21,7 @@ what the whole idea rests on.
 - **Ask one question at a time.** Say what you found, propose a concrete
   answer, and say what the alternatives would change. Then wait.
 - **Look facts up yourself.** Check each claim the decision rests on against
-  the code, the principles and architecture guides, and earlier rulings on the
+  the code, applicable project guidance and earlier rulings on the
   board, the user's claims and your own included. When the evidence overturns
   something, say so.
 - **Argue against the idea.** Weigh the time, the added complexity, and what it

@@ -1,147 +1,122 @@
 ---
 name: deliver
-description: Deliver one agreed Mimir task, or several on one branch, through a verified merge. Use when the user requests delivery, including a phase or group. Leave ordinary edits, exploration and grooming alone.
+description: In a bound Mimir project, deliver agreed work on request, including a group or phase. Leave ordinary edits, exploration and grooming alone.
 ---
 
 # Deliver
 
-Use `mimir` for board operations. When delivering Mimir itself, read
-[its checklist](references/mimir.md) before pickup and apply it throughout.
-Follow the project's checks and order, including when to open a pull
-request. The lead owns the branch, board transitions and handoff. On
-resumption, match the task, branch and
-review record to the actual commits and continue from the first unmet step.
-
-For several tasks together, read [the group method](references/group.md)
-before **Pick up**. It says what the group adds to each step below.
+Use the `mimir` skill for board operations, including its
+`references/agreements.md` for reading and recording answers. Follow the
+project's checks, review method and publication order. For several tasks
+on one branch, read [the group method](references/group.md) before pickup.
+It adds to the same steps.
 
 ## Pick up
 
-Read the named task with all notes, decisions, dependencies and history.
-Read [the agreement](../../../skills/mimir/references/agreements.md) for
-the task and its group. Require the operator's approval, a request to
-begin and separate explicit delegation for an agent merge. Check later
-rulings, revocations and holds. A paired agent records the answer. An
-agent with a remote grant waits for a paired device to record it.
+Read the task in full, its history, later rulings, decisions, dependencies,
+holds, owner, rules and agreement. For a group include every member and the
+delivery. Verify the premise against the code and the rules in force.
+On resumption compare the saved evidence with the actual revision,
+branch and review results. Continue at the first unmet step.
 
-For **Start in T3**, verify this thread and system own the reservation.
-The work prompt follows the queue write. Stop on a released assignment
-or a different owner. The operator's launch requests work on
-current agreed terms. Record that go-ahead when needed. If terms are missing
-or stale, settle them here before starting. A queue or wake alone grants
-nothing. Never infer merge authority from the launch.
+**Before each start, submission, stage and merge, read first and act
+separately.** Fetch the current records and inspect the results. Compare
+the terms below, ownership, holds, dependencies, rules and later rulings
+with the work in hand. Stop the affected action on a mismatch or missing
+evidence. Only then issue the transition in a separate call. Never batch
+it with its checks or the next transition. The board can accept a change
+of status even when approval is stale.
 
-If there is no board answer, check the latest agreement note. Compare its
-fingerprint with the first 12 characters of the Git
-blob ID of the exact title, one newline and the description, with no added
-trailing newline. Use the full fields from the same read. For
-example, with the CLI and a task ID in `$task`:
+- **Approved scope.** Match the text and terms, including changes to
+  prerequisites and the group. If missing or stale, use `groom` to settle
+  only the difference. An old note alone needs one confirmation at pickup.
+  Never import it as approval. Reuse current answers across sessions.
+- **Permission to begin.** Require the recorded go-ahead for this version.
+  An explicit request to do approved work supplies it. If missing, record
+  that request before starting or ask if the user has yet to give it.
+  Only a paired client can record answers. A remote grant waits for the
+  missing answer. A queue, a status or a new owner grants nothing.
+- **Who merges.** The operator merges unless explicitly delegated in
+  the current agreement. Apply later revocations. Losing delegation
+  leaves permission to do already authorized work intact.
 
-```sh
-mimir get "$task" -f json | jq -j '.title, "\n", .description' | git hash-object --stdin | cut -c1-12
-```
-
-Check later rulings, the rules in force and the premise against the
-checkout. Reproduce a reported bug. Carry a current agreement forward
-without asking again. If it is missing or stale, settle just what is open
-with the operator. When the answer changes the promise, update the task's
-title or description first. Record the new agreement on the exact text
-before building. Recheck the approved text before submission and staging.
-
-Record the target and permitted merge method alongside the agreement.
-Reuse settled project defaults. Ask about unresolved terms before starting.
-Proceed with confirmed criteria, checks, target and merge authority only
-when dependencies and holds allow it. Respect an existing owner's work.
-If the board requires a task check, record it against the current rules
-and text before starting.
+For Start in T3, verify that the task belongs to this thread and system
+before acting. A launch requests work on current agreed terms. Stop on a
+released or reassigned reservation. With missing or stale terms, ask in
+that thread for one reply approving the terms and authorizing work.
 
 ## Implement
 
-Start the task once, before implementation, with the real session identity
-and branch. For a task already in progress, verify ownership and resume.
-After a hold, restore cleared handles with `update`.
-Use a working branch off the intended base. Keep existing work that fits
-the agreement. If the scope must change, return to **Pick up** for the
-operator's decision before continuing.
+Respect ownership, holds and dependencies. Run any required task check
+against the current rules and text. Start each task once before editing,
+with its actual session and working branch. Work off the intended base.
+Restore cleared handles on resumption. Keep existing work that fits the
+agreement. Return to **Pick up** for material changes.
 
-Prove the agreed behavior with the project's checks. Commit the change and
-record the base, commit and results.
+Prove the agreed behavior with the project's checks. Record the base,
+commit and results. Submit at the project's review gate.
 
 ## Review
 
-Give one independent reviewer a fresh context with the recorded agreement,
-the task text it covers, the exact revision and diff, acceptance criteria,
-rules and check results. Review the promise, implementation and tests in
-one pass. Only when other work needs the promise before implementation,
-review that promise first and carry its rulings into the implementation check.
+Unless the project specifies a different method, give one independent
+reviewer the agreement, task, exact revision and diff, acceptance criteria,
+rules and check results. Review the promise, implementation and tests
+together. Review a promise earlier only if another task must rely on it
+before implementation.
 
-Require the reviewer to show the supported path, observed failure, expected
-behavior and consequence for this change. Compare the same case on the
-base for a regression. Give the complete findings, including any later
-bot reports, to a separate independent Judge. Skip the Judge when there
-are no findings. The Judge rules on each finding using the evidence
-supplied, without looking for new problems.
+Require the supported path, observed failure, expected behavior and
+consequence. For a regression compare with the base. Give every finding,
+including later reports, to a separate independent Judge. Skip the Judge
+if there are no findings. Have the Judge rule on the supplied evidence
+without looking for new issues.
 
+- **Fix** a proven regression or missed promise in scope. Ask before
+  widening the agreement.
+- **Separate** a proven unrelated problem. Link existing work or file a
+  task for defined work or a seed for an open question.
 - **Decline** unsupported claims, duplicates and inconsequential issues
-  with a short reason. Nobody needs to investigate or file speculation.
-- **Separate** proven unrelated problems, however small. Link existing
-  work. On this board file a task for defined work or a seed for an open
-  question. Send another project's work to its board as a seed.
-  Leave the patch and delivery schedule alone.
-- **Fix** demonstrated regressions and missed promises within scope.
-  If the remedy needs a wider agreement, return to **Pick up** first.
+  with reasons. Leave speculation off the board.
 
-The author commits each fix and reruns the reported case and required
-checks on that commit. Record the evidence, rulings and results on the
-task with both the commit the reviewer inspected and the final verified
-head. These are the same when no fixes were needed.
-Keep a failed fix open. Revisit only rulings affected by new evidence.
-Missing independent review or an unresolved finding holds delivery.
+**When delegation is unavailable**, follow any stricter project requirement.
+Otherwise review the change yourself. Compare each criterion to the diff
+and checks, exercise the failure paths and examine untested risks. Rule
+on findings using the same evidence standard. Record and disclose the
+self-review and its limits. **The operator must merge this work**, even
+when the agreement delegated merging. Carry this restriction through
+handoffs and the whole group. Never treat an interrupted review or an
+unresolved finding as a clean result.
+
+Commit fixes and repeat the reported cases and required checks. Keep
+the reviewed revision, rulings and verified head together on the task.
+Revisit only rulings affected by new evidence.
 
 ## Deliver
 
-Submit the task for review at the project's review gate. Publish the
-working branch to the agreed remote when the project permits. Resolve later
-findings through **Review** and push any verified fixes. Before handoff or merge, confirm
-the remote head matches the final verified head, contains exactly the
-reviewed work plus its verified fixes and passes the required checks.
-Record that head, target, checks and PR link where applicable.
+Publish only where agreed. If there is a PR, check its actual head,
+target, base, outstanding comments and required checks. Resolve later
+findings through **Review**. For local delivery check the local branch
+and target. The candidate must contain exactly the reviewed change
+and verified fixes. Preserve essential evidence outside temporary checkouts.
 
-Immediately before handoff or merge, read the task again, including its full
-text, agreement, later notes, decisions, dependencies, rules and holds.
-For a group, refresh the delivery too, including its terms, membership,
-state and decisions of every status. Check each member against the agreed
-set and its recorded fingerprint. Require a milestone with all members
-staged, all answers applied and no holds. Reread board approvals, go-aheads and merge delegation for this exact set,
-including later revocations. Resolve any mismatch before handoff or merge.
-Check rules that changed after staging. Refresh the PR target, base, head, findings and check results.
-Stop on any material mismatch. Reconcile it with the operator's authority,
-return affected work for correction and repeat affected checks before
-trying again. Save essential inputs and evidence on the task or design
-record and verify recovery without the checkout.
+Repeat the pickup checks immediately before handoff or merge. Confirm
+the current target, merge method and authority. Stop on any material
+mismatch or unresolved finding.
 
-- **Operator merges.** Hand over the exact branch or PR and leave the task
-  under review. Wait for the operator to merge.
-- **Agent merges when green.** Use the project's merge method and pin the
-  merge itself to the final verified head. For a PR, require the merge tool
-  to reject a different head. Merge the exact commit by ID directly only
-  when the project permits a direct merge. Stop if the required method
-  cannot pin the head. If the head changes, verify the new candidate first.
-
-Verify the result independently. For a PR, confirm merged state, target,
-the final verified head and the resulting commit. Fetch the target and
-verify the merge result is there and includes the reviewed changes. For
-rewritten history, compare the landed change with the reviewed work
-plus all verified fixes.
-A message or successful merge request alone proves nothing. Leave the
-task open on any mismatch.
+- **Operator merges**, including after self-review. Hand over the exact
+  revision, checks and remaining steps. Leave the task under review or
+  the group at its milestone. Wait for the operator to merge.
+- **Agent merges when green.** Pin the merge to the verified head. For
+  a PR require a merge tool that rejects a different head. Merge locally
+  by commit ID only if permitted. Stop if the method cannot pin the head.
 
 ## Close
 
-Record the verified merge and run any remaining acceptance checks against
-the landed work. Keep a failed or pending check open with its next action.
-Only then mark the task done. Record lessons and follow-ups, update
-changed directions and resolve only seeds the work actually satisfies.
-Preserve evidence before releasing owned previews, watches and temporary
-work. Check for outstanding work and handoffs and leave a session summary
-when it would help the next reader. Report what landed, what passed and each declined finding with its reason.
+Verify the actual result on the intended target, fetching it when remote.
+For a PR check merged state and the merged revision. For rewritten history
+compare the landed change with the reviewed work plus verified fixes.
+A successful request alone proves nothing.
+
+Record the merge, run remaining acceptance checks and only then mark
+work done. Preserve a precise next action on any interruption. Update
+changed direction, record lessons and follow-ups, resolve only satisfied
+seeds and report results and declined findings with reasons.

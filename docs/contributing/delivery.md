@@ -1,11 +1,26 @@
 # Delivering a change to Mimir
 
-Use these checks with [deliver](../SKILL.md) and, for several tasks,
-[the group method](group.md). The lead owns the board and PR. Read
-[Contributing](../../../../CONTRIBUTING.md) and check the target's branch
+Use these checks with [deliver](../../.agents/skills/deliver/SKILL.md) and,
+for several tasks, [the group method](../../.agents/skills/deliver/references/group.md).
+The lead owns the board and PR. Read
+[Contributing](../../CONTRIBUTING.md) and check the target's branch
 rules. Confirm the target, method and who merges separately. Propose squash
 for one task or rebase to keep one commit per member. Keep an agreed method
 unless the operator changes it.
+
+Use one independent reviewer and a separate Judge for findings.
+Independent review is required here. If either required role is unavailable,
+hand off the unfinished review. For a single task, leave it in progress
+until independent review and any fixes are complete. Do not submit it or
+open a draft first. Groups follow [their own submission order](#publication-order).
+Follow the repository's UI review requirements even for a group.
+
+In T3 Code, name the thread for the task and use harness `t3`, host
+`T3CODE_ENVIRONMENT_ID` and session `T3CODE_THREAD_ID`. Set the lead's
+handles on the delivery itself as well as on tasks. For a phase, exclude
+release work unless agreed. Where supported, keep one recovery check for
+missed board notifications and interrupted work. Save its ID and the
+delivery's change cursor in the journal. Leave PR waits to the PR watch.
 
 ## Before publication
 
@@ -13,16 +28,16 @@ unless the operator changes it.
    the first failure. Run any remaining scripts individually before reporting
    failures (`check`, `test`, `test:ui`). Rewrite nested ternaries rather
    than applying a format fix that conflicts with lint.
-2. Run the [applicable checks](../../../../docs/contributing/checks.md)
+2. Run the [applicable checks](checks.md)
    and smoke the actual change with representative data on a
-   [throwaway store](../../../../docs/guides/development-sandboxes.md).
+   [throwaway store](../guides/development-sandboxes.md).
    Use a pseudo-TTY for CLI changes, curl against the development host for
    HTTP, Playwright for UI and isolated sessions for workflow changes.
    Pair a source CLI only with the development host.
 3. Apply the [changelog rules](#changelog). Decide whether the label is
    justified before opening a PR. Apply it once the draft exists.
 4. Review the agreed change and tests. Check every added or edited test
-   against [Which tests to write](../../../../docs/contributing/testing.md#which-tests-to-write).
+   against [Which tests to write](testing.md#which-tests-to-write).
    Follow the repository's UI design review and keep unresolved picks and
    dependent work with the operator. Repeat affected checks after fixes.
 
@@ -109,7 +124,7 @@ file name is the kind, with the task id as the slug:
 - `feature.mmr-267.md` — something new, or a compatible change.
 - `mmr-267.md` — a fix.
 
-Follow [Write the entry](../../../../packages/cli/.changes/README.md#write-the-entry)
+Follow [Write the entry](../../packages/cli/.changes/README.md#write-the-entry)
 for bullet style. Start each bullet with a verb and include the task ID.
 Only a breaking fragment's migration takes a heading. Links are relative to
 `packages/cli/` (`../../docs/…`). The kind decides the next version, so choose it
@@ -127,6 +142,6 @@ Run `bun run --cwd packages/cli loom changelog check` for added or amended
 fragments. For a genuinely behavior-preserving change without a fragment
 (internal, test-only, documentation or build metadata), apply
 `skip-changelog` with a one-line reason on the PR. Check
-[the guard](../../../../.github/workflows/changelog-guard.yml) for the
+[the guard](../../.github/workflows/changelog-guard.yml) for the
 build-affecting paths and release-cut exception. The label cannot waive
 a required breaking fragment.
