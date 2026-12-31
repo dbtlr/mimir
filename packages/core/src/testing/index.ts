@@ -10,8 +10,6 @@ export { addingRule } from './guidance-board';
 export * from './pairing-host';
 export * from './store';
 export * from './window-version';
-export * from './workflow';
-export * from './workflow-activation';
 export { createPgliteDialect } from '../store-postgres/pglite';
 export * from '../store-postgres/testing';
 export * from '../store-sqlite/testing';

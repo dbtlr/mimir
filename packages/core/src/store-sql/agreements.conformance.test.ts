@@ -72,14 +72,6 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
         type: 'phase',
       });
       const { id } = await engine.create({ parent: phase, title: 'A', type: 'task' });
-      const { generation, revision, version } = await engine.workflow({ project });
-      await engine.console.setWorkflowEnabled({
-        enabled: true,
-        generation,
-        project,
-        revision,
-        version,
-      });
       const terms = 'Test the report';
       await engine.recordAgreement({
         action: 'approve',
@@ -191,15 +183,6 @@ describe.each(backends)('agreement storage ($name)', ({ make }) => {
     try {
       await seed(store);
       const engine = new LocalEngine(store.withCaller('console'));
-      const project = 'ABC';
-      const { generation, revision, version } = await engine.workflow({ project });
-      await engine.console.setWorkflowEnabled({
-        enabled: true,
-        generation,
-        project,
-        revision,
-        version,
-      });
       const { id: c } = await engine.create({ parent: 'ABC-2', title: 'C', type: 'task' });
       const a = 'ABC-3';
       const b = 'ABC-4';

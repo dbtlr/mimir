@@ -30,8 +30,6 @@ import {
   guidanceCaseSchema,
   guidanceSnapshotSchema,
   parseCaller,
-  workflowProgressRecordSchema,
-  workflowSettingsSchema,
 } from '@mimir/contract';
 import type { Hold } from '@mimir/contract';
 import { z } from 'zod';
@@ -361,6 +359,7 @@ export const transferSchema = z.object({
       z.literal(25),
       z.literal(26),
       z.literal(27),
+      z.literal(28),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -440,15 +439,6 @@ export const transferSchema = z.object({
       to_value: nullableText,
     }),
   ),
-  workflow_progress: z.array(workflowProgressRecordSchema),
-  workflow_revisions: z.array(
-    z.object({
-      project_key: key,
-      revision: positive,
-      saved_at: text,
-      settings: workflowSettingsSchema(),
-    }),
-  ),
 }) satisfies z.ZodType<StoreExport>;
 
 /** A hold history row carries the owner on both sides of a stop. */
@@ -494,26 +484,20 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
-/** Version 27, written before workflow progress (MMR-1212). */
-export const transferSchemaBeforeProgress = transferSchema.extend({
+/** Only version 28 and later can link a milestone to a recorded agreement. */
+export const transferSchemaBeforeMilestones = transferSchema.extend({
   deliveries: z
     .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
     .default([]),
-  workflow_progress: before((): StoreExport['workflow_progress'] => []),
-}) satisfies z.ZodType<StoreExport>;
+});
 
 /** Version 26. Dropping a member-only marker would widen an approval, so reject it. */
-export const transferSchemaBeforeMemberOnly = transferSchemaBeforeProgress.extend({
+export const transferSchemaBeforeMemberOnly = transferSchemaBeforeMilestones.extend({
   agreements: z.array(agreementRecordSchema.omit({ member_only: true })),
 }) satisfies z.ZodType<StoreExport>;
 
-/** Version 25, written before workflow settings (MMR-1210). */
-export const transferSchemaBeforeWorkflow = transferSchemaBeforeMemberOnly.extend({
-  workflow_revisions: before((): StoreExport['workflow_revisions'] => []),
-}) satisfies z.ZodType<StoreExport>;
-
 /** Version 24, written before agreements (MMR-1208). */
-export const transferSchemaBeforeAgreements = transferSchemaBeforeWorkflow.extend({
+export const transferSchemaBeforeAgreements = transferSchemaBeforeMemberOnly.extend({
   agreements: before((): StoreExport['agreements'] => []),
 }) satisfies z.ZodType<StoreExport>;
 

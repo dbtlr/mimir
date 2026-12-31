@@ -21,7 +21,6 @@ import { createSqlSearchStore } from './search';
 import { createSqlSeedStore } from './seeds';
 import { importSqlStore, readSqlExport } from './transfer';
 import { createSqlTransitionsFeed } from './transitions';
-import { createSqlWorkflowStore } from './workflow';
 import { loadNodesForProjects, loadProjects, loadWorkingSet } from './working-set';
 import { createSqlWriter } from './writer';
 
@@ -59,6 +58,7 @@ export function createSqlStore(
     artifacts: createSqlArtifactStore(db, dialect),
     bodySections: createSqlBodySectionStore(db, dialect),
     briefs: createSqlBriefStore(db, dialect),
+    caller,
     checklist: createSqlChecklistStore(db, dialect),
     decisions: createSqlDecisionStore(db, dialect, caller),
     deliveries: createSqlDeliveryStore(db, dialect, caller),
@@ -79,6 +79,5 @@ export function createSqlStore(
     transact: (fn) => dialect.write(db, (tx) => fn(createSqlWriter(tx, dialect, caller))),
     transitions: createSqlTransitionsFeed(db, dialect),
     withCaller: (next) => createSqlStore(db, dialect, next),
-    workflow: createSqlWorkflowStore(db, dialect, caller),
   };
 }

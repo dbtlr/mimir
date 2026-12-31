@@ -211,7 +211,7 @@ describe('SQLite queue lifecycle', () => {
       const task = await createTask(source.store, { parentId: parent.id, title: 't' });
       await engine.queue({ harness: 'loom', id: task.id, session: 'run' });
       const document = await source.store.export();
-      expect(document.schema_version).toBe(28);
+      expect(document.schema_version).toBe(29);
       await target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' });
       const imported = await new LocalEngine(target.store).getNode({ id: task.id });
       expect(imported.status).toBe('queued');

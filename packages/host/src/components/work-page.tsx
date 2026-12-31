@@ -2,7 +2,7 @@ import type { EngineNode, EngineTree, NodeRef } from '@mimir/contract';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 
 import { agentActivityQuery } from '../api/agent-queries';
 import { HostFaultError, isEngineRefusal } from '../api/errors';
@@ -77,13 +77,10 @@ import { StatusBadge, StatusWord } from './ui/status-badge';
 export function RecordColumn({
   offline,
   workspace,
-  ref,
   children,
 }: {
   offline: boolean;
   workspace?: boolean;
-  /** The page's scroller, for a bar under it that shows the scroll cue. */
-  ref?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
   return (
@@ -92,7 +89,6 @@ export function RecordColumn({
     // scroller runs under a notched phone's side insets (frame-bleed), so a
     // list group's band and its hairline reach the screen's edges.
     <main
-      ref={ref}
       tabIndex={-1}
       data-testid="record-scroll"
       className={cn(
@@ -623,12 +619,9 @@ export function RelationRow({
 export function ContainerDetails({
   record,
   rollup = false,
-  children,
 }: {
   record: EngineNode;
   rollup?: boolean;
-  /** Sections of the record's own, before its facts: a project's Workflow. */
-  children?: ReactNode;
 }) {
   const description = trimBlankLines(record.description ?? '');
   const prerequisites = record.deps === undefined ? [] : prerequisiteRows(record.deps);
@@ -672,7 +665,6 @@ export function ContainerDetails({
           </div>
         </DetailsSection>
       )}
-      {children}
       <section aria-label="Facts" className="py-6 last:pb-0">
         {hasSignals(record) && (
           <div className="mb-4">

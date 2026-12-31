@@ -175,7 +175,7 @@ schemas, and the procedure table is checked against the Engine's methods.
 Each decoded output schema is checked against the core projection it
 replaces, and the wire tests compare every read locally and remotely.
 The `console` namespace crosses `/trpc` too, so a method there is open to every paired
-device. A write that belongs to the console alone, such as `console.saveWorkflow`, checks
+device. A write that belongs to the console alone, such as `console.reservePickup`, checks
 that the Store's caller is `console`.
 Superjson preserves `Date` values and explicit `undefined` across the wire.
 Engine timestamps, including nested facet timestamps, are `Date` values;

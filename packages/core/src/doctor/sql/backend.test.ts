@@ -19,7 +19,6 @@ import { sqliteDialect } from '../../store-sqlite/index';
 import { createSqliteTestStore } from '../../store-sqlite/testing';
 import { refusalOf, seedWorkingSet } from '../../testing/conformance';
 import { seedGuidanceBoard } from '../../testing/guidance-board';
-import { saveWorkflowAsRead } from '../../testing/workflow';
 import { documentSource } from '../../transfer-source';
 import type { DoctorBackend, DoctorFinding } from '../contract';
 import { createSqlDoctorBackend, TIMESTAMP_BATCH } from './backend';
@@ -584,49 +583,6 @@ describe.each(arms)('$name', (arm) => {
     },
   );
 
-  // The faults themselves are rows of workflow/validate.test.ts.
-  testOnSqlite(
-    `${arm.name}: doctor reports damaged workflow settings that export keeps and import refuses`,
-    async () => {
-      const f = await arm.make();
-      const target = await arm.make();
-      try {
-        const engine = new LocalEngine(f.store.withCaller('console'));
-        await engine.create({ key: 'WRK', name: 'Work', type: 'project' });
-        await saveWorkflowAsRead(engine, 'WRK');
-        await arm.unconstrained(f.db, [
-          `UPDATE workflow_revision SET revision = 2, settings = '{"fields":{},"steps":{}}'`,
-        ]);
-        const { findings } = await f.doctor.diagnose(undefined);
-        expect(findings.map((row) => [row.code, row.scopeKey, row.locator, row.message])).toEqual([
-          [
-            'invalid-workflow',
-            'WRK',
-            'workflow_revision/WRK',
-            'revisions do not count up from 1 without a gap',
-          ],
-          [
-            'invalid-workflow',
-            'WRK',
-            'workflow_revision/WRK/2',
-            'does not hold whole workflow settings',
-          ],
-        ]);
-        expect(await refusalOf(engine.workflow({ project: 'WRK' }))).toContain('is damaged');
-        const document = await f.store.export();
-        expect(document.workflow_revisions).toHaveLength(1);
-        expect(
-          await refusalOf(
-            target.store.import(documentSource(document), { dryRun: false, mode: 'fresh' }),
-          ),
-        ).toContain('workflow_revisions.0.settings');
-      } finally {
-        await f.close();
-        await target.close();
-      }
-    },
-  );
-
   // The faults themselves are rows of guidance/task-check-validate.test.ts.
   testOnSqlite(
     `${arm.name}: doctor reports a task check fault that export keeps and import refuses`,
@@ -725,10 +681,6 @@ describe.each(arms)('$name', (arm) => {
         await sql.raw('DROP TABLE agreement').execute(f.db);
         // 0046 recreates the host's reservation receipts alongside the agreement change.
         await sql.raw('DROP TABLE pickup_reservation').execute(f.db);
-        // 0044, 0045 and 0047 add the workflow tables; the steps cannot add them twice.
-        await sql.raw('DROP TABLE workflow_progress').execute(f.db);
-        await sql.raw('DROP TABLE workflow_activation').execute(f.db);
-        await sql.raw('DROP TABLE workflow_revision').execute(f.db);
         // 0042 adds the task-check tables, which name the rules that 0039 adds.
         await sql.raw('DROP TABLE task_check_rule').execute(f.db);
         await sql.raw('DROP TABLE task_check').execute(f.db);
@@ -800,6 +752,8 @@ describe.each(arms)('$name', (arm) => {
             '0047_workflow_progress',
             '0048_delivery_approval',
             '0049_delivery_closeout',
+            '0050_retire_workflow',
+            '0051_launch_receipts',
           ],
           from: 21,
           to: SCHEMA_VERSION,

@@ -160,7 +160,7 @@ function strip(record: object, keys: readonly string[]): Record<string, unknown>
 // rows prove the default, and main-worker.test.ts proves a version-7 import
 // keeps a worker it carries.
 test('the fixture states a value other than the default for every grooming, owner, pin and remote key a legacy row drops', () => {
-  expect(document.schema_version).toBe(28);
+  expect(document.schema_version).toBe(29);
   expect(document.nodes.map((node) => [node.type, node.grooming, node.block_owner])).toEqual([
     ['initiative', null, null],
     ['phase', null, null],
@@ -379,14 +379,14 @@ test('a version-21 document must state its guidance and both counters', () => {
 test('a version this binary does not know is refused, never read lossily', () => {
   let refusal: unknown;
   try {
-    parseTransferDocument({ ...structuredClone(document), schema_version: 29 });
+    parseTransferDocument({ ...structuredClone(document), schema_version: 30 });
   } catch (error) {
     refusal = error;
   }
   expect(refusal).toBeInstanceOf(MimirError);
   expect(refusal).toMatchObject({
-    hint: 'this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28',
-    message: 'unsupported transfer document schema version 29',
+    hint: 'this binary reads schema versions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29',
+    message: 'unsupported transfer document schema version 30',
   });
 });
 
@@ -518,4 +518,21 @@ test('an import refuses unranked tasks it cannot rank within the largest rank', 
   expect(() => parseTransferDocument(input)).toThrow(
     `cannot rank the unranked rankable tasks of project ${project}`,
   );
+});
+
+test('a v0.36 board imports work without replaying retired settings or attempts', () => {
+  const prior = {
+    ...document,
+    schema_version: 28,
+    workflow_progress: [{ next: 'Check the result', state: 'started' }],
+    workflow_revisions: [
+      {
+        project_key: document.projects[0]!.key,
+        revision: 1,
+        saved_at: document.exported_at,
+        settings: {},
+      },
+    ],
+  };
+  expect(parseTransferDocument(prior)).toEqual(document);
 });

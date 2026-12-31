@@ -38,8 +38,7 @@ and the delivery's decisions of every status, then
 decisions shows only the provisional ones and hides an answer the operator
 has already overturned.
 
-When the workflow is enabled, use `mimir progress KEY-dN` for shared
-steps and each task's progress for its own work. Preserve independent
+Preserve independent
 approvals when a member changes. Hold the affected work and the group
 merge until the relevant terms are confirmed. A changed group needs
 its own explicit delegation. Keep the journal for operational recovery.

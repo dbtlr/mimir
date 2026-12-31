@@ -1,13 +1,24 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { alertOf, atRest, boxOf, pastTheSides, recordPath, setTextSize, shot } from './helpers';
+import {
+  alertOf,
+  atRest,
+  boxOf,
+  dropWrites,
+  layersGone,
+  pastTheSides,
+  recordPath,
+  setTextSize,
+  shot,
+} from './helpers';
 import { test } from './pwa-worker';
 
 /*
  * The console at a large browser text size where there is little room: a
  * sheet's end of scroll, its footer in a narrow or a short window, the wide
- * Artifact row, and a phone's top bar (DESIGN.md: Sheets; Feed blocks; Pages).
+ * Artifact row, a Notice beside the sidebar, and a phone's top bar (DESIGN.md:
+ * Sheets; Toast; Feed blocks; Pages).
  * `LARGE_TEXT_SHOTS` names a directory to save each state in.
  */
 
@@ -333,6 +344,46 @@ test('at the default text size a short window keeps a form’s header and footer
   await expect(sheet.getByRole('button', { exact: true, name: 'Create' })).toBeInViewport({
     ratio: 1,
   });
+});
+
+test('beside the sidebar a Notice keeps to the page, and its Dismiss and a sheet’s Close stay at most 44', async ({
+  page,
+  pwaFixture: fixture,
+}) => {
+  await fixture.create({ key: 'LTX', name: 'Large text notice', type: 'project' });
+  const { id: parent } = await fixture.create({ parent: 'LTX', title: 'Work', type: 'initiative' });
+  const task = await fixture.create({ parent, title: 'Start me', type: 'task' });
+  for (const [text, target] of [
+    [DEFAULT, 36],
+    [DOUBLE, 44],
+  ] as const) {
+    await show(page, text, 1280, 800, `${fixture.origin}/p/LTX/tasks`);
+    await page.getByRole('main').getByRole('button', { exact: true, name: 'New task' }).click();
+    const sheet = page.getByRole('dialog', { name: 'New task' });
+    await atRest(sheet);
+    const close = await boxOf(sheet.getByRole('button', { exact: true, name: 'Close' }));
+    expect(close.width, String(text)).toBeCloseTo(target, 0);
+    expect(close.height, String(text)).toBeCloseTo(target, 0);
+    await page.keyboard.press('Escape');
+    await layersGone(page);
+
+    // A write that never reaches the host leaves the task ready, and says so in a Notice.
+    await page.goto(`${fixture.origin}${recordPath(task.id)}`);
+    const start = page.getByRole('main').getByRole('button', { exact: true, name: 'Start' });
+    await expect(start).toBeVisible();
+    await dropWrites(page, 1);
+    await start.click();
+    const notice = page.locator('[data-slot="toast"]');
+    await expect(notice).toBeVisible();
+    await atRest(notice);
+    await shot(page, SHOTS, `notice-${String(text)}`);
+    const main = await boxOf(page.getByTestId('record-scroll'));
+    expect((await boxOf(notice)).left, String(text)).toBeGreaterThanOrEqual(main.left);
+    const dismiss = await boxOf(notice.getByRole('button', { name: 'Dismiss' }));
+    expect(dismiss.width, String(text)).toBeCloseTo(target, 0);
+    expect(dismiss.height, String(text)).toBeCloseTo(target, 0);
+    await page.unrouteAll({ behavior: 'wait' });
+  }
 });
 
 test('a new grant’s Expires fits a phone at twice the text size', async ({

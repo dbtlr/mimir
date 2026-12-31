@@ -110,62 +110,32 @@ export const agreementSchemas = {
   },
 } as const;
 
-/** Default terms when the console shows the task without additional terms from a chat. */
-export const CONSOLE_TERMS = 'The task title and description shown in the console.';
-
-/** One version of the task, its recorded agreement and the terms a new answer would use. */
-const pickup = z.strictObject({
-  agreement: engineView,
-  approved: z.boolean(),
-  group_title: z.string().nullable(),
-  legacy: z
-    .strictObject({
-      at: z.date(),
-      description: z.string().nullable(),
-      fingerprint: z.string().nullable(),
-      matches: z.boolean().nullable(),
-      note: z.string(),
-      title: z.string().nullable(),
-    })
-    .nullable(),
-  proposal: z.strictObject({ merge_by: mergeBy, method, target: z.string() }),
-  shared: z.boolean(),
-  version: z.string(),
-});
-export type TaskPickup = z.output<typeof pickup>;
-
-const taskVersion = { id: z.string(), version: z.string().min(1) };
 export const pickupSchemas = {
-  answerPickup: {
-    input: z.strictObject({
-      ...taskVersion,
-      action: z.enum(['approve', 'approve_and_start', 'authorize']),
-      merge_by: mergeBy.optional(),
-      method: method.optional(),
-      target: z.string().optional(),
-    }),
+  acknowledgePickup: {
+    input: z.strictObject({ id: z.string(), requestKey: z.string().min(1) }),
     kind: 'mutation',
-    output: pickup,
-  },
-  pickup: {
-    input: z.strictObject({ id: z.string() }),
-    kind: 'query',
-    output: pickup.nullable(),
+    output: z.boolean(),
   },
   pickupReservation: {
     input: z.strictObject({ id: z.string(), requestKey: z.string().min(1) }),
     kind: 'query',
-    output: z.strictObject({ label: z.string(), threadId: z.string() }).nullable(),
+    output: z
+      .strictObject({ label: z.string(), prompt: z.string().nullable(), threadId: z.string() })
+      .nullable(),
   },
   reservePickup: {
     input: z.strictObject({
-      ...taskVersion,
       branch: z.string().optional(),
       environmentId: z.string().min(1),
-      receipt: z.strictObject({ label: z.string(), requestKey: z.string().min(1) }).optional(),
+      id: z.string(),
+      receipt: z.strictObject({
+        label: z.string(),
+        prompt: z.string().min(1),
+        requestKey: z.string().min(1),
+      }),
       threadId: z.string().min(1),
     }),
     kind: 'mutation',
-    output: z.strictObject({ purpose: z.enum(['groom', 'work']) }),
+    output: z.strictObject({ threadId: z.string() }),
   },
 } as const;

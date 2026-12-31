@@ -232,12 +232,8 @@ const pgliteAllowlist = [
   'packages/core/src/store-sql/guidance-sql.conformance.test.ts',
   // Agreement membership order, authorization codec and foreign keys on each backend.
   'packages/core/src/store-sql/agreements.conformance.test.ts',
-  // Task and delivery progress: its keys, references and columns on each backend.
-  'packages/core/src/store-sql/progress.conformance.test.ts',
   // Guidance through export and import: foreign keys, append-only ids, and row order on each backend.
   'packages/core/src/guidance-transfer.conformance.test.ts',
-  // Workflow settings: each backend's JSON column, and the key that lets one of two saves win.
-  'packages/core/src/workflow-sql.conformance.test.ts',
   // The Postgres migrator.
   'packages/core/src/store-postgres/migrator.test.ts',
   // Which scratchpads are live, a WHERE clause in the shared SQL, proved on both backends.

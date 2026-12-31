@@ -12,7 +12,7 @@ import type {
   TaskRuleChanges,
 } from '@mimir/contract';
 
-import { closeoutAgreement, closeoutReason, requireReadiness } from '../agreements/gates';
+import { closeoutAgreement, closeoutReason, milestoneAgreement } from '../agreements/gates';
 import type { AgreementReport } from '../agreements/gates';
 import { assertBoardActive } from '../archive-lock';
 import type { DerivationSet } from '../derive';
@@ -507,7 +507,7 @@ export async function transitionDelivery(
         }
       }
       if (verb === 'submit') {
-        approval = await requireReadiness(w, key, id, members);
+        approval = await milestoneAgreement(w, id);
       }
       if (verb === 'land') {
         for (const task of members) {
@@ -528,7 +528,7 @@ export async function transitionDelivery(
           );
         }
         const rule_changes = await uncoveredIn(w, key, members);
-        landed = { rule_changes, ...(await closeoutAgreement(w, key, id)) };
+        landed = { rule_changes, ...(await closeoutAgreement(w, id)) };
         reason = closeoutReason(uncoveredReason(rule_changes), landed);
         for (const task of members) {
           await completeTaskInTransaction(w, task);

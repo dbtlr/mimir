@@ -15,37 +15,23 @@ review record to the actual commits and continue from the first unmet step.
 For several tasks together, read [the group method](references/group.md)
 before **Pick up**. It says what the group adds to each step below.
 
-## Check the project workflow
-
-Read `mimir workflow` for the project and follow
-[workflow progress](../../../skills/mimir/references/progress.md) before
-each step and on resumption. Read the answer before running any project
-check, even a baseline test. If a check conflicts with the applicable
-instructions, pause it and ask. Use the board's `pick_up`, `implement`,
-`review`, `deliver` and `close` choices for new steps when enabled.
-Record starts, results and waits on the task or shared delivery. Recover
-an outstanding attempt before starting another. Finish an underway step
-with its saved method even after switch-off, then use the ordinary process.
-If a configured method or model is missing, pause that part and name the
-choice and how to resume. A failed read does not establish that the
-workflow is off.
-
 ## Pick up
 
 Read the named task with all notes, decisions, dependencies and history.
 Read [the agreement](../../../skills/mimir/references/agreements.md) for
-the task and its group. With the workflow on, require current approved
-text, a recorded go-ahead, and explicit delegation for an agent merge.
-If only an older note is available, confirm it once at pickup. A paired agent may
-record the operator's answer. With a remote grant, wait for that record
-from the console or a paired device. A task queued for T3 must name this
-thread and system before it starts. A queue or a wake alone grants nothing.
-Apply later explicit changes to merge authority. A grooming flag alone
-carries no authority.
+the task and its group. Require the operator's approval, a request to
+begin and separate explicit delegation for an agent merge. Check later
+rulings, revocations and holds. A paired agent records the answer. An
+agent with a remote grant waits for a paired device to record it.
 
-With the workflow off, preserve earlier approvals, holds and limits. Use
-the ordinary agreement procedure. Require the operator's yes, the approved
-text and who merges. When relying on an agreement note, compare its
+For **Start in T3**, verify this thread and system own the reservation.
+The work prompt follows the queue write. Stop on a released assignment
+or a different owner. The operator's launch requests work on
+current agreed terms. Record that go-ahead when needed. If terms are missing
+or stale, settle them here before starting. A queue or wake alone grants
+nothing. Never infer merge authority from the launch.
+
+If there is no board answer, check the latest agreement note. Compare its
 fingerprint with the first 12 characters of the Git
 blob ID of the exact title, one newline and the description, with no added
 trailing newline. Use the full fields from the same read. For
@@ -60,7 +46,7 @@ checkout. Reproduce a reported bug. Carry a current agreement forward
 without asking again. If it is missing or stale, settle just what is open
 with the operator. When the answer changes the promise, update the task's
 title or description first. Record the new agreement on the exact text
-before building. For an agreement note, fingerprint the resulting text.
+before building. Recheck the approved text before submission and staging.
 
 Record the target and permitted merge method alongside the agreement.
 Reuse settled project defaults. Ask about unresolved terms before starting.
@@ -83,12 +69,6 @@ record the base, commit and results.
 
 ## Review
 
-When recording workflow progress, start the reviewer and Judge as
-separate roles. Read the model choice before each role starts. Keep
-the method for the entire review. After a handoff, retrieve the recorded
-findings and rulings. A new Judge selection applies only to an unstarted
-Judge. Record a clean review explicitly and skip the Judge in that case.
-
 Give one independent reviewer a fresh context with the recorded agreement,
 the task text it covers, the exact revision and diff, acceptance criteria,
 rules and check results. Review the promise, implementation and tests in
@@ -99,9 +79,7 @@ Require the reviewer to show the supported path, observed failure, expected
 behavior and consequence for this change. Compare the same case on the
 base for a regression. Give the complete findings, including any later
 bot reports, to a separate independent Judge. Skip the Judge when there
-are no findings. On an enabled board record a late Judge against the
-reviewed revision with the new evidence in `--reason`. Leave the completed
-review and any ongoing delivery in place. The Judge rules on each finding using the evidence
+are no findings. The Judge rules on each finding using the evidence
 supplied, without looking for new problems.
 
 - **Decline** unsupported claims, duplicates and inconsequential issues

@@ -77,7 +77,7 @@ const textOf = ({ from, leaf, to }: Word): string => {
   return ATOMS.has(leaf.type) ? (leaf.alt ?? '') : (leaf.value ?? '').slice(from, to);
 };
 
-export const SENTENCE_END = /[.!?:;…]["'”’)\]]*$/u;
+const SENTENCE_END = /[.!?:;…]["'”’)\]]*$/u;
 
 const childrenOf = (node: MdNode): MdNode[] => node.children ?? [];
 
@@ -176,11 +176,8 @@ type Drawn = {
   behind?: MdNode[];
 };
 
-/** The words that open and close each mark for a screen reader. */
-export type MarkSpeech = Record<WordMark, { start: string; end: string }>;
-
 /** How each mark is announced around its words, since most screen readers do not announce `ins` and `del`. */
-export const SPOKEN: MarkSpeech = {
+const SPOKEN: Record<WordMark, { start: string; end: string }> = {
   added: { end: 'end of added', start: 'added' },
   late: { end: 'end of edit', start: 'edited after the check' },
   removed: { end: 'end of removed', start: 'removed' },
@@ -231,18 +228,11 @@ class Redraw {
   private readonly words: readonly Word[];
   private readonly drawn: readonly Drawn[];
   private readonly classes: MarkClasses;
-  private readonly spoken: MarkSpeech;
 
-  constructor(
-    root: MdNode,
-    words: readonly Word[],
-    drawn: readonly Drawn[],
-    { classes, spoken = SPOKEN }: { classes: MarkClasses; spoken?: MarkSpeech | undefined },
-  ) {
+  constructor(root: MdNode, words: readonly Word[], drawn: readonly Drawn[], classes: MarkClasses) {
     this.words = words;
     this.drawn = drawn;
     this.classes = classes;
-    this.spoken = spoken;
     for (const [index, word] of words.entries()) {
       const held = this.byLeaf.get(word.leaf);
       if (held === undefined) {
@@ -352,7 +342,7 @@ class Redraw {
     if (piece.mark === undefined) {
       return content;
     }
-    const { start, end } = this.spoken[piece.mark];
+    const { start, end } = SPOKEN[piece.mark];
     return {
       children: [
         ...(piece.opens ? [spokenNode(`${start} `)] : []),
@@ -715,7 +705,7 @@ function weaveRemoved(
     earlier,
     before,
     before.map((word): Drawn => (removed.has(word) ? { mark: 'removed' } : {})),
-    { classes },
+    classes,
   );
   for (const span of spans.toReversed()) {
     if (span.kept) {
@@ -784,8 +774,6 @@ export type WordMarkOptions = {
   /** Quote only what changed, with "…" where unchanged words are left out. */
   cut?: boolean;
   classes: MarkClasses;
-  /** How each mark is announced, where `late` means another thing than an edit after a check. */
-  spoken?: MarkSpeech | undefined;
 };
 
 /** Marks the changed words of a parsed text in place. A text past the Markdown budget is never compared. */
@@ -836,7 +824,7 @@ export function markWords(root: MdNode, options: WordMarkOptions): void {
       classes,
     );
   }
-  new Redraw(root, own, drawn, { classes, spoken: options.spoken }).redraw(root);
+  new Redraw(root, own, drawn, classes).redraw(root);
 }
 
 /** The remark plugin over {@link markWords}, for the console's one Markdown renderer. */

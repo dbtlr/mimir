@@ -2,12 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 
 import type { EngineInput } from '@mimir/contract';
 import { LocalEngine } from '@mimir/core';
-import {
-  approveGuidanceChange,
-  createTestStore,
-  enableWorkflowForTest,
-  readForCheck,
-} from '@mimir/core/testing';
+import { approveGuidanceChange, createTestStore, readForCheck } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
 import { createApp } from '../app';
@@ -277,15 +272,9 @@ async function approveTask(delivery?: string) {
   });
 }
 
-test('start explains a missing approval and done reports a late edit alongside guidance', async () => {
+test('done reports a late edit alongside guidance', async () => {
   const id = 'MMR-3';
-  await enableWorkflowForTest(fixture.db, 'MMR');
   await json('check', id, ...read, '--session', 's-1');
-  const stopped = await run('start', id);
-  expect(stopped.exitCode).toBe(1);
-  expect(stopped.stderr).toContain('MMR-3 cannot start: missing approval');
-  expect(stopped.stderr).toContain('read the agreement for MMR-3');
-
   await approveTask();
   await engine.start({ id });
   await engine.submit({ id });
@@ -314,7 +303,6 @@ test('get and land print uncovered rules, and land names the changed terms too',
     session: 's',
     title: 'Later',
   });
-  await enableWorkflowForTest(fixture.db, 'MMR');
   await run('create', 'delivery', 'Run', '--phase', 'MMR-2', '--agreement', 'Run the tests.');
   await approveTask('MMR-d1');
   await run('start', 'MMR-d1');

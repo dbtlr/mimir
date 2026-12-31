@@ -5,10 +5,7 @@ description: Rule on seeds by asking whether to do the work at all. Use when the
 
 # Triage
 
-For a bound board, read `mimir workflow` before the `triage` step. Follow
-[the project method](../../../skills/mimir/references/progress.md) when
-enabled, including any replacement skill and extra instructions. Keep
-pre-task work off the task list until the user decides to file it.
+Keep pre-task work off the task list until the user decides to file it.
 
 Decide whether each seed should become work. The answer is no unless the seed
 earns a yes, and that holds for bugs too. Most seeds were written by an agent

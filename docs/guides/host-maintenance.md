@@ -125,6 +125,39 @@ Run `docker compose -f deploy/compose.yaml up -d --wait`. Check a known
 task and its history. To roll back, stop the host, restore the previous
 volume definition, and run the same Compose command.
 
+### Retiring workflow management
+
+Before upgrading a v0.36 host, stop writes. Migration 0050 permanently
+drops `workflow_revision`, `workflow_activation` and `workflow_progress` on
+startup. It leaves agreements, delivery history and T3 launch receipts
+intact. The old JSON export omits activation. Keep a private, verified
+copy of the database outside the store before starting the new image.
+
+1. Stop the old Mimir host. Leave PostgreSQL running if you use it.
+   Check the old database for settings, activation and unfinished attempts.
+   Record the counts together with the backup.
+
+   ```sql
+   SELECT (SELECT count(*) FROM workflow_revision) AS revisions,
+          (SELECT count(*) FROM workflow_activation) AS activation_rows,
+          (SELECT count(*) FROM workflow_progress) AS progress_rows,
+          (SELECT count(*) FROM agreement) AS answers,
+          (SELECT count(*) FROM agreement_member) AS members;
+   ```
+
+2. For SQLite, [archive the stopped volume](#back-up-a-sqlite-volume)
+   and extract it to an empty volume. Keep the host stopped during this
+   check. For PostgreSQL, use `pg_dump -Fc` and restore with
+   `pg_restore --exit-on-error` into a separate empty database.
+3. On the restored copy, repeat the query, check a known agreement and
+   compare any workflow rows with the originals. Stop if verification
+   fails. Protect the backup as you would the database. To recover these
+   records later, open a copy with the old version in isolation.
+
+After the upgrade, refresh every open console tab and update paired CLIs
+and installed skills. Check a known answer with `mimir agreement AUR-8 --history`, substituting your task ID. New exports omit workflow data.
+Keep original transfer documents when importing older boards.
+
 ## Upgrade the host and its paired CLIs
 
 Each version tag matches a CLI release. `next` follows the newest
@@ -142,7 +175,7 @@ To pin the exact build, append its digest:
 Paired CLIs reach the board through the host, so the host and its CLIs need an
 order. To upgrade, update the host first:
 
-1. [Back up the board](#back-up-the-store). Set the new `MIMIR_VERSION`, then pull and restart. This example uses PostgreSQL. For SQLite omit the second `-f` argument.
+1. [Back up the board](#back-up-the-store). For a v0.36 store, [verify the database backup](#retiring-workflow-management) before proceeding. Set the new `MIMIR_VERSION`, then pull and restart. This example uses PostgreSQL. For SQLite omit the second `-f` argument.
 
    ```sh
    docker compose -f deploy/compose.yaml -f deploy/compose.postgres.yaml pull mimir

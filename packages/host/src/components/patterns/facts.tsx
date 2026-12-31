@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/cn';
 
@@ -6,24 +6,22 @@ import { cn } from '../../lib/cn';
  * Facts (DESIGN.md, Record header): a record's label and value pairs, in two columns, 104 then the
  * rest, 16 apart and 14 between rows. A record page's Details sections and a
  * state banner on a task's Work hold them; the `margin` layout sets them in a
- * record's 240 margin (MMR-979), and the `sheet` layout in a sheet to read (MMR-1212).
+ * record's 240 margin (MMR-979).
  */
 
-/** Where a list of facts sits: a page's column, a record's 240 margin, or a sheet to read. */
-export type FactsLayout = 'column' | 'margin' | 'sheet';
+/** Where a list of facts sits: a page's column, or a record's 240 margin. */
+export type FactsLayout = 'column' | 'margin';
 
 /**
  * The label column: 104 in a page's column, 88 in a record's margin, so a value keeps about
- * 136 of the margin's 240. A sheet's rows are `FactRow`s, each with columns of its own; on a
- * phone they are a field gap apart, so its scroll can rest on any of them.
+ * 136 of the margin's 240.
  */
 const LABEL_COLUMN: Record<FactsLayout, string> = {
   column: 'grid-cols-[104px_minmax(0,1fr)]',
   margin: 'grid-cols-[88px_minmax(0,1fr)]',
-  sheet: 'flex flex-col gap-y-6 md:gap-y-3.5',
 };
 
-/** A list of facts: render `Fact`s inside, or `FactRow`s in a sheet. */
+/** A list of facts: render `Fact`s inside. */
 export function Facts({
   layout = 'column',
   className,
@@ -47,29 +45,6 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
       <dt className="pt-px text-meta text-ink-dim">{label}</dt>
       <dd className="m-0 min-w-0 text-label wrap-anywhere text-ink-bright">{children}</dd>
     </>
-  );
-}
-
-/**
- * One fact as a row of its own, for the `sheet` layout: the label's 104 grows with the
- * text, and a value left under 120 beside it, which grows too, goes under it.
- */
-export function FactRow({
-  label,
-  className,
-  children,
-  ...props
-}: ComponentProps<'div'> & { label: string }) {
-  return (
-    <div
-      {...props}
-      className={cn(
-        'flex flex-wrap gap-x-4 gap-y-0.5 [&>dd]:flex-[1_1_7.5rem] [&>dd]:text-pretty [&>dt]:w-26 [&>dt]:shrink-0',
-        className,
-      )}
-    >
-      <Fact label={label}>{children}</Fact>
-    </div>
   );
 }
 

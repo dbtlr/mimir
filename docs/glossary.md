@@ -191,12 +191,6 @@ _Avoid_: agreement check, baseline
 reason, recorded as a task check. It changes no rule and covers no other task.
 _Avoid_: waiver, override
 
-**Workflow settings**: What a project chooses for the nine steps its work goes through:
-the skill that replaces a step's method, extra instructions, who is proposed to merge and
-how, and which models review. Only the console saves them, each save is a revision, and
-they are apart from **Guidance**. A project starts off. When enabled, new steps follow the saved revision.
-A merge setting proposes terms and grants nothing.
-
 **Decisions walkthrough**: The console flow that takes the operator through a
 set of provisional decisions, a delivery's or a project's decisions without a
 delivery, one decision per screen, and records the answers together with one

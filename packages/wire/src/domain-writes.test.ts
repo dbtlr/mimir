@@ -5,11 +5,9 @@ import {
   approveGuidanceChange,
   checkGuidanceChange,
   createTestStore,
-  enableWorkflowForTest,
   errorOf,
   pairTestDevice,
   WINDOW_VERSION,
-  workflowDraft,
 } from '@mimir/core/testing';
 import type { TestStore } from '@mimir/core/testing';
 
@@ -237,91 +235,6 @@ test('a task check and an exception cross the wire with Date instants and read b
   expect(await local.taskGuidance({ id: task.id })).toEqual(excepted);
 });
 
-async function pairedClient(name: string) {
-  const token = await pairTestDevice(fixture.tokens, name);
-  return (engineFor: (device: string) => LocalEngine) => {
-    const handle = createEngineHandler(engineFor, {
-      verifyToken: fixture.tokens.verify,
-      version: WINDOW_VERSION,
-    });
-    return new RemoteEngine({
-      fetch: async (input, init) => {
-        const response = await handle(new Request(input, init));
-        return { json: () => response.json(), ok: response.ok };
-      },
-      headers: { authorization: `Bearer ${token}` },
-      url: 'http://engine.test/trpc',
-      version: WINDOW_VERSION,
-    });
-  };
-}
-
-test('a paired device reaches the console save at the wire, and the Engine refuses it', async () => {
-  await createProject(fixture.store, { key: 'WRK', name: 'Workflow' });
-  const as = await pairedClient('laptop');
-  const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
-  const { revision, version } = await device.workflow({ project: 'WRK' });
-  const draft = { generation: 0, project: 'WRK', revision, settings: workflowDraft(), version };
-  expect(await errorOf(device.console.saveWorkflow(draft))).toMatchObject({
-    code: 'validation',
-    message: 'workflow settings are changed only in the console',
-  });
-  expect((await local.workflow({ project: 'WRK' })).latest_revision).toBe(0);
-  // The same procedure over the operator's Engine, so the refusal is the caller's alone.
-  const operator = as(() => new LocalEngine(fixture.store.withCaller('console')));
-  const saved = await operator.console.saveWorkflow(draft);
-  expect(saved.saved_at).toBeInstanceOf(Date);
-  expect(await device.workflow({ project: 'WRK' })).toEqual(saved);
-  const choice = {
-    enabled: true,
-    generation: saved.generation,
-    project: saved.project,
-    revision: saved.revision,
-    version: saved.version,
-  };
-  expect((await errorOf(device.console.setWorkflowEnabled(choice))).code).toBe('validation');
-  const enabled = await operator.console.setWorkflowEnabled(choice);
-  expect(enabled).toEqual({ ...saved, enabled: true, generation: 1 });
-  expect(await device.workflow({ project: 'WRK' })).toEqual(enabled);
-});
-
-test('pickup returns the displayed version over the wire but only the operator may commit it', async () => {
-  const project = 'PCK';
-  await createProject(fixture.store, { key: project, name: 'Pickup' });
-  const { id: parent } = await local.create({
-    parent: project,
-    title: 'Files',
-    type: 'initiative',
-  });
-  const { id } = await local.create({ parent, title: 'Read CSV', type: 'task' });
-  await local.annotate({ content: '**Agreement, 2026-11-28.** The user: "Agreed"', id });
-  await enableWorkflowForTest(fixture.db, project);
-  const as = await pairedClient('picker');
-  const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
-  const operator = as(() => new LocalEngine(fixture.store.withCaller('console')));
-  const opened = await operator.console.pickup({ id });
-  if (!opened) {
-    throw new Error('pickup missing');
-  }
-  expect(opened.legacy?.at).toBeInstanceOf(Date);
-  const input = { id, version: opened.version, ...opened.proposal, action: 'approve' as const };
-  expect((await errorOf(device.console.answerPickup(input))).code).toBe('validation');
-  const saved = await operator.console.answerPickup(input);
-  expect(saved.agreement.agreement?.at).toBeInstanceOf(Date);
-  expect((await device.agreement({ id })).agreement?.caller).toBe('console');
-  const receipt = { label: 'Local', requestKey: 'original-attempt' };
-  const thread = { environmentId: 'local', id, receipt, threadId: 'first', version: saved.version };
-  expect((await errorOf(device.console.reservePickup(thread))).code).toBe('validation');
-  expect(await operator.console.reservePickup(thread)).toEqual({ purpose: 'work' });
-  const lookup = { id, requestKey: receipt.requestKey };
-  expect((await errorOf(device.console.pickupReservation(lookup))).code).toBe('validation');
-  expect(await operator.console.pickupReservation(lookup)).toEqual({
-    label: 'Local',
-    threadId: 'first',
-  });
-  expect((await device.agreement({ id })).status.authorized).toBe(true);
-});
-
 const never = (task: string) => [{ rules: [], state: 'never_checked' as const, task }];
 
 test('what no check covered crosses the wire on a delivery, its landing, and a finished task', async () => {
@@ -492,32 +405,4 @@ test('a paired answer preserves the device and time across the wire', async () =
   expect(answer.agreement?.at).toBeInstanceOf(Date);
   expect(answer.agreement?.caller).toBe('device:agreement-reader');
   expect(answer).toEqual(await local.agreement({ id }));
-});
-
-test('progress crosses the paired wire with the original recorder and timestamp', async () => {
-  const project = 'HND';
-  await createProject(fixture.store, { key: project, name: 'Handoff' });
-  const { id: parent } = await local.create({
-    parent: project,
-    title: 'Files',
-    type: 'initiative',
-  });
-  const { id } = await local.create({ parent, title: 'Read CSV', type: 'task' });
-  await enableWorkflowForTest(fixture.db, project);
-  const as = await pairedClient('builder');
-  const device = as((name) => new LocalEngine(fixture.store.withCaller(`device:${name}`)));
-  const { version } = await device.progress({ id });
-  const saved = await device.recordProgress({
-    attempt: 'thread-4',
-    id,
-    next: 'Read the CSV test',
-    request_id: 'first',
-    state: 'started',
-    step: 'implement',
-    version,
-    work_revision: 'branch-2',
-  });
-  expect(saved.step?.caller).toBe('device:builder');
-  expect(saved.step?.at).toBeInstanceOf(Date);
-  expect((await device.progress({ history: true, id })).history).toEqual([saved.step!]);
 });

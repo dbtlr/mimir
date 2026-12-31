@@ -10,19 +10,12 @@ import {
   guidanceIntentViews,
   intentViews,
   parseEngineInput,
-  progressIntentView,
   storedTags,
   taskGuidanceIntentView,
-  workflowIntentView,
 } from '@mimir/contract';
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
-import {
-  answerPickup,
-  readPickup,
-  readPickupReservation,
-  reservePickup,
-} from './agreements/pickup';
+import { acknowledgePickup, readPickupReservation, reservePickup } from './agreements/pickup';
 import { agreementOf, agreementStatus } from './agreements/read';
 import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
@@ -125,8 +118,6 @@ import {
   updateSeed,
 } from './seeds';
 import type { Store } from './store';
-import { readProgress, recordProgress } from './workflow/handoff';
-import { readWorkflow, saveWorkflow, setWorkflowEnabled } from './workflow/intent';
 
 /** What the host supplies to the Engine. Core never runs doctor itself. */
 export type LocalEngineOptions = {
@@ -285,16 +276,6 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     return guidanceIntentViews.change.parse(await answerGuidanceFinding(this.store, args));
   }
 
-  async progress(input: EngineInput<'progress'>) {
-    const args = parseStoredInput(engineSchemas.progress.input, input);
-    return progressIntentView.parse(await readProgress(this.store, args));
-  }
-
-  async recordProgress(input: EngineInput<'recordProgress'>) {
-    const args = parseStoredInput(engineSchemas.recordProgress.input, input);
-    return progressIntentView.parse(await recordProgress(this.store, args));
-  }
-
   async agreement(input: EngineInput<'agreement'>) {
     const { id, history } = parseStoredInput(engineSchemas.agreement.input, input);
     return agreementIntentView.parse(
@@ -320,12 +301,6 @@ export class LocalEngine extends UniformEngineBase implements Engine {
   async exceptTask(input: EngineInput<'exceptTask'>) {
     const args = parseStoredInput(engineSchemas.exceptTask.input, input);
     return taskGuidanceIntentView.parse(await exceptTask(this.store, args));
-  }
-
-  // Read only here: the save is in the console's own namespace.
-  async workflow(input: EngineInput<'workflow'>) {
-    const args = parseStoredInput(engineSchemas.workflow.input, input);
-    return workflowIntentView.parse(await readWorkflow(this.store, args));
   }
 
   async getBrief(input: EngineInput<'getBrief'>) {
@@ -865,8 +840,11 @@ const isoOf = (instant: Date | undefined) => instant?.toISOString();
 /** The console's views: core assembles them, the schemas decode their instants into `Date`s. */
 function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngine {
   return {
-    answerPickup(input) {
-      return answerPickup(store, parseStoredInput(consoleSchemas.answerPickup.input, input));
+    acknowledgePickup(input) {
+      return acknowledgePickup(
+        store,
+        parseStoredInput(consoleSchemas.acknowledgePickup.input, input),
+      );
     },
     briefChanges(input) {
       const { id } = parseStoredInput(consoleSchemas.briefChanges.input, input);
@@ -911,9 +889,6 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
         parseStoredInput(consoleSchemas.phaseDeliveries.input, input).id,
       );
     },
-    pickup(input) {
-      return readPickup(store, parseStoredInput(consoleSchemas.pickup.input, input));
-    },
     pickupReservation(input) {
       return readPickupReservation(
         store,
@@ -935,17 +910,9 @@ function consoleMethods(store: Store, options: LocalEngineOptions): ConsoleEngin
         await reviewPageOf(store, options.findings, { asOf: isoOf(asOf), timeZone }),
       );
     },
-    async saveWorkflow(input) {
-      const args = parseStoredInput(consoleSchemas.saveWorkflow.input, input);
-      return workflowIntentView.parse(await saveWorkflow(store, args));
-    },
     async search(input) {
       const opts = parseStoredInput(consoleSchemas.search.input, input);
       return intentViews.searchSet.parse(await searchRecords(store, opts));
-    },
-    async setWorkflowEnabled(input) {
-      const args = parseStoredInput(consoleSchemas.setWorkflowEnabled.input, input);
-      return workflowIntentView.parse(await setWorkflowEnabled(store, args));
     },
     async upstreamTasks(input) {
       const { seed } = parseStoredInput(consoleSchemas.upstreamTasks.input, input);

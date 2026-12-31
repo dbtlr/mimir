@@ -13,10 +13,8 @@ import { inLists, insertBatched } from './batch';
 import { membersOf } from './delivery-members';
 import type { StoreDialect } from './dialect';
 import { nextSeq } from './next-seq';
-import { createProgressWriter, readProgress } from './progress';
 import { storedProse } from './prose';
 import type { DB, Executor } from './schema';
-import { readWorkflow } from './workflow';
 import { toNode, toProject } from './working-set';
 
 /** versionsOf hashes JSON. Keep the same key order on writes, reads and restored boards. */
@@ -334,37 +332,13 @@ export function createAgreementReader(ex: Executor, dialect: StoreDialect): Agre
         .executeTakeFirst();
       return row === undefined ? undefined : toProject(row, dialect);
     },
-    pickupNotes: (id) =>
-      ex
-        .selectFrom('annotation')
-        .select(['content', 'created_at'])
-        .where('node_id', '=', id)
-        .orderBy('id', 'desc')
-        .execute(),
     pickupReservation: (id, key) =>
       ex
         .selectFrom('pickup_reservation')
-        .select(['thread_id as threadId', 'label'])
+        .select(['thread_id as threadId', 'label', 'prompt'])
         .where('task', '=', id)
         .where('request_key', '=', key)
         .executeTakeFirst(),
-    async pickupWorkflow(project) {
-      const activation = await ex
-        .selectFrom('workflow_activation')
-        .select(['enabled', 'generation'])
-        .where('project_key', '=', project)
-        .executeTakeFirst();
-      if (!activation || !dialect.codecs.bool.decode(activation.enabled)) {
-        return undefined;
-      }
-      return {
-        generation: activation.generation,
-        workflow: await readWorkflow(ex, dialect, project),
-      };
-    },
-    progressHistory: (id) => readProgress(ex, id),
-    progressWorkflow: (project, revision) =>
-      readWorkflow(ex, dialect, project, revision === undefined ? {} : { revision }),
   };
 }
 
@@ -401,10 +375,9 @@ export function createAgreementWriter(
   tx: Transaction<DB>,
   dialect: StoreDialect,
   caller: Caller | null,
-): AgreementReader & Pick<StoreWriter, 'insertAgreement' | 'insertProgress'> {
+): AgreementReader & Pick<StoreWriter, 'insertAgreement'> {
   return {
     ...createAgreementReader(tx, dialect),
-    ...createProgressWriter(tx, dialect, caller),
     async insertAgreement(input) {
       if (caller === null || (caller !== 'console' && parseCaller(caller)?.kind !== 'device')) {
         throw validation('only a paired device or the console can record an agreement');

@@ -145,8 +145,6 @@ function clonedStream(template: StoreExport, keys: readonly string[]): StoreExpo
     tags: cloned(template.tags, keys),
     task_checks: cloned(template.task_checks, keys),
     transitions: cloned(template.transitions, keys),
-    workflow_progress: cloned(template.workflow_progress, keys),
-    workflow_revisions: cloned(template.workflow_revisions, keys),
   };
 }
 

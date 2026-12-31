@@ -120,10 +120,6 @@ export function projectLocationOf({
   if (section !== undefined) {
     return { view: { page: true, value: section } };
   }
-  // Opened from Details, which stays selected without being the page.
-  if (segment === 'workflow') {
-    return { view: { page: false, value: 'details' } };
-  }
   const pathTo = (id: string | undefined) =>
     id === undefined || tree === undefined ? [] : (sharedPathOf(tree, [id]) ?? []);
   const kind = /^([sabdgc])\d+$/.exec(segment)?.[1];

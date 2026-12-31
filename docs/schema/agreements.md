@@ -24,8 +24,7 @@ An answer naming a delivery stays in its history. For answers without a
 delivery ID, a former member connects the delivery to earlier group
 answers, but no longer connects it to groups approved after it left.
 
-When the workflow checks readiness, the milestone records the number of
-the answer it used. That link lets a finished delivery show its approval
+A milestone records the number of the current group answer if one matches. That link lets a finished delivery show its approval
 even when a single task was approved before reservation and reopened
 after landing. The milestone confers no permission. The landing records
 how far the project’s answer history had reached. A revocation between
@@ -64,16 +63,11 @@ requires confirmation. The group cannot rely on its merge delegation while
 any part is outdated. Read the recorded answer to see the original terms
 alongside the current state.
 
-## Task pickup
+## Earlier member answers
 
-An answer for a single member of an existing group carries `member_only`.
-The row keeps the earlier member order, other approved texts, permissions
-and shared terms. Only the named member’s approval and permission can
-change. The operator retains the merge. A member can proceed when its own
-requirements hold, but the group needs confirmation before submission.
-A later console go-ahead names its actual recipient and keeps the group
-merge on hold. A full group answer replaces this restriction. Transfer
-format 27 and later preserve and validate the distinction.
+Earlier console answers can carry `member_only`. The row names the member
+whose approval or permission changed. The merge stays with the operator
+until a new group answer. Transfer format 27 and later preserve this distinction.
 
 When another member has a newer, separate answer, its earlier text stays
 in the group for comparison. That `agreement_member` row has `superseded`
@@ -81,10 +75,8 @@ set. Lookups of the other member's history and latest answer skip the row.
 This lets an independent task receive permission without changing the
 other member's approval or restoring group merge authority.
 
-A host keeps one `pickup_reservation` row per task with a confirmed T3
-reservation. It records the thread ID, system label and a request key
-derived from the task, launch attempt, destination, options and displayed
-version. It is written in the same transaction as the queue entry and any
-permission. A matching retry can notify only the thread still named by
-the board. The receipt never grants permission and does not transfer with
-the board.
+A host keeps a `pickup_reservation` row for each confirmed T3 launch,
+keyed by task and request. Queueing the task records its thread and the
+pending work prompt together. Acknowledgement clears the prompt. The
+receipt stays after cancellation so a retry cannot restore an old launch
+after another one. Receipts convey no authority and stay on that host.

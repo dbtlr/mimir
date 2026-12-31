@@ -182,3 +182,13 @@ every real instant.
   `delivery_history` in both stores. Landing records the last project
   answer visible in that transaction. This keeps later decisions out of
   the delivery even if they share its timestamp. Older rows stay empty.
+
+- `0050_retire_workflow` drops `workflow_progress`, `workflow_activation`
+  and `workflow_revision` on both backends. [Verify a full backup before
+  the upgrade](../guides/host-maintenance.md#retiring-workflow-management).
+  The agreement tables, milestone links and T3 reservation receipts remain.
+
+- `0051_launch_receipts` keys T3 reservations by task and request so a
+  subsequent launch cannot overwrite evidence of a cancelled reservation.
+  Earlier rows have no pending prompt because those threads opened with
+  their first message.

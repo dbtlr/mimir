@@ -84,10 +84,7 @@ const MAX_LOST_CLAIMS = 3;
  * visible. Run again, the loser reads the winner's row and gets the refusal, or
  * the no-op, that it would have had a moment later.
  */
-export async function replayingLostClaims<T>(
-  dialect: StoreDialect,
-  run: () => Promise<T>,
-): Promise<T> {
+async function replayingLostClaims<T>(dialect: StoreDialect, run: () => Promise<T>): Promise<T> {
   for (let lost = 0; ; lost += 1) {
     try {
       return await run();

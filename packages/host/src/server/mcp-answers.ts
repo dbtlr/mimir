@@ -6,9 +6,7 @@ import {
   encodeDeliverySince,
   guidanceEncoders,
   intentEncoders,
-  progressEncoder,
   taskGuidanceEncoder,
-  workflowEncoder,
 } from '@mimir/contract';
 import type {
   EngineChecklist,
@@ -44,7 +42,6 @@ import {
   renderNotice,
   renderOutline,
   renderOverview,
-  renderProgress,
   renderProjectEcho,
   renderScratchpad,
   renderScratchRows,
@@ -54,7 +51,6 @@ import {
   renderTaskGuidance,
   renderTree,
   renderTriageReport,
-  renderWorkflow,
   seedRecordsOf,
 } from '@mimir/render/exact';
 import { countLine, noteLabel, warnGlyph } from '@mimir/render/marks';
@@ -211,9 +207,6 @@ export const nodeText: Text<EngineNode> = (output, { presentation }) =>
 export const agreementText: Text<EngineOutput<'agreement'>> = (output, { presentation }) =>
   renderAgreement(agreementEncoder.parse(output), presentation);
 
-export const progressText: Text<EngineOutput<'progress'>> = (output, { presentation }) =>
-  renderProgress(progressEncoder.parse(output), presentation);
-
 export const seedText: Text<EngineOutput<'getSeed'>> = (output, { presentation }) =>
   recordsOf({ kind: 'seed', presentation, seed: intentEncoders.seedDetail.parse(output) });
 
@@ -249,10 +242,6 @@ export const taskGuidanceText: Text<EngineOutput<'taskGuidance'>> = (output, { p
 /** How a check left a task, without the words its caller has just compared. */
 export const taskCheckedText: Text<EngineOutput<'checkTask'>> = (output, { presentation }) =>
   renderTaskGuidance(taskGuidanceEncoder.parse(output), presentation);
-
-/** A project's settings and whether its workflow is on. */
-export const workflowText: Text<EngineOutput<'workflow'>> = (output, { presentation }) =>
-  renderWorkflow(workflowEncoder.parse(output), presentation);
 
 /** A whole pad. Its `updated at` stays the exact text the next write sends back. */
 export const scratchpadText: Text<EngineOutput<'scratchGet'>> = (output, { presentation }) =>

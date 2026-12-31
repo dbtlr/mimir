@@ -49,12 +49,9 @@ import {
   transferSchemaBeforeFollowUps,
   transferSchemaBeforeGuidance,
   transferSchemaBeforeMemberOnly,
-  transferSchemaBeforeProgress,
+  transferSchemaBeforeMilestones,
   transferSchemaBeforeTaskChecks,
-  transferSchemaBeforeWorkflow,
 } from './transfer-schema';
-import { progressFaults } from './workflow/progress';
-import { workflowFaults } from './workflow/validate';
 
 /**
  * Transfer-document validation shared by every backend's import. The document is
@@ -206,13 +203,10 @@ function schemaOf(version: number) {
   if (version < 25) {
     return transferSchemaBeforeAgreements;
   }
-  if (version < 26) {
-    return transferSchemaBeforeWorkflow;
-  }
   if (version < 27) {
     return transferSchemaBeforeMemberOnly;
   }
-  return version < 28 ? transferSchemaBeforeProgress : transferSchema;
+  return version < 28 ? transferSchemaBeforeMilestones : transferSchema;
 }
 
 /** Parse once at each Store import boundary, before target access or writes. */
@@ -463,13 +457,6 @@ function assertReferences(document: StoreExport): void {
       seeds: document.seeds.map((seed) => ({ id: renderSeedRef(seed) })),
     }),
     ...taskCheckFaults(document),
-    ...workflowFaults(document),
-    ...progressFaults(
-      document.workflow_progress,
-      nodes,
-      deliveryProjects,
-      document.workflow_revisions,
-    ),
     ...followUpFaults(
       document.delivery_follow_ups,
       deliveryProjects,

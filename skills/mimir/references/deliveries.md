@@ -53,7 +53,7 @@ and no hold. `submit` moves running to milestone; `return` moves milestone
 back to running with an optional reason; a blank one records none. Both refuse
 a held delivery.
 
-With the project workflow on, submit only the exact approved group with at
+For an agreed delivery, verify the exact approved group with at
 least one live member, all staged and unheld. Check the shared terms and
 current member approvals. Resolve every provisional decision naming the
 delivery. Recheck merge authority separately. Report `agreement_changes`

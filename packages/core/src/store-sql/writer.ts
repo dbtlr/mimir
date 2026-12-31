@@ -14,7 +14,6 @@ import { nextSeq } from './next-seq';
 import { storedProse } from './prose';
 import type { DB, NodeUpdate, ProjectUpdate } from './schema';
 import { loadTaskStandings } from './task-checks';
-import { workflowEnabled } from './workflow';
 import { loadWorkingSet, toNode } from './working-set';
 
 /**
@@ -91,6 +90,15 @@ export function createSqlWriter(
 
   return {
     ...createAgreementWriter(tx, dialect, caller),
+    async acknowledgePickup(id, key) {
+      const updated = await tx
+        .updateTable('pickup_reservation')
+        .set({ prompt: null })
+        .where('task', '=', id)
+        .where('request_key', '=', key)
+        .executeTakeFirst();
+      return updated.numUpdatedRows > 0n;
+    },
     appendDeliveryMember: (delivery, task, event) =>
       appendMemberEvent(tx, delivery, task, event, caller),
     async appendTransition(row: NewTransitionRecord) {
@@ -303,16 +311,6 @@ export function createSqlWriter(
     },
     loadTaskStandings: (project, tasks) => loadTaskStandings(tx, dialect, project, tasks),
     loadWorkingSet: () => loadWorkingSet(tx, dialect),
-    async provisionalDecisions(delivery) {
-      const rows = await tx
-        .selectFrom('decision')
-        .select('id')
-        .where('delivery', '=', delivery)
-        .where('lifecycle', '=', 'provisional')
-        .orderBy('seq')
-        .execute();
-      return rows.map((row) => row.id);
-    },
     async readNextSection(entityType, entityId) {
       // The two `next_*` columns on the transaction itself: read-your-writes is
       // what the transaction already gives, so a section this same `transact`
@@ -333,12 +331,10 @@ export function createSqlWriter(
         text: storedProse(row?.next_text),
       };
     },
-    async rememberPickup(task, request_key, thread_id, label) {
-      const values = { label, request_key, thread_id };
+    async rememberPickup(task, request_key, thread_id, label, prompt) {
       await tx
         .insertInto('pickup_reservation')
-        .values({ ...values, task })
-        .onConflict((c) => c.column('task').doUpdateSet(values))
+        .values({ label, prompt, request_key, task, thread_id })
         .execute();
     },
     async setNextSection(entityType, entityId, write) {
@@ -387,6 +383,5 @@ export function createSqlWriter(
       }
       await tx.updateTable('project').set(columns).where('key', '=', key).execute();
     },
-    workflowEnabled: (project) => workflowEnabled(tx, dialect, project),
   };
 }

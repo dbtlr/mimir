@@ -3,10 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
-import type { T3Catalog, T3System } from '../api/fns/t3';
-import { t3CatalogQuery, t3OriginQuery, useConnectT3, useLaunchT3 } from '../api/t3-queries';
-import { mayBegin } from '../lib/agreement';
-import { dropLaunchAttempt } from '../lib/launch-attempts';
+import type { T3System } from '../api/fns/t3';
+import {
+  t3CatalogQuery,
+  t3OriginQuery,
+  useConnectT3,
+  useLaunchingT3,
+  useLaunchT3,
+} from '../api/t3-queries';
+import { dropPendingLaunch, usePendingLaunch } from '../lib/pending-launch';
 import { projectKeyOf } from '../lib/project-key';
 import { newAttempt } from '../lib/t3-attempt';
 import {
@@ -16,12 +21,10 @@ import {
   rememberChoice,
 } from '../lib/t3-defaults';
 import type { LaunchChoice, RememberedChoice } from '../lib/t3-defaults';
-import { Mono } from './mono';
 import type { ActionMenuAction } from './patterns/action-menu';
 import { toast } from './patterns/notice';
 import { announceLaunch } from './t3-launch-answers';
 import { T3LaunchForm } from './t3-launch-form';
-import type { TaskAgreement } from './task-agreement';
 
 type ReachableSystem = Extract<T3System, { status: 'reachable' }>;
 
@@ -37,8 +40,6 @@ type SettingsRequest = {
   systems: ReachableSystem[];
   remembered: RememberedChoice | null;
   environmentId?: string;
-  /** What launching the version on screen approves and allows, once the project's workflow is on. */
-  meaning?: ReactNode;
   run: (choice: LaunchChoice) => void;
 };
 
@@ -140,7 +141,6 @@ export function T3LaunchSettingsHost({
           systems={request.systems}
           remembered={request.remembered}
           initialEnvironmentId={request.environmentId}
-          meaning={request.meaning}
           finalFocus={request.opener}
           onClose={() => {
             setOpen(false);
@@ -155,30 +155,6 @@ export function T3LaunchSettingsHost({
   );
 }
 
-/** The systems that can take a launch now; none while T3 is not connected or the project has no git remote. */
-export const launchableSystems = (catalog: T3Catalog | undefined): ReachableSystem[] =>
-  catalog?.state === 'connected' && !catalog.noRemote ? catalog.systems.filter(reachable) : [];
-
-/** What starting this version in T3 does now, in the same words in More and in the settings form. */
-function launchMeaning(pickup: TaskAgreement['shown']): [lead: string, rest: string] {
-  if (!pickup.approved) {
-    return ['Approves nothing.', 'Opens a thread to groom the task.'];
-  }
-  return mayBegin(pickup)
-    ? ['The thread may begin.', 'You already approved this version and let it begin.']
-    : [
-        'This also lets the task begin,',
-        'once it’s queued for the thread. You already approved this version.',
-      ];
-}
-
-/** A row's words with what it leads to under them. */
-export const explainedRow = (label: ReactNode, says: ReactNode): ReactNode => (
-  <span className="flex max-w-72 min-w-0 flex-col py-1">
-    {label} <span className="text-meta leading-5 text-pretty">{says}</span>
-  </span>
-);
-
 /**
  * The More rows that start this task in a new T3 thread. Once T3 can launch, each catalog
  * system has a one-click "Start on
@@ -189,25 +165,24 @@ export const explainedRow = (label: ReactNode, says: ReactNode): ReactNode => (
  * unconfigured console makes no catalog call and shows none. A state T3 cannot
  * launch from reads as one disabled row that says why, except one the row can
  * mend: a lapsed connection reconnects, and an unanswered catalog read asks
- * again. Call it under a {@link T3LaunchSettingsHost}.
- *
- * With an `agreement` each row says what it approves and allows, names the
- * version that was on screen, and waits for a launch left unfinished, or for
- * the task's description, which a launch must not send unread.
+ * again. While an earlier launch of the task is pending, Retry and Dismiss
+ * stand in for the rows that start one. They outlast Start, since that launch
+ * may have queued the task before its answer was lost, and need no origin, so
+ * Dismiss works before T3 is reached. Call it under a
+ * {@link T3LaunchSettingsHost}.
  */
-export function useT3LaunchEntries(
-  node: EngineNode,
-  offline: boolean,
-  { agreement, ready = true }: { agreement?: TaskAgreement | undefined; ready?: boolean } = {},
-): ActionMenuAction[] {
+export function useT3LaunchEntries(node: EngineNode, offline: boolean): ActionMenuAction[] {
   const eligible = canLaunchOnT3(node);
   const project = projectKeyOf(node.id);
   const openSettings = useContext(OpenSettings);
-  const origin = useQuery({ ...t3OriginQuery, enabled: eligible }).data?.origin ?? null;
+  const pending = usePendingLaunch(node.id);
+  const launching = useLaunchingT3(node.id);
+  const wanted = eligible || pending !== undefined;
+  const origin = useQuery({ ...t3OriginQuery, enabled: wanted }).data?.origin ?? null;
   // T3 is another service, so its catalog is read on mount and on demand, not polled.
   const catalog = useQuery({
     ...t3CatalogQuery(project),
-    enabled: eligible && origin !== null,
+    enabled: wanted && origin !== null,
     refetchInterval: false,
   });
   const connect = useConnectT3((answer) => {
@@ -219,17 +194,10 @@ export function useT3LaunchEntries(
   });
   const launch = useLaunchT3((answer, input, retry) => {
     if (answer.state === 'launched') {
-      // One left from while the workflow was on is over: this launch's thread has the task now.
-      dropLaunchAttempt(node.id);
       rememberChoice(project, input);
     }
-    if (origin !== null) {
-      announceLaunch(answer, input, { origin, retry });
-    }
+    announceLaunch(answer, input, { origin, retry });
   });
-  if (!eligible || origin === null) {
-    return [];
-  }
   const row: ActionMenuAction = {
     key: 't3-launch',
     kind: 'action',
@@ -241,7 +209,45 @@ export function useT3LaunchEntries(
     label: 'T3 unreachable, try again',
     onSelect: () => void catalog.refetch(),
   };
+  const reconnect: ActionMenuAction = {
+    ...row,
+    disabled: offline || connect.isPending,
+    label: 'Reconnect T3',
+    onSelect: () => {
+      connect.mutate();
+    },
+  };
   const data = catalog.data;
+  if (pending !== undefined && !launching) {
+    return [
+      {
+        disabled: offline,
+        key: 't3-retry',
+        kind: 'action',
+        label: 'Retry T3 launch',
+        onSelect: () => {
+          launch.mutate(pending);
+        },
+      },
+      {
+        key: 't3-dismiss',
+        kind: 'action',
+        label: (
+          <span className="flex flex-col py-1">
+            Dismiss T3 launch{' '}
+            <span className="text-meta leading-5">Check T3 first: its thread may be open.</span>
+          </span>
+        ),
+        onSelect: () => {
+          dropPendingLaunch(pending);
+        },
+      },
+      ...(data?.state === 'disconnected' ? [reconnect] : []),
+    ];
+  }
+  if (!eligible || origin === null) {
+    return [];
+  }
   if (data === undefined) {
     return [catalog.isError ? reread : { ...row, disabled: true }];
   }
@@ -259,22 +265,13 @@ export function useT3LaunchEntries(
       ];
     }
     case 'disconnected': {
-      return [
-        {
-          ...row,
-          disabled: offline || connect.isPending,
-          label: 'Reconnect T3',
-          onSelect: () => {
-            connect.mutate();
-          },
-        },
-      ];
+      return [reconnect];
     }
     case 'unreachable': {
       return [reread];
     }
     case 'connected': {
-      const systems = launchableSystems(data);
+      const systems = data.systems.filter(reachable);
       if (data.noRemote) {
         return [
           {
@@ -295,50 +292,13 @@ export function useT3LaunchEntries(
       }
       const remembered = recallChoice(project);
       const defaults = launchDefaults(data.systems, remembered);
-      const unfinished = agreement?.attempt !== undefined;
-      const busy =
-        offline ||
-        !ready ||
-        launch.isPending ||
-        agreement?.launching === true ||
-        agreement?.unread === true ||
-        unfinished;
-      const shown = agreement?.shown;
+      const busy = offline || launching;
       const run = (choice: LaunchChoice) => {
-        const label = systems.find((s) => s.environmentId === choice.environmentId)?.label;
-        if (agreement === undefined || shown === undefined) {
-          launch.mutate({ ...choice, attempt: newAttempt(), task: node.id });
-        } else {
-          agreement.launch(choice, label ?? 'T3', shown);
-        }
-      };
-      const [lead, rest] = shown === undefined ? ['', ''] : launchMeaning(shown);
-      const words = (label: ReactNode, before = '') => {
-        if (shown === undefined) {
-          return label;
-        }
-        if (unfinished) {
-          return explainedRow(label, 'Finish the launch on this page first.');
-        }
-        return explainedRow(
-          label,
-          agreement?.unread === true
-            ? 'Its description hasn’t loaded here. Open the task to read it.'
-            : `${before}${lead} ${rest}`,
-        );
+        launch.mutate({ ...choice, attempt: newAttempt(), task: node.id });
       };
       const settings = (environmentId: string | undefined) => {
         openSettings?.({
           environmentId,
-          ...(shown === undefined
-            ? {}
-            : {
-                meaning: (
-                  <>
-                    <b className="font-semibold text-ink-bright">{lead}</b> {rest}
-                  </>
-                ),
-              }),
           remembered,
           run,
           systems,
@@ -350,14 +310,7 @@ export function useT3LaunchEntries(
         disabled: busy || !reachable(system),
         key: `t3-start-${system.environmentId}`,
         kind: 'action',
-        label:
-          shown === undefined
-            ? `Start on ${system.label}`
-            : words(
-                <span>
-                  Start on <Mono>{system.label}</Mono>
-                </span>,
-              ),
+        label: `Start on ${system.label}`,
         onSelect: () => {
           const choice = defaultsForSystem(system, remembered);
           if (choice === null) {
@@ -369,12 +322,7 @@ export function useT3LaunchEntries(
       });
       return [
         ...defaultFirst(data.systems, defaults?.environmentId).map(startOn),
-        {
-          ...row,
-          disabled: busy,
-          label: words(row.label, 'Choose the settings first. '),
-          onSelect: () => settings(defaults?.environmentId),
-        },
+        { ...row, disabled: busy, onSelect: () => settings(defaults?.environmentId) },
       ];
     }
     default: {

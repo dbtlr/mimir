@@ -4,6 +4,7 @@ import { Kysely, sql } from 'kysely';
 
 import { MimirError } from '../errors';
 import { MIGRATIONS } from '../store-sql/migrations';
+import { workflowBoard } from '../testing/workflow-retirement';
 import { postgresDialect } from './dialect';
 import { assertSchemaCurrent, readSchemaVersion, SCHEMA_VERSION, upgradeSchema } from './index';
 import type { DB } from './index';
@@ -94,6 +95,8 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0047_workflow_progress',
         '0048_delivery_approval',
         '0049_delivery_closeout',
+        '0050_retire_workflow',
+        '0051_launch_receipts',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -410,6 +413,8 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0047_workflow_progress',
       '0048_delivery_approval',
       '0049_delivery_closeout',
+      '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(await rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -468,6 +473,8 @@ test('0040_guidance_check numbers approvals, keeps every stored row, and admits 
       '0047_workflow_progress',
       '0048_delivery_approval',
       '0049_delivery_closeout',
+      '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(await rows()).toEqual(before);
     expect(
@@ -548,6 +555,8 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0047_workflow_progress',
       '0048_delivery_approval',
       '0049_delivery_closeout',
+      '0050_retire_workflow',
+      '0051_launch_receipts',
     ]);
     expect(await checks()).toEqual([{ ...before, harness: null, host: null }]);
     const link = (values: string) =>
@@ -570,42 +579,10 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
   }
 });
 
-/** Work as a store at version 46 holds it: two tasks in a delivery, and none of their progress. */
-const AT_46 = [
-  `INSERT INTO project (key, name, created_at, updated_at) VALUES ('PRG', 'Board', 't', 't')`,
-  `INSERT INTO node (id, project_key, type, seq, title, created_at, updated_at) VALUES ('PRG-1', 'PRG', 'phase', 1, 'x', 't', 't')`,
-  `INSERT INTO node (id, project_key, parent_id, type, seq, title, lifecycle, hold, grooming, created_at, updated_at)
-   VALUES ('PRG-2', 'PRG', 'PRG-1', 'task', 2, 'x', 'todo', 'none', 'groomed', 't', 't')`,
-  `INSERT INTO delivery (id, project_key, seq, phase, title, lifecycle, hold, created_at, updated_at)
-   VALUES ('PRG-d1', 'PRG', 1, 'PRG-1', 'x', 'agreed', 'none', 't', 't')`,
-];
-
-/** The columns of one progress row, over the parts a case varies. */
-const progressRow = (
-  task: string,
-  delivery: string,
-  more = "1, 'r', 'review', 'judge', 'started', 0",
-) =>
-  `INSERT INTO workflow_progress (task, delivery, number, request_id, step, role, state, settings_revision, project, caller, at, request_digest, work_revision, next)
-   VALUES (${task}, ${delivery}, ${more}, 'PRG', 'console', 't', 'd', 'w', 'n')`;
-
-const REFUSED_PROGRESS = [
-  [progressRow("'PRG-2'", 'NULL', "1, 'other', 'review', NULL, 'started', 0"), 'unique'],
-  [progressRow("'PRG-2'", 'NULL', "2, 'r', 'review', NULL, 'started', 0"), 'unique'],
-  [progressRow("'PRG-2'", "'PRG-d1'", "2, 's', 'review', NULL, 'started', 0"), 'check'],
-  [progressRow('NULL', 'NULL'), 'check'],
-  [progressRow("'PRG-2'", 'NULL', "2, 's', 'merge', NULL, 'started', 0"), 'check'],
-  [progressRow("'PRG-2'", 'NULL', "2, 's', 'review', 'author', 'started', 0"), 'check'],
-  [progressRow("'PRG-2'", 'NULL', "2, 's', 'review', NULL, 'done', 0"), 'check'],
-  [progressRow("'PRG-2'", 'NULL', "2, 's', 'review', NULL, 'started', -1"), 'check'],
-  [progressRow("'PRG-9'", 'NULL'), 'foreign key'],
-  [progressRow('NULL', "'PRG-d9'"), 'foreign key'],
-] as const;
-
-test('0047_workflow_progress keeps the work, starts it with no progress, and takes one subject a row', async () => {
+test('retiring an active workflow preserves work and the exact recorded agreement', async () => {
   const db = await freshDb();
   try {
-    for (const migration of MIGRATIONS.filter((m) => m.version <= 46)) {
+    for (const migration of MIGRATIONS.filter((m) => m.version <= 49)) {
       for (const statement of postgresDialect.migrations[migration.name]) {
         await sql.raw(statement).execute(db);
       }
@@ -613,32 +590,33 @@ test('0047_workflow_progress keeps the work, starts it with no progress, and tak
         db,
       );
     }
-    for (const statement of AT_46) {
+    for (const statement of workflowBoard('true')) {
       await sql.raw(statement).execute(db);
     }
     const work = async () => [
       (await sql`select * from project`.execute(db)).rows,
       (await sql`select * from node order by id`.execute(db)).rows,
       (await sql`select * from delivery`.execute(db)).rows,
+      (await sql`select * from agreement`.execute(db)).rows,
+      (await sql`select * from agreement_member`.execute(db)).rows,
     ];
     const before = await work();
 
-    expect((await upgradeSchema(db)).applied).toEqual([
-      '0047_workflow_progress',
-      '0048_delivery_approval',
-      '0049_delivery_closeout',
-    ]);
+    await upgradeSchema(db);
     expect(await work()).toEqual(before);
-    expect((await sql`select * from workflow_progress`.execute(db)).rows).toEqual([]);
-    await sql.raw(progressRow("'PRG-2'", 'NULL')).execute(db);
-    await sql.raw(progressRow('NULL', "'PRG-d1'")).execute(db);
-    for (const [statement, constraint] of REFUSED_PROGRESS) {
-      const refused = await sql
-        .raw(statement)
-        .execute(db)
-        .catch((error: unknown) => error);
-      expect(String(refused), statement).toContain(`violates ${constraint} constraint`);
-    }
+    await sql`INSERT INTO pickup_reservation (task, request_key, thread_id, label) VALUES ('PRG-2','second','thread-2','Laptop')`.execute(
+      db,
+    );
+    expect(
+      (await sql`SELECT thread_id FROM pickup_reservation ORDER BY request_key`.execute(db)).rows,
+    ).toEqual([{ thread_id: 'thread-1' }, { thread_id: 'thread-2' }]);
+    expect(
+      (
+        await sql`select table_name from information_schema.tables where table_schema = current_schema() and table_name in ('workflow_revision', 'workflow_activation', 'workflow_progress')`.execute(
+          db,
+        )
+      ).rows,
+    ).toEqual([]);
   } finally {
     await db.destroy();
   }

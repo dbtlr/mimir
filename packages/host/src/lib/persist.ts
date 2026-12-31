@@ -9,7 +9,6 @@ import { NODE_CACHE_VERSION } from '../api/node-queries';
 import { UNPERSISTED_QUERY_KEY_ROOTS } from '../api/queries';
 import { SHELL_CACHE_VERSION } from '../api/shell-queries';
 import { VIEW_CACHE_VERSION } from '../api/view-queries';
-import { WORKFLOW_CACHE_VERSION } from '../api/workflow-queries';
 
 /**
  * Persisted-cache schema version. RULE: ANY change to the persisted shape of a
@@ -30,7 +29,6 @@ export const PERSIST_BUSTER = [
   `node${String(NODE_CACHE_VERSION)}`,
   `shell${String(SHELL_CACHE_VERSION)}`,
   `view${String(VIEW_CACHE_VERSION)}`,
-  `workflow${String(WORKFLOW_CACHE_VERSION)}`,
 ].join('.');
 
 /**

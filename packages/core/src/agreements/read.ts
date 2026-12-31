@@ -145,12 +145,6 @@ function taskDelivery(id: string, tasks: Node[], answer: AgreementRecord | undef
   return own?.delivery ?? answer?.delivery ?? tasks.find((task) => task.delivery)?.delivery;
 }
 
-/** A task can keep moving while a group awaits confirmation or an unrelated member changes. */
-export function changedSharedTerms(view: Pick<AgreementView, 'members' | 'changed'>) {
-  const ids = new Set(view.members.map((m) => m.id));
-  return view.changed.filter((key) => key !== 'group confirmation' && !ids.has(key));
-}
-
 export async function agreementOf(
   read: AgreementReader,
   id: string,
