@@ -205,15 +205,15 @@ existing project, including member order, before it skips that project.
 Versions 26 through 28 carried workflow settings. Keep the original transfer
 document to recover those settings. Imports skip them.
 
-Version 27 adds an optional `member_only` task ID to an agreement. The
-console can approve that member of an existing group while keeping the
-merge with the operator. A member with a newer separate answer must be
+Version 27 added an optional `member_only` task ID to an agreement.
+Earlier consoles could approve one member of an existing group while
+keeping the merge with the operator. A member with a newer separate answer must be
 marked `superseded` in the group snapshot. Import verifies that marker
 against the preceding answers and leaves the separate answer in force.
 Import checks that the order, shared terms and every
 other member's text and start permission are unchanged. The new answer
 leaves the previous summary in the history and has none of its own. A later
-console go-ahead names the member receiving permission. The group merge
+go-ahead in that history names the member receiving permission. The group merge
 still requires confirmation. A new full approval
 can replace those terms. Versions 25 and 26 reject this field.
 
