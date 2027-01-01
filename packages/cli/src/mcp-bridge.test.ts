@@ -124,9 +124,9 @@ function hostWith(mcp: McpAnswer) {
 }
 
 /** `mimir mcp` started in a clone. */
-function start(git: GitPort = boundClone('ONE'), env?: Record<string, string>): McpSession {
+function start(git: GitPort = boundClone('ONE'), argv?: string[]): McpSession {
   const app = createApp({ git, machine: { cwd: dir }, work: workStateSource(files) });
-  const session = mcpSession(app, env);
+  const session = mcpSession(app, argv);
   sessions.push(session);
   return session;
 }
@@ -196,7 +196,11 @@ describe('the binding', () => {
   test('plugin initialization leaves a clone with a matching remote unbound', async () => {
     pairWith(hostWith(healthy).origin);
     const git = writableClone(undefined, 'git@example.com:sole.git');
-    const session = start(git, { MIMIR_PLUGIN: '1' });
+    const config = await Bun.file(
+      new URL('../../../plugins/mimir/mcp_config.json', import.meta.url),
+    ).json();
+    expect(config.mcpServers.mimir.command).toBe('mimir');
+    const session = start(git, config.mcpServers.mimir.args);
     const instructions = await session.initialize();
     expect(await git.readConfig('mimir.project')).toBeUndefined();
     expect(instructions).not.toContain('SOLE');

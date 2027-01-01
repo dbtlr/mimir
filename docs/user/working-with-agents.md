@@ -7,8 +7,9 @@ process in each project.
 
 ## Connect the agent
 
-Use a CLI with plugin support (0.37 or later) and make sure the client
-can find `mimir` and Git on its PATH. The [installer](../guides/install-location.md)
+Check `mimir version` first. Use 0.37.0 or later for the plugin. On older
+builds, use a [standalone connection](#standalone-connections) instead.
+Make sure the client can find `mimir` and Git on its PATH. The [installer](../guides/install-location.md)
 prints setup commands and leaves client settings alone. If you already
 have Mimir tools or skills, [check them first](#migrate-an-existing-client).
 

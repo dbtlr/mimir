@@ -341,6 +341,7 @@ test.skipIf(!enabled)(
     );
     expect(installed.code, installed.out).toBe(0);
     expect(installed.out).toContain('Downloading');
+    expect(installed.out).toMatch(/0\.37[\s\S]*mimir mcp install[\s\S]*claude plugin/);
     expect(await boardTitle(box.target, box.env('redirected'))).toBe('The upgrade board');
     expect(readInstallationAt(box.target)).toEqual({
       ...receipt,
@@ -373,6 +374,7 @@ test.skipIf(!enabled)(
     const installed = await run(['sh', installer, '--dir', box.bin, '1.0.0'], env);
     expect(installed.code, installed.out).toBe(0);
     expect(installed.out).toContain('Running the post-install command');
+    expect(installed.out).toMatch(/0\.37[\s\S]*mimir mcp install[\s\S]*claude plugin/);
     for (const command of [
       'claude plugin install mimir@mimir',
       'codex plugin add mimir@mimir',

@@ -9,7 +9,7 @@
  * `config` under it. This plugin takes the serving over before Loom's own
  * server, which would serve no tools, can start.
  */
-import { plugin } from '@loomcli/core';
+import { Command, plugin } from '@loomcli/core';
 import type { Host, Middleware, Plugin } from '@loomcli/core';
 import { MimirError } from '@mimir/contract';
 
@@ -294,6 +294,23 @@ export async function serveBridge(
   await Promise.all(answers);
 }
 
+function serveStdio(ports: BridgePorts, { stderr, stdin, stdout }: Host, signal: AbortSignal) {
+  return serveBridge(ports, {
+    notify: (line) => stderr.write(`${line}\n`),
+    signal,
+    stdin,
+    stdout,
+  });
+}
+
+/** A distinct command makes pre-plugin binaries refuse instead of auto-binding a clone. */
+export function pluginMcpCommand(send: McpSend) {
+  return new Command('plugin-mcp', {
+    description: 'Serve Mimir tools for a plugin whose session hook handles project binding.',
+    hidden: true,
+  }).action(({ host, signal }) => serveStdio({ send }, host, signal));
+}
+
 /** The plugin that serves `mimir mcp`, and refuses `mcp --http`, which has no authentication. */
 export function mcpBridge(ports: BridgePorts): Plugin {
   const serve: Middleware<Plugin> = async (context) => {
@@ -307,14 +324,7 @@ export function mcpBridge(ports: BridgePorts): Plugin {
         'mimir serves MCP over stdin and stdout only; run mimir mcp without --http',
       );
     }
-    const { stderr, stdin, stdout } = context.host;
-    const bridge = context.host.env.MIMIR_PLUGIN === '1' ? { send: ports.send } : ports;
-    await serveBridge(bridge, {
-      notify: (line) => stderr.write(`${line}\n`),
-      signal: context.signal,
-      stdin,
-      stdout,
-    });
+    await serveStdio(ports, context.host, context.signal);
   };
   return plugin('@mimir/cli/mcp-bridge', {
     middleware: { activate: 'always', load: () => Promise.resolve({ default: serve }) },

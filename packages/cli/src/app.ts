@@ -126,7 +126,7 @@ import { versionCommand } from './commands/version';
 import { failures, MimirUsageError } from './failures';
 import { LAST_LOCAL_VERSION } from './last-local-version';
 import type { Diagnosis, Machine } from './machine';
-import { LostAnswerError, mcpBridge } from './mcp-bridge';
+import { LostAnswerError, mcpBridge, pluginMcpCommand } from './mcp-bridge';
 import type { McpSend } from './mcp-bridge';
 import { nodeTableColumns } from './node-table-columns';
 import type { Ports } from './ports';
@@ -908,6 +908,7 @@ export function createApp(source: CliSource) {
       .command(bindCommand(ports))
       .command(doctorCommand(ports))
       .command(pairCommand(ports))
+      .command(pluginMcpCommand(source.work.mcp))
       .command(pluginStartCommand((cwd) => gitPortAt(cwd).readConfig(BINDING_CONFIG_KEY)))
       .command(storeCommand(ports))
       .command(versionCommand(ports))

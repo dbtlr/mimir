@@ -167,7 +167,8 @@ use fails it until an operation names it, and so does an operation the level may
 `mimir mcp` (`packages/cli/src/mcp-bridge.ts`) is a stdio server with no tools of its own. It
 sends each request to `/device/mcp` once, with the pairing the install holds at that moment, and
 adds the clone's binding to the instructions for standalone clients.
-Plugin servers set `MIMIR_PLUGIN=1` and leave binding to the startup hook.
+Plugin servers use the same bridge through `mimir plugin-mcp` and leave
+binding to the startup hook. Older binaries refuse the unknown command.
 This avoids an origin lookup or Git write when opening a workspace.
 When the host cannot answer, the bridge answers in the
 host's place with the remedy: a failed `tools/list` lists only a stand-in for `help`, because

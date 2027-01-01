@@ -1,5 +1,5 @@
 #!/bin/sh
-# Managed by loom init. sha256:27679cd7577d1a7eed263e547d833f31f3e8cb0487af32ecf2c389667db5513d
+# Managed by loom init. sha256:906ba319975a1224db485b4ec6548f7f8e8a8ff366a224f51ae9b7e72b4e2748
 # Installs this application from its GitHub releases: it downloads the binary for this platform,
 # verifies it against the release's SHA256SUMS, moves it into place, and records the installation
 # in install.json, so self-update may later replace the binary. Run it with --help for its usage.
@@ -445,7 +445,9 @@ main() {
   app='mimir'
   repository='dbtlr/mimir'
   message='Pair with mimir pair <url> and bind a clone with mimir bind <KEY>.
-For agent support, put mimir on PATH and run the commands for your client.
+The plugin requires Mimir 0.37.0 or later on PATH. For older builds use mimir mcp install instead.
+Already using Mimir? Check migration steps before installing the plugin.
+Run the commands for your client.
 Claude Code
   claude plugin marketplace add dbtlr/mimir
   claude plugin install mimir@mimir
@@ -455,7 +457,6 @@ Codex
 Antigravity CLI
   agy plugin install https://github.com/dbtlr/mimir/tree/main/plugins/mimir
 Review and trust the Mimir SessionStart hook, then open a fresh session.
-Already using Mimir? Check migration steps before installing the plugin.
 https://github.com/dbtlr/mimir/blob/main/docs/user/working-with-agents.md'
   download=
   sums=

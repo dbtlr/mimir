@@ -107,7 +107,7 @@ export function mcpClient(stdin: Writable, stdout: Readable) {
 export type McpSession = ReturnType<typeof mcpSession>;
 
 /** `<app> mcp` run in process over piped stdio. */
-export function mcpSession(app: Pick<Application, 'run'>, env: Record<string, string> = {}) {
+export function mcpSession(app: Pick<Application, 'run'>, argv = ['mcp']) {
   const stdin = new PassThrough();
   const stdout = new PassThrough();
   const stderr = new PassThrough();
@@ -119,8 +119,8 @@ export function mcpSession(app: Pick<Application, 'run'>, env: Record<string, st
   const before = process.exitCode;
   const running = app.run({
     process: processHandle({
-      argv: ['mcp'],
-      env: { TERM: 'xterm-256color', ...env },
+      argv,
+      env: { TERM: 'xterm-256color' },
       home: '',
       stderr,
       stdin,
