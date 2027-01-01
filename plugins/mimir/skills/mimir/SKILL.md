@@ -1,0 +1,354 @@
+---
+name: mimir
+description: Only use when directed by the Mimir routing table or explicitly requested. Reference for Mimir board tools, commands and records.
+---
+
+# Mimir
+
+Mimir holds a project's work state: the task board, the project → initiative →
+phase → task hierarchy, statuses, seeds, and frozen artifacts. The board is the
+record that outlives a conversation.
+
+This skill describes how Mimir works: its records, what each status and verb
+claims, and the exact command surface. Which work to take, how follow-ups are
+routed, and how a session is organized belong to the user's and the project's
+own process.
+
+## MCP tools first
+
+Use the Mimir MCP tools for board reads and writes when available. Discover
+the installed names first. Plugin clients may prefix the server or tool
+names. In Claude Code use ToolSearch to load deferred tools. When no tools
+are listed, drive the board with the CLI: both reach the same board. When
+`help` is the only one, its description says why the others are missing and
+what to do about it.
+
+This skill's examples are CLI commands. Each board command is one call to one of
+21 tools on a paired device. Most take an `action`.
+
+| Tool | Its CLI commands |
+| --- | --- |
+| `projects`, `overview`, `next`, `tree` | The same names. |
+| `search` | By `kind`: `records` (`search`, the default), and, with no CLI command, `rules` and `rule_history`. |
+| `list` | By `kind`: `tasks` (`list`), `seeds`, `artifacts`, `deliveries`, `decisions`, `scratchpads` (`scratch list`), `rules` (`rules`), and, with no CLI command, `changes`. |
+| `get` | `get`, `scratch get`, and, by `view`, `status` (`status`), `agreement` (`agreement`) and `guidance` (`get --col guidance`). |
+| `agree` | Paired device only. `agree` records `approve`, `authorize`, `delegate` or `revoke`. |
+| `help` | `--help`: the fields, rules, and an example of a tool or an action. |
+| `create` | `create`, by `type`: `project`, `initiative`, `phase`, `task`. |
+| `create_outline` | None: it files a phase, its tasks, and their dependencies at once. |
+| `edit` | `update` on a task, container, or project. |
+| `task_status` | `queue`, `unqueue`, `start`, `submit`, `stage`, `return`, `done`, `abandon`, `reopen`, `block`, `unblock`, `park`, `unpark`, `archive`, `unarchive`. |
+| `arrange` | `move`, `reorder`, `depend`, `undepend`. |
+| `note` | `annotate`, `item_add` (`item add`), `item_check` (`item check`), `item_drop` (`item drop`), `tag`, `untag`, `groom`. |
+| `seed` | `create` (`seed`), `update`, `park`, `unpark`, `promote`, `reject`, `resolve`, `triage`. |
+| `decision` | `decide`, `update`, `confirm`, `overturn`. |
+| `delivery` | `create`, `update`, `start`, `submit`, `land`, `return`, `block`, `unblock`, `park`, `unpark`, `abandon`, `limitation`, `decline`. |
+| `guidance` | None: it drafts changes to the project's rules with `open`, `draft`, `remove`, `edit_rule`, `edit_change`, `follow_ups`, `withdraw`, and checks them with `start_check`, `finish_check`, `answer`. `check_task` is `check`. |
+| `artifact` | `attach`, `update`. |
+| `scratchpad` | Under `scratch`: `create`, `update`, `checkpoint`, `agenda_add` (`agenda add`), `agenda_complete` (`agenda complete`), `agenda_supersede` (`agenda supersede`), `freeze`, `discard`. |
+
+Take a call's fields from the tool's schema, or from `help` with the `tool` and
+the `action`. What the tools do differently:
+
+- **The project is named.** The plugin session hook or standalone MCP
+  instructions identify a bound project; pass it as `project`. Only the CLI fills it in.
+- **Fields have full names**, such as `description` for `--desc`, `facets` for
+  `--col`, `next` for `--direction`, `anchors` for `--link` on a Scratchpad, and
+  `workerSession` for `--worker-session`. `null` clears a field that can be empty.
+- **Text is passed, never a file:** `content` for a document, a note, or a checkpoint.
+- **Answers are text**, with every id whole. Times are UTC unless the call takes
+  a `timeZone`.
+- **An answer can be lost.** When a call says that it may have been carried out,
+  read the record before you repeat it.
+
+These jobs have no tool, so run them in the shell: `inbox`, `read`, `dismiss`,
+`get KEY-bN`, and the rulings on a guidance change (`approve`, and `return` or
+`decline` on a `KEY-cN`), which belong to the operator, and the commands that act on this
+machine, `bind`, `pair`, `doctor`, `store`, `version`, `skills`, `self-update`,
+and `mcp`.
+
+## Reading the board
+
+1. Use the project named in the request, otherwise the session's known
+   binding. If neither is available, ask for the project key. A read
+   must not set up tracking. Running `mimir bind` or an unscoped CLI
+   command can save a matching remote in Git configuration. Reserve
+   binding for an explicit setup request (`references/setup.md`).
+2. Pass the key as `project` to scoped MCP tools. For CLI reads, give
+   the scope explicitly, for example `mimir overview -s KEY -f records`.
+   Use the full record ID for commands that take one.
+3. `overview` shows a bound project's rollup, direction, in-flight work, active
+   Scratchpads, the ready queue, recent sessions, and hygiene
+   (`references/querying.md`). An overview is
+   a snapshot of the board when it ran. An active Scratchpad is a live
+   episode's memory, kept so the next session can resume from it: read it
+   before planning work it may already cover, and settle your own at its
+   episode's boundary, while the conversation still remembers it
+   (`references/scratchpad.md`).
+4. To inspect seeds without writing, use `dryRun` on the triage tool
+   or `mimir triage -s KEY --dry-run -f records`. Ordinary triage can
+   annotate tasks whose upstream seed was resolved or rejected
+   (`references/seeds.md`).
+
+Read [agreements](references/agreements.md) for approval, permission
+to begin and merge authority. For handoffs, read the task, its notes and
+any linked delivery or journal before resuming.
+
+## The operator's inbox
+
+`inbox` lists what asks for the operator's attention, heaviest kind first. It
+checks the board before it lists, so a call writes inbox entries, never a
+record. `read ID` and `dismiss ID` mark the entry a task, delivery, decision,
+guidance change, or brief id names. The marks are the operator's: read means the operator
+opened the record, so run one when the operator asks for it.
+`references/querying.md` covers the rows and the ids the verbs take.
+
+## Statuses and verbs
+
+Statuses move only through verbs: `queue`, `unqueue`, `start`, `submit`,
+`stage`, `return`, `done`, `abandon`, `reopen`, `park`/`unpark`, and
+`block`/`unblock`.
+`update` patches fields and leaves status alone. Seeds move through `promote`,
+`reject`, `resolve`, and `park`/`unpark`.
+
+Each transition records a claim and its time. Run it at the moment the claim
+becomes true: a transition recorded later is a guess about the past that the
+next reader takes as fact. Record a transition before you report the claim it
+makes (`submit` before reporting the work ready for review, `done` before
+reporting it complete), so the board is never behind the report.
+
+- `queue <id> --harness <h> --session <s>` reserves a task before work is
+  dispatched (`todo → queued`) and keeps it out of `next`. `unqueue <id>
+  "reason"` releases the reservation when the run is cancelled before a worker
+  starts. A cancelled run's reservation left unreleased is false: it tells the
+  board a run will take the task.
+- `start <id>` claims the work has begun (`todo` or `queued` → `in_progress`).
+  Run it before the first edit: work done before `start` was never claimed. A
+  session may hold any number of `in_progress` tasks; each carries its own
+  handles.
+- `submit <id>` claims the work is ready for its review gate (`in_progress →
+  under_review`). The task leaves `next` and keeps its handles, and work done
+  in response to that review needs no status change. `return <id> "what to
+  change"` sends it back to `in_progress`. Reading the task then shows what to
+  change, on its `returned` row. A reopened task shows its reason on
+  `reopened`. Act on that reason before you submit again.
+- `stage <id>` claims the review and checks passed and the code is accepted on
+  its branch, but not yet on `main` (`under_review → staged`). It keeps the
+  handles and stays out of `next`; `done` lands when the code reaches `main`,
+  and `return` sends it back to `in_progress`.
+- `done <id>` claims the work is complete and verified. Verified means a test
+  that exercises the change passes, you ran the behavior and saw it work, or,
+  for a change with no runtime behavior, you read the result back. A project
+  that gates completion, for example on merge, holds the task in
+  `under_review` until the gate clears.
+- `block <id> "reason"` records an external obstruction and `park <id>
+  "reason"` a deliberate deferral; `unblock` and `unpark` lift them. `unblock <id>
+  "reply"` records what answered the block. The reason
+  is the next reader's context. `block --on you|others` names who can clear
+  it: `you` when the operator must act, `others` when someone outside the
+  board must. Without `--on`, a task with an `upstream` seed is `others` and
+  any other task is `you`. To change an owner, `unblock` and `block` again.
+- `abandon <id> "reason"` ends a task that will not be done; it stays on the
+  record with its reason. `reopen <id> "reason"` only corrects a terminal call
+  that was wrong: a premature `done` or a wrongly abandoned approach. New work
+  found after a genuine `done` is a new task.
+- `annotate <id> "note"` appends a ruling, a surprise, or a scope change to
+  a task's notes. A seed takes no `annotate`. To add a note to a seed, read
+  its `description` (`mimir get KEY-sN -f json`), then pass the old text plus
+  the note to `update KEY-sN --desc`, which replaces the whole description.
+  On the tool, also send `expected` with the description you read, and the edit
+  is refused if another writer changed it in between. The CLI has no such guard,
+  so there that writer's edit is lost. A resolved or
+  rejected seed refuses `update`: annotate the task the note concerns, or
+  plant a new seed that names the old one.
+- `item add <task> "text"`, `item check <task> N`, and `item drop <task> N
+  "reason"` keep a task's checklist: small numbered items that are open, then
+  checked or dropped for good (`references/authoring.md`).
+
+`references/status-model.md` defines every status word, rollup, and the
+derived `ready`, `awaiting`, and `stale` states.
+
+- `limitation KEY-dN "text"` records an edge case a delivery ships knowingly,
+  and `decline KEY-dN "finding" "reason"` records a review finding it chose not
+  to act on. Both append to the delivery's numbered lists, in any lifecycle
+  (`references/deliveries.md`). A delivery's run journal is a Scratchpad
+  created with `--link KEY-dN` (`references/scratchpad.md`).
+- `get KEY-dN --since <instant>` reads what changed on a delivery after the
+  instant. A heartbeat passes the answer's `as_of` back as the next `--since`
+  and drops event ids it has seen (`references/deliveries.md`).
+
+## Task owners
+
+`--harness` and `--session` identify the main user conversation or workflow
+that holds a task. `--worker-session`, with `--worker-harness` when known,
+identifies a distinct agent that owns the whole task lifecycle; a main agent
+working its own task leaves the worker fields unset. A helper handling a piece
+of a task does not change its identity. Shell auto-fill can supply main
+identity on `queue` or an initial `start`; worker identity, `update`, and the
+tools take explicit values. `references/authoring.md` covers finding a
+session id and recording a handoff.
+
+Carrying a task's handles means owning its status. The owner (the worker when
+worker fields are set, otherwise the main session) makes its transitions, and
+a helper working on part of it does not. A `queued` or `in_progress` task tells
+everyone that someone is working on it, so a session that stops working one
+releases it (`park`, `block`, `unqueue`, or a terminal verb) or hands it off
+(`update` with the new owner's identity; annotate why when it helps). An
+`under_review` or `staged` task keeps its handles at its gate, and `done` or
+`return` lands when the verdict does.
+
+Holds, terminal verbs, and `unqueue` clear every handle and keep the former
+owners in history; `submit`, `stage`, and `return` keep them. `reopen`, `unpark`, and
+`unblock` restore none, so whoever resumes the task re-states identity with
+`update`. These queries find what a session carries:
+
+```sh
+mimir list --status in_progress --eq session:<main-session> --missing worker_session
+mimir list --status in_progress --eq worker_session:<worker-session>
+mimir list --status under_review --eq session:<main-session>
+mimir list --status under_review --eq worker_session:<worker-session>
+mimir list --status staged --eq session:<main-session>
+mimir list --status staged --eq worker_session:<worker-session>
+mimir list --status queued --eq session:<main-session>
+```
+
+A queued task must be unqueued before `park` or `block`.
+
+## Task and group agreements
+
+A task or delivery with a recorded answer shows whether approval is current,
+whether work may start and who merges. Use `get` with `view` set to `agreement`
+or `mimir agreement KEY-N` for the approved and current text, versions, changes,
+affected dependencies and next step. Add `history: true` or `--history` to see
+every answer. Check the premise and later rulings. Grooming, notes, task checks
+and edits to delivery terms grant no permission.
+
+The board records agreements independently of task and delivery status.
+A transition neither requires nor grants approval. Follow project instructions
+for checking the answer before acting. At closeout report any
+`agreement_changes` alongside changes to guidance.
+
+Only a paired device can record the operator's actual chat answer with `agree`.
+The host identifies the device and time. It cannot verify the speaker.
+See `references/agreements.md` for the versions each answer needs, the start
+permissions it grants and the scope of a merge delegation.
+
+## Grooming state
+
+A task carries a grooming state beside its status: `not_groomed`,
+`needs_answers`, or `groomed`. `groomed` means the task can be worked without
+more questions; expect a `not_groomed` or `needs_answers` task to need some.
+The state gates nothing. The `groom` verb sets it with an optional note, and
+`needs_answers` requires the note to name the open questions.
+`mimir next --eq grooming:groomed` narrows the ready queue to groomed work. A
+question that stops a started task is recorded with `block`
+(`references/authoring.md`).
+
+## Tasks and seeds
+
+A **task** is committed work in the tree (`create task`, plus `depend` when it
+gates other work). A **seed** is a record on a board's grooming queue that
+commits to no work; the owning board's triage promotes it into tasks, resolves
+it, rejects it, or parks it.
+
+A seed title must fit on one line and be at most 120 characters. Put longer
+text in `--desc` or after the first newline in the same quoted argument.
+An explicit `--desc` takes precedence over that body. The same title limit
+applies when you change a seed with `update --title`.
+
+Only a board's owners create tasks on it: a board's tasks are the work its
+owners committed to. Mimir does not enforce this. Another board's work reaches
+it as a seed, however fully shaped the fix, and that board's triage decides
+what it commits. A seed filed on another board records the bound board as the
+requester. Read the target board's key from `mimir projects` first.
+
+```sh
+mimir seed "Export drops links" -k bug -p KEY --desc "Links disappear after an export and restore."
+```
+
+The `seed` tool takes the target board as `project`, and records a requester
+only when you pass your own board as `requester`. When a task waits on that seed,
+`mimir update <id> --upstream KEY-sN` records the edge, and a later `block`
+defaults to `others`. Triage annotates the task when the seed settles.
+`references/seeds.md` covers filing, triage, and `upstream`.
+
+## Guidance
+
+Find the rules in force before planning, grooming or reviewing. Read
+[guidance](references/guidance.md) for finding rules, proposing changes,
+checking a task and following later rulings. Only the operator can approve
+a change. Check the task again when its text or the rules change.
+
+## Scratchpad writes
+
+Every write to an existing Scratchpad requires its latest `updated_at`,
+including updates, checkpoints, Agenda changes, freeze, and discard. Read the
+value from `mimir scratch get <uuid> -f json` and pass it unchanged as
+`--expected-updated-at`. A tool's answer shows it as `updated at`, for
+`expectedUpdatedAt`.
+
+```sh
+mimir scratch checkpoint <uuid> "Settled the API shape" --expected-updated-at <timestamp>
+```
+
+Creation and each write that leaves the Scratchpad active return a token for
+the next write. A discard keeps the pad on record with its `--reason`, but
+takes it off the lists and refuses every later write. If Mimir refuses a stale token, reread the Scratchpad and
+review what changed before retrying with the fresh value.
+
+## Finishing records
+
+Three records describe a finished piece of work, and each stands alone: the
+task's transition, a container's `## Next` direction (groom-next, distinct
+from the `groom` verb), and a `session_summary` artifact. When a boundary gets
+all three, they go in that order, because each reads the one before it:
+groom-next reads the board after the transition, and the summary describes
+where things ended up. A summary records context worth getting back; a
+boundary that produced none skips it rather than inventing one.
+`references/finishing.md` covers how to write each one.
+
+## Ids and commands
+
+- Ids share one grammar: a project is `KEY` (`MMR`); a task, phase, or
+  initiative is `KEY-seq` (`MMR-16`); an artifact is `KEY-a3`; a seed is
+  `KEY-s3`; a delivery is `KEY-d1`; a decision is `KEY-q1`; a guidance rule is `KEY-g1` and a
+  guidance change `KEY-c1`; a daily brief is
+  `KEY-b1`, read with `mimir get KEY-b1`, marked with `read` and `dismiss`, and refused by every other verb. A Scratchpad is a UUID that only the
+  `scratch` subcommands and the `get` and `scratchpad` tools take.
+- Work-state verbs are flat (`mimir done MMR-16`, `mimir resolve MMR-s3 <reason>`).
+  Scratchpad operations group under `mimir scratch`, a task's checklist under
+  `mimir item`, and installation commands
+  (`store`, `skills`) group under their noun. `self-update` replaces the binary.
+- Every create and mutation echoes the affected id. Capture it and compose with
+  it: a tool's result carries it, and on the CLI
+  `ID=$(mimir create task "…" --parent MMR-2 -f ids)` captures it. Sequence
+  numbers are never reused, so a guessed id writes to the wrong row.
+- Inside a bound repo, CLI commands default to the bound project. `-s KEY` targets
+  another project; a board read names exactly one project, and there is no
+  `-s all`. `mimir projects` lists the active project keys whatever the
+  binding; `--status all` adds the archived ones, and a loop over its keys is
+  the cross-project sweep.
+- `mimir get <id>` reads any record by id.
+- Use the verbs and flags the references show. The surface is exact, and a
+  guessed flag can write the wrong field without an error. Before your first
+  create, update, or restructure, open the matching reference below.
+  `mimir <cmd> --help` lists a command's flags; the reference teaches the
+  workflow around it. Renamed verbs keep no alias; the unknown-command
+  error names the replacement when there is one.
+
+## Routing
+
+Read the matching reference before you act in its area.
+
+| You need to…                                                            | Read                         |
+| ----------------------------------------------------------------------- | ---------------------------- |
+| Set up tracking: install, bind, create a project, backfill history      | `references/setup.md`        |
+| Add or restructure work: tasks, phases, deps, artifacts, annotations    | `references/authoring.md`    |
+| Ask the board questions: queues, triage, drill-down, reports, scripting | `references/querying.md`     |
+| Keep an unsettled episode across compaction: Journal, Agenda, freeze    | `references/scratchpad.md`   |
+| Record finished work: transition, groom-next, summarize                 | `references/finishing.md`    |
+| Understand a status word, group, or rollup                              | `references/status-model.md` |
+| Classify with tags                                                      | `references/tags.md`         |
+| File or triage grooming-queue records: ideas, bugs, cross-board asks    | `references/seeds.md`        |
+| Record an attempt to deliver a phase: create, read, and update it       | `references/deliveries.md`   |
+| Record an answer without stopping work: link, confirm, or overturn it | `references/decisions.md` |

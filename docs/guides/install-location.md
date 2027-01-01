@@ -45,15 +45,11 @@ installer map to arguments:
 
 The installer verifies the download against the release's `SHA256SUMS`, writes
 Loom's installation record (`install.json`, in the platform state directory),
-and then runs `mimir mcp install` to register the MCP server with Claude Code
-and Codex, skipping either one that is not installed. Pass `--skip-post-install`
-to skip the registration. If you added a `mimir` server to either agent by hand,
-the registration fails and registers with neither; run `mimir mcp install
---force` once. An update keeps the registration, which starts the same command. An installation made by an earlier installer registered Claude
-Code alone; run `mimir mcp install --agent codex` once to add Codex, with
-`--force` if Codex already has a `mimir` server. A release before 0.27.0 cannot
-serve Codex, so when you install one, pass `--skip-post-install` and then run
-`mimir mcp install --agent claude`.
+and runs `mimir version` to adopt the installation. It prints
+[plugin setup commands](../user/working-with-agents.md) and leaves agent
+settings alone. Pass `--skip-post-install` to defer adoption until the
+next run. Reinstalling or updating the binary leaves existing skills and
+MCP registrations in place.
 
 ## How the first run binds the installation
 

@@ -199,13 +199,17 @@ own. A 0.34.0 host refuses them, so update in this order:
 1. Update the host, and check that `/health` reports the new version.
 2. Update the CLI on each paired machine with `mimir self-update`. The registration with
    Claude Code and Codex stays as it is.
-3. Run `mimir skills install`, which teaches the new tools, and start new agent sessions.
+3. [Update your plugin](../user/working-with-agents.md#update-or-remove-the-plugin)
+   or run `mimir skills update` for an existing standalone reference.
+   Start new agent sessions.
 4. Ask a paired agent for its `mimir` tools and check that the 21 include `agree`.
 
 A machine you have not updated keeps its old tools and works with the new host.
 
-To go back on one machine, install the earlier CLI over the new one, and install its
-skill. The host can stay on the new version, and the registration still applies:
+Before rolling back to a CLI without plugin support, remove the plugin in
+that client. Install the earlier CLI over the new one and install its skill.
+The host can stay on the new version. Use `mimir mcp install` if the machine
+has no standalone registration.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/dbtlr/mimir/main/install.sh | sh -s -- --skip-post-install 0.34.0

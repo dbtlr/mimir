@@ -86,7 +86,7 @@ Include a breaking fragment even for an additive Engine contract change.
   release cut, so parallel PRs never conflict on it. Run
   `bun run --cwd packages/cli loom changelog check` to validate fragments. The
   `changelog-guard` check enforces this: a PR touching build-affecting paths
-  (`packages/**`, `skills/**`, `package.json`, `bun.lock`, `Dockerfile`,
+  (`packages/**`, `skills/**`, `plugins/mimir/skills/mimir/**`, `package.json`, `bun.lock`, `Dockerfile`,
   `.dockerignore`, `install.sh`, the release workflows and their shared
   host-image action) fails CI unless it
   touches a fragment.

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "mimir": { "command": "mimir", "args": ["plugin-mcp"] }
+  }
+}

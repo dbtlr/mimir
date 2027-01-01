@@ -48,7 +48,7 @@ jobs:
           # (GitHub Actions can't share a filter across workflows). A change outside
           # these can't affect a shipped binary or image, so no entry is needed.
           changed=$(git diff --name-only "${base}...HEAD")
-          if ! grep -qE '^(packages/|skills/|package\.json$|bun\.lock$|Dockerfile$|\.dockerignore$|install\.sh$|\.github/actions/host-image/|\.github/workflows/(release|prerelease)\.yml$)' <<< "$changed"; then
+          if ! grep -qE '^(packages/|skills/|plugins/mimir/skills/mimir/|package\.json$|bun\.lock$|Dockerfile$|\.dockerignore$|install\.sh$|\.github/actions/host-image/|\.github/workflows/(release|prerelease)\.yml$)' <<< "$changed"; then
             echo "No build-affecting paths changed — changelog fragment not required."
             exit 0
           fi

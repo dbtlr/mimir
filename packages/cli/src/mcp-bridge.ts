@@ -9,7 +9,7 @@
  * `config` under it. This plugin takes the serving over before Loom's own
  * server, which would serve no tools, can start.
  */
-import { plugin } from '@loomcli/core';
+import { Command, plugin } from '@loomcli/core';
 import type { Host, Middleware, Plugin } from '@loomcli/core';
 import { MimirError } from '@mimir/contract';
 
@@ -30,7 +30,7 @@ export type McpSend = (body: string, signal: AbortSignal) => Promise<object>;
 export type BridgePorts = {
   send: McpSend;
   /** What the clone says about its project; `notify` hears an auto-bind. */
-  binding: (notify: (line: string) => void) => Promise<BindingCheck>;
+  binding?: (notify: (line: string) => void) => Promise<BindingCheck>;
 };
 
 type RequestId = number | string;
@@ -100,6 +100,11 @@ async function boundTo(
   notify: (line: string) => void,
   signal: AbortSignal,
 ): Promise<string> {
+  // A plugin can start its server in the plugin cache. Only its session hook
+  // sees the workspace. Never look up the server's remote or auto-bind it.
+  if (!binding) {
+    return 'Only use these tools when explicitly requested or directed by the Mimir routing table. Without it, do not infer a project or check binding.';
+  }
   const here = 'The directory this session started in';
   const given = Promise.withResolvers<never>();
   signal.addEventListener('abort', () => given.reject(signal.reason), { once: true });
@@ -289,6 +294,23 @@ export async function serveBridge(
   await Promise.all(answers);
 }
 
+function serveStdio(ports: BridgePorts, { stderr, stdin, stdout }: Host, signal: AbortSignal) {
+  return serveBridge(ports, {
+    notify: (line) => stderr.write(`${line}\n`),
+    signal,
+    stdin,
+    stdout,
+  });
+}
+
+/** A distinct command makes pre-plugin binaries refuse instead of auto-binding a clone. */
+export function pluginMcpCommand(send: McpSend) {
+  return new Command('plugin-mcp', {
+    description: 'Serve Mimir tools for a plugin whose session hook handles project binding.',
+    hidden: true,
+  }).action(({ host, signal }) => serveStdio({ send }, host, signal));
+}
+
 /** The plugin that serves `mimir mcp`, and refuses `mcp --http`, which has no authentication. */
 export function mcpBridge(ports: BridgePorts): Plugin {
   const serve: Middleware<Plugin> = async (context) => {
@@ -302,13 +324,7 @@ export function mcpBridge(ports: BridgePorts): Plugin {
         'mimir serves MCP over stdin and stdout only; run mimir mcp without --http',
       );
     }
-    const { stderr, stdin, stdout } = context.host;
-    await serveBridge(ports, {
-      notify: (line) => stderr.write(`${line}\n`),
-      signal: context.signal,
-      stdin,
-      stdout,
-    });
+    await serveStdio(ports, context.host, context.signal);
   };
   return plugin('@mimir/cli/mcp-bridge', {
     middleware: { activate: 'always', load: () => Promise.resolve({ default: serve }) },

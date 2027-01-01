@@ -47,21 +47,17 @@ Use no PR or review panel until the user asks for delivery.
 
 A skill's home depends on who receives it:
 
-- `skills/` holds only the skills the `mimir` binary ships. `loom build`
-  carries every folder in it into the binary, and `mimir skills install`
-  writes each one into the global skills directory of any machine where it
-  runs. Add a skill here only when every Mimir user's agents
-  should have it.
-- `.agents/skills/<name>/` holds repo-local skills: guidance for agents
-  working on this repository, including `release-cut`. The six methods in
-  the routing table also live here as portable sources. Keep project-only
-  checks outside those folders and the routing table.
+- `plugins/mimir/` holds the shared routing table, six methods and
+  `mimir` reference. Keep the plugin self-contained. Edit the sources
+  there and keep project-only checks here. Read a named method through
+  `.agents/skills/<name>/SKILL.md` even when the harness omits it from
+  automatic suggestions.
+- The binary ships only the `mimir` reference through the `skills/mimir`
+  link. Loom carries every folder under `skills/` into the binary.
+  The six method links in `.agents/skills/` point directly to the plugin.
+- Keep repository-only skills such as `release-cut` in `.agents/skills/`.
   Link each one into Claude Code with a relative symlink,
-  `ln -s ../../.agents/skills/<name> .claude/skills/<name>`, so every
-  harness reads the same copy.
-- A shipped skill is linked the other way: `.claude/skills/mimir` and
-  `.agents/skills/mimir` point to `../../skills/mimir`, so agents here read
-  the copy that ships.
+  `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
 - `.agents/skills/ui-sdk/` is the skill `@ui-sdk/core` ships, copied at the
   pinned version. Refresh it with the command in
   `packages/host/AGENTS.md`; `packages/host/scripts/ui-sdk-skill.test.ts`

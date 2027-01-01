@@ -1,0 +1,6 @@
+{
+  "name": "mimir",
+  "version": "0.1.0",
+  "logo": "assets/icon.png",
+  "description": "Work with a Mimir board and route requests in bound projects."
+}

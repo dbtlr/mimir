@@ -12,9 +12,13 @@ import type { GitPort } from './binding';
 const run = promisify(execFile);
 
 /** Run `git` in `cwd`; the trimmed stdout, or `undefined` when git fails or is absent. */
-async function git(cwd: string, args: string[]): Promise<string | undefined> {
+async function git(
+  cwd: string,
+  args: string[],
+  env?: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
   try {
-    const { stdout } = await run('git', args, { cwd, timeout: 5000 });
+    const { stdout } = await run('git', args, { cwd, env, timeout: 5000 });
     return stdout.trim();
   } catch {
     return undefined;
@@ -22,17 +26,17 @@ async function git(cwd: string, args: string[]): Promise<string | undefined> {
 }
 
 /** A `GitPort` over the clone containing `cwd`. */
-export function gitPortAt(cwd: string): GitPort {
+export function gitPortAt(cwd: string, env?: NodeJS.ProcessEnv): GitPort {
   return {
     originUrl: async () => {
-      const url = await git(cwd, ['remote', 'get-url', 'origin']);
+      const url = await git(cwd, ['remote', 'get-url', 'origin'], env);
       return url === undefined || url === '' ? undefined : url;
     },
     readConfig: async (key) => {
-      const value = await git(cwd, ['config', '--local', '--get', key]);
+      const value = await git(cwd, ['config', '--local', '--get', key], env);
       return value === undefined || value === '' ? undefined : value;
     },
     writeConfig: async (key, value) =>
-      (await git(cwd, ['config', '--local', key, value])) !== undefined,
+      (await git(cwd, ['config', '--local', key, value], env)) !== undefined,
   };
 }

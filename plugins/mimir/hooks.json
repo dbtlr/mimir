@@ -1,0 +1,7 @@
+{
+  "mimir": {
+    "SessionStart": [
+      { "type": "command", "command": "mimir plugin-start ./routing.md --antigravity" }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "mimir",
+  "owner": { "name": "Mimir" },
+  "metadata": { "description": "Mimir skills and board tools for Claude Code." },
+  "plugins": [{ "name": "mimir", "source": "./plugins/mimir" }]
+}

@@ -108,6 +108,7 @@ import { nextCommand } from './commands/next';
 import { overviewCommand } from './commands/overview';
 import { pairCommand } from './commands/pair';
 import { moveCommand, reorderCommand } from './commands/place';
+import { pluginStartCommand } from './commands/plugin-start';
 import { projectsCommand } from './commands/projects';
 import { rulesCommand } from './commands/rules';
 import { scratchCommand } from './commands/scratch';
@@ -125,7 +126,7 @@ import { versionCommand } from './commands/version';
 import { failures, MimirUsageError } from './failures';
 import { LAST_LOCAL_VERSION } from './last-local-version';
 import type { Diagnosis, Machine } from './machine';
-import { LostAnswerError, mcpBridge } from './mcp-bridge';
+import { LostAnswerError, mcpBridge, pluginMcpCommand } from './mcp-bridge';
 import type { McpSend } from './mcp-bridge';
 import { nodeTableColumns } from './node-table-columns';
 import type { Ports } from './ports';
@@ -907,6 +908,8 @@ export function createApp(source: CliSource) {
       .command(bindCommand(ports))
       .command(doctorCommand(ports))
       .command(pairCommand(ports))
+      .command(pluginMcpCommand(source.work.mcp))
+      .command(pluginStartCommand((cwd, env) => gitPortAt(cwd, env).readConfig(BINDING_CONFIG_KEY)))
       .command(storeCommand(ports))
       .command(versionCommand(ports))
       // The installer's handshake, hidden from help.

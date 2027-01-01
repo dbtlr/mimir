@@ -1,5 +1,5 @@
 #!/bin/sh
-# Managed by loom init. sha256:18046a4db35c2e65c2c6895ccaae86432d12362d0303c679ef0458e69b878641
+# Managed by loom init. sha256:906ba319975a1224db485b4ec6548f7f8e8a8ff366a224f51ae9b7e72b4e2748
 # Installs this application from its GitHub releases: it downloads the binary for this platform,
 # verifies it against the release's SHA256SUMS, moves it into place, and records the installation
 # in install.json, so self-update may later replace the binary. Run it with --help for its usage.
@@ -367,7 +367,7 @@ advise_path() {
 }
 
 with_post_install_words() {
-  "$@" 'mcp' 'install'
+  "$@" 'version'
 }
 
 quote_word() {
@@ -444,7 +444,20 @@ main() {
   set -e
   app='mimir'
   repository='dbtlr/mimir'
-  message='Bind a repository with mimir bind <KEY>, and your coding agent can use mimir from there.'
+  message='Pair with mimir pair <url> and bind a clone with mimir bind <KEY>.
+The plugin requires Mimir 0.37.0 or later on PATH. For older builds use mimir mcp install instead.
+Already using Mimir? Check migration steps before installing the plugin.
+Run the commands for your client.
+Claude Code
+  claude plugin marketplace add dbtlr/mimir
+  claude plugin install mimir@mimir
+Codex
+  codex plugin marketplace add dbtlr/mimir
+  codex plugin add mimir@mimir
+Antigravity CLI
+  agy plugin install https://github.com/dbtlr/mimir/tree/main/plugins/mimir
+Review and trust the Mimir SessionStart hook, then open a fresh session.
+https://github.com/dbtlr/mimir/blob/main/docs/user/working-with-agents.md'
   download=
   sums=
   staging=
