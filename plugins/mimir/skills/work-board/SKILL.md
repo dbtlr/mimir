@@ -5,7 +5,12 @@ description: Only use when directed by the Mimir routing table or explicitly req
 
 # Work board
 
-Use the `mimir` skill for board reads. Start with the project overview.
+Use the `mimir` skill to read the project the user named or the one
+identified at session start. If neither is known, ask which project to
+read. Never run `mimir bind` or infer a project from the remote for a
+board read. Pass the project explicitly on scoped calls.
+
+Start with the project overview.
 Read the direction, active work and handoffs before looking at the queue.
 Check details only where they could change your answer. If the board is
 unavailable, say what you could verify. Never guess what is ready.

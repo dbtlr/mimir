@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { chmod, copyFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -56,6 +56,7 @@ beforeAll(async () => {
   await copyFile(process.env.MIMIR_TEST_BINARY ?? join(repository, 'dist', 'mimir'), binary);
   await chmod(binary, 0o755);
   await run(['git', 'init', '-q'], bound);
+  expect(await run(['git', 'rev-parse', '--absolute-git-dir'], bound)).toBe(join(bound, '.git'));
   host = await startBoardHost(expectedVersion);
   await run([binary, ...host.pairArgs], root);
   await run([binary, 'create', 'project', 'Demo', '--key', 'DEMO', '-y'], root);
@@ -88,6 +89,25 @@ test.skipIf(!enabled)('the compiled candidate reports its build version', async 
 
 test.skipIf(!enabled)('the compiled candidate supports the installation protocol', async () => {
   expect(await run([binary, 'installation-protocol'], root)).toBe('{"installationProtocol":1}');
+});
+
+test.skipIf(!enabled)('a plugin hook ignores the launching clone’s Git environment', () => {
+  const output = execFileSync(
+    binary,
+    ['plugin-start', join(repository, 'plugins/mimir/routing.md')],
+    {
+      cwd: bound,
+      encoding: 'utf8',
+      env: {
+        ...environment(),
+        GIT_COMMON_DIR: join(bound, '.git'),
+        GIT_DIR: join(bound, '.git'),
+        GIT_WORK_TREE: bound,
+      },
+      input: JSON.stringify({ cwd: unbound, hookEventName: 'SessionStart' }),
+    },
+  );
+  expect(output).toContain('Mimir routing is off');
 });
 
 /** Serve `use` a client of `mimir mcp` started in `cwd`. */

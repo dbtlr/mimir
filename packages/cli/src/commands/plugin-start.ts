@@ -11,7 +11,9 @@ import { jsonViews } from '../render/views';
 const views = jsonViews<object>({ compact: true, json: (response) => response });
 
 /** Antigravity launches hooks in the plugin directory. Use the event's workspace on every client. */
-export function pluginStartCommand(localBinding: (cwd: string) => Promise<string | undefined>) {
+export function pluginStartCommand(
+  localBinding: (cwd: string, env: NodeJS.ProcessEnv) => Promise<string | undefined>,
+) {
   return new Command('plugin-start', {
     description: 'Answer a Mimir plugin SessionStart hook.',
     hidden: true,
@@ -23,7 +25,19 @@ export function pluginStartCommand(localBinding: (cwd: string) => Promise<string
     .action(async ({ args, host, options, out }) => {
       const event = parseJson<{ cwd?: unknown } | null>(await text(host.stdin));
       const cwd = event?.cwd;
-      const key = typeof cwd === 'string' && isAbsolute(cwd) ? await localBinding(cwd) : undefined;
+      // A client launched from a Git hook may still point at the launching repository.
+      const env = { ...host.env };
+      for (const key of [
+        'GIT_DIR',
+        'GIT_COMMON_DIR',
+        'GIT_WORK_TREE',
+        'GIT_IMPLICIT_WORK_TREE',
+        'GIT_CONFIG',
+      ]) {
+        delete env[key];
+      }
+      const key =
+        typeof cwd === 'string' && isAbsolute(cwd) ? await localBinding(cwd, env) : undefined;
       let context =
         'Mimir routing is off. Ignore Mimir skills, tools and CLI unless explicitly requested. Never infer a project from the remote or available boards.';
       if (key && PROJECT_KEY_PATTERN.test(key)) {

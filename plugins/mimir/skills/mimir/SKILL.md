@@ -69,29 +69,26 @@ and `mcp`.
 
 ## Reading the board
 
-1. `command -v mimir` finds the binary. When it is missing, Mimir is not
-   installed (`references/setup.md`).
-2. `mimir bind` prints the project this clone is bound to, which is the default
-   scope. A clone with no binding binds itself when its `origin` matches exactly
-   one project's remote. A non-zero exit means this clone is unbound: the
-   project may already exist (`projects` lists them, and `mimir bind
-   KEY` binds one), or the repo may be untracked. Setting up tracking is the
-   user's call (`references/setup.md`).
+1. Use the project named in the request, otherwise the session's known
+   binding. If neither is available, ask for the project key. A read
+   must not set up tracking. Running `mimir bind` or an unscoped CLI
+   command can save a matching remote in Git configuration. Reserve
+   binding for an explicit setup request (`references/setup.md`).
+2. Pass the key as `project` to scoped MCP tools. For CLI reads, give
+   the scope explicitly, for example `mimir overview -s KEY -f records`.
+   Use the full record ID for commands that take one.
 3. `overview` shows a bound project's rollup, direction, in-flight work, active
    Scratchpads, the ready queue, recent sessions, and hygiene
-   (`references/querying.md`). On the CLI, read it as `mimir overview -f
-   records`: records is the view written for reading, while piped output
-   defaults to JSON, which is for scripts that pick out fields. An overview is
+   (`references/querying.md`). An overview is
    a snapshot of the board when it ran. An active Scratchpad is a live
    episode's memory, kept so the next session can resume from it: read it
    before planning work it may already cover, and settle your own at its
    episode's boundary, while the conversation still remembers it
    (`references/scratchpad.md`).
-4. `triage` (`mimir triage -f records`) reports a board's untriaged seeds and
-   seeds ready to resolve. It also writes: it annotates the board's unsettled
-   tasks whose upstream seed went terminal (resolved or rejected). It changes
-   no status and is safe to repeat; `--dry-run`, or `dryRun` on the tool, reports the same and writes
-   nothing (`references/seeds.md`).
+4. To inspect seeds without writing, use `dryRun` on the triage tool
+   or `mimir triage -s KEY --dry-run -f records`. Ordinary triage can
+   annotate tasks whose upstream seed was resolved or rejected
+   (`references/seeds.md`).
 
 Read [agreements](references/agreements.md) for approval, permission
 to begin and merge authority. For handoffs, read the task, its notes and

@@ -1,8 +1,9 @@
 # Querying: asking the board questions
 
-Inside a bound repo every command is already scoped to the bound project; `-s KEY`
-targets another project (one project per read; there is no `-s all`, so loop
-over `mimir projects -f ids` for a cross-project sweep). Selection flags AND-compose.
+Pass `-s KEY` on scoped reads. Examples without a scope assume the clone
+is already bound to the requested project. In an unbound clone, omitting
+the scope can save a binding from the remote. For a cross-project sweep,
+loop over `mimir projects -f ids`. Selection flags AND-compose.
 A well-formed query matching nothing is an **empty set + a stderr warning with the
 expected values** (exit 0) — only structurally bad invocations error (exit 2).
 
@@ -21,7 +22,7 @@ shelf that every other read hides.
 ## 1. Orientation — one command
 
 ```sh
-mimir overview -f records   # the whole boot picture, attention-ordered
+mimir overview -s KEY -f records
 ```
 
 Sections, attention-ordered: **header** (project rollup distribution + status

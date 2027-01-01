@@ -909,7 +909,7 @@ export function createApp(source: CliSource) {
       .command(doctorCommand(ports))
       .command(pairCommand(ports))
       .command(pluginMcpCommand(source.work.mcp))
-      .command(pluginStartCommand((cwd) => gitPortAt(cwd).readConfig(BINDING_CONFIG_KEY)))
+      .command(pluginStartCommand((cwd, env) => gitPortAt(cwd, env).readConfig(BINDING_CONFIG_KEY)))
       .command(storeCommand(ports))
       .command(versionCommand(ports))
       // The installer's handshake, hidden from help.
