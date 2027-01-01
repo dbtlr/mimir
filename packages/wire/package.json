@@ -12,8 +12,8 @@
   "dependencies": {
     "@mimir/contract": "workspace:*",
     "@mimir/helpers": "workspace:*",
-    "@trpc/client": "11.36.15",
-    "@trpc/server": "11.36.15",
+    "@trpc/client": "11.37.2",
+    "@trpc/server": "11.37.2",
     "semver": "^7.8.6",
     "superjson": "2.2.7",
     "zod": "4.6.7"
