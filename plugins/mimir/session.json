@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mimir plugin-start \"${CLAUDE_PLUGIN_ROOT}/routing.md\""
+          }
+        ]
+      }
+    ]
+  }
+}

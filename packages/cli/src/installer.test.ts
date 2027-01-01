@@ -43,12 +43,10 @@ test('loom init renders the installer at the repository root', () => {
 });
 
 // The header checksum only proves the script is unedited; this proves it was
-// rendered from the declaration loom.config.json holds now. The declaration
-// registers the MCP server with every agent that starts: Claude Code and Codex,
-// whose client Loom 0.17.0 serves (LM-s39).
+// rendered from the declaration loom.config.json holds now. The first run registers only the binary.
 test('install.sh carries the post-install command and message loom.config.json declares', () => {
   expect(loomConfig.postInstall).toEqual({
-    command: ['mcp', 'install'],
+    command: ['version'],
     message: expect.stringContaining('mimir bind'),
   });
   const { command = [], message = '' } = loomConfig.postInstall ?? {};

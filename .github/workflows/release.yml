@@ -29,6 +29,7 @@ on:
     paths:
       - 'packages/**'
       - 'skills/**'
+      - 'plugins/mimir/skills/mimir/**'
       - 'package.json'
       - 'bun.lock'
       - 'Dockerfile'

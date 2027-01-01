@@ -108,6 +108,7 @@ import { nextCommand } from './commands/next';
 import { overviewCommand } from './commands/overview';
 import { pairCommand } from './commands/pair';
 import { moveCommand, reorderCommand } from './commands/place';
+import { pluginStartCommand } from './commands/plugin-start';
 import { projectsCommand } from './commands/projects';
 import { rulesCommand } from './commands/rules';
 import { scratchCommand } from './commands/scratch';
@@ -907,6 +908,7 @@ export function createApp(source: CliSource) {
       .command(bindCommand(ports))
       .command(doctorCommand(ports))
       .command(pairCommand(ports))
+      .command(pluginStartCommand((cwd) => gitPortAt(cwd).readConfig(BINDING_CONFIG_KEY)))
       .command(storeCommand(ports))
       .command(versionCommand(ports))
       // The installer's handshake, hidden from help.

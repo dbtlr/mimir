@@ -1,25 +1,130 @@
 # Work with agents
 
-Start the agent in a [bound Git clone](getting-started.md). Run `mimir bind`
-there to check which project the agent will use.
+The Mimir plugin connects Claude Code, Codex or Antigravity CLI to your
+[paired CLI](../guides/pairing.md). It includes the board reference, six
+skills and a short table for choosing a skill. You can use a different
+process in each project.
 
 ## Connect the agent
 
-Install the workflow instructions with `mimir skills install`. By default,
-this installs the skill in your home directory for all supported agents.
-Use `--project` to keep it in this repository or `--agent claude` or
-`--agent agents` to choose a destination.
+Use a CLI with plugin support (0.37 or later) and make sure the client
+can find `mimir` and Git on its PATH. The [installer](../guides/install-location.md)
+prints setup commands and leaves client settings alone. If you already
+have Mimir tools or skills, [check them first](#migrate-an-existing-client).
 
-The installer also registers the MCP server with Claude Code and Codex
-when it finds them. If you skipped that step or added a client later,
-run `mimir mcp install`. To target one client, pass `--agent claude` or
-`--agent codex`. For another client, run `mimir mcp config`.
+Choose the commands for your client.
 
-The skill explains the workflow. The MCP server gives the agent the host's
-[board tools](../guides/remote-mcp.md#what-the-agent-can-do), such as `next`, `task_status`, and
-`note`. It uses [this machine's pairing](../guides/pairing.md), and its
-changes appear in history under the device's name. When it starts, it tells the agent
-which project the clone is bound to. The agent can still name any other project.
+**Claude Code**
+
+```sh
+claude plugin marketplace add dbtlr/mimir
+claude plugin install mimir@mimir
+claude plugin details mimir@mimir
+```
+
+**Codex**
+
+```sh
+codex plugin marketplace add dbtlr/mimir
+codex plugin add mimir@mimir
+codex plugin list
+```
+
+**Antigravity CLI**
+
+```sh
+agy plugin install https://github.com/dbtlr/mimir/tree/main/plugins/mimir
+agy plugin list
+```
+
+Review the plugin and its SessionStart command before trusting it.
+In Codex open the interactive client and use `/hooks` to review the
+Mimir SessionStart hook. Do this again when the client reports a change.
+An unattended session can skip an untrusted hook without telling you.
+
+[Bind the clone](getting-started.md#create-a-project-and-bind-the-repository)
+with `mimir bind KEY`, then open a fresh session there. Ask “What should I
+pick up next?” The agent should read the right board through the plugin's
+MCP server and recommend work without starting anything. Check for seven
+skills and one Mimir server. Names can include the plugin prefix.
+
+### Choose when to use Mimir
+
+Opening a session checks only the clone's local `mimir.project` Git setting.
+A matching remote alone leaves automatic routing off. Running `mimir bind`
+yourself can find a unique match and save it for future sessions. Linked
+worktrees share that setting. Start a new session after changing it.
+
+In a bound project, a normal edit stays local. Ask for status to use
+`work-board`, discuss an idea with `shape`, review seeds with `triage` or
+try a change with `work-together`. Ask to groom a task to use `groom`.
+Request delivery to use `deliver`. The separate `mimir` skill explains
+the records and commands.
+
+To change a default, put the exception in the project's `AGENTS.md`.
+For example, “For next work, read QUEUE.md instead of using work-board.”
+To opt out, write “Disable automatic Mimir routing in this project.”
+You can still ask explicitly, even in an unbound clone. Name the project
+and skill, for example “Use the Mimir work-board skill for SHF.” In
+Codex you can select `$mimir:work-board` explicitly.
+
+If the hook is missing or disabled, check the plugin listing, trust,
+CLI version and PATH. Ordinary edits can continue. Open a new session
+after repairs. The routing instructions guide the agent. They do not
+restrict which projects the paired device can reach.
+
+### Migrate an existing client
+
+Updating the CLI preserves your setup. Migrate one client at a time.
+Keep the current command and settings so you can restore them if needed.
+
+1. Check `claude mcp get mimir`, `codex mcp get mimir` or `agy mcp list`.
+   If the entry points to a different command or a remote server, decide
+   which connection to keep before installing. Keep custom settings safe.
+2. For a CLI-managed registration that still runs this installation's
+   `mimir mcp`, run `mimir mcp uninstall --agent claude` or
+   `mimir mcp uninstall --agent codex`. For a manually configured
+   Antigravity entry, use `agy mcp remove mimir` only if that is the
+   entry you chose to replace.
+3. Check `mimir skills status` and `mimir skills status --project`.
+   Inspect any other copies in the client's skill directories. For an
+   unchanged global reference used only by the migrating client, run
+   `mimir skills uninstall --agent claude` or
+   `mimir skills uninstall --agent agents`. The latter directory may be
+   shared by Codex and Antigravity. Keep shared, customized and project
+   copies until you have coordinated their migration. Resolve name
+   conflicts before enabling another copy.
+4. Install the plugin and check a fresh session. If setup fails, remove
+   the partial plugin and restore the saved setup. For a CLI-managed
+   server, rerun `mimir mcp install --agent claude` or
+   `mimir mcp install --agent codex`. Use `mimir skills install` with the
+   original `--agent` to restore a standalone reference.
+
+### Update or remove the plugin
+
+| Client | Update | Remove |
+| --- | --- | --- |
+| Claude Code | `claude plugin marketplace update mimir` then `claude plugin update mimir@mimir` | `claude plugin uninstall mimir@mimir` |
+| Codex | `codex plugin marketplace upgrade mimir` then `codex plugin add mimir@mimir` | `codex plugin remove mimir@mimir` |
+| Antigravity CLI | Repeat the install command | `agy plugin uninstall mimir` |
+
+Restart the client and check its plugin list. Removing the plugin leaves
+the CLI, pairing and clone binding intact. A client can keep a cached
+download or catalog after removal.
+
+### Standalone connections
+
+To use MCP alone, run `mimir mcp install --agent claude` or
+`mimir mcp install --agent codex`. For another client, use
+`mimir mcp config`. The standalone server resolves its own working
+directory and can auto-bind from the remote. For the reference alone,
+use `mimir skills install`. It installs only `mimir`. Invoke it explicitly
+in Codex. For clients without the CLI, see [remote MCP](../guides/remote-mcp.md).
+
+### Board access
+
+The plugin uses the host's [board tools](../guides/remote-mcp.md#what-the-agent-can-do)
+with this machine's pairing. Changes appear in history under the device name.
 
 A paired agent can record your [task or group agreement](../output/agreements.md)
 with `agree`. The host records which device reported your answer and when.
@@ -61,9 +166,6 @@ token, but not the address that serves the tools, `/device/mcp`.
 
 A server that was already running uses the new pairing at once. Claude Code
 loads the tools when the agent calls `help` again. For Codex, start a new session.
-
-If `mimir mcp install` says that the client already has a `mimir` server, someone added
-it by hand. Run `mimir mcp install --force` to replace it.
 
 ## Find work in progress
 

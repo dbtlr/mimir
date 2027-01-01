@@ -30,7 +30,7 @@ export type McpSend = (body: string, signal: AbortSignal) => Promise<object>;
 export type BridgePorts = {
   send: McpSend;
   /** What the clone says about its project; `notify` hears an auto-bind. */
-  binding: (notify: (line: string) => void) => Promise<BindingCheck>;
+  binding?: (notify: (line: string) => void) => Promise<BindingCheck>;
 };
 
 type RequestId = number | string;
@@ -100,6 +100,11 @@ async function boundTo(
   notify: (line: string) => void,
   signal: AbortSignal,
 ): Promise<string> {
+  // A plugin can start its server in the plugin cache. Only its session hook
+  // sees the workspace. Never look up the server's remote or auto-bind it.
+  if (!binding) {
+    return 'Only use these tools when explicitly requested or directed by the Mimir routing table. Without it, do not infer a project or check binding.';
+  }
   const here = 'The directory this session started in';
   const given = Promise.withResolvers<never>();
   signal.addEventListener('abort', () => given.reject(signal.reason), { once: true });
@@ -303,7 +308,8 @@ export function mcpBridge(ports: BridgePorts): Plugin {
       );
     }
     const { stderr, stdin, stdout } = context.host;
-    await serveBridge(ports, {
+    const bridge = context.host.env.MIMIR_PLUGIN === '1' ? { send: ports.send } : ports;
+    await serveBridge(bridge, {
       notify: (line) => stderr.write(`${line}\n`),
       signal: context.signal,
       stdin,

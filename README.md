@@ -101,16 +101,18 @@ machine as the CLI.
 docker compose -f deploy/compose.yaml up -d --wait
 ```
 
-The [installer](docs/guides/install-location.md) registers Mimir’s MCP server
-with Claude Code and Codex when it finds them. Pairing prints a code to approve
-in the console.
+The [installer](docs/guides/install-location.md) installs the CLI and prints
+the plugin commands for each client. Pairing prints a code to approve in
+the console.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
   https://raw.githubusercontent.com/dbtlr/mimir/main/install.sh | sh
 mimir pair http://localhost:64647
-mimir skills install
 ```
+
+[Connect your agent](docs/user/working-with-agents.md) with the Mimir plugin
+for Claude Code, Codex or Antigravity CLI.
 
 In a fresh Git repository, create a small version of Aurora. This example
 assumes the project key `AUR` is available. It uses the IDs your board
@@ -130,7 +132,7 @@ mimir annotate "$task" \
   "iOS 17, less than 200 MB free."
 ```
 
-Open Claude Code or Codex in that repository and give it this prompt.
+Start a fresh agent session in that repository and give it this prompt.
 
 ```text
 Use Mimir to find the bug in progress.
@@ -139,8 +141,8 @@ Cite the note that helped you.
 Leave the code unchanged.
 ```
 
-Both agents can use the same board through the CLI or MCP. The bundled
-skill teaches them when to read a record and what to write back.
+Each client can use the same board through the CLI or MCP. The plugin
+loads the way of working for bound repositories.
 [Set up a repository](docs/user/getting-started.md) or
 [follow a task through review](docs/user/working-with-agents.md).
 

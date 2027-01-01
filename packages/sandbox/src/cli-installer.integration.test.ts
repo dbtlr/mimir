@@ -352,14 +352,14 @@ test.skipIf(!enabled)(
 );
 
 test.skipIf(!enabled)(
-  'install.sh registers the MCP server with Claude Code and Codex, and the binary is adopted by that run',
+  'install.sh adopts the CLI and prints plugin commands without changing any agent',
   async () => {
     const box = await sandbox('post-install');
     // Stand-in agents: each records its calls and succeeds, so nothing real registers.
     // Codex's name check finds no server named mimir, so it exits 1.
     const agents = join(root, 'post-install', 'agents');
     await mkdir(agents, { recursive: true });
-    for (const agent of ['claude', 'codex']) {
+    for (const agent of ['claude', 'codex', 'agy']) {
       await writeFile(
         join(agents, agent),
         `#!/bin/sh\nprintf '%s\\n' "$*" >> "$AGENT_LOGS/${agent}.log"\ncase "$*" in 'mcp get'*) exit 1 ;; esac\n`,
@@ -373,9 +373,23 @@ test.skipIf(!enabled)(
     const installed = await run(['sh', installer, '--dir', box.bin, '1.0.0'], env);
     expect(installed.code, installed.out).toBe(0);
     expect(installed.out).toContain('Running the post-install command');
-    expect(installed.out).toContain(`Registered mimir with claude to run ${box.target} mcp.`);
-    expect(installed.out).toContain(`Registered mimir with codex to run ${box.target} mcp.`);
-    expect(installed.out).toContain('mimir bind');
+    for (const command of [
+      'claude plugin install mimir@mimir',
+      'codex plugin add mimir@mimir',
+      'agy plugin install',
+      'mimir bind',
+    ]) {
+      expect(installed.out).toContain(command);
+    }
+    for (const agent of ['claude', 'codex', 'agy']) {
+      expect(await Bun.file(join(agents, `${agent}.log`)).exists()).toBe(false);
+    }
+    // The first invocation adopts the binary even without an agent registration.
+    expect(readInstallationAt(box.target)).toMatchObject({ mode: 'live', paths: box.paths });
+
+    // Explicit standalone registration remains available.
+    const standalone = await run([box.target, 'mcp', 'install'], env);
+    expect(standalone.code, standalone.out).toBe(0);
     expect(await calls('claude')).toEqual([
       '--version',
       `mcp add -s user mimir -- ${box.target} mcp`,
@@ -385,12 +399,10 @@ test.skipIf(!enabled)(
       'mcp get mimir --json',
       `mcp add mimir -- ${box.target} mcp`,
     ]);
-    // The post-install run is the binary's first run, so it adopts the $HOME defaults.
-    expect(readInstallationAt(box.target)).toMatchObject({ mode: 'live', paths: box.paths });
     await box.pair();
     expect(await boardTitle(box.target, box.env('redirected'))).toBe('The post-install board');
 
-    // The command the installer registered serves the tools, and still does after an
+    // The explicitly registered command serves the tools, and still does after an
     // update that registers nothing.
     const registered = `${box.target} mcp`;
     expect(await toolsServed(registered, env)).toBe(21);

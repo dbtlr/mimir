@@ -2,10 +2,9 @@
   // The install URL serves the repository root's install.sh, so loom init renders it there.
   // Agents read the repository root's skills, so loom init writes its own there too.
   "paths": { "installer": "../../install.sh", "skillRoot": "<repository>" },
-  // The installer registers the MCP server with every coding agent it finds,
-  // Claude Code and Codex, once the binary is in place.
+  // First run adopts the binary without writing to any agent profile.
   "postInstall": {
-    "command": ["mcp", "install"],
-    "message": "Bind a repository with mimir bind <KEY>, and your coding agent can use mimir from there."
+    "command": ["version"],
+    "message": "Pair with mimir pair <url> and bind a clone with mimir bind <KEY>.\nFor agent support, put mimir on PATH and run the commands for your client.\nClaude Code\n  claude plugin marketplace add dbtlr/mimir\n  claude plugin install mimir@mimir\nCodex\n  codex plugin marketplace add dbtlr/mimir\n  codex plugin add mimir@mimir\nAntigravity CLI\n  agy plugin install https://github.com/dbtlr/mimir/tree/main/plugins/mimir\nReview and trust the Mimir SessionStart hook, then open a fresh session.\nAlready using Mimir? Check migration steps before installing the plugin.\nhttps://github.com/dbtlr/mimir/blob/main/docs/user/working-with-agents.md"
   }
 }
