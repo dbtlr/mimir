@@ -222,7 +222,9 @@ For one task read, combine the needed fields. To include history with
 the usual details, use one MCP `get` with `facets` set to
 `["deps","description","next","tags","children","distribution","annotations","artifacts","history"]`.
 Add other needed facets to that same list. An explicit list replaces the
-defaults. On the CLI use `mimir get KEY-N --col history`.
+defaults. On the CLI use `mimir get KEY-N --col history,annotations,artifacts`
+to see the notes and linked evidence alongside transitions. Add
+`,guidance` when checking the task against current rules.
 
 The agreement shows whether approval is current, whether work may
 start and where to stop. A null `merge_by` means local only.

@@ -7,10 +7,11 @@ description: Only use when directed by the Mimir routing table or explicitly req
 
 Leave a clear definition another agent can use without this chat.
 
-1. Use the `mimir` skill to read the task, history, decisions, dependencies,
-   current rules and any earlier agreement. Use the records already read
-   for this step. For Start in T3 verify the reservation before acting and
-   again before each write, including after waiting for an answer.
+1. Read the task, notes, dependencies and history in one `get` using
+   the combined fields in `mimir`. Reuse that read within this step.
+   Check decisions, rules and any earlier agreement separately.
+   For Start in T3 verify the reservation before acting and again
+   before each write, including after waiting for an answer.
 2. Explain what happens today and what should change. Check the premise
    against the project. Reproduce a reported bug. If the premise fails,
    explain why and recommend what to do.
