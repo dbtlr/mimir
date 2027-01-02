@@ -430,3 +430,15 @@ test('update clears a direction by its flag alone, and refuses a blank one or tw
   expect((await update('MMR-2', '--clear-direction')).exitCode).toBe(0);
   expect(await directionOf('MMR-2')).toBeUndefined();
 });
+
+test('update sends the task version and reports a stale edit to the caller', async () => {
+  const id = 'MMR-3';
+  const { version } = await board.engine.agreement({ id });
+  const args = ['update', id, '--expected-version', version, '--title'];
+  const saved = await runArgv(board.app(), [...args, 'Reviewed title', '-f', 'ids']);
+  expect(saved.stdout.trim()).toBe(id);
+  const stale = await runArgv(board.app(), [...args, 'Stale title']);
+  expect(stale.exitCode).not.toBe(0);
+  expect(stale.stderr).toContain('reread the agreement');
+  expect((await board.engine.getNode({ id })).title).toBe('Reviewed title');
+});

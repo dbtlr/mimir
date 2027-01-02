@@ -509,3 +509,14 @@ describe('an agent that runs the board', () => {
     await writer.close();
   });
 });
+
+test('edit accepts the task version from get and reports a stale draft', async () => {
+  const { ids } = await fileOutline(['draft']);
+  const id = ids.draft!;
+  const agreement = await call(agent, 'get', { id, view: 'agreement' });
+  const expectedVersion = read(agreement, /^version: (\S+)$/m);
+  await call(agent, 'edit', { description: 'Reviewed text', expectedVersion, id });
+  const stale = await refusal(agent, 'edit', { description: null, expectedVersion, id });
+  expect(stale.code).toBe('conflict');
+  expect(stale.hints).toContainEqual(expect.stringContaining('reread the agreement'));
+});

@@ -1,11 +1,12 @@
 import type { Priority, Size } from '@mimir/contract';
 import { describeMarkdownExcess, markdownExcess } from '@mimir/helpers';
 
+import { versionsOf } from '../agreements/read';
 import type { ArtifactMetadataPatch, ArtifactRecord } from '../artifacts/store';
 import { changeMembership } from '../deliveries/membership';
 import { deriveSet } from '../derive';
 import type { DerivationSet } from '../derive';
-import { blankProse, invariant, notFound, validation } from '../errors';
+import { blankProse, conflict, invariant, notFound, validation } from '../errors';
 import { SPEC_UPDATE_KEYS, updateKeysForTypes } from '../field-spec';
 import type { SpecUpdateKey } from '../field-spec';
 import { toCanonicalLf } from '../history-codec';
@@ -281,9 +282,30 @@ export function inapplicableUpdateFields(kind: NarrowUpdateKind): readonly Updat
   return UPDATE_FIELD_KEYS.filter((key) => !applicable.has(key));
 }
 
-export async function updateNode(store: Store, id: string, fields: UpdateFields): Promise<Node> {
+export async function updateNode(
+  store: Store,
+  id: string,
+  fields: UpdateFields,
+  expectedVersion?: string,
+): Promise<Node> {
   return store.transact(async (w) => {
-    const node = await requireNode(w, id);
+    const node = await requireNode(w, id, expectedVersion !== undefined);
+
+    if (expectedVersion !== undefined) {
+      if (
+        node.type !== 'task' ||
+        (fields.title === undefined && fields.description === undefined)
+      ) {
+        throw validation('expectedVersion requires a task title or description edit');
+      }
+      const versionOf = versionsOf(await w.agreementLatest([id]));
+      if (versionOf(node) !== expectedVersion) {
+        throw conflict(
+          `${id} changed before the edit was saved`,
+          'reread the agreement and compare the current task text and answers with your draft',
+        );
+      }
+    }
 
     // The applicability gates derive from the spec's `appliesTo`: a field set on a node
     // whose type doesn't carry it is rejected.

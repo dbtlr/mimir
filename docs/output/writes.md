@@ -19,6 +19,31 @@ Agents write through the [MCP tools](../guides/remote-mcp.md#what-the-agent-can-
 these operations and name fields as the Engine does. Use `mimir <command> --help` for argument order and
 accepted options.
 
+## Protect a task edit
+
+Before drafting, read the [agreement](agreements.md) for the task. Even
+without an approval, it returns the current text and a version. For a group
+use the version of the member you are editing.
+
+```sh
+mimir agreement AUR-8
+# Replace VERSION with the task version from that read.
+mimir update AUR-8 --title "Check empty files" --expected-version VERSION
+```
+
+MCP `get` with `view: "agreement"` supplies the same version. Pass it as
+`expectedVersion` to MCP `edit` or Engine `update` when changing the title,
+setting the description or clearing it. The host compares the task ID,
+title, description and latest agreement answer in the write transaction.
+A new answer matters even with identical text. Notes and priority changes
+alone leave the version valid. The version grants no permissions.
+
+A mismatch returns `conflict` and saves none of the fields in that update.
+Keep the draft, reread the task and agreement history, and reconcile the
+differences before trying again. Omitting the version preserves the
+unconditional behavior for existing callers. If the host or client cannot
+use the guard, upgrade before retrying a guarded edit.
+
 ## Text a write refuses
 
 Stored text cannot hold a NUL character (U+0000) or half a character. Half a

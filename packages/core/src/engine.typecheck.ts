@@ -90,6 +90,8 @@ export type EngineOptionChecks = [
   Assert<SameKeys<Scoped<'artifacts'> | 'tags', keyof ArtifactQueryOptions>>,
 ];
 
+type UpdateKeys = keyof UpdateFields | 'id' | 'expectedVersion';
+
 /** One `create` variant of the Engine input, by type. */
 type CreateVariant<T extends string> = Extract<EngineInput<'create'>, { type: T }>;
 
@@ -111,7 +113,7 @@ export type EngineNodeWriteChecks = [
   Assert<
     SameKeys<keyof CreateVariant<'task'> | 'openEnded' | 'parentHints', keyof CreateNodeTaskInput>
   >,
-  Assert<SameKeys<keyof EngineInput<'update'>, keyof UpdateFields | 'id'>>,
+  Assert<SameKeys<keyof EngineInput<'update'>, UpdateKeys>>,
   Assert<SameKeys<keyof EngineInput<'updateProject'>, keyof UpdateProjectFields | 'id'>>,
   Assert<SameKeys<keyof EngineInput<'updateArtifact'>, keyof ArtifactUpdateFields | 'id'>>,
   Assert<
@@ -121,7 +123,7 @@ export type EngineNodeWriteChecks = [
     >
   >,
   // @ts-expect-error A field added to core's update vocabulary must reach the Engine input.
-  Assert<SameKeys<keyof EngineInput<'update'>, keyof UpdateFields | 'id' | 'added'>>,
+  Assert<SameKeys<keyof EngineInput<'update'>, UpdateKeys | 'added'>>,
 ];
 
 /** The console inputs hand core the same page options; ids and keys are the extra field. */

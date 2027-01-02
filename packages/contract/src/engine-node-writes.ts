@@ -274,6 +274,7 @@ export function nodeWriteSchemas(project: z.ZodString) {
         branch: nullableText,
         delivery: nullableText,
         description: nullableText,
+        expectedVersion: z.string().optional(),
         externalRef: nullableText,
         harness: nullableText,
         host: nullableText,

@@ -55,12 +55,17 @@ export async function renderNodeRef(w: StoreWriter, nodeId: string): Promise<str
  * its target (and any reference node) through here, so the freeze can't be
  * bypassed per-verb.
  */
-export async function requireNode(w: StoreWriter, id: string): Promise<Node> {
+export async function requireNode(
+  w: StoreWriter,
+  id: string,
+  withDescription = false,
+): Promise<Node> {
   // An id of another kind (a project key, or a record beside the tree) is not
   // a node, so a node verb refuses its kind rather than calling it
   // missing.
   refuseWrongKind(id, 'node');
-  const node = await w.loadNode(id);
+  // loadNode omits the description. A guarded edit needs the same text as the agreement read.
+  const node = withDescription ? (await w.agreementTasks([id]))[0] : await w.loadNode(id);
   if (node === undefined) {
     throw notFound(`${id} doesn't exist`);
   }

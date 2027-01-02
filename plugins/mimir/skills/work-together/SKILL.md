@@ -60,11 +60,15 @@ agreement with `get` and `view: "agreement"` (omit `history`) or
 permissions with the proposal baseline. Even unchanged text can have a
 later revocation. Respect it until explicitly reversed.
 
-Skip unchanged fields. Coordinate with other editors first because a
-task edit cannot reject a concurrent write. After creating or editing,
-read the latest agreement again. Match the stored text exactly to the
-agreed draft and check for new answers. On a missing baseline, mismatch
-or stale write, stop, read the full history and reconcile before writing.
+Skip unchanged fields. For edits send the matching task version from the
+baseline as `expectedVersion` on MCP `edit` or `--expected-version` on CLI
+`update`. If unsupported, stop. On a missing baseline, mismatch or conflict,
+keep the draft, reread the task and full agreement history and reconcile
+before writing. Never retry unguarded or simply substitute a new version.
+
+After creating or editing, read the latest agreement again. Match the
+stored text exactly to the agreed draft and check for new answers before
+proceeding. Stop and reconcile any difference.
 
 Reuse current answers. Record only what is missing with the version
 from the verified read and the actual reply. For a new `approve` include
