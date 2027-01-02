@@ -9,6 +9,14 @@ import type { UpdateNodeInput } from '../api/node-mutations';
 import { useBrowserOnline } from './connectivity';
 import type { ContentWrite, EditModel, MoveWrite, TagWrite } from './record-edit';
 
+export type IncompleteEdit<Draft, Write, Saved> = {
+  baseline: Draft;
+  draft: Draft;
+  saved: readonly Write[];
+  failed: readonly { write: Write; reason: unknown }[];
+  fresh: Saved | undefined;
+};
+
 /** Why a write the sheet held back offline did not save; the field asks for another Save. */
 const OFFLINE = "you're offline";
 
@@ -42,6 +50,7 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
   record,
   saved: shown,
   initial,
+  recover,
   send,
 }: {
   model: EditModel<Draft, Write, Field>;
@@ -60,6 +69,16 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
   initial: (saved: Saved) => Draft;
   /** Sends one write; its hook runs `silent`, since the sheet reports each failure itself. */
   send: (write: Write) => Promise<unknown>;
+  // A sheet with guarded writes can reconcile its draft after the independent writes settle.
+  recover?: (edit: IncompleteEdit<Draft, Write, Saved>) => Promise<
+    | {
+        baseline: Draft;
+        draft: Draft;
+        handled?: Write;
+        readOnly?: boolean;
+      }
+    | undefined
+  >;
 }) {
   const qc = useQueryClient();
   const [baseline, setBaseline] = useState(() => initial(qc.getQueryData<Saved>(record) ?? shown));
@@ -91,8 +110,8 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
         return current;
       }
       const errors = { ...current.errors };
-      for (const [key, field] of Object.entries<Field>(model.errorField)) {
-        if (key in next) {
+      for (const [key, field] of Object.entries<Field | undefined>(model.errorField)) {
+        if (field !== undefined && key in next) {
           delete errors[field];
         }
       }
@@ -137,42 +156,62 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
     // the stale one. A write that may have landed is read back as a saved one
     // is. A record whose last read-back has not landed since is read again;
     // one a later read has refreshed closes at once.
-    const read = saved.length > 0 || unsure || editUnread(qc, record) ? await readBack() : true;
+    const needsRead = saved.length > 0 || unsure || editUnread(qc, record);
+    const read = !needsRead || (await readBack());
     if (failed.length === 0 && read) {
       return;
     }
-    setBaseline(model.settle(baseline, draft, saved));
-    const reset = model.afterSave?.(saved) ?? {};
-    if (Object.keys(reset).length > 0) {
-      change(reset);
+    const settled = model.settle(baseline, draft, saved);
+    const remaining = { ...draft, ...model.afterSave?.(saved) };
+    const recovered = await recover?.({
+      baseline: settled,
+      draft: remaining,
+      failed,
+      fresh: needsRead && read ? qc.getQueryData<Saved>(record) : undefined,
+      saved,
+    });
+    setBaseline(recovered?.baseline ?? settled);
+    setDraft(recovered?.draft ?? remaining);
+    if (recovered?.readOnly) {
+      // Checking the comparison did not retry any writes. Their errors and receipt still apply.
+      throw new Error('Review the latest text before saving.');
     }
     const errors: Partial<Record<Field, string>> = {};
     for (const { write, reason } of failed) {
+      if (write === recovered?.handled) {
+        continue;
+      }
       const { field, message } = model.writeError(write, reason);
       errors[field] ??= message;
     }
+    let note = NOT_READ_BACK;
+    if (failed.length > 0) {
+      const onlyNotice =
+        recovered?.handled !== undefined && failed.length === 1 && saved.length === 0;
+      note = onlyNotice
+        ? ''
+        : model.saveReport(
+            saved,
+            failed.map((f) => f.write),
+          );
+    }
     setOutcome({
       errors,
-      note:
-        failed.length > 0
-          ? model.saveReport(
-              saved,
-              failed.map((f) => f.write),
-            )
-          : NOT_READ_BACK,
+      note,
       savedAny: (outcome?.savedAny ?? false) || saved.length > 0,
     });
     throw new Error('Part of the edit did not save.');
   }
 
   return {
+    baseline,
     change,
     draft,
     /** The error a failed write left on `field`. */
     error: (field: Field) => outcome?.errors[field],
     sheet: {
       cancelLabel: outcome?.savedAny === true ? 'Close' : 'Cancel',
-      note: outcome?.note,
+      note: outcome?.note || undefined,
       noteTone: 'error' as const,
       onCommit: save,
     },

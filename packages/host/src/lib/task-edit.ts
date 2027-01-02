@@ -42,6 +42,8 @@ type ContentField = (typeof CONTENT_FIELDS)[number];
 
 /** What the sheet holds, as its controls hold it. */
 export type TaskDraft = {
+  version?: string;
+  answer?: number | null;
   title: string;
   summary: string;
   description: string;
@@ -61,6 +63,7 @@ export type TaskDraft = {
 /** The draft a task opens the sheet with: its saved values. */
 export function taskDraft(node: EngineNode): TaskDraft {
   return {
+    answer: node.agreement_status?.number ?? null,
     description: node.description ?? '',
     externalRef: node.externalRef ?? '',
     grooming: visibleGrooming(node) ?? null,
@@ -72,6 +75,7 @@ export function taskDraft(node: EngineNode): TaskDraft {
     summary: node.summary ?? '',
     tags: node.tags?.map((t) => t.tag) ?? [],
     title: node.title,
+    version: node.agreement_version,
   };
 }
 
@@ -88,6 +92,9 @@ export type EditField = WriteField<EditWrite>;
 /** The content update's fields that changed from `before` to `after`, as it sends them. */
 function contentChanges(before: TaskDraft, after: TaskDraft): UpdateNodeInput {
   const fields: UpdateNodeInput = textChanges(before, after);
+  if (fields.title !== undefined || fields.description !== undefined) {
+    fields.expectedVersion = before.version;
+  }
   if (after.size !== before.size) {
     fields.size = after.size;
   }
@@ -134,10 +141,13 @@ export function saveWaits(draft: TaskDraft): boolean {
 
 /** The writes a Save sends to turn `before` into `after`: only what changed. */
 export function editWrites(before: TaskDraft, after: TaskDraft): EditWrite[] {
-  const writes: EditWrite[] = [
-    ...contentWrites(contentChanges(before, after), CONTENT_FIELDS),
-    ...tagWrites(before.tags, after.tags),
-  ];
+  const fields = contentChanges(before, after);
+  const content = contentWrites(fields, CONTENT_FIELDS);
+  // Without a version the sheet can only check again. Leave separate edits for the next Save.
+  if (!before.version && (fields.title !== undefined || fields.description !== undefined)) {
+    return content;
+  }
+  const writes: EditWrite[] = [...content, ...tagWrites(before.tags, after.tags)];
   if (after.parent !== null && after.parent !== before.parent) {
     writes.push({ kind: 'move', to: after.parent });
   }

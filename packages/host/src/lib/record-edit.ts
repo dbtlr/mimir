@@ -292,7 +292,7 @@ export type EditModel<Draft, Write, Field extends string> = {
   writeError: (write: Write, error: unknown) => { field: Field; message: string };
   saveReport: (saved: readonly Write[], failed: readonly Write[]) => string;
   /** The field that shows each draft value's error, so a changed value clears it. */
-  errorField: Record<keyof Draft, Field>;
+  errorField: { [Key in keyof Draft]: Field };
   /** The draft values a Save that partly failed resets, given what saved. */
   afterSave?: (saved: readonly Write[]) => Partial<Draft>;
 };

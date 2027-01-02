@@ -2103,6 +2103,17 @@ The forms built on these numbers (MMR-743), for checking a build against them:
   comma to add a tag.") and External ref (optional). It opens on Title; Save
   waits for a title, and for Open questions after Needs answers; closing
   returns focus to More.
+  - **Concurrent edits (MMR-1221).** When either task text field or the
+    agreement answer changes, Save pauses a title or description edit.
+    One warning State banner above Title takes focus and quotes the changed
+    board values or new answer behind the 2px `line-bright` rule. The draft
+    remains editable. Show the complete text, wrapping long lines within
+    the form measure. Preserve changes to fields the operator left alone.
+  - The commit names a replacement or clear. For a changed answer, explain
+    when saving puts the approval out of date in the footer. A second press
+    within 500 ms of showing the comparison cannot save. If the comparison
+    fails to load, _Check again_ retries the read. The existing partial-save
+    rules still apply to tags, moves and grooming.
 - **Edit initiative** and **Edit phase** (**adopted (MMR-793)**). Opened
   by Edit in an initiative's or phase's More, first in it, before Edit
   direction…; the context line is "`MMR-640` Upkeep", the saved title. The

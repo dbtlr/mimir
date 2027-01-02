@@ -276,6 +276,18 @@ export class PwaFixture {
       : engine.exceptTask({ ...read, departs_from: [except.rule], reason: except.reason }));
   }
 
+  async approveLocalTask(id: string, terms: string): Promise<void> {
+    const engine = this.engine();
+    const { version } = await engine.agreement({ id });
+    await engine.recordAgreement({
+      action: 'approve',
+      local: true,
+      members: [{ id, version }],
+      reply: 'Build locally.',
+      terms,
+    });
+  }
+
   /** Edit a task's title or description, as another session does. */
   async edit(id: string, fields: { description?: string; title?: string }): Promise<void> {
     await this.engine().update({ id, ...fields });

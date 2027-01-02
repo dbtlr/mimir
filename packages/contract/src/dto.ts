@@ -428,6 +428,8 @@ export type NodeView = {
   /** How the task stands against its project's rules, apart from its grooming. */
   guidance?: TaskStanding;
   agreement_status?: AgreementStatus;
+  /** Task detail with description only. Compare against this version on a text edit. */
+  agreement_version?: string;
   hold?: Hold;
   holdReason?: string | null;
   /** Who can clear the block — set only while `hold` is `blocked`. */

@@ -336,6 +336,7 @@ export function useUndepend(options?: WriteOptions) {
 }
 
 export type UpdateNodeInput = {
+  expectedVersion?: string;
   title?: string;
   /** Long prose clears with `null`; blank text is refused (see `proseEdit`). */
   description?: string | null;
@@ -355,7 +356,13 @@ export type UpdateNodeInput = {
 export function useUpdateNode(id: string, options?: WriteOptions) {
   const invalidate = useInvalidateOnWrite();
   return useMutation({
-    mutationFn: (fields: UpdateNodeInput) => update({ data: { ...fields, id } }),
+    mutationFn: (fields: UpdateNodeInput) => {
+      if (!onlineManager.isOnline()) {
+        throw new Error("you're offline");
+      }
+      return update({ data: { ...fields, id } });
+    },
+    networkMode: 'always',
     onError: options?.silent === true ? undefined : (err: Error) => toast.error(err.message),
     onSettled: () => void invalidate(),
   });

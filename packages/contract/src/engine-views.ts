@@ -75,6 +75,7 @@ export function nodeSchema<T extends z.ZodType>(instant: T) {
   return z.object({
     abandonReason: z.string().nullable().optional(),
     agreement_status: agreementStatusSchema.optional(),
+    agreement_version: z.string().optional(),
     annotations: z.array(z.object({ content: z.string(), createdAt: instant })).optional(),
     archivedAt: instant.nullable().optional(),
     artifactCount: z.number().optional(),

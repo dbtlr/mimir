@@ -16,7 +16,7 @@ import {
 import type { ConsoleEngine, Engine, EngineInput, Scratchpad } from '@mimir/contract';
 
 import { acknowledgePickup, readPickupReservation, reservePickup } from './agreements/pickup';
-import { agreementOf, agreementStatus } from './agreements/read';
+import { agreementOf, detailAgreement } from './agreements/read';
 import { recordAgreement } from './agreements/write';
 import { addItem, checkItem, dropItem } from './checklist/intent';
 import { briefChangesOf } from './daily-brief/changes';
@@ -437,7 +437,7 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     refuseDecisionOrBriefInput(input);
     const { id } = parseStoredInput(engineSchemas.getDelivery.input, input);
     const delivery = await getDelivery(this.store, id);
-    const status = await agreementStatus(this.store, delivery);
+    const { status } = await detailAgreement(this.store, delivery);
     if (status) {
       delivery.agreement_status = status;
     }
@@ -495,7 +495,10 @@ export class LocalEngine extends UniformEngineBase implements Engine {
     const { id, facets } = parseStoredInput(engineSchemas.getNode.input, input);
     const node = await getNode(this.store, id, { facets });
     if (node.type === 'task') {
-      const status = await agreementStatus(this.store, node);
+      const { status, version } = await detailAgreement(this.store, node);
+      if (version !== undefined) {
+        node.agreement_version = version;
+      }
       if (status) {
         node.agreement_status = status;
       }

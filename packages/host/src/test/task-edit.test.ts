@@ -16,6 +16,7 @@ import { engineTag, engineTask } from './node-fixtures';
 const stamp = '2026-06-01T00:00:00.000Z';
 
 const task = engineTask({
+  agreement_version: 'original',
   description: 'Old prose.',
   externalRef: 'GH-12',
   grooming: 'not_groomed',
@@ -42,7 +43,7 @@ describe('editWrites', () => {
       editWrites(baseline, edit({ size: 'large', title: '  Edit sheet, renamed ' })),
     ).toStrictEqual([
       {
-        fields: { size: 'large', title: 'Edit sheet, renamed' },
+        fields: { expectedVersion: 'original', size: 'large', title: 'Edit sheet, renamed' },
         kind: 'content',
         touched: ['title', 'size'],
       },
