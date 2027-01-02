@@ -4,7 +4,8 @@ Read the task with `get` and `view` set to `agreement` before asking. For a grou
 read each task in the same project and keep the agreed order. A read by delivery
 ID also shows the members and their versions. Use each member's own `version`.
 
-Only a paired client has `agree`. Pass `action`, `reply` in the operator's words
+Only a paired client has `agree`. For MCP help use `{"tool":"agree"}`
+without an action. Pass `action`, `reply` in the operator's words
 and `members` as a list of `{id, version}`. The CLI takes the action as its first
 argument and a `--task ID:VERSION` for each member. Replace the versions below
 with the ones you read.
@@ -23,8 +24,8 @@ mimir agree approve --task MMR-3:VERSION1 --task MMR-4:VERSION2 \
   No push, PR or merge. For a PR supply `target`. When the operator merges,
   `method` can remain undecided. Groups, delivery IDs, time caps and agent
   merges require both `target` and `method` (`squash`, `rebase`, `merge` or
-  `fast-forward`). If the answer
-  preceded drafting, include the proposal the operator saw in `summary`.
+  `fast-forward`). If the answer preceded drafting, include the proposal
+  the operator saw in `summary`.
   A delivery is optional. If named, its task set, agreement text and time cap
   must match. Supply `delivery` and any `time_cap_minutes` with `--delivery` and
   `--time-cap`.

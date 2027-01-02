@@ -61,8 +61,9 @@ filters. For example, `--eq grooming:groomed` hides ungroomed tasks.
 
 ## Groom tasks
 
-Ready answers whether anything stops a task from running. Grooming answers a
-different question: is the task understood well enough to run? A task is
+Grooming defines the outcome, scope and checks. It grants no authority to
+begin or publish. Choose how far to go when you [start the task with an agent](working-with-agents.md#start-one-task).
+A task is
 `not_groomed` until someone says otherwise, then `needs_answers` or `groomed`.
 You set it with a verb. Mimir never infers it from the description.
 

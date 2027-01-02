@@ -200,7 +200,9 @@ releases it (`park`, `block`, `unqueue`, or a terminal verb) or hands it off
 Holds, terminal verbs, and `unqueue` clear every handle and keep the former
 owners in history; `submit`, `stage`, and `return` keep them. `reopen`, `unpark`, and
 `unblock` restore none, so whoever resumes the task re-states identity with
-`update`. These queries find what a session carries:
+`update`. On MCP use `task_status` with just `id` and `action: unpark` to
+resume parked work, then `edit` the owner. Confirm the result before editing
+files. These queries find what a session carries:
 
 ```sh
 mimir list --status in_progress --eq session:<main-session> --missing worker_session
@@ -216,8 +218,15 @@ A queued task must be unqueued before `park` or `block`.
 
 ## Task and group agreements
 
-A task or delivery with a recorded answer shows whether approval is current,
-whether work may start and who merges. Use `get` with `view` set to `agreement`
+For one task read, combine the needed fields. To include history with
+the usual details, use one MCP `get` with `facets` set to
+`["deps","description","next","tags","children","distribution","annotations","artifacts","history"]`.
+Add other needed facets to that same list. An explicit list replaces the
+defaults. On the CLI use `mimir get KEY-N --col history`.
+
+The agreement shows whether approval is current, whether work may
+start and where to stop. A null `merge_by` means local only.
+Use `get` with `view` set to `agreement`
 or `mimir agreement KEY-N` for the approved and current text, versions, changes,
 affected dependencies and next step. Add `history: true` or `--history` to see
 every answer. Check the premise and later rulings. Grooming, notes, task checks
@@ -236,8 +245,8 @@ permissions it grants and the scope of a merge delegation.
 ## Grooming state
 
 A task carries a grooming state beside its status: `not_groomed`,
-`needs_answers`, or `groomed`. `groomed` means the task can be worked without
-more questions; expect a `not_groomed` or `needs_answers` task to need some.
+`needs_answers`, or `groomed`. `groomed` means the work is defined well
+enough to propose a build. Delivery choices can still be open.
 The state gates nothing. The `groom` verb sets it with an optional note, and
 `needs_answers` requires the note to name the open questions.
 `mimir next --eq grooming:groomed` narrows the ready queue to groomed work. A

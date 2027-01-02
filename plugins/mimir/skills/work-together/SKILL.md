@@ -38,34 +38,24 @@ Use this when the user wants several approaches side by side.
 4. **Let the user choose.** They may pick one, combine several, or reject them
    all. Then say in a sentence what ruled out each of the others.
 
-## Move to delivery
+## Take the work forward
 
-When the user says "ship it", keep the code. Suggest a rebuild only for
-code built just to compare. Check the message they answered.
+When asked to build or ship the result, keep the code. Suggest a rebuild
+only for a throwaway comparison. Draft the task locally with the choices,
+rejected options, remaining work and proving check.
 
-Draft the task locally, including the choices, rejected options, remaining
-work and proving check. Before writing to the board, compare the draft with
-the user's rulings and the summary they answered.
+Compare the draft with the user's rulings and the summary they answered.
+Use the build agreement in `deliver`. Carry an explicit yes forward when
+the summary covered what ships, what remains, checks and stopping point.
+If something material is missing or changed, show just the difference
+and wait. Leave the board untouched until agreed.
 
-- If the summary covered **what ships, what remains and how to verify it**
-  and the draft matches, carry the yes forward without asking again.
-- If the summary was incomplete or a material term is new or changed,
-  show the difference and wait for agreement. If the user declines or
-  hasn't answered, leave the board intact and stop here.
+After creating or updating the task, read its stored title, description,
+version and agreement history together. Match the text exactly to the
+agreed draft. Reuse current answers. A revocation stands until explicitly
+reversed. On a mismatch, conflicting answers or stale write, repeat the
+comparison and settle differences before recording any answer.
 
-Settle the target and merge method if the project leaves them open.
-The operator merges unless they explicitly delegate. Use the `mimir` skill
-and its `references/agreements.md` to create or update the task.
-
-Before recording the answer, read the title, description, version and
-agreement history together. Repeat this check after any stale write.
-
-- Match the stored text to the agreed draft exactly. Stop and settle
-  any difference with the user.
-- Check for later answers even when the text matches. Reuse what is
-  already recorded. A revocation stands until the user explicitly
-  delegates again. If the order or meaning is unclear, stop and ask.
-
-On a paired client, record only the outstanding answer using the version
-from that same read. Include the summary, reply and permission to begin
-for a new approval. Hand off to `deliver` once the answer is recorded.
+Use the version from that read for the outstanding permission or approval.
+Include the proposal shown, actual reply and applicable start permission.
+Continue with `deliver` in this session.

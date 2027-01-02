@@ -35,8 +35,7 @@ change that. Wait for a choice.
 
 ## Follow a selection
 
-Use the user's words. A question about an option gets an answer. For a
-pick, load `groom` to check the agreement. For an explicit request to
-deliver a group or phase, load `deliver` and its group method. Carry
-forward any actual request to begin, including one made with the pick.
-Never infer permission to begin or merge from a bare ID.
+Answer questions about a choice read-only. A bare pick gives context.
+Use `groom` to define work for later. If asked to start or resume, go
+straight to `deliver`, including its group method for a group or phase.
+A selection alone grants no permission to begin or merge.

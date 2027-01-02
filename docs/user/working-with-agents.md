@@ -58,9 +58,9 @@ worktrees share that setting. Start a new session after changing it.
 
 In a bound project, a normal edit stays local. Ask for status to use
 `work-board`, discuss an idea with `shape`, review seeds with `triage` or
-try a change with `work-together`. Ask to groom a task to use `groom`.
-Request delivery to use `deliver`. The separate `mimir` skill explains
-the records and commands.
+try a change with `work-together`. Ask to define a task for later with `groom`.
+Starting or resuming work uses `deliver`. The separate `mimir` skill
+explains the records and commands.
 
 To change a default, put the exception in the project's `AGENTS.md`.
 For example, “For next work, read QUEUE.md instead of using work-board.”
@@ -73,6 +73,50 @@ If the hook is missing or disabled, check the plugin listing, trust,
 CLI version and PATH. Ordinary edits can continue. Open a new session
 after repairs. The routing instructions guide the agent. They do not
 restrict which projects the paired device can reach.
+
+### Start one task
+
+“Groom AUR-8 for later” settles what should change, what counts as done
+and how to check it. You can leave it there without choosing a branch or
+a merge plan.
+
+“Start AUR-8” works whether or not you groomed it earlier. The agent
+settles any remaining questions and proposes a build agreement with the
+current approach, checks, review and stopping point. Choose once and the
+agent proceeds in the same conversation. You can say “verify locally”,
+“leave a ready PR for me” or “squash into main after review and green
+checks”. You do not need a separate command to ship agreed work.
+
+### Suggest a stopping point in your clone
+
+For example, if you usually merge your own PRs, run this in a bound clone.
+
+```sh
+git config --local mimir.delivery pr
+```
+
+| Value | The agent proposes |
+| --- | --- |
+| `local` | Verify the change locally. No push, PR or merge. |
+| `pr` | Prepare a ready PR for you. Choose the target now and the merge method whenever you like. |
+| `merge` | Agree on the target, method and conditions for the agent to merge. |
+
+The plugin reads this preference when proposing a new build. It never
+sets it for you. Linked worktrees share it. A separate clone, including
+a coworker's, does not inherit it. No tracked instructions are needed.
+To remove it, run `git config --local --unset-all mimir.delivery`.
+
+Without a preference the agent offers the choices. An invalid value or
+multiple values produce a warning and the same choices. Override the
+suggestion for any task in conversation. The setting grants no permission
+to publish or merge and does not override project restrictions.
+
+If you defer shipping, work stops locally. Later you can say “Open a PR
+for AUR-8 against main.” The agent records the new decision and keeps the
+earlier answer. On resumption, the [recorded agreement](../output/agreements.md)
+and later decisions still apply even if the preference changed.
+A change of scope calls for a new answer. Taking back the merge still
+allows work you already authorized.
 
 ### Migrate an existing client
 

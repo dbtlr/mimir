@@ -1,6 +1,6 @@
 {
   "name": "mimir",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Work with a Mimir board and route requests in bound projects.",
   "skills": "./skills/",
   "mcpServers": "./mcp_config.json",

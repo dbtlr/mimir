@@ -77,7 +77,7 @@ mimir groom KEY-11 not_groomed                     # back to the default
 ```
 
 - Grooming state is a judgment you make, never inferred from the description.
-  Set `groomed` when a reader could start the task without asking anything.
+  Set `groomed` when a reader understands the work and how to verify it.
   Set `needs_answers` when grooming finds gaps; the note is required and names
   the open questions.
 - Ids come first, space- or comma-separated, up to the state word. Everything

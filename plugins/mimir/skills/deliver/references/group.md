@@ -14,7 +14,10 @@ explain exclusions such as prior claims, holds and outside waits.
 
 Check each member as **Pick up** says. Require one recorded group answer
 covering the following terms. Individual approvals alone cannot approve a
-group. Reuse current answers and use `groom` for missing or changed terms.
+group. Reuse current answers. Use `groom` for gaps in a member's
+definition. For missing or changed terms present one group proposal
+and wait for agreement. Record the reply, ordered versions and actual
+start permissions on a paired client before reservation.
 
 - The exact members from one phase, ordered by dependency
 - Checks for each member and for the combined result
