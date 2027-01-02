@@ -1235,7 +1235,7 @@ const AGREE: CatalogTool = {
     authorize: 'Task ids allowed to start. Optional with approve and required with authorize.',
     delivery: 'For approve, a delivery with matching members, terms and time limit, if one exists.',
     local:
-      'Set true to approve one task without publication or merge. Omit target, method and merge_by.',
+      'Approve one task outside a delivery without publication or merge. Omit target, method, merge_by and time_cap_minutes.',
     members: {
       fields: { id: 'Task id.', version: 'The version you read with get, view agreement.' },
       text: 'Every task covered, in the agreed order. Read each version before asking.',
@@ -1243,7 +1243,7 @@ const AGREE: CatalogTool = {
     merge_by:
       'For approve, who merges. Leave out for operator. Use agent only with explicit delegation.',
     method:
-      'Required for groups and agent merges. Optional for a single PR the operator merges. Supply on delegate if undecided.',
+      'For a PR, optional only when the operator merges one task outside a delivery with no time cap. Supply on delegate if undecided.',
     reply: 'The operator’s actual answer in chat.',
     summary: 'For approve, the proposal the operator saw if the answer came before drafting.',
     target: 'For approve, the target branch unless local is true.',
@@ -1262,7 +1262,7 @@ const AGREE: CatalogTool = {
         target: 'main',
         terms: 'Test empty files.',
       },
-      says: 'Approve requires terms and either local: true or a target. Groups and agent merges require a method. Later changes require the same ordered members with current versions and a new reply. On a stale version, reread and check what changed before asking again.',
+      says: 'Approve requires terms and either local: true or a target. Multiple tasks, a delivery, a time cap or an agent merge require a method. Later changes require the same ordered members with current versions and a new reply. On a stale version, reread and check what changed before asking again.',
       text: agreementText,
       zoned: true,
     }),

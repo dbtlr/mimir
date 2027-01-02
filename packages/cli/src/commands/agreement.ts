@@ -56,7 +56,7 @@ function member(value: string) {
 export function agreeCommand(ports: Ports) {
   return new Command('agree', {
     description:
-      'Record the operator’s chat reply from this paired device. Read the agreement before asking. Approve with terms and either --local or a target branch. Groups and delegated merges require a method. Later answers name the same ordered tasks with fresh versions.',
+      'Record the operator’s chat reply from this paired device. Read the agreement before asking. Approve with terms and either --local or a target branch. Multiple tasks, a delivery, a time cap or an agent merge require a method. Later answers name the same ordered tasks with fresh versions.',
     extensions: [
       helpCommand({
         examples: [
@@ -96,14 +96,14 @@ export function agreeCommand(ports: Ports) {
     .option('summary', text('The proposal shown if the answer came before drafting.'))
     .option('local', {
       description:
-        'Approve one task without publication or merge. Omit target, method and merge-by.',
+        'Approve one task outside a delivery without publication or merge. Omit target, method, merge-by and time-cap.',
       type: 'boolean',
     })
     .option('target', text('Target branch for a PR or merge.'))
     .option(
       'method',
       text(
-        'Merge method (squash, rebase, merge or fast-forward). Optional for a single PR you merge. Supply on delegate if undecided.',
+        'Merge method (squash, rebase, merge or fast-forward). For a PR, optional only when you merge one task outside a delivery with no time cap. Supply on delegate if undecided.',
       ),
     )
     .option('merge-by', text('operator (default) or agent with explicit delegation.'))
