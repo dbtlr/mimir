@@ -43,7 +43,12 @@ test('done returns the completed task and refuses a second completion', async ()
     facets: ['description', 'next', 'children', 'distribution'],
     id,
   });
-  expect(read).toEqual({ ...result, decisions: [], items: [] });
+  expect(read).toEqual({
+    ...result,
+    agreement_version: (await engine.agreement({ id })).version,
+    decisions: [],
+    items: [],
+  });
   expect((await errorOf(engine.done({ id }))).code).toBe('validation');
 });
 

@@ -607,10 +607,12 @@ const search = (query: string, limit?: number) =>
 /** What the Engine itself answers for a node just written. */
 const echo = async (id: string) => {
   const {
+    agreement_version,
     decisions: _,
     items: __,
     ...node
   } = await engine.getNode({ facets: [...WRITE_ECHO_FACETS], id });
+  expect(agreement_version).toBe((await engine.agreement({ id })).version);
   return node;
 };
 
