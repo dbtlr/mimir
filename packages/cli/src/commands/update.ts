@@ -60,6 +60,7 @@ type UpdateOptions = {
   title?: string;
   desc?: string;
   'clear-desc'?: boolean;
+  'expected-version'?: string;
   direction?: string;
   'clear-direction'?: boolean;
   summary?: string;
@@ -127,6 +128,7 @@ const FIELD_FLAGS: readonly (readonly [flag: keyof UpdateOptions, owners: readon
   ['delivery', []],
   ['desc', ['project', 'seed']],
   ['clear-desc', ['project', 'seed']],
+  ['expected-version', []],
   ['ref', []],
   ['harness', []],
   ['host', []],
@@ -368,6 +370,9 @@ export function updateCommand(ports: Ports) {
           branch: options.branch,
           delivery: options.delivery === 'none' ? null : options.delivery,
           description,
+          ...(options['expected-version'] === undefined
+            ? {}
+            : { expectedVersion: options['expected-version'] }),
           externalRef: options.ref,
           harness: options.harness,
           host: options.host,
@@ -465,6 +470,13 @@ export function updateCommand(ports: Ports) {
       .option('time-cap', text('Delivery minutes, or none to clear.'))
       .option('title', text('The new title.'))
       .option('desc', text('The new description.'))
+      .option(
+        'expected-version',
+        text(
+          'For task title or description edits, pass the task version from mimir agreement. Refuse the whole update if the text or latest answer changed.',
+          'version',
+        ),
+      )
       .option('clear-desc', {
         description: 'Clear the description. Blank --desc text is refused.',
         type: 'boolean',

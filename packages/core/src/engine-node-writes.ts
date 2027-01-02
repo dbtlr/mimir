@@ -99,13 +99,13 @@ export async function createOutlineEngine(
 
 export async function updateEngine(store: Store, input: EngineInput<'update'>) {
   refuseDecisionOrBriefInput(input);
-  const { id, ...fields } = parseStoredInput(engineSchemas.update.input, input);
+  const { expectedVersion, id, ...fields } = parseStoredInput(engineSchemas.update.input, input);
   refuseProjectKey(id, 'use updateProject for a project');
   requireSeedUpstream(fields.upstream);
   if (fields.title !== undefined) {
     requireText(fields.title, 'title');
   }
-  await updateNode(store, id, fields);
+  await updateNode(store, id, fields, expectedVersion);
   return nodeEcho(store, id);
 }
 

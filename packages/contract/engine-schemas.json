@@ -3450,6 +3450,9 @@
                   "description": {
                     "$ref": "#/$defs/__schema35"
                   },
+                  "expectedVersion": {
+                    "type": "string"
+                  },
                   "externalRef": {
                     "$ref": "#/$defs/__schema35"
                   },

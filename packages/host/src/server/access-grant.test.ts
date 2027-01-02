@@ -339,7 +339,7 @@ const RECORD_FIELDS = new Set([
 /** The text fields that name neither; a new text field fails until it is put on one side. */
 const PLAIN_FIELDS = new Set(
   (
-    'attempt model provider request_id result version work_revision ' +
+    'attempt expectedVersion model provider request_id result version work_revision ' +
     'agreement applies_to branch case content description externalRef external_ref field finding findings harness host key ' +
     'name next note option_details options priority q query question reading reason remote session size summary tag tags ' +
     'target text timeZone title untag value why wording workerHarness workerSession'

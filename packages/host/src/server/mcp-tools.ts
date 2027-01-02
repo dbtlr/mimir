@@ -532,6 +532,8 @@ const EDIT: CatalogTool = {
     briefed: 'project: true for a daily brief, which a paid agent run on the host writes.',
     delivery: 'task: delivery to join; null leaves it.',
     description: 'Replaces the whole text.',
+    expectedVersion:
+      'For task title or description edits, pass the task version from get with view agreement. Refuse the whole update if the text or latest answer changed.',
     externalRef: 'task: issue or ticket it mirrors.',
     name: 'project: what to call it.',
     next: 'project or container: its direction, replaced whole.',

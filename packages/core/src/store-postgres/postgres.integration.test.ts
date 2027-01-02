@@ -1264,3 +1264,46 @@ lane('an agreement overtaken at insert rechecks every member on replay', async (
     }
   });
 });
+
+lane('a guarded task edit rechecks the version on PostgreSQL replay', async () => {
+  await onFreshSchema(async (url) => {
+    const handles = [openPostgres(url), openPostgres(url)] as const;
+    try {
+      await upgradeSchema(handles[0].db);
+      const first = new LocalEngine(createPostgresStore(handles[0].db).withCaller('device:phone'));
+      const other = createPostgresStore(handles[1].db).withCaller('device:laptop');
+      await first.create({ key: 'EDT', name: 'Edits', type: 'project' });
+      await first.create({ parent: 'EDT', title: 'Plan', type: 'initiative' });
+      const { id } = await first.create({ parent: 'EDT-1', title: 'Original', type: 'task' });
+      const { version: expectedVersion } = await first.agreement({ id });
+      // Commit between the competing transaction's comparison and its SQL update.
+      let raced = false;
+      const second = new LocalEngine({
+        ...other,
+        transact: (apply) =>
+          other.transact((writer) =>
+            apply({
+              ...writer,
+              async updateNode(node, patch) {
+                if (!raced) {
+                  raced = true;
+                  await first.update({ expectedVersion, id, title: 'Phone' });
+                }
+                return writer.updateNode(node, patch);
+              },
+            }),
+          ),
+      });
+      const stale = second.update({ description: 'Laptop draft', expectedVersion, id });
+      expect(await errorOf(stale)).toMatchObject({
+        code: 'conflict',
+        message: expect.stringContaining(id),
+      });
+      expect((await first.agreement({ id })).members).toMatchObject([
+        { description: null, title: 'Phone' },
+      ]);
+    } finally {
+      await Promise.all(handles.map((handle) => handle.close()));
+    }
+  });
+});

@@ -134,7 +134,9 @@ phase 1 settles. Reorder never orders phases themselves.
 ## Patching vs annotating
 
 ```sh
-mimir update KEY-9 --title "…" --desc "…" --priority p1 --size small --ref X --target Y
+mimir agreement KEY-9
+# Replace VERSION with the task version you read before drafting.
+mimir update KEY-9 --desc "…" --expected-version VERSION
 mimir annotate KEY-9 "Realized the parser must be rewritten; filed KEY-12."
 ```
 

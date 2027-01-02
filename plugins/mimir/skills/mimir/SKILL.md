@@ -234,6 +234,19 @@ affected dependencies and next step. Add `history: true` or `--history` to see
 every answer. Check the premise and later rulings. Grooming, notes, task checks
 and edits to delivery terms grant no permission.
 
+### Edit existing task text
+
+Keep the current task’s title, description and version from the agreement
+read you used to draft the edit. Even a task without approval has a version.
+For a group use the matching member’s version. When changing the title or
+description, send only changed fields with that version as `expectedVersion`
+on MCP `edit` or `--expected-version` on CLI `update`.
+
+A conflict saves none of the update. Keep your draft, reread the task and
+agreement with history, and reconcile the new text and answers before
+retrying. Never put a fresh version on an old draft automatically. If the
+guard is unavailable, stop and report it. Never retry without it.
+
 The board records agreements independently of task and delivery status.
 A transition neither requires nor grants approval. Follow project instructions
 for checking the answer before acting. At closeout report any

@@ -19,7 +19,10 @@ Leave a clear definition another agent can use without this chat.
    and explain the trade-offs. Use `shape` to reconsider the work or
    `work-together` to explore it. Preserve settled answers.
 4. Save the outcome, boundaries, decisions in the user's words, acceptance
-   criteria and how to verify them on the task. Read it back. If a question
+   criteria and how to verify them on the task. For title or description
+   changes follow “Edit existing task text” in `mimir`. Use the version
+   you drafted against. On conflict preserve both drafts and reconcile
+   before changing the grooming state. Read the result back. If a question
    remains, record it with `needs_answers`. Once the definition is settled,
    mark it `groomed`. Leave an already clear, current definition alone.
 

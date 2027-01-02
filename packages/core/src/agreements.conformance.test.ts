@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { LocalEngine } from './engine';
-import { errorOf, sqliteInstance } from './testing/conformance';
+import { errorOf, sqliteInstance, withoutStamp } from './testing/conformance';
 import type { Instance } from './testing/conformance';
 import { parseTransferDocument } from './transfer-validate';
 
@@ -420,4 +420,56 @@ test('only the milestone reference requires a merge plan, not the project cutoff
     const agreements = [{ ...doc.agreements[0], ...plan }, doc.agreements[1]];
     expect(() => parseTransferDocument({ ...doc, agreements })).toThrow('milestone approval');
   }
+});
+
+test('a guarded task edit preserves a newer draft and rejects the whole stale patch', async () => {
+  const { version } = await read();
+  const other = new LocalEngine(fixture.store.withCaller('device:desktop'));
+  await other.update({ description: 'Reject empty files', id });
+  const before = await fixture.store.export();
+  const stale = engine.update({
+    description: 'Skip empty files',
+    expectedVersion: version,
+    id,
+    priority: 'p1',
+    session: 'old-session',
+  });
+  expect(await errorOf(stale)).toMatchObject({
+    code: 'conflict',
+    message: expect.stringContaining(id),
+  });
+  expect(withoutStamp(await fixture.store.export())).toEqual(withoutStamp(before));
+
+  const fresh = await read();
+  await other.annotate({ content: 'Checked the file format', id });
+  const edited = await engine.update({ description: null, expectedVersion: fresh.version, id });
+  expect(edited.description).toBeNull();
+});
+
+test('a guarded title edit respects a later revocation even with unchanged text', async () => {
+  const approved = await engine.recordAgreement({
+    ...proposal,
+    authorize: [id],
+    members: [await read()],
+    merge_by: 'agent',
+  });
+  const revoked = await engine.recordAgreement({
+    action: 'revoke',
+    members: [await read()],
+    reply: 'Leave the PR to me',
+  });
+  const stale = engine.update({ expectedVersion: approved.version, id, title: 'Read TSV' });
+  expect((await errorOf(stale)).code).toBe('conflict');
+  expect(await engine.agreement({ id })).toMatchObject({
+    status: revoked.status,
+    version: revoked.version,
+  });
+});
+
+test('a version applies only to task text and cannot guard an unrelated update', async () => {
+  const { version: expectedVersion } = await read();
+  const phase = engine.update({ expectedVersion, id: 'AUR-2', title: 'Rename' });
+  expect((await errorOf(phase)).code).toBe('validation');
+  const priority = engine.update({ expectedVersion, id, priority: 'p1' });
+  expect((await errorOf(priority)).code).toBe('validation');
 });
