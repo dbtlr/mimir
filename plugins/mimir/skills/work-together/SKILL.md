@@ -21,8 +21,11 @@ delivery.
 
 Keep the work local, with a commit wherever the user may want to come back.
 When a task is named, use `mimir` to read it for context and keep exploring.
-Before drafting, save the current title, description and version from
-the agreement read below. Leave the board alone unless the user asks for a note.
+For an existing task, read the agreement with history before drafting.
+Use MCP `get` with the task ID, `view: "agreement"` and `history: true`,
+or `mimir agreement ID --history`. Keep the matching current member’s
+title, description, version and permissions for comparison. Leave the
+board alone unless the user asks for a note.
 
 ## Compare approaches
 
@@ -51,20 +54,17 @@ the summary covered what ships, what remains, checks and stopping point.
 If something material is missing or changed, show just the difference
 and wait. Leave the board untouched until agreed.
 
-For an existing task, compare against the text and version used to draft
-the proposal. Immediately before editing, use MCP `get` with the task ID,
-`view: "agreement"` and `history: true`, or `mimir agreement ID --history`.
-Check the matching current member, including its version. If the baseline
-is missing or anything changed, stop and reconcile before writing.
-Respect later answers even when the text matches. A revocation stands
-until explicitly reversed.
+Immediately before editing or reusing an existing task, read the latest
+agreement with `get` and `view: "agreement"` (omit `history`) or
+`mimir agreement ID`. Compare the current member’s text, version and
+permissions with the proposal baseline. Even unchanged text can have a
+later revocation. Respect it until explicitly reversed.
 
-Skip an unchanged edit. Otherwise write only changed fields. Task edits
-cannot reject a concurrent write, so coordinate with any other active
-editor first. After creating or editing, repeat the agreement read.
-Verify the stored text matches the agreed draft exactly and inspect
-any new answers. On a mismatch or stale write, settle the difference
-before proceeding.
+Skip unchanged fields. Coordinate with other editors first because a
+task edit cannot reject a concurrent write. After creating or editing,
+read the latest agreement again. Match the stored text exactly to the
+agreed draft and check for new answers. On a missing baseline, mismatch
+or stale write, stop, read the full history and reconcile before writing.
 
 Reuse current answers. Record only what is missing with the version
 from the verified read and the actual reply. For a new `approve` include

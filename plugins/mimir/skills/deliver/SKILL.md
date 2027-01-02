@@ -93,10 +93,12 @@ release or transfer ownership on interruption.
 
 - **Shipping deferred.** Stop locally. No push, PR, merge or premature
   completion. Keep the verified change available for later.
-- **Local result is final.** Submit an in-progress task at the project's
-  board review gate. Finish the agreed checks and review. Record evidence
-  and confirm `under_review` or `staged` before `done` so the board reports
-  any agreement changes. No push, PR or merge.
+- **Local result is final.** Pass all required pre-submission checks and
+  reviews first. If any fail, keep the task in progress. At the project's
+  review gate, submit the in-progress task on the board. Finish any
+  remaining review and checks, record evidence and confirm `under_review`
+  or `staged` before `done` so agreement changes are reported. No push,
+  PR or merge.
 - **Delivery agreed.** Submit at the project's review gate. Continue
   through the agreed review and delivery without another shipping prompt.
 
