@@ -44,6 +44,7 @@ export const getTaskEdit = createServerFn({ method: 'GET' })
       agreement && status.number === agreement.number
         ? {
             action: agreement.action,
+            authorized: status.authorized,
             current: status.state === 'current',
             number: agreement.number,
             reply: agreement.reply,

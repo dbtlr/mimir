@@ -55,13 +55,15 @@ export function useTaskEditRecovery(id: string) {
       ) {
         return { baseline: { ...baseline, version: fresh.agreement_version }, draft };
       }
-      return undefined;
+      // Never pair the old version with the text that just saved, even if the board returns to it.
+      return { baseline: { ...baseline, version: undefined }, draft };
     }
     const stale = failed.find(({ write, reason }) => editsText(write) && isConflict(reason));
     if (!stale || stale.write.kind !== 'content') {
       return undefined;
     }
     const { fields } = stale.write;
+    const readOnly = !fields.expectedVersion;
     const turn = (notice?.turn ?? 0) + 1;
     let current: Reading;
     try {
@@ -74,7 +76,12 @@ export function useTaskEditRecovery(id: string) {
         turn,
       });
       // Another press can fetch the comparison, but cannot resend the refused update.
-      return { baseline: { ...baseline, version: undefined }, draft, handled: stale.write };
+      return {
+        baseline: { ...baseline, version: undefined },
+        draft,
+        handled: stale.write,
+        readOnly,
+      };
     }
     const { title, description, version, answer } = current;
     const text = { answer: answer?.number ?? null, description: description ?? '', title, version };
@@ -93,6 +100,7 @@ export function useTaskEditRecovery(id: string) {
         title: fields.title === undefined ? title : draft.title,
       },
       handled: stale.write,
+      readOnly,
     };
   }
   return { notice, recover, waiting: notice !== undefined && notice.turn !== ready };
@@ -138,10 +146,17 @@ function BoardText({ label, children }: { label: string; children: string }) {
 
 const answerLabel = {
   approve: 'New agreement',
-  authorize: 'Permission to start granted',
+  authorize: 'This task has permission to start',
   delegate: 'Merge delegated to the agent',
   revoke: 'Merge permission revoked',
 };
+
+function latestAnswer(answer: NonNullable<Reading['answer']>) {
+  if (answer.action === 'authorize' && !answer.authorized) {
+    return 'This task has no permission to start';
+  }
+  return answerLabel[answer.action];
+}
 
 function heading(notice: Notice) {
   if (!notice.current) {
@@ -204,7 +219,7 @@ export function TaskEditNotice({ notice }: { notice: Notice }) {
         {current &&
           notice.answer &&
           (answer ? (
-            <BoardText label={answerLabel[answer.action]}>
+            <BoardText label={latestAnswer(answer)}>
               {answer.action === 'approve' ? answer.terms : answer.reply}
             </BoardText>
           ) : (

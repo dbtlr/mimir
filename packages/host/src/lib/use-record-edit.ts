@@ -75,6 +75,7 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
         baseline: Draft;
         draft: Draft;
         handled?: Write;
+        readOnly?: boolean;
       }
     | undefined
   >;
@@ -171,6 +172,10 @@ export function useRecordEdit<Draft extends object, Write, Field extends string,
     });
     setBaseline(recovered?.baseline ?? settled);
     setDraft(recovered?.draft ?? remaining);
+    if (recovered?.readOnly) {
+      // Checking the comparison did not retry any writes. Their errors and receipt still apply.
+      throw new Error('Review the latest text before saving.');
+    }
     const errors: Partial<Record<Field, string>> = {};
     for (const { write, reason } of failed) {
       if (write === recovered?.handled) {

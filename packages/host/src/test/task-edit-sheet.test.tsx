@@ -185,7 +185,12 @@ describe('task edit sheet: Save sends only what changed', () => {
   });
 
   it('keeps a stale clear when comparison fails and reads again before it can write', async () => {
+    stubViewport('desktop');
     const sheet = await openSheet(todo());
+    await userEvent.click(sheet.querySelector('[aria-label="Remove ui"]')!);
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Parent/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Console/ }));
+    vi.mocked(move).mockRejectedValueOnce(new Error('Move failed'));
     const description = within(sheet).getByRole('textbox', { name: /Description/ });
     await userEvent.clear(description);
     vi.mocked(update).mockRejectedValueOnce(new MimirError('conflict', 'Task changed'));
@@ -197,15 +202,70 @@ describe('task edit sheet: Save sends only what changed', () => {
     });
     await save(sheet);
     const check = await within(sheet).findByRole('button', { name: 'Check again' });
+    const parent = within(sheet).getByRole('button', { name: /^Parent/ });
+    expect(parent).toHaveAttribute('aria-invalid', 'true');
+    const report = within(sheet).getByText(/Tags saved/).textContent;
     expect(description).toHaveValue('');
     await userEvent.click(sheet.querySelector('[aria-label="Remove feed"]')!);
     await waitFor(() => expect(check).toBeEnabled());
     await userEvent.click(check);
     await expect(within(sheet).findByText('Latest draft')).resolves.toBeVisible();
     expect(update).toHaveBeenCalledTimes(1);
-    expect(untag).not.toHaveBeenCalled();
+    expect(untag).toHaveBeenCalledTimes(1);
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(parent).toHaveAttribute('aria-invalid', 'true');
+    expect(within(sheet).getByText(/Tags saved/).textContent).toBe(report);
     expect(description).toHaveValue('');
     expect(within(sheet).getByRole('button', { name: 'Clear description' })).toBeDisabled();
+  });
+
+  it('cannot reuse the opening version after its own edit saves but readback shows the original text', async () => {
+    const node = todo();
+    const sheet = await openSheet(node);
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await fillField(title, 'Saved once');
+    await userEvent.click(sheet.querySelector('[aria-label="Remove ui"]')!);
+    vi.mocked(update).mockResolvedValueOnce(todo({ title: 'Saved once' }));
+    vi.mocked(untag).mockRejectedValueOnce(new Error('Tag failed'));
+    await save(sheet);
+    await expect(within(sheet).findByText(/Title saved/)).resolves.toBeVisible();
+    await userEvent.clear(title);
+    await fillField(title, 'Next draft');
+    vi.mocked(getTaskEdit).mockResolvedValueOnce({
+      answer: null,
+      description: node.description ?? null,
+      title: node.title,
+      version: 'opening',
+    });
+    await save(sheet);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(title).toHaveValue('Next draft');
+    expect(within(sheet).getByText('Title on the board')).toBeVisible();
+  });
+
+  it('describes a group answer without attributing another member’s start permission to this task', async () => {
+    const node = todo();
+    const sheet = await openSheet(node);
+    await userEvent.clear(within(sheet).getByRole('textbox', { name: /Description/ }));
+    vi.mocked(update).mockRejectedValueOnce(new MimirError('conflict', 'Task changed'));
+    vi.mocked(getTaskEdit).mockResolvedValueOnce({
+      answer: {
+        action: 'authorize',
+        authorized: false,
+        current: true,
+        number: 2,
+        reply: 'Go ahead.',
+        terms: 'Test both',
+      },
+      description: node.description ?? null,
+      title: node.title,
+      version: 'next',
+    });
+    await save(sheet);
+    await expect(
+      within(sheet).findByText('This task has no permission to start'),
+    ).resolves.toBeVisible();
   });
 
   it('sends no version with metadata alone', async () => {
