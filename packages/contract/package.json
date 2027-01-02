@@ -6,8 +6,7 @@
   "type": "module",
   "module": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./version": "./src/version.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

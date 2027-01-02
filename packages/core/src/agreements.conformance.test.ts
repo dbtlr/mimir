@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { LocalEngine } from './engine';
 import { errorOf, sqliteInstance } from './testing/conformance';
 import type { Instance } from './testing/conformance';
+import { parseTransferDocument } from './transfer-validate';
 
 let fixture: Instance;
 let engine: LocalEngine;
@@ -386,4 +387,37 @@ test('a single-task approval without a merge plan cannot approve a delivery', as
   expect((await errorOf(engine.recordAgreement({ ...local, members: [await read()] }))).code).toBe(
     'validation',
   );
+});
+
+test('only the milestone reference requires a merge plan, not the project cutoff', async () => {
+  await engine.recordAgreement({ ...proposal, authorize: [id], members: [await read()] });
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: proposal.terms,
+    phase: 'AUR-2',
+    tasks: [id],
+    title: 'Report',
+  });
+  await engine.deliveryStart({ id: delivery });
+  await engine.start({ id });
+  await engine.submit({ id });
+  await engine.stage({ id });
+  await engine.deliverySubmit({ id: delivery });
+  const other = await engine.create({ parent: 'AUR-2', title: 'Evidence', type: 'task' });
+  await engine.recordAgreement({
+    action: 'approve',
+    local: true,
+    members: [await read(other.id)],
+    reply: 'Yes.',
+    terms: 'Report only.',
+  });
+  await engine.deliveryLand({ id: delivery });
+  const doc = await fixture.store.export();
+  const history = doc.deliveries[0]!.history;
+  expect(history.at(-1)?.agreement_through).toBe(2);
+  expect(history.some((e) => e.agreement_number === 1)).toBe(true);
+  expect(parseTransferDocument(doc).agreements).toEqual(doc.agreements);
+  for (const plan of [{ method: null }, { merge_by: null, method: null, target: null }]) {
+    const agreements = [{ ...doc.agreements[0], ...plan }, doc.agreements[1]];
+    expect(() => parseTransferDocument({ ...doc, agreements })).toThrow('milestone approval');
+  }
 });

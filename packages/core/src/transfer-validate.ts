@@ -546,6 +546,7 @@ function assertReferences(document: StoreExport): void {
           entry.kind !== 'lifecycle' ||
           entry.to_value !== 'milestone' ||
           !approval ||
+          approval.method === null ||
           approval.member_only !== undefined ||
           (approval.delivery !== null && approval.delivery !== delivery.id) ||
           approval.members.length !== members.size ||
