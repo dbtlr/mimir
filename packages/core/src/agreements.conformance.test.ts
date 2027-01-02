@@ -473,3 +473,16 @@ test('a version applies only to task text and cannot guard an unrelated update',
   const priority = engine.update({ expectedVersion, id, priority: 'p1' });
   expect((await errorOf(priority)).code).toBe('validation');
 });
+
+test('a task detail carries the guarded edit version for the text and answer it shows', async () => {
+  const detail = () => engine.getNode({ facets: ['description'], id });
+  const opened = await detail();
+  expect(opened.agreement_version).toBe((await read()).version);
+  await engine.recordAgreement({ ...proposal, members: [await read()] });
+  const approved = await detail();
+  expect(approved.agreement_version).toBe((await read()).version);
+  expect(approved.agreement_version).not.toBe(opened.agreement_version);
+  expect((await engine.getNode({ facets: [], id })).agreement_version).toBeUndefined();
+  await engine.update({ description: null, expectedVersion: approved.agreement_version, id });
+  expect((await detail()).agreement_version).toBe((await read()).version);
+});

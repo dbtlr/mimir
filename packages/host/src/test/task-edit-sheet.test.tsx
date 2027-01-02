@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { groom, move, tag, untag, update } from '../api/fns/nodes';
+import { getTaskEdit, groom, move, tag, untag, update } from '../api/fns/nodes';
 import { consoleRoutes } from '../router';
 import { serveBrowse } from './browse-fns';
 import { engineTree } from './engine-fixtures';
@@ -46,6 +46,7 @@ const TREE = engineTree({ id: 'MMR', status: 'in_progress', title: 'Mimir', type
 
 const todo = (overrides: Partial<EngineNode> = {}) =>
   engineTask({
+    agreement_version: 'opening',
     description: 'Old prose.',
     grooming: 'not_groomed',
     id: 'MMR-417',
@@ -141,6 +142,79 @@ describe('task edit sheet: Save sends only what changed', () => {
     expect(groom).not.toHaveBeenCalled();
   });
 
+  it('keeps the opening version through a refresh, then retries only the draft against the text shown', async () => {
+    const client = new QueryClient();
+    const node = todo();
+    const world = await openTask(node, client);
+    const sheet = await openEdit();
+    const title = within(sheet).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await fillField(title, 'New title');
+    await userEvent.click(sheet.querySelector('[aria-label="Remove feed"]')!);
+    world.nodes[0] = todo({ agreement_version: 'newer', description: 'A later edit' });
+    await client.invalidateQueries({ queryKey: ['node', node.id] });
+    vi.mocked(update).mockRejectedValueOnce(new MimirError('conflict', 'Task changed'));
+    vi.mocked(getTaskEdit).mockResolvedValueOnce({
+      answer: null,
+      description: 'A later edit',
+      title: node.title,
+      version: 'newer',
+    });
+    await save(sheet);
+    await expect(
+      within(sheet).findByText('A later edit', { selector: 'p' }),
+    ).resolves.toBeVisible();
+    expect(title).toHaveValue('New title');
+    expect(within(sheet).getByRole('textbox', { name: /Description/ })).toHaveValue('A later edit');
+    expect(sent(update)).toEqual([{ expectedVersion: 'opening', id: node.id, title: 'New title' }]);
+    expect(untag).toHaveBeenCalledTimes(1);
+    world.nodes[0] = todo({ agreement_version: 'another', description: 'Another edit' });
+    await client.invalidateQueries({ queryKey: ['node', node.id] });
+    vi.mocked(update).mockRejectedValueOnce(new MimirError('conflict', 'Task changed again'));
+    vi.mocked(getTaskEdit).mockResolvedValueOnce({
+      answer: null,
+      description: 'Another edit',
+      title: node.title,
+      version: 'another',
+    });
+    const retry = within(sheet).getByRole('button', { name: 'Save changes' });
+    await waitFor(() => expect(retry).toBeEnabled());
+    await userEvent.click(retry);
+    expect(sent(update)[1]).toEqual({ expectedVersion: 'newer', id: node.id, title: 'New title' });
+    expect(untag).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a stale clear when comparison fails and reads again before it can write', async () => {
+    const sheet = await openSheet(todo());
+    const description = within(sheet).getByRole('textbox', { name: /Description/ });
+    await userEvent.clear(description);
+    vi.mocked(update).mockRejectedValueOnce(new MimirError('conflict', 'Task changed'));
+    vi.mocked(getTaskEdit).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
+      answer: null,
+      description: 'Latest draft',
+      title: 'Add the SQLite dialect',
+      version: 'latest',
+    });
+    await save(sheet);
+    const check = await within(sheet).findByRole('button', { name: 'Check again' });
+    expect(description).toHaveValue('');
+    await userEvent.click(sheet.querySelector('[aria-label="Remove feed"]')!);
+    await waitFor(() => expect(check).toBeEnabled());
+    await userEvent.click(check);
+    await expect(within(sheet).findByText('Latest draft')).resolves.toBeVisible();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(untag).not.toHaveBeenCalled();
+    expect(description).toHaveValue('');
+    expect(within(sheet).getByRole('button', { name: 'Clear description' })).toBeDisabled();
+  });
+
+  it('sends no version with metadata alone', async () => {
+    const sheet = await openSheet(todo());
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Large' }));
+    await save(sheet);
+    expect(sent(update)).toEqual([{ id: 'MMR-417', size: 'large' }]);
+  });
+
   it('sends the changed content fields in one update, and none of the rest', async () => {
     const sheet = await openSheet(todo({ priority: 'p2', size: 'small' }));
     const title = within(sheet).getByRole('textbox', { name: 'Title' });
@@ -154,7 +228,13 @@ describe('task edit sheet: Save sends only what changed', () => {
       expect(screen.queryByRole('dialog', { name: 'Edit task' })).toBeNull();
     });
     expect(sent(update)).toStrictEqual([
-      { externalRef: 'GH-7', id: 'MMR-417', size: 'large', title: 'Add the SQLite store' },
+      {
+        expectedVersion: 'opening',
+        externalRef: 'GH-7',
+        id: 'MMR-417',
+        size: 'large',
+        title: 'Add the SQLite store',
+      },
     ]);
     expect(tag).not.toHaveBeenCalled();
     expect(move).not.toHaveBeenCalled();
@@ -170,7 +250,13 @@ describe('task edit sheet: Save sends only what changed', () => {
 
     await waitFor(() => {
       expect(sent(update)).toStrictEqual([
-        { description: null, id: 'MMR-417', priority: null, summary: null },
+        {
+          description: null,
+          expectedVersion: 'opening',
+          id: 'MMR-417',
+          priority: null,
+          summary: null,
+        },
       ]);
     });
   });
@@ -310,6 +396,8 @@ describe('task edit sheet: a description over the Markdown budget', () => {
     });
     expect(screen.getByRole('dialog', { name: 'Edit task' })).toBe(sheet);
     expect(description).toHaveValue(nested);
-    expect(sent(update)).toStrictEqual([{ description: nested, id: 'MMR-417' }]);
+    expect(sent(update)).toStrictEqual([
+      { description: nested, expectedVersion: 'opening', id: 'MMR-417' },
+    ]);
   });
 });

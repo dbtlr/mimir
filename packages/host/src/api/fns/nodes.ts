@@ -30,6 +30,29 @@ export const getNode = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }) => (await engine()).getNode(data));
 
+// One consistent comparison after a refused save. Only the edited member belongs in the sheet.
+export const getTaskEdit = createServerFn({ method: 'GET' })
+  .validator((input: { id: string }) => parseEngineInput(engineSchemas.agreement.input, input))
+  .handler(async ({ data }) => {
+    const { agreement, members } = await (await engine()).agreement({ id: data.id });
+    const task = members.find((member) => member.id === data.id);
+    if (!task) {
+      throw new Error('The task is no longer available.');
+    }
+    const { description, status, title, version } = task;
+    const answer =
+      agreement && status.number === agreement.number
+        ? {
+            action: agreement.action,
+            current: status.state === 'current',
+            number: agreement.number,
+            reply: agreement.reply,
+            terms: agreement.terms,
+          }
+        : null;
+    return { answer, description, title, version };
+  });
+
 /** One board's active Scratchpads, each with the work it is anchored to. */
 export const scratchList = createServerFn({ method: 'GET' })
   .validator((input: EngineInput<'scratchList'>) =>

@@ -44,6 +44,20 @@ differences before trying again. Omitting the version preserves the
 unconditional behavior for existing callers. If the host or client cannot
 use the guard, upgrade before retrying a guarded edit.
 
+### Edit task in the console
+
+An Engine `getNode` for a task that includes its description also returns
+`agreement_version`, even if the description is empty or the task has no
+approval. The console keeps that version with the text you opened. A refresh
+in the background cannot silently change the basis for your save.
+
+If a title or description edit conflicts, compare the notice above the
+fields with your draft. Include any changes you want to keep before saving
+again. If the board changes again, the editor pauses again. If the newer
+text could not load, **Check again** retrieves it before you can save.
+Separate changes such as tags may already have saved. The footer reports
+partial saves and the next attempt skips successful writes.
+
 ## Text a write refuses
 
 Stored text cannot hold a NUL character (U+0000) or half a character. Half a

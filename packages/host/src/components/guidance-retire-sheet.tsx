@@ -23,7 +23,6 @@ import {
   HELD_NOTE,
   KeptLine,
   MovedCard,
-  Quoted,
   useSaveHeld,
   useShownReason,
 } from './guidance-edit-parts';
@@ -43,6 +42,7 @@ import { FormSheet } from './patterns/form-sheet';
 import { toast } from './patterns/notice';
 import type { FinalFocus } from './patterns/opener';
 import { useOpeningKey } from './patterns/opening';
+import { Quoted } from './patterns/state-banner';
 import { FIELD_LABEL_CLASS } from './ui/field';
 
 type Typed = { base: EditBase; choice: string; reasons: TypedReasons };

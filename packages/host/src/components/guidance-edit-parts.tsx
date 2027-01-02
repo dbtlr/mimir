@@ -13,7 +13,7 @@ import { MarkdownBody } from './markdown-body';
 import { MarkKey, MarkedWording } from './marked-wording';
 import { BLOCK_PROPS } from './patterns/form-block';
 import { FormField, FormGrowTextArea } from './patterns/form-sheet';
-import { BannerActions, BannerText, StateBanner } from './patterns/state-banner';
+import { BannerActions, BannerText, Quoted, StateBanner } from './patterns/state-banner';
 import { ActionButton } from './ui/action-button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from './ui/select';
 import { StateMark } from './ui/state-mark';
@@ -156,11 +156,6 @@ export function KeptLine(props: { onStartOver: () => void } | { onUndo: () => vo
       </LineButton>
     </p>
   );
-}
-
-/** Words that are in force or newer, quoted on a sheet: a 2px `line-bright` rule, 12 before them. */
-export function Quoted({ children }: { children: ReactNode }) {
-  return <div className="border-l-2 border-line-bright pl-3">{children}</div>;
 }
 
 function NewerPart({ label, children }: { label: string; children: ReactNode }) {

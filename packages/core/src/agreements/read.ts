@@ -281,12 +281,20 @@ export async function agreementOf(
 }
 
 /** Ordinary task and delivery reads need only one index lookup when there is no agreement. */
-export async function agreementStatus(store: Store, detail: NodeView | DeliveryDetailView) {
+export async function detailAgreement(store: Store, detail: NodeView | DeliveryDetailView) {
   const { id } = detail;
   return store.readAgreements(async (read) => {
     const records = await read.agreementHistory(id, 'latest');
     if (!records.length) {
-      return undefined;
+      if (!('members' in detail) && detail.description !== undefined) {
+        const version = versionsOf(new Map())({
+          description: detail.description,
+          id,
+          title: detail.title,
+        });
+        return { version };
+      }
+      return {};
     }
     const view = await agreementOf(read, id, false, records);
     // Detail and approval have separate snapshots. Never attach a later
@@ -300,7 +308,7 @@ export async function agreementStatus(store: Store, detail: NodeView | DeliveryD
         live.members.length === detail.members.length &&
         live.members.every((key, i) => key === detail.members[i])
       ) {
-        return view.status;
+        return { status: view.status };
       }
     } else {
       const task = view.members.find((m) => m.id === id);
@@ -311,7 +319,10 @@ export async function agreementStatus(store: Store, detail: NodeView | DeliveryD
         (isLiveTask(detail.lifecycle) ? (detail.delivery ?? null) : null) ===
           (view.live?.members.includes(id) ? view.live.id : null)
       ) {
-        return view.status;
+        return {
+          status: view.status,
+          version: detail.description === undefined ? undefined : task.version,
+        };
       }
     }
     throw conflict(

@@ -1,3 +1,4 @@
+import { MimirError } from '@mimir/contract';
 import type { EngineNode, EngineTree, Grooming } from '@mimir/contract';
 
 import { useGroom } from '../api/node-mutations';
@@ -21,6 +22,7 @@ import { useOpeningKey } from './patterns/opening';
 import type { PickerRecord } from './patterns/record-picker';
 import { DescriptionField, SummaryField, TagsField, TitleField } from './record-edit-fields';
 import { PriorityField, SizeField } from './signal-fields';
+import { editsText, retryLabel, TaskEditNotice, useTaskEditRecovery } from './task-edit-conflict';
 import { SegmentedControl } from './ui/segmented-control';
 import type { SegmentedOption } from './ui/segmented-control';
 
@@ -73,17 +75,26 @@ function TaskEditForm({ node, tree, open, onClose, finalFocus, offline }: TaskEd
   // The sheet reports each failure on its field and in its footer, so its writes
   // raise no toast, and it reads the record back itself before it closes.
   const groom = useGroom(node.id, { readsBack: true, silent: true });
-  const { draft, change, error, sheet } = useRecordEdit({
+  const { notice, recover, waiting } = useTaskEditRecovery(node.id);
+  const { baseline, draft, change, error, sheet } = useRecordEdit({
     initial: taskDraft,
     model: TASK_EDIT,
     record: nodeQuery(node.id).queryKey,
+    recover,
     saved: node,
-    send: (write: EditWrite) =>
-      write.kind === 'groom'
-        ? groom.mutateAsync({ note: write.note, state: write.state })
-        : sendNode(write),
+    send: async (write: EditWrite) => {
+      if (write.kind === 'groom') {
+        return groom.mutateAsync({ note: write.note, state: write.state });
+      }
+      if (write.kind === 'content' && editsText(write) && !write.fields.expectedVersion) {
+        throw new MimirError('conflict', 'the opening task version is unavailable');
+      }
+      return sendNode(write);
+    },
   });
 
+  const label = retryLabel(notice, baseline, draft);
+  const approval = notice?.answer && notice.current?.answer?.current && label !== 'Save';
   return (
     <FormSheet
       open={open}
@@ -94,11 +105,14 @@ function TaskEditForm({ node, tree, open, onClose, finalFocus, offline }: TaskEd
           <span className="font-mono">{node.id}</span> {node.title}
         </>
       }
-      commitLabel="Save"
-      commitDisabled={offline === true || saveWaits(draft)}
+      commitLabel={label}
+      commitDisabled={offline === true || waiting || saveWaits(draft)}
       finalFocus={finalFocus}
       {...sheet}
+      note={approval ? <>{sheet.note} Puts the current approval out of date.</> : sheet.note}
+      noteTone={sheet.note ? 'error' : 'default'}
     >
+      {notice && <TaskEditNotice key={notice.turn} notice={notice} />}
       <TitleField
         value={draft.title}
         onChange={(title) => {

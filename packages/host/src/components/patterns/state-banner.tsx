@@ -106,3 +106,8 @@ export function BannerFacts({ children }: { children: ReactNode }) {
 export function BannerActions({ children }: { children: ReactNode }) {
   return <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">{children}</div>;
 }
+
+/** Words that are in force or newer, quoted on a sheet: a 2px `line-bright` rule, 12 before them. */
+export function Quoted({ children }: { children: ReactNode }) {
+  return <div className="border-l-2 border-line-bright pl-3">{children}</div>;
+}
