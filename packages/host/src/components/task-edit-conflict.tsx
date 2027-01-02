@@ -118,17 +118,14 @@ export function retryLabel(notice: Notice | undefined, baseline: TaskDraft, draf
     return 'Check again';
   }
   const title = notice.title && changes.title !== undefined;
-  const description = notice.description && changes.description !== undefined;
-  if (title && description) {
-    return changes.description === null
-      ? 'Replace title and clear description'
-      : 'Replace title and description';
+  if (changes.description === null) {
+    return title ? 'Replace title and clear description' : 'Clear description';
+  }
+  if (notice.description && changes.description !== undefined) {
+    return title ? 'Replace title and description' : 'Replace description';
   }
   if (title) {
     return 'Replace title';
-  }
-  if (description) {
-    return changes.description === null ? 'Clear description' : 'Replace description';
   }
   return 'Save changes';
 }

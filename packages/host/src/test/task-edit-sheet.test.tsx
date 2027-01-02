@@ -246,6 +246,11 @@ describe('task edit sheet: Save sends only what changed', () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(title).toHaveValue('Next draft');
     expect(within(sheet).getByText('Title on the board')).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Replace title' })).toBeVisible();
+    await userEvent.clear(within(sheet).getByRole('textbox', { name: /Description/ }));
+    expect(
+      within(sheet).getByRole('button', { name: 'Replace title and clear description' }),
+    ).toBeVisible();
   });
 
   it('describes a group answer without attributing another member’s start permission to this task', async () => {

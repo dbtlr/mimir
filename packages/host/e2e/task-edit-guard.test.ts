@@ -71,7 +71,7 @@ test('a phone keeps a clear through a new approval and an offline interval', asy
   await expect(sheet.getByText(terms)).toBeVisible();
   await expect(sheet.getByText('Puts the current approval out of date.')).toBeVisible();
   await expect(description).toHaveValue('');
-  const retry = sheet.getByRole('button', { name: 'Save changes' });
+  const retry = sheet.getByRole('button', { name: 'Clear description' });
   await expect(retry).toBeEnabled();
   await context.setOffline(true);
   try {
