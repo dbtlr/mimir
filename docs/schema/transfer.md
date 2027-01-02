@@ -21,8 +21,8 @@ for commands.
 ## Versions and defaults
 
 - `schema_version` identifies the [document format](../../packages/core/src/export.ts),
-  independently of the database schema. Export writes version 29. Import
-  accepts versions 1 through 29.
+  independently of the database schema. Export writes version 30. Import
+  accepts versions 1 through 30.
 - `exported_at` is the time of export. It changes on a new export.
 - Older versions can omit newer collections and counters. Import supplies
   empty collections, zero counters, and null worker and delivery references
@@ -198,8 +198,8 @@ Import refuses a gap or repeat in the numbers, a caller other than a paired
 device or the console, a noncanonical instant, or a blank reply, target, terms
 or supplied summary. A later permission change must follow the latest answer
 for every member, with the same members in order, task text and shared terms.
-An authorization can only add permission to start. Delegation and revocation
-can only change who merges. A resume compares the whole history of an
+An authorization can only add permission to start. Revocation changes who merges. Delegation can also supply a previously
+undecided method in version 30. A resume compares the whole history of an
 existing project, including member order, before it skips that project.
 
 Versions 26 through 28 carried workflow settings. Keep the original transfer
@@ -229,6 +229,13 @@ ignore the old `workflow_revisions` and `workflow_progress` collections.
 Version 28 is the only version that exported progress. Original documents
 remain the archive. Activation was local to the host and requires a full
 store backup. See [upgrade precautions](../guides/host-maintenance.md#retiring-workflow-management).
+
+Version 30 allows a single task with no delivery or time cap to record
+local work with null `target`, `method` and `merge_by`. A target with
+`merge_by: operator` can have a null method. Delegation requires a method.
+Import checks these combinations and rejects amendments that silently
+change an existing method or add a target. Earlier versions with agreements
+require their original complete merge plans.
 
 ## Ordering and validation
 

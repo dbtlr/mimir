@@ -192,3 +192,9 @@ every real instant.
   subsequent launch cannot overwrite evidence of a cancelled reservation.
   Earlier rows have no pending prompt because those threads opened with
   their first message.
+
+- `0052_local_agreements` allows a local task without a merge plan and a
+  PR whose operator has yet to choose a method. SQLite rebuilds both
+  agreement tables together. PostgreSQL relaxes the three required fields
+  and checks the plan. Existing answers keep all values, including any
+  placeholder terms.

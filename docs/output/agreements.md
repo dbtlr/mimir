@@ -23,7 +23,7 @@ the answer `number`, whether a start is `authorized`, and who merges
 | Field | Meaning |
 | --- | --- |
 | `id`, `version` | The requested record and the version read. Use each task’s own version for a write. |
-| `status` | `state` is `missing`, `current` or `outdated`. The answer `number` is null when missing. `authorized` is separate from holds and ownership. `merge_by` is `operator` or `agent`. |
+| `status` | `state` is `missing`, `current` or `outdated`. The answer `number` is null when missing. `authorized` is separate from holds and ownership. `merge_by` is null for local work, `operator` for handback or `agent` for a current delegation. |
 | `members` | Current task text, `id`, `version`, `status` and `waiting_on` for each task. |
 | `live` | When associated with a delivery, its current ID, member IDs, terms and time cap. Compare with the recorded answer. Newly added tasks have their own versions and gain no permission. |
 | `agreement` | The latest answer or null. It holds the approved text and start permission for each member in the agreed order, all shared terms, and the reply, device and time. |
@@ -87,13 +87,43 @@ objects. A write returns the full read for the first member. A stale version
 refuses the entire write. Reread and compare what changed before seeking a new
 answer. Never substitute a newer version into the previous answer.
 
-- `approve` requires `terms`, `target` and `method` (`squash`, `rebase`, `merge` or
-  `fast-forward`). Include the scope, member checks, combined checks and limits
-  in the terms. If the operator answered before drafting, preserve the proposal
-  they saw in `summary`. Omit `authorize` for approval alone. Otherwise send the
-  permitted task IDs as a list, or repeat `--authorize ID`. The operator merges
-  unless the agreement delegates it explicitly with `merge_by` set to `agent`
-  (`--merge-by agent`).
+### Choose where work stops
+
+Every `approve` needs `terms` covering scope, checks and limits. Include the
+proposal in `summary` if the operator answered before drafting. Omit `authorize`
+for approval alone. To record permission to start, include the permitted
+task IDs or repeat `--authorize ID`.
+
+| Operator's answer | CLI options on approval | What a fresh agent sees |
+| --- | --- | --- |
+| Verify locally or attach a report | `--local` alone for the plan | `local only`. No push, PR or merge. |
+| Prepare a PR for me | `--target main` | Operator merges. The method can stay undecided. |
+| You may squash when green | `--target main --method squash --merge-by agent` | Agent merges subject to the agreed checks and limits. |
+
+On MCP send `local: true` for local work. Omit `target`, `method` and
+`merge_by`. All three are null in the saved local answer. A PR requires a
+target. Its method may be null if the operator merges. Naming a method
+alone never delegates a merge. Groups, delivery IDs and time caps still
+require a target and method. The methods are `squash`, `rebase`, `merge`
+and `fast-forward`.
+
+To extend local work to a PR, read the current version and record the
+new terms and reply with another `approve`. Include the applicable start
+permission in the new answer. The task stays in its current lifecycle.
+Do not start it again. Read `--history` to see both answers.
+
+```sh
+mimir agree approve --local --task AUR-12:VERSION1 --authorize AUR-12 \
+  --terms "Check empty files locally." --reply "Build locally."
+# After reading the new version and getting approval to publish
+mimir agree approve --task AUR-12:VERSION2 --target main --authorize AUR-12 \
+  --terms "Check empty files and leave a ready PR." --reply "Open that PR."
+# Only after the operator explicitly delegates the merge
+mimir agree delegate --task AUR-12:VERSION3 --method squash --reply "Squash when green."
+```
+
+### Groups and later answers
+
 - An approval can precede a delivery. To name an existing one, set `delivery`
   (`--delivery`). Its members, editable agreement text and time limit must
   match. Supply the cap as `time_cap_minutes` (`--time-cap`) when there is one.
@@ -102,4 +132,7 @@ answer. Never substitute a newer version into the previous answer.
 - For later answers use the same ordered members with freshly read versions.
   `authorize` adds permission for the IDs in `authorize`. `delegate` gives the
   agent the merge and `revoke` returns it to the operator. Send only the action,
-  members, new reply and, for `authorize`, the named IDs.
+  members and new reply, plus the named IDs for `authorize`. When delegating
+  a PR with no recorded method, supply `method` with `delegate`. A change
+  to an existing method requires new approval. Local work cannot be delegated
+  or revoked as a merge.

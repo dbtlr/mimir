@@ -13,7 +13,7 @@ const task = z.strictObject({
 
 export const agreementStatusSchema = z.strictObject({
   authorized: z.boolean(),
-  merge_by: mergeBy,
+  merge_by: mergeBy.nullable(),
   number: number.nullable(),
   state: z.enum(['missing', 'current', 'outdated']),
 });
@@ -37,13 +37,13 @@ function record<T extends z.ZodType>(at: T) {
         }),
       )
       .min(1),
-    merge_by: mergeBy,
-    method,
+    merge_by: mergeBy.nullable(),
+    method: method.nullable(),
     number,
     project: z.string(),
     reply: z.string(),
     summary: z.string().nullable(),
-    target: z.string(),
+    target: z.string().nullable(),
     terms: z.string(),
     time_cap_minutes: minutes.nullable(),
   });
@@ -96,6 +96,7 @@ export const agreementSchemas = {
       action,
       authorize: z.array(z.string()).optional(),
       delivery: z.string().optional(),
+      local: z.literal(true).optional(),
       members: z.array(z.strictObject({ id: z.string(), version: z.string() })).min(1),
       merge_by: mergeBy.optional(),
       method: method.optional(),

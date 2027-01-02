@@ -97,6 +97,7 @@ test('an upgrade names the migrations it applied and lands the current version',
         '0049_delivery_closeout',
         '0050_retire_workflow',
         '0051_launch_receipts',
+        '0052_local_agreements',
       ],
       from: 0,
       to: SCHEMA_VERSION,
@@ -415,6 +416,7 @@ test('0039_guidance adds its tables and counters to a populated store and change
       '0049_delivery_closeout',
       '0050_retire_workflow',
       '0051_launch_receipts',
+      '0052_local_agreements',
     ]);
     expect(await rows()).toEqual([
       { ...project, guidance_number: 0, last_guidance_change_seq: 0, last_guidance_rule_seq: 0 },
@@ -475,6 +477,7 @@ test('0040_guidance_check numbers approvals, keeps every stored row, and admits 
       '0049_delivery_closeout',
       '0050_retire_workflow',
       '0051_launch_receipts',
+      '0052_local_agreements',
     ]);
     expect(await rows()).toEqual(before);
     expect(
@@ -557,6 +560,7 @@ test('0041_guidance_follow_up keeps each check without a place it ran, and links
       '0049_delivery_closeout',
       '0050_retire_workflow',
       '0051_launch_receipts',
+      '0052_local_agreements',
     ]);
     expect(await checks()).toEqual([{ ...before, harness: null, host: null }]);
     const link = (values: string) =>

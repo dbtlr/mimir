@@ -754,6 +754,7 @@ describe.each(arms)('$name', (arm) => {
             '0049_delivery_closeout',
             '0050_retire_workflow',
             '0051_launch_receipts',
+            '0052_local_agreements',
           ],
           from: 21,
           to: SCHEMA_VERSION,

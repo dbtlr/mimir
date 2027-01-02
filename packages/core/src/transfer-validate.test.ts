@@ -1022,3 +1022,21 @@ test.each([
 ] as const)('import refuses %s in an agreement', (_name, agreements) => {
   expect(() => parseTransferDocument({ ...exported, agreements })).toThrow('agreement');
 });
+
+test('import keeps legacy merge plans strict and rejects contradictory permissions', () => {
+  const local = { ...approval, members: [firstTask], merge_by: null, method: null, target: null };
+  const data = { ...exported, agreements: [local] };
+  expect(parseTransferDocument(data).agreements).toEqual([local]);
+  expect(() => parseTransferDocument({ ...data, schema_version: 29 })).toThrow('agreement');
+  expect(
+    parseTransferDocument({ ...exported, agreements: [approval], schema_version: 29 }).agreements,
+  ).toEqual([approval]);
+  for (const record of [
+    { ...local, merge_by: 'operator' },
+    { ...local, method: 'merge' },
+    { ...local, merge_by: 'agent', target: 'main' },
+    { ...local, members: approval.members },
+  ]) {
+    expect(() => parseTransferDocument({ ...exported, agreements: [record] })).toThrow('agreement');
+  }
+});
