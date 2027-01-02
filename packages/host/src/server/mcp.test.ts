@@ -494,3 +494,30 @@ describe('a granted request', () => {
     expect(await response.json()).toMatchObject({ id: 1, result: { content: [{ type: 'text' }] } });
   });
 });
+
+test('paired MCP reads the local boundary and a later handback with no chosen method', async () => {
+  const paired = await mcp.connect(deviceToken, mcp.deviceEndpoint);
+  try {
+    const id = 'OTH-3';
+    const approve = async (plan: { local: true } | { target: string }, reply: string) => {
+      const { version } = await device.agreement({ id });
+      return call(paired, 'agree', {
+        action: 'approve',
+        members: [{ id, version }],
+        reply,
+        terms: reply,
+        ...plan,
+      });
+    };
+    expect(await approve({ local: true }, 'Attach a local report.')).toContain(
+      'start not authorized · local only',
+    );
+    expect(await call(paired, 'get', { id })).toContain('local only');
+    expect(await approve({ target: 'main' }, 'Prepare my PR.')).toContain('method: undecided');
+    const history = await call(paired, 'get', { history: true, id, view: 'agreement' });
+    expect(history).toContain('local only');
+    expect(history).toContain('operator merges');
+  } finally {
+    await paired.close();
+  }
+});

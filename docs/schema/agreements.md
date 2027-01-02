@@ -17,6 +17,12 @@ supplied, merge target, method and owner. The time and recorder come from
 the host. The reply reports the operator’s words. The recorder identifies
 the device that reported them.
 
+Local answers have null `target`, `method` and `merge_by`. For a PR that
+the operator will merge, only `method` can be null. A later delegation
+can supply the missing method. A new approval records a change from local
+work to a PR without rewriting the earlier answer. Only a complete merge
+plan can cover a delivery.
+
 A delivery can pick up a group answer recorded before reservation through
 its members. The approved set, terms and cap must still match. An added
 member can inspect the earlier answer without inheriting it.

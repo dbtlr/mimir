@@ -1,5 +1,6 @@
 import type { AgreementRecord, EngineInput } from '@mimir/contract';
 
+import { isLiveTask } from '../deliveries/membership';
 import { requireText } from '../engine-input';
 import { conflict, validation } from '../errors';
 import { parseIdentity } from '../ids';
@@ -40,6 +41,14 @@ async function checkedMembers(w: StoreWriter, input: Answer, project: string) {
     if (versionOf(task) !== input.members[i]?.version) {
       throw stale(task.id);
     }
+    if (
+      input.action === 'approve' &&
+      !input.method &&
+      task.delivery &&
+      isLiveTask(task.lifecycle)
+    ) {
+      throw validation('a task in a delivery requires a complete merge plan');
+    }
     return {
       authorized: authorized.has(task.id),
       description: task.description,
@@ -56,11 +65,25 @@ async function approval(
   members: AgreementRecord['members'],
 ): Promise<NewRecord> {
   const { reply, terms, target, method, summary, delivery } = input;
-  if (!terms || !target || !method) {
-    throw validation('approval requires terms, target and merge method');
+  if (!terms) {
+    throw validation('approval requires terms');
   }
   requireText(terms, 'terms');
-  requireText(target, 'target');
+  const isGroup =
+    members.length > 1 || delivery !== undefined || input.time_cap_minutes !== undefined;
+  if (input.local) {
+    if (isGroup || target !== undefined || method !== undefined || input.merge_by !== undefined) {
+      throw validation('local approval requires one task without delivery or merge details');
+    }
+  } else {
+    if (!target) {
+      throw validation('supply a target branch or explicitly approve local work');
+    }
+    requireText(target, 'target');
+    if (!method && (isGroup || input.merge_by === 'agent')) {
+      throw validation('groups and delegated merges require a merge method');
+    }
+  }
   if (summary !== undefined) {
     requireText(summary, 'summary');
   }
@@ -89,12 +112,12 @@ async function approval(
     at: now(),
     delivery: delivery ?? null,
     members,
-    merge_by: input.merge_by ?? 'operator',
-    method,
+    merge_by: input.local ? null : (input.merge_by ?? 'operator'),
+    method: method ?? null,
     project,
     reply,
     summary: summary ?? null,
-    target,
+    target: target ?? null,
     terms,
     time_cap_minutes: input.time_cap_minutes ?? null,
   };
@@ -106,6 +129,8 @@ async function amendment(w: StoreWriter, input: Answer, id: string): Promise<New
   const allowed = new Set(['action', 'reply', 'members']);
   if (action === 'authorize') {
     allowed.add('authorize');
+  } else if (action === 'delegate') {
+    allowed.add('method');
   }
   for (const [key, value] of Object.entries(input)) {
     if (value !== undefined && !allowed.has(key)) {
@@ -143,6 +168,18 @@ async function amendment(w: StoreWriter, input: Answer, id: string): Promise<New
       title: m.title,
     }));
   } else {
+    if (record.target === null) {
+      throw validation('approve a target before changing merge permissions');
+    }
+    if (action === 'delegate') {
+      if (input.method && record.method && input.method !== record.method) {
+        throw validation('approve new terms to change the agreed merge method');
+      }
+      record.method ??= input.method ?? null;
+      if (!record.method) {
+        throw validation('delegating this merge requires a method');
+      }
+    }
     record.merge_by = action === 'delegate' ? 'agent' : 'operator';
   }
   return record;

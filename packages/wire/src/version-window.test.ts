@@ -252,3 +252,7 @@ test('the minimum client defaults to the contract constant', () => {
 test('a minimum client that is not SemVer is malformed, not a thrown error', () => {
   expect(versionWindow('0.26.0', '0.26.0', 'soon')).toBe('malformed');
 });
+
+test('clients that require a merge plan must upgrade before reading local approvals', () => {
+  expect(versionWindow('0.37.0-next.2', WINDOW_VERSION)).toBe('below-minimum');
+});

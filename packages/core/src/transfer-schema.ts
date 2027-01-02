@@ -360,6 +360,7 @@ export const transferSchema = z.object({
       z.literal(26),
       z.literal(27),
       z.literal(28),
+      z.literal(29),
       z.literal(STORE_EXPORT_SCHEMA_VERSION),
     ])
     .transform((): typeof STORE_EXPORT_SCHEMA_VERSION => STORE_EXPORT_SCHEMA_VERSION),
@@ -484,8 +485,19 @@ const changeBeforeFollowUps = guidanceChange.extend({
   follow_ups: before((): string[] => []),
 });
 
+// Earlier documents always included a target, a method and a merger.
+const priorAgreement = agreementRecordSchema.extend({
+  merge_by: agreementRecordSchema.shape.merge_by.unwrap(),
+  method: agreementRecordSchema.shape.method.unwrap(),
+  target: agreementRecordSchema.shape.target.unwrap(),
+});
+
+export const transferSchemaBeforeLocal = transferSchema.extend({
+  agreements: z.array(priorAgreement),
+});
+
 /** Only version 28 and later can link a milestone to a recorded agreement. */
-export const transferSchemaBeforeMilestones = transferSchema.extend({
+export const transferSchemaBeforeMilestones = transferSchemaBeforeLocal.extend({
   deliveries: z
     .array(deliveryRecordSchema.extend({ history: z.array(deliveryHistory) }))
     .default([]),
@@ -493,7 +505,7 @@ export const transferSchemaBeforeMilestones = transferSchema.extend({
 
 /** Version 26. Dropping a member-only marker would widen an approval, so reject it. */
 export const transferSchemaBeforeMemberOnly = transferSchemaBeforeMilestones.extend({
-  agreements: z.array(agreementRecordSchema.omit({ member_only: true })),
+  agreements: z.array(priorAgreement.omit({ member_only: true })),
 }) satisfies z.ZodType<StoreExport>;
 
 /** Version 24, written before agreements (MMR-1208). */

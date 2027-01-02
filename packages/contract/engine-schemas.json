@@ -2304,6 +2304,10 @@
                   "delivery": {
                     "type": "string"
                   },
+                  "local": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "members": {
                     "minItems": 1,
                     "type": "array",
@@ -9432,7 +9436,14 @@
             "type": "boolean"
           },
           "merge_by": {
-            "$ref": "#/$defs/__schema41"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema41"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "number": {
             "anyOf": [
@@ -13552,11 +13563,25 @@
             }
           },
           "merge_by": {
-            "$ref": "#/$defs/__schema41"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema41"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "method": {
-            "type": "string",
-            "enum": ["squash", "rebase", "merge", "fast-forward"]
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["squash", "rebase", "merge", "fast-forward"]
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "number": {
             "$ref": "#/$defs/__schema42"
@@ -13571,7 +13596,7 @@
             "type": ["string", "null"]
           },
           "target": {
-            "type": "string"
+            "type": ["string", "null"]
           },
           "terms": {
             "type": "string"

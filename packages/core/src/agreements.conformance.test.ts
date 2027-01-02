@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { LocalEngine } from './engine';
 import { errorOf, sqliteInstance } from './testing/conformance';
 import type { Instance } from './testing/conformance';
+import { parseTransferDocument } from './transfer-validate';
 
 let fixture: Instance;
 let engine: LocalEngine;
@@ -259,4 +260,164 @@ test('a concurrent edit cannot attach approval to an earlier detail read', async
   expect((await errorOf(racing.getNode({ id }))).code).toBe('conflict');
   await engine.deliveryUpdate({ agreement: 'Other', id: delivery });
   expect((await errorOf(racing.getDelivery({ id: delivery }))).code).toBe('conflict');
+});
+
+test('local work can start without publication and a later PR answer preserves that history', async () => {
+  const local = await engine.recordAgreement({
+    action: 'approve',
+    authorize: [id],
+    local: true,
+    members: [await read()],
+    reply: 'Build locally.',
+    terms: 'Test empty input. No push.',
+  });
+  expect(local.status).toMatchObject({ authorized: true, merge_by: null, state: 'current' });
+  expect(local.agreement).toMatchObject({ merge_by: null, method: null, target: null });
+  expect((await engine.getNode({ id })).agreement_status).toEqual(local.status);
+  await engine.start({ id });
+  const members = [await read()];
+  const pr = await engine.recordAgreement({
+    action: 'approve',
+    authorize: [id],
+    members,
+    reply: 'Open the PR for me.',
+    target: 'main',
+    terms: 'Test empty input. Leave the PR ready.',
+  });
+  expect(pr.agreement).toMatchObject({ merge_by: 'operator', method: null, target: 'main' });
+  expect((await engine.getNode({ id })).lifecycle).toBe('in_progress');
+  expect((await engine.agreement({ history: true, id })).history).toEqual([
+    pr.agreement!,
+    local.agreement!,
+  ]);
+});
+
+test('only explicit delegation with a known method can extend a PR handback', async () => {
+  const pr = await engine.recordAgreement({
+    ...proposal,
+    members: [await read()],
+    method: undefined,
+  });
+  expect(pr.status).toMatchObject({ authorized: false, merge_by: 'operator' });
+  const delegate = {
+    action: 'delegate' as const,
+    members: [await read()],
+    reply: 'You may squash it.',
+  };
+  expect((await errorOf(engine.recordAgreement(delegate))).code).toBe('validation');
+  const delegated = await engine.recordAgreement({ ...delegate, method: 'squash' });
+  expect(delegated.agreement).toMatchObject({
+    merge_by: 'agent',
+    method: 'squash',
+    target: 'main',
+  });
+  expect(delegated.status.authorized).toBe(false);
+  const history = await engine.agreement({ history: true, id });
+  expect(history.history).toEqual([delegated.agreement!, pr.agreement!]);
+});
+
+test('a local answer cannot be turned into a merge by changing permissions', async () => {
+  const local = await engine.recordAgreement({
+    action: 'approve',
+    local: true,
+    members: [await read()],
+    reply: 'Yes.',
+    terms: 'Attach the report.',
+  });
+  expect(local.status).toMatchObject({ authorized: false, merge_by: null });
+  const members = [await read()];
+  for (const action of ['delegate', 'revoke'] as const) {
+    expect(
+      (
+        await errorOf(
+          engine.recordAgreement({ action, members, reply: 'Change merge permission.' }),
+        )
+      ).code,
+    ).toBe('validation');
+  }
+  const allowed = await engine.recordAgreement({
+    action: 'authorize',
+    authorize: [id],
+    members,
+    reply: 'Start.',
+  });
+  expect(allowed.status).toMatchObject({ authorized: true, merge_by: null });
+  await engine.update({ id, title: 'Publish report' });
+  expect((await engine.agreement({ id })).status).toMatchObject({
+    authorized: false,
+    merge_by: null,
+    state: 'outdated',
+  });
+});
+
+test('a partial approval cannot imply a local, group or delegated plan', async () => {
+  const members = [await read()];
+  for (const change of [
+    { method: undefined, target: undefined },
+    { target: undefined },
+    { local: true as const },
+    { merge_by: 'agent' as const, method: undefined },
+    { method: undefined, time_cap_minutes: 15 },
+  ]) {
+    expect((await errorOf(engine.recordAgreement({ ...proposal, members, ...change }))).code).toBe(
+      'validation',
+    );
+  }
+  expect((await engine.agreement({ history: true, id })).history).toEqual([]);
+});
+
+test('a single-task approval without a merge plan cannot approve a delivery', async () => {
+  const local = {
+    action: 'approve' as const,
+    authorize: [id],
+    local: true as const,
+    reply: 'Keep it local.',
+    terms: proposal.terms,
+  };
+  await engine.recordAgreement({ ...local, members: [await read()] });
+  const delivery = await engine.deliveryCreate({
+    agreement: proposal.terms,
+    phase: 'AUR-2',
+    tasks: [id],
+    title: 'Ship imports',
+  });
+  const view = await engine.agreement({ id: delivery.id });
+  expect(view.group_current).toBe(false);
+  expect(view.status.authorized).toBe(false);
+  expect((await errorOf(engine.recordAgreement({ ...local, members: [await read()] }))).code).toBe(
+    'validation',
+  );
+});
+
+test('only the milestone reference requires a merge plan, not the project cutoff', async () => {
+  await engine.recordAgreement({ ...proposal, authorize: [id], members: [await read()] });
+  const { id: delivery } = await engine.deliveryCreate({
+    agreement: proposal.terms,
+    phase: 'AUR-2',
+    tasks: [id],
+    title: 'Report',
+  });
+  await engine.deliveryStart({ id: delivery });
+  await engine.start({ id });
+  await engine.submit({ id });
+  await engine.stage({ id });
+  await engine.deliverySubmit({ id: delivery });
+  const other = await engine.create({ parent: 'AUR-2', title: 'Evidence', type: 'task' });
+  await engine.recordAgreement({
+    action: 'approve',
+    local: true,
+    members: [await read(other.id)],
+    reply: 'Yes.',
+    terms: 'Report only.',
+  });
+  await engine.deliveryLand({ id: delivery });
+  const doc = await fixture.store.export();
+  const history = doc.deliveries[0]!.history;
+  expect(history.at(-1)?.agreement_through).toBe(2);
+  expect(history.some((e) => e.agreement_number === 1)).toBe(true);
+  expect(parseTransferDocument(doc).agreements).toEqual(doc.agreements);
+  for (const plan of [{ method: null }, { merge_by: null, method: null, target: null }]) {
+    const agreements = [{ ...doc.agreements[0], ...plan }, doc.agreements[1]];
+    expect(() => parseTransferDocument({ ...doc, agreements })).toThrow('milestone approval');
+  }
 });

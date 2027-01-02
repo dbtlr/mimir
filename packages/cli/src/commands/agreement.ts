@@ -56,11 +56,16 @@ function member(value: string) {
 export function agreeCommand(ports: Ports) {
   return new Command('agree', {
     description:
-      'Record the operator’s chat reply from this paired device. Read the agreement before asking. Use approve with terms, target and method. Later answers name the same ordered tasks with fresh versions.',
+      'Record the operator’s chat reply from this paired device. Read the agreement before asking. Approve with terms and either --local or a target branch. Multiple tasks, a delivery, a time cap or an agent merge require a method. Later answers name the same ordered tasks with fresh versions.',
     extensions: [
       helpCommand({
         examples: [
           { command: 'agreement MMR-3', note: 'read the task and its version' },
+          {
+            command:
+              'agree approve --local --task MMR-3:VERSION --reply "Build locally." --terms "No push" --authorize MMR-3',
+            note: 'authorize local work only',
+          },
           {
             command:
               'agree approve --task MMR-3:VERSION --reply "Yes, start." --terms "Test imports" --target main --method squash --authorize MMR-3',
@@ -89,8 +94,18 @@ export function agreeCommand(ports: Ports) {
     .option('reply', { ...text('The operator’s actual reply.'), required: true })
     .option('terms', text('Agreed scope, checks for each member and the group, and limits.'))
     .option('summary', text('The proposal shown if the answer came before drafting.'))
-    .option('target', text('Target branch.'))
-    .option('method', text('Merge method (squash, rebase, merge or fast-forward).'))
+    .option('local', {
+      description:
+        'Approve one task outside a delivery without publication or merge. Omit target, method, merge-by and time-cap.',
+      type: 'boolean',
+    })
+    .option('target', text('Target branch for a PR or merge.'))
+    .option(
+      'method',
+      text(
+        'Merge method (squash, rebase, merge or fast-forward). For a PR, optional only when you merge one task outside a delivery with no time cap. Supply on delegate if undecided.',
+      ),
+    )
     .option('merge-by', text('operator (default) or agent with explicit delegation.'))
     .option('authorize', {
       ...text('Task allowed to start. Repeat for several. Required with authorize.', 'KEY-N'),
@@ -106,6 +121,7 @@ export function agreeCommand(ports: Ports) {
         action: args.action,
         authorize: options.authorize.length === 0 ? undefined : options.authorize,
         delivery: options.delivery,
+        local: options.local || undefined,
         members: options.task.map(member),
         merge_by: options['merge-by'],
         method: options.method,

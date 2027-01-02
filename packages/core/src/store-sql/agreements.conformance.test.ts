@@ -428,3 +428,44 @@ test('import rejects missing or misplaced readiness and landing references', asy
     await close();
   }
 });
+
+describe.each(backends)('agreement transfer ($name)', ({ make }) => {
+  test('a local approval, handback and later method survive export and restore', async () => {
+    const source = await make();
+    const target = await make();
+    try {
+      await seed(source.store);
+      const engine = new LocalEngine(source.store.withCaller('device:operator'));
+      const { id } = await engine.create({ parent: 'ABC-2', title: 'Report', type: 'task' });
+      const members = async () => [{ id, version: (await engine.agreement({ id })).version }];
+      const build = { action: 'approve' as const, authorize: [id], terms: 'Check the report.' };
+      await engine.recordAgreement({
+        ...build,
+        local: true,
+        members: await members(),
+        reply: 'Keep it local.',
+      });
+      await engine.recordAgreement({
+        ...build,
+        members: await members(),
+        reply: 'Open a PR.',
+        target: 'main',
+      });
+      await engine.recordAgreement({
+        action: 'delegate',
+        members: await members(),
+        method: 'rebase',
+        reply: 'Rebase when green.',
+      });
+      const snapshot = await source.store.export();
+      await target.store.import(documentSource(snapshot), { dryRun: false, mode: 'fresh' });
+      const restored = new LocalEngine(target.store);
+      expect(await restored.agreement({ history: true, id })).toEqual(
+        await engine.agreement({ history: true, id }),
+      );
+    } finally {
+      await target.close();
+      await source.close();
+    }
+  });
+});

@@ -105,7 +105,7 @@ export type ExportedGuidanceRelation = { rule_id: string; related_id: string };
  * older binary refuses a document it would read lossily. Compatibility and
  * defaults are documented in docs/schema/transfer.md.
  */
-export const STORE_EXPORT_SCHEMA_VERSION = 29;
+export const STORE_EXPORT_SCHEMA_VERSION = 30;
 
 /**
  * Every version this binary imports. A version-1 document predates `grooming`
@@ -159,6 +159,7 @@ export const READABLE_STORE_EXPORT_SCHEMA_VERSIONS: readonly number[] = [
   26,
   27,
   28,
+  29,
   STORE_EXPORT_SCHEMA_VERSION,
 ];
 

@@ -118,6 +118,7 @@ lane('upgradeSchema builds the schema from empty, and the gate then passes', asy
           '0049_delivery_closeout',
           '0050_retire_workflow',
           '0051_launch_receipts',
+          '0052_local_agreements',
         ],
         from: 0,
         to: SCHEMA_VERSION,
@@ -146,6 +147,15 @@ lane(
           const into = createPostgresStore(target.db);
 
           await seedWorkingSet(from);
+          const engine = new LocalEngine(from.withCaller('device:test'));
+          const id = 'MMR-3';
+          await engine.recordAgreement({
+            action: 'approve',
+            local: true,
+            members: [{ id, version: (await engine.agreement({ id })).version }],
+            reply: 'Check locally.',
+            terms: 'Verify the export.',
+          });
           const document = await from.export();
           const report = await into.import(documentSource(document), {
             dryRun: false,

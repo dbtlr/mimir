@@ -67,8 +67,11 @@ function validContinuation(
       title,
     }));
   } else {
-    if (action === 'delegate' && prior.member_only !== undefined) {
+    if (prior.target === null || (action === 'delegate' && prior.member_only !== undefined)) {
       return false;
+    }
+    if (action === 'delegate' && prior.method === null) {
+      expected.method = record.method;
     }
     expected.merge_by = action === 'delegate' ? 'agent' : 'operator';
   }
@@ -106,6 +109,18 @@ export function agreementFaults(
       }
       if (record.delivery !== null && deliveries.get(record.delivery) !== project) {
         fail(`${record.delivery} is not a delivery in this project`);
+      }
+      if (
+        (record.target === null) !== (record.merge_by === null) ||
+        (record.target === null && record.method !== null) ||
+        (record.method === null &&
+          (record.merge_by === 'agent' ||
+            record.delivery !== null ||
+            record.time_cap_minutes !== null ||
+            record.member_only !== undefined ||
+            record.members.length !== 1))
+      ) {
+        fail('invalid merge details');
       }
       const ids = new Set(record.members.map((member) => member.id));
       if (ids.size !== record.members.length) {

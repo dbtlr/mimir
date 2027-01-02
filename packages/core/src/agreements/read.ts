@@ -126,6 +126,9 @@ function nextAction(status: AgreementStatus, groupCurrent: boolean) {
   if (!groupCurrent) {
     return 'Continue independent work. Confirm the changed group before merging.';
   }
+  if (status.merge_by === null) {
+    return 'Check rules, holds and ownership. Keep work local until publication is agreed.';
+  }
   return 'Check the remaining rules, holds and ownership before proceeding.';
 }
 
@@ -198,7 +201,11 @@ export async function agreementOf(
     group && agreement
       ? groupChanges(group, [...approved.keys()], agreement.terms, agreement.time_cap_minutes)
       : [];
-  if (agreement?.delivery && delivery !== agreement.delivery) {
+  // Even a one-task delivery needs its own plan when the task had no merge method.
+  if (
+    (delivery && agreement?.method === null) ||
+    (agreement?.delivery && delivery !== agreement.delivery)
+  ) {
     shared.push('delivery');
   }
   const changed = [...changedTasks, ...shared];
@@ -206,6 +213,8 @@ export async function agreementOf(
     changed.push('group confirmation');
   }
   const group_current = agreement !== null && changed.length === 0;
+  const merger =
+    !group_current && agreement?.merge_by === 'agent' ? 'operator' : (agreement?.merge_by ?? null);
   const waiting = changedTasks.size
     ? affected(await read.agreementDependencies(ids), changedTasks)
     : new Map<string, string[]>();
@@ -217,7 +226,7 @@ export async function agreementOf(
       const current = !changedTasks.has(task.id);
       status = {
         authorized: current && waiting_on.length === 0 && shared.length === 0 && saved.authorized,
-        merge_by: group_current ? agreement.merge_by : 'operator',
+        merge_by: merger,
         number: agreement.number,
         state: current ? 'current' : 'outdated',
       };
@@ -236,7 +245,7 @@ export async function agreementOf(
   if (group && ref.kind === 'delivery' && agreement) {
     status = {
       authorized: group_current && members.every((m) => m.status.authorized),
-      merge_by: group_current ? agreement.merge_by : 'operator',
+      merge_by: merger,
       number: agreement.number,
       state: group_current ? 'current' : 'outdated',
     };

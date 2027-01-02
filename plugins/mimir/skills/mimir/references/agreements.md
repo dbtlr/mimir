@@ -18,20 +18,28 @@ mimir agree approve --task MMR-3:VERSION1 --task MMR-4:VERSION2 \
   --target main --method squash
 ```
 
-- `approve` records `terms` (scope, member and combined checks, limits), `target`
-  and `method` (`squash`, `rebase`, `merge` or `fast-forward`). If the answer
+- `approve` records `terms` (scope, member and combined checks, limits).
+  For one local task or report use `local: true` (`--local`) alone for the plan.
+  No push, PR or merge. For a PR supply `target`. When the operator merges,
+  `method` can remain undecided. Groups, delivery IDs, time caps and agent
+  merges require both `target` and `method` (`squash`, `rebase`, `merge` or
+  `fast-forward`). If the answer
   preceded drafting, include the proposal the operator saw in `summary`.
   A delivery is optional. If named, its task set, agreement text and time cap
   must match. Supply `delivery` and any `time_cap_minutes` with `--delivery` and
   `--time-cap`.
 - Approval alone grants no start. Include `authorize` as a list of task IDs
   (repeat `--authorize ID`) only for tasks the operator said to start.
-  The operator merges unless the agreement explicitly delegates the merge
+  For a PR the operator merges unless the agreement explicitly delegates the merge
   with `merge_by` set to `agent` (`--merge-by agent`).
 - For a later answer send the same ordered members with fresh versions and
   the new reply. Use `authorize` with the additional task IDs in `authorize`,
   `delegate` to give the agent the merge, or `revoke` to return it to the
-  operator. Leave out all other terms.
+  operator. Supply the missing `method` on `delegate` if the PR has none.
+  Leave out all other terms.
+- To publish previously local work or change an agreed method, record a new
+  `approve` on the fresh version with the new reply, complete terms and any
+  applicable start permission. Keep the history. Never start the task twice.
 
 A stale write records nothing. Reread and compare the changes before seeking a
 new answer. Never attach an old reply to new text. The latest agreement can

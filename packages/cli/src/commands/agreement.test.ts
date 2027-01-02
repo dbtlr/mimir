@@ -98,3 +98,45 @@ test('a task without its version points back to the agreement read', async () =>
   expect(exitCode).toBe(2);
   expect(stderr).toContain('mimir agreement');
 });
+
+test('a local build reads as local in the task and the history of a later handback', async () => {
+  const { id } = await board.engine.create({
+    parent: 'MMR-2',
+    title: 'Check the import',
+    type: 'task',
+  });
+  const initial = await read(id);
+  const local = await run(
+    'agree',
+    'approve',
+    '--local',
+    '--task',
+    `${id}:${initial.version}`,
+    '--terms',
+    'No push',
+    '--reply',
+    'Do it locally.',
+    '--authorize',
+    id,
+  );
+  expect(local.stderr).toBe('');
+  expect(local.stdout).toContain('start authorized · local only');
+  expect((await run('get', id)).stdout).toContain('local only');
+  const result = await run(
+    'agree',
+    'approve',
+    '--task',
+    `${id}:${(await read(id)).version}`,
+    '--target',
+    'main',
+    '--terms',
+    'Leave the PR ready',
+    '--reply',
+    'Open a PR for me.',
+  );
+  expect(result.stdout).toContain('operator merges');
+  expect(result.stdout).toContain('method: undecided');
+  const history = (await run('agreement', id, '--history')).stdout;
+  expect(history).toContain('local only');
+  expect(history).not.toContain('null merges');
+});

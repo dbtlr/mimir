@@ -19,8 +19,9 @@ function recorded(entry: AgreementRecord, p: Presentation) {
       ['terms', entry.terms],
       ['delivery', entry.delivery],
       ['time cap', time_cap_minutes === null ? undefined : `${String(time_cap_minutes)} minutes`],
+      ['scope', entry.target === null ? 'local only' : undefined],
       ['target', entry.target],
-      ['method', entry.method],
+      ['method', entry.target === null ? undefined : (entry.method ?? 'undecided')],
       ['merge by', entry.merge_by],
     ]),
     ...members.map(({ id, title, description, authorized, superseded }) => {
@@ -59,7 +60,7 @@ export function renderAgreement(view: AgreementView, p: Presentation): string {
         ['changed', changed],
         ['next', next],
       ]),
-      ...(agreement !== null && !group_current
+      ...(agreement !== null && agreement.target !== null && !group_current
         ? [
             members.length > 1 || agreement.delivery !== null
               ? 'group merge on hold'

@@ -7,6 +7,8 @@
  * bakes none and reports `developmentVersion` of the package's version.
  * `typeof` on the (possibly undeclared) identifier is the one safe read.
  */
+// Image builds read this module before workspace dependencies are installed.
+import { MIN_CLIENT } from '../../contract/src/version.ts';
 import pkg from '../package.json' with { type: 'json' };
 
 declare const __LOOM_RELEASE__: { readonly release?: { readonly version: string } } | undefined;
@@ -14,10 +16,9 @@ declare const __LOOM_RELEASE__: { readonly release?: { readonly version: string 
 /**
  * The version an untagged build reports. Between cuts package.json holds the
  * last release (`loom changelog write` sets it), so a source build names the
- * next minor's `-next` prerelease instead. That is the floor a cycle sets
- * when it raises `MIN_CLIENT`, so a source CLI stays inside a
- * source host's window all cycle. A prerelease the release workflow stamped
- * into package.json is already the build's version and passes unchanged.
+ * next minor's `-next` prerelease, including the numbered minimum when
+ * a breaking change follows a prerelease in the same cycle. A prerelease
+ * stamped into package.json is already the build's version.
  */
 export function developmentVersion(packageVersion: string): string {
   if (/^\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/.test(packageVersion)) {
@@ -27,7 +28,8 @@ export function developmentVersion(packageVersion: string): string {
   if (!release) {
     throw new Error(`package version ${packageVersion} is not a SemVer version`);
   }
-  return `${release[1]}.${Number(release[2]) + 1}.0-next`;
+  const next = `${release[1]}.${Number(release[2]) + 1}.0-next`;
+  return MIN_CLIENT.startsWith(`${next}.`) ? MIN_CLIENT : next;
 }
 
 export const VERSION: string =

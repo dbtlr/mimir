@@ -5,7 +5,8 @@ import type { Presentation } from './presentation';
 
 export function approvalWords(status: AgreementStatus): string {
   const permission = status.authorized ? 'start authorized' : 'start not authorized';
-  return `approval ${status.state} · ${permission} · ${status.merge_by} merges`;
+  const plan = status.merge_by === null ? 'local only' : `${status.merge_by} merges`;
+  return `approval ${status.state} · ${permission} · ${plan}`;
 }
 
 const agreementRead = (id: string, p: Presentation) =>

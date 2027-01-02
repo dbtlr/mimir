@@ -64,6 +64,7 @@ export const MIGRATIONS = [
   { name: '0049_delivery_closeout', version: 49 },
   { name: '0050_retire_workflow', version: 50 },
   { name: '0051_launch_receipts', version: 51 },
+  { name: '0052_local_agreements', version: 52 },
 ] as const;
 
 export type Migration = (typeof MIGRATIONS)[number];
