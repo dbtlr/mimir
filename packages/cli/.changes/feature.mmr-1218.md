@@ -1,0 +1,1 @@
+- Define tasks for later without choosing delivery terms. When you start work, the plugin suggests a stopping point from [your clone’s Git preference](../../docs/user/working-with-agents.md#suggest-a-stopping-point-in-your-clone). Resuming work keeps the recorded agreement (MMR-1218).

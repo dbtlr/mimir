@@ -20,8 +20,12 @@ delivery.
 3. Wait for the user. Their reaction picks the next step.
 
 Keep the work local, with a commit wherever the user may want to come back.
-When a task is named, read it with the `mimir` skill for context and keep
-exploring. Leave the board alone unless the user asks for a note.
+When a task is named, use `mimir` to read it for context and keep exploring.
+For an existing task, read the agreement with history before drafting.
+Use MCP `get` with the task ID, `view: "agreement"` and `history: true`,
+or `mimir agreement ID --history`. Keep the matching current member’s
+title, description, version and permissions for comparison. Leave the
+board alone unless the user asks for a note.
 
 ## Compare approaches
 
@@ -38,34 +42,33 @@ Use this when the user wants several approaches side by side.
 4. **Let the user choose.** They may pick one, combine several, or reject them
    all. Then say in a sentence what ruled out each of the others.
 
-## Move to delivery
+## Take the work forward
 
-When the user says "ship it", keep the code. Suggest a rebuild only for
-code built just to compare. Check the message they answered.
+When asked to build or ship the result, keep the code. Suggest a rebuild
+only for a throwaway comparison. Draft the task locally with the choices,
+rejected options, remaining work and proving check.
 
-Draft the task locally, including the choices, rejected options, remaining
-work and proving check. Before writing to the board, compare the draft with
-the user's rulings and the summary they answered.
+Compare the draft with the user's rulings and the summary they answered.
+Use the build agreement in `deliver`. Carry an explicit yes forward when
+the summary covered what ships, what remains, checks and stopping point.
+If something material is missing or changed, show just the difference
+and wait. Leave the board untouched until agreed.
 
-- If the summary covered **what ships, what remains and how to verify it**
-  and the draft matches, carry the yes forward without asking again.
-- If the summary was incomplete or a material term is new or changed,
-  show the difference and wait for agreement. If the user declines or
-  hasn't answered, leave the board intact and stop here.
+Immediately before editing or reusing an existing task, read the latest
+agreement with `get` and `view: "agreement"` (omit `history`) or
+`mimir agreement ID`. Compare the current member’s text, version and
+permissions with the proposal baseline. Even unchanged text can have a
+later revocation. Respect it until explicitly reversed.
 
-Settle the target and merge method if the project leaves them open.
-The operator merges unless they explicitly delegate. Use the `mimir` skill
-and its `references/agreements.md` to create or update the task.
+Skip unchanged fields. Coordinate with other editors first because a
+task edit cannot reject a concurrent write. After creating or editing,
+read the latest agreement again. Match the stored text exactly to the
+agreed draft and check for new answers. On a missing baseline, mismatch
+or stale write, stop, read the full history and reconcile before writing.
 
-Before recording the answer, read the title, description, version and
-agreement history together. Repeat this check after any stale write.
-
-- Match the stored text to the agreed draft exactly. Stop and settle
-  any difference with the user.
-- Check for later answers even when the text matches. Reuse what is
-  already recorded. A revocation stands until the user explicitly
-  delegates again. If the order or meaning is unclear, stop and ask.
-
-On a paired client, record only the outstanding answer using the version
-from that same read. Include the summary, reply and permission to begin
-for a new approval. Hand off to `deliver` once the answer is recorded.
+Reuse current answers. Record only what is missing with the version
+from the verified read and the actual reply. For a new `approve` include
+the applicable start permission and, if the user answered before drafting,
+the proposal as `summary`. For start permission alone use `authorize` with only
+`action`, `members`, `reply` and `authorize`. Continue with `deliver` in this
+session.
