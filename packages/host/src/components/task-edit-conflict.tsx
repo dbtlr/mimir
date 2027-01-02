@@ -120,7 +120,9 @@ export function retryLabel(notice: Notice | undefined, baseline: TaskDraft, draf
   const title = notice.title && changes.title !== undefined;
   const description = notice.description && changes.description !== undefined;
   if (title && description) {
-    return 'Replace title and description';
+    return changes.description === null
+      ? 'Replace title and clear description'
+      : 'Replace title and description';
   }
   if (title) {
     return 'Replace title';

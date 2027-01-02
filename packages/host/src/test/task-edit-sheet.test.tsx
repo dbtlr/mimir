@@ -197,7 +197,7 @@ describe('task edit sheet: Save sends only what changed', () => {
     vi.mocked(getTaskEdit).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({
       answer: null,
       description: 'Latest draft',
-      title: 'Add the SQLite dialect',
+      title: 'New board title',
       version: 'latest',
     });
     await save(sheet);
@@ -217,6 +217,10 @@ describe('task edit sheet: Save sends only what changed', () => {
     expect(within(sheet).getByText(/Tags saved/).textContent).toBe(report);
     expect(description).toHaveValue('');
     expect(within(sheet).getByRole('button', { name: 'Clear description' })).toBeDisabled();
+    await fillField(within(sheet).getByRole('textbox', { name: 'Title' }), ' and tests');
+    expect(
+      within(sheet).getByRole('button', { name: 'Replace title and clear description' }),
+    ).toBeVisible();
   });
 
   it('cannot reuse the opening version after its own edit saves but readback shows the original text', async () => {
