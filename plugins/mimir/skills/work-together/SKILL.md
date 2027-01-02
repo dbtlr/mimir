@@ -20,8 +20,9 @@ delivery.
 3. Wait for the user. Their reaction picks the next step.
 
 Keep the work local, with a commit wherever the user may want to come back.
-When a task is named, read it with the `mimir` skill for context and keep
-exploring. Leave the board alone unless the user asks for a note.
+When a task is named, use `mimir` to read it for context and keep exploring.
+Before drafting, save the current title, description and version from
+the agreement read below. Leave the board alone unless the user asks for a note.
 
 ## Compare approaches
 
@@ -50,12 +51,24 @@ the summary covered what ships, what remains, checks and stopping point.
 If something material is missing or changed, show just the difference
 and wait. Leave the board untouched until agreed.
 
-After creating or updating the task, read its stored title, description,
-version and agreement history together. Match the text exactly to the
-agreed draft. Reuse current answers. A revocation stands until explicitly
-reversed. On a mismatch, conflicting answers or stale write, repeat the
-comparison and settle differences before recording any answer.
+For an existing task, compare against the text and version used to draft
+the proposal. Immediately before editing, use MCP `get` with the task ID,
+`view: "agreement"` and `history: true`, or `mimir agreement ID --history`.
+Check the matching current member, including its version. If the baseline
+is missing or anything changed, stop and reconcile before writing.
+Respect later answers even when the text matches. A revocation stands
+until explicitly reversed.
 
-Use the version from that read for the outstanding permission or approval.
-Include the proposal shown, actual reply and applicable start permission.
-Continue with `deliver` in this session.
+Skip an unchanged edit. Otherwise write only changed fields. Task edits
+cannot reject a concurrent write, so coordinate with any other active
+editor first. After creating or editing, repeat the agreement read.
+Verify the stored text matches the agreed draft exactly and inspect
+any new answers. On a mismatch or stale write, settle the difference
+before proceeding.
+
+Reuse current answers. Record only what is missing with the version
+from the verified read and the actual reply. For a new `approve` include
+the applicable start permission and, if the user answered before drafting,
+the proposal as `summary`. For start permission alone use `authorize` with only
+`action`, `members`, `reply` and `authorize`. Continue with `deliver` in this
+session.

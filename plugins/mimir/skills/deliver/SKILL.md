@@ -74,8 +74,8 @@ attach an old reply to a different version.
 ## Implement
 
 **Read, inspect, then act.** Before each start, handoff, submission, stage,
-publication or merge, fetch the current task and agreement and check the
-other pickup facts. Inspect the results before requesting the action.
+publication, merge or completion, fetch the current task and agreement.
+Check the other pickup facts. Inspect the results before requesting the action.
 Combine independent reads within that step. Never batch the action with
 its checks or another transition. Status alone confers no authority.
 
@@ -93,8 +93,10 @@ release or transfer ownership on interruption.
 
 - **Shipping deferred.** Stop locally. No push, PR, merge or premature
   completion. Keep the verified change available for later.
-- **Local result is final.** Complete the agreed checks and review, then
-  close with evidence of the result. No publication or merge.
+- **Local result is final.** Submit an in-progress task at the project's
+  board review gate. Finish the agreed checks and review. Record evidence
+  and confirm `under_review` or `staged` before `done` so the board reports
+  any agreement changes. No push, PR or merge.
 - **Delivery agreed.** Submit at the project's review gate. Continue
   through the agreed review and delivery without another shipping prompt.
 
